@@ -1,0 +1,195 @@
+package app.taktfahrplan.core.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Track
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.checkRoboAccessibility
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h1400dp-420dpi")
+class SessionRowTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val talk = SessionRowState(
+        title = "Key Knowledge for Model Citizens (Lockpicking)",
+        speakers = "Cameron, mh, Ray",
+        timeText = "14:20 to 15:00",
+        placeText = "distribute · Hall B7",
+        languages = listOf("en"),
+        kind = SessionKind.MainStage,
+        track = Track.Hardware,
+        colorMode = ColorMode.Kind,
+        pick = null,
+        notRecorded = false,
+        repeatHint = null,
+        cancelled = false,
+    )
+
+    private val samples = listOf(
+        talk,
+        talk.copy(
+            title = "Celestial navigation with lots of math",
+            speakers = "Trammell Hudson",
+            pick = PickState.Going,
+            notRecorded = true,
+        ),
+        talk.copy(
+            title = "3D-Wackelkarten & Moiré zum Selbermachen",
+            speakers = null,
+            placeText = "B4/1_Workshop Space 2 · East foyer",
+            languages = listOf("de", "en"),
+            kind = SessionKind.Workshop,
+            track = null,
+            pick = PickState.Maybe,
+            repeatHint = "Also on Mon 13:00",
+        ),
+        talk.copy(
+            title = "CDC Assemblies Intro",
+            speakers = null,
+            placeText = "CDC Square · Hall A1",
+            kind = SessionKind.Community,
+            track = null,
+            pick = PickState.WatchLater,
+        ),
+        talk.copy(
+            title = "Morning Yoga",
+            speakers = null,
+            placeText = "Location not set",
+            languages = emptyList(),
+            kind = SessionKind.SelfOrganized,
+            track = null,
+            pick = PickState.Going,
+            cancelled = true,
+        ),
+        talk.copy(
+            title = "The evolution of Access & Censorship",
+            speakers = "willscott",
+            track = Track.Society,
+            colorMode = ColorMode.Track,
+        ),
+    )
+
+    @Test
+    fun sessionRow_light() = captureSamples()
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun sessionRow_dark() = captureSamples()
+
+    @Test
+    @Config(qualifiers = "+h2600dp", fontScale = 2f)
+    fun sessionRow_fontScale200() = captureSamples()
+
+    @Test
+    fun sessionRow_rowAndPick_areSeparateTargets() {
+        var opened = 0
+        var picked = 0
+        composeRule.setContent {
+            TaktfahrplanTheme { SessionRow(talk, onClick = { opened++ }, onPick = { picked++ }) }
+        }
+
+        composeRule.onNodeWithText(talk.title).performClick()
+        assertEquals(1 to 0, opened to picked)
+
+        composeRule.onNodeWithContentDescription("Plan “${talk.title}”")
+            .assertHasClickAction()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(1 to 1, opened to picked)
+    }
+
+    @Test
+    fun sessionRow_everyPickState_isDescribed() {
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                Column {
+                    (PickState.entries + null).forEach { SessionRow(talk.copy(title = "$it", pick = it), {}, {}) }
+                }
+            }
+        }
+
+        fun assertPick(title: String, matcher: SemanticsMatcher) =
+            composeRule.onNodeWithContentDescription("Plan “$title”").assert(matcher)
+        assertPick("Going", hasStateDescription("Going"))
+        assertPick("Maybe", hasStateDescription("Maybe"))
+        assertPick("WatchLater", hasStateDescription("Watch later"))
+        assertPick("null", hasStateDescription("Not planned"))
+    }
+
+    @Test
+    fun sessionRow_notRecordedOutsideMainStage_showsNoCamera() {
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                Column {
+                    SessionRow(talk.copy(kind = SessionKind.Workshop, notRecorded = true), {}, {})
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Not recorded").assertDoesNotExist()
+    }
+
+    @Test
+    fun sessionRow_cancelled_saysSoInText() {
+        composeRule.setContent {
+            TaktfahrplanTheme { SessionRow(talk.copy(cancelled = true), onClick = {}, onPick = {}) }
+        }
+
+        composeRule.onNodeWithText(talk.title).assert(hasText("Cancelled"))
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
+    private fun captureSamples() {
+        composeRule.setContent { TaktfahrplanTheme { SampleList() } }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+        composeRule.onRoot().checkRoboAccessibility(
+            RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
+        )
+    }
+
+    @Composable
+    private fun SampleList() {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            samples.forEach { SessionRow(it, onClick = {}, onPick = {}) }
+        }
+    }
+}

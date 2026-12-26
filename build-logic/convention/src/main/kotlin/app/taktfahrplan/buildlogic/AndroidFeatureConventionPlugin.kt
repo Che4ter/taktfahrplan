@@ -12,7 +12,10 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
         dependencies {
             "implementation"(project(":core:data"))
+            "implementation"(project(":core:designsystem"))
             "implementation"(project(":core:model"))
+            "implementation"(project(":core:navigation"))
+            "implementation"(project(":core:ui"))
             "implementation"(libs.findLibrary("androidx-lifecycle-runtime-compose").get())
             "implementation"(libs.findLibrary("androidx-lifecycle-viewmodel-compose").get())
             "implementation"(libs.findLibrary("androidx-navigation3-runtime").get())

@@ -2,4 +2,16 @@
 <resources>
     <!-- The product name, the same in every language. -->
     <string name="app_name">Taktfahrplan</string>
+
+    <!-- Top level destinations, short enough for the navigation bar -->
+    <string name="now">Jetzt</string>
+    <string name="schedule">Programm</string>
+    <string name="my_day">Mein Tag</string>
+
+    <!-- Titles of screens. The shortlist is where visitors go through a day and keep or drop each session. -->
+    <string name="event">Event</string>
+    <string name="shortlist">Vorsortieren</string>
+    <string name="settings">Einstellungen</string>
+    <string name="back">Zurück</string>
+    <string name="no_event_selected">Wähle ein Event aus der Liste.</string>
 </resources>

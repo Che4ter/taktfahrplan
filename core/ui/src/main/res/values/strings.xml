@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kinds of sessions. The main stage kind covers the curated programme of the five big halls. -->
+    <string name="kind_main_stage">Main stage</string>
+    <string name="kind_workshop">Workshop</string>
+    <string name="kind_self_organized">Self-organized</string>
+    <string name="kind_community">Community</string>
+    <string name="kind_tour">Tour</string>
+    <!-- Tracks of the main stage programme -->
+    <string name="track_security">Security</string>
+    <string name="track_hardware">Hardware</string>
+    <string name="track_science">Science</string>
+    <string name="track_society">Society</string>
+    <string name="track_community">CCC community</string>
+    <string name="track_art">Art</string>
+    <string name="track_entertainment">Entertainment</string>
+    <!-- Both arguments are times such as 14:20. -->
+    <string name="time_range">%1$s to %2$s</string>
+    <string name="time_until">until %1$s</string>
+    <!-- Halls of the venue -->
+    <string name="hall_a1">Hall A1</string>
+    <string name="hall_a4">Hall A4</string>
+    <string name="hall_a4_upper">Hall A4 upper level</string>
+    <string name="hall_b1">Hall B1</string>
+    <string name="hall_b2">Hall B2</string>
+    <string name="hall_b3">Hall B3</string>
+    <string name="hall_b4">Hall B4</string>
+    <string name="hall_b7">Hall B7</string>
+    <string name="hall_foyer_east">East foyer</string>
+    <string name="hall_entrance">Entrance</string>
+    <string name="place_not_set">Location not set</string>
+    <!-- Read out by the screen reader as the action of a row -->
+    <string name="session_open">Show details</string>
+    <string name="session_cancelled">Cancelled</string>
+    <string name="session_not_recorded">Not recorded</string>
+    <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
+    <string name="session_pick">Plan “%1$s”</string>
+    <string name="pick_going">Going</string>
+    <string name="pick_maybe">Maybe</string>
+    <string name="pick_watch_later">Watch later</string>
+    <string name="pick_none">Not planned</string>
+    <string name="open_settings">Settings</string>
+</resources>

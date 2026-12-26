@@ -43,5 +43,6 @@ private fun Project.configureScreenshotTests() {
         "testImplementation"(libs.findLibrary("robolectric").get())
         "testImplementation"(libs.findLibrary("roborazzi").get())
         "testImplementation"(libs.findLibrary("roborazzi-compose").get())
+        "testImplementation"(libs.findLibrary("roborazzi-accessibility-check").get())
     }
 }

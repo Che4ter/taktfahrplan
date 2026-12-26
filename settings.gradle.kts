@@ -31,5 +31,8 @@ rootProject.name = "taktfahrplan"
 
 include(":app")
 include(":core:data")
+include(":core:designsystem")
 include(":core:model")
+include(":core:navigation")
 include(":core:testing")
+include(":core:ui")

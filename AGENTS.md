@@ -4,12 +4,14 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 
 ## Gate
 
-`./gradlew check` muss vor jedem Commit mit `BUILD SUCCESSFUL` enden. Kotlin-Warnungen und Lint-Warnungen brechen den Build.
+`./gradlew check` muss vor jedem Commit mit `BUILD SUCCESSFUL` enden. Kotlin-Warnungen und Lint-Warnungen brechen den Build. Nur als Hinweis erscheinen die Lint-IDs `AndroidGradlePluginVersion`, `GradleDependency`, `NewerVersionAvailable` und `OldTargetApi`, weil sie von neuen Versionen abhängen und nicht vom Code.
 
 ## Regeln
 
 - Abhängigkeiten zeigen nur nach unten (UI, data, model). Kein Feature hängt von einem anderen Feature ab.
 - Versionen stehen nur in `gradle/libs.versions.toml`. Neue Plugins zusätzlich in `build.gradle.kts` mit `apply false` eintragen, sonst laden Module sie doppelt.
+- Navigation-Keys stehen in `:core:navigation`, damit Features einander öffnen können, ohne voneinander abzuhängen.
+- Farben, Radien und Icons kommen aus `:core:designsystem`. Rohe Farbwerte stehen nur dort.
 - DAOs, Entities und DTOs sind `internal`. In `:core:*` gilt `explicitApi()`, öffentliche Deklarationen haben KDoc.
 - Jeder sichtbare Text steht in `values` (Englisch) und `values-de` (Hochdeutsch mit ss und «»).
 - Tests heissen `unit_state_result` und nutzen Fakes aus `:core:testing`.
@@ -23,7 +25,7 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 |---|---|
 | `taktfahrplan.kmp.library` | reine Logik und Daten, Targets android und jvm, Tests in `commonTest` oder `jvmTest` |
 | `taktfahrplan.android.library` | Android-Module. Mit `alias(libs.plugins.kotlin.compose)` dazu kommen Compose, Robolectric und Roborazzi. |
-| `taktfahrplan.android.feature` | Screens. Bringt Compose, Lifecycle, Navigation-Keys, `:core:data`, `:core:model` und `:core:testing` mit. |
+| `taktfahrplan.android.feature` | Screens. Bringt Compose, Lifecycle, `:core:data`, `:core:designsystem`, `:core:model`, `:core:navigation`, `:core:testing` und `:core:ui` mit. |
 
 3. Das Modul in `app/build.gradle.kts` als Abhängigkeit eintragen, damit es auch vom Lint der App erfasst wird.
 

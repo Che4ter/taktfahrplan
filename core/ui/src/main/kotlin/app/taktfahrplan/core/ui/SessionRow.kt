@@ -1,0 +1,221 @@
+package app.taktfahrplan.core.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButtonShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Track
+
+/** What a [SessionRow] shows. Texts are ready to display. */
+public data class SessionRowState(
+    val title: String,
+    val speakers: String?,
+    val timeText: String,
+    val placeText: String,
+    /** Language codes, such as `de`. */
+    val languages: List<String>,
+    val kind: SessionKind,
+    val track: Track?,
+    val colorMode: ColorMode,
+    /** `null` if the session is not in the plan. */
+    val pick: PickState?,
+    /** Shown on the main stage only, because nothing else is ever recorded. */
+    val notRecorded: Boolean,
+    /** When the session runs again. */
+    val repeatHint: String?,
+    val cancelled: Boolean,
+)
+
+/** One session in a list. The row opens it, the button at the end puts it into the plan. */
+@Composable
+public fun SessionRow(
+    state: SessionRowState,
+    onClick: () -> Unit,
+    onPick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(
+                        onClickLabel = stringResource(R.string.session_open),
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
+                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CategoryTile(state)
+                SessionTexts(state, Modifier.weight(1f))
+            }
+            PickButton(
+                title = state.title,
+                pick = state.pick,
+                onClick = onPick,
+                modifier = Modifier.padding(top = 10.dp, end = 10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryTile(state: SessionRowState) {
+    val colors = sessionColors(state.kind, state.track, state.colorMode)
+    Box(
+        modifier = Modifier.size(44.dp).background(colors.container, MaterialTheme.shapes.small),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(sessionIcon(state.kind, state.track, state.colorMode)),
+            // The kind and the track are written out in the row.
+            contentDescription = null,
+            tint = colors.onContainer,
+        )
+    }
+}
+
+@Composable
+private fun SessionTexts(state: SessionRowState, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = state.title,
+            style = MaterialTheme.typography.titleSmall,
+            textDecoration = if (state.cancelled) TextDecoration.LineThrough else null,
+        )
+        if (state.cancelled) {
+            Detail(
+                text = stringResource(R.string.session_cancelled),
+                icon = TaktfahrplanIcons.Cancelled,
+                color = MaterialTheme.colorScheme.error,
+                weight = FontWeight.SemiBold,
+            )
+        }
+        if (state.speakers != null) {
+            Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
+        }
+        Detail(state.timeText + SEPARATOR + state.placeText)
+        CategoryDetail(state)
+        if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
+    }
+}
+
+@Composable
+private fun CategoryDetail(state: SessionRowState) {
+    val track = state.track?.takeIf { state.colorMode == ColorMode.Track }
+    val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { null }
+    val notRecorded = state.notRecorded && state.kind == SessionKind.MainStage
+    Detail(
+        text = listOfNotNull(
+            stringResource(kindName(state.kind)),
+            track?.let { stringResource(trackName(it)) },
+            languages,
+        ).joinToString(SEPARATOR),
+        icon = TaktfahrplanIcons.NotRecorded.takeIf { notRecorded },
+        iconDescription = stringResource(R.string.session_not_recorded),
+    )
+}
+
+@Composable
+private fun Detail(
+    text: String,
+    @DrawableRes icon: Int? = null,
+    iconDescription: String? = null,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    weight: FontWeight? = null,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (icon != null) {
+            // Grows with the text and sits on its first line.
+            val size = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
+            Icon(painterResource(icon), iconDescription, Modifier.size(size), tint = color)
+        }
+        Text(text, color = color, fontWeight = weight, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun PickButton(title: String, pick: PickState?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = TaktfahrplanTheme.colors
+    val container by animateColorAsState(
+        targetValue = when (pick) {
+            PickState.Going -> colors.plan
+            PickState.Maybe -> MaterialTheme.colorScheme.surfaceContainer
+            PickState.WatchLater, null -> MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "pick",
+    )
+    val description = stringResource(R.string.session_pick, title)
+    val state = stringResource(pickName(pick))
+    OutlinedIconButton(
+        onClick = onClick,
+        shapes = IconButtonShapes(MaterialTheme.shapes.medium, pressedShape = MaterialTheme.shapes.extraSmall),
+        modifier = modifier.size(48.dp).semantics {
+            contentDescription = description
+            stateDescription = state
+        },
+        colors = IconButtonDefaults.outlinedIconButtonColors(
+            containerColor = container,
+            contentColor = if (pick == PickState.Going) colors.onPlan else MaterialTheme.colorScheme.onSurface,
+        ),
+        border = BorderStroke(2.dp, colors.planOutline).takeIf { pick == PickState.Maybe },
+    ) {
+        Icon(painterResource(pickIcon(pick)), contentDescription = null)
+    }
+}
+
+@DrawableRes
+private fun pickIcon(pick: PickState?) = when (pick) {
+    PickState.Going -> TaktfahrplanIcons.StarFilled
+    PickState.Maybe -> TaktfahrplanIcons.StarHalf
+    PickState.WatchLater -> TaktfahrplanIcons.Play
+    null -> TaktfahrplanIcons.Star
+}
+
+private fun pickName(pick: PickState?) = when (pick) {
+    PickState.Going -> R.string.pick_going
+    PickState.Maybe -> R.string.pick_maybe
+    PickState.WatchLater -> R.string.pick_watch_later
+    null -> R.string.pick_none
+}

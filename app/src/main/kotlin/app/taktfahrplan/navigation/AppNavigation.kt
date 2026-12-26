@@ -1,0 +1,183 @@
+package app.taktfahrplan.navigation
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ShortNavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.defaultPopTransitionSpec
+import androidx.navigation3.ui.defaultTransitionSpec
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import app.taktfahrplan.core.designsystem.detailPane
+import app.taktfahrplan.core.designsystem.listPane
+import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
+import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.NowKey
+import app.taktfahrplan.core.navigation.PlanKey
+import app.taktfahrplan.core.navigation.ScheduleKey
+import app.taktfahrplan.core.navigation.SettingsKey
+import app.taktfahrplan.core.navigation.ShortlistKey
+import app.taktfahrplan.core.navigation.TaktfahrplanKey
+
+/** The frame of the app: the top level destinations around the screen the [navigator] points to. */
+@Composable
+internal fun AppNavigation(navigator: Navigator = rememberNavigator()) {
+    val suiteType = navigationSuiteType()
+    NavigationSuiteScaffold(
+        navigationItems = {
+            TopLevelDestination.entries.forEach { destination ->
+                TopLevelItem(
+                    destination = destination,
+                    selected = destination == navigator.selected,
+                    suiteType = suiteType,
+                    onClick = { navigator.select(destination) },
+                )
+            }
+        },
+        navigationSuiteType = suiteType,
+        navigationSuiteColors = NavigationSuiteDefaults.colors(
+            wideNavigationRailColors = WideNavigationRailDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ),
+    ) {
+        Screens(navigator)
+    }
+}
+
+/** A bar up to medium width, which leaves two panes their room, and a rail beyond it. */
+@Composable
+private fun navigationSuiteType(): NavigationSuiteType {
+    val windowInfo = currentWindowAdaptiveInfoV2()
+    return when {
+        windowInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND) ->
+            NavigationSuiteScaffoldDefaults.navigationSuiteType(windowInfo)
+        // Large text does not fit beside the icon.
+        LocalDensity.current.fontScale > MAX_FONT_SCALE_BESIDE_ICON -> NavigationSuiteType.ShortNavigationBarCompact
+        else -> NavigationSuiteType.ShortNavigationBarMedium
+    }
+}
+
+private const val MAX_FONT_SCALE_BESIDE_ICON = 1.3f
+
+/** Material's item with the small radius of this app. Material offers only a pill, so the item draws its own background. */
+@Composable
+private fun TopLevelItem(
+    destination: TopLevelDestination,
+    selected: Boolean,
+    suiteType: NavigationSuiteType,
+    onClick: () -> Unit,
+) {
+    val background = Modifier.itemBackground(
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+    )
+    val labelBesideIcon = suiteType == NavigationSuiteType.ShortNavigationBarMedium
+    val isRail = suiteType == NavigationSuiteType.WideNavigationRailCollapsed
+    NavigationSuiteItem(
+        selected = selected,
+        onClick = onClick,
+        icon = {
+            Icon(painterResource(if (selected) destination.selectedIcon else destination.icon), contentDescription = null)
+        },
+        label = {
+            Text(
+                text = stringResource(destination.label),
+                modifier = if (labelBesideIcon) Modifier else Modifier.padding(horizontal = 8.dp),
+                // Shrinks to stay on the background when large text meets a narrow phone.
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 9.sp,
+                    maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                ),
+                maxLines = 1,
+            )
+        },
+        // The bar is taller than its items need, a rail gives them no room of their own.
+        modifier = if (isRail) background.padding(vertical = 6.dp) else Modifier.padding(vertical = 6.dp).then(background),
+        navigationSuiteType = suiteType,
+        colors = ShortNavigationBarItemDefaults.colors(
+            selectedIndicatorColor = Color.Transparent,
+            selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+    )
+}
+
+/** Drawn with a margin at the sides, because the items share their edges and expect their full width. */
+private fun Modifier.itemBackground(shape: Shape, color: Color) = drawBehind {
+    inset(horizontal = 6.dp.toPx(), vertical = 0f) {
+        drawOutline(shape.createOutline(size, layoutDirection, this), color)
+    }
+}
+
+@Composable
+private fun Screens(navigator: Navigator) {
+    val screens = entryProvider<NavKey> { placeholderEntries(navigator::navigate, navigator::goBack) }
+    val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
+        fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())
+    NavDisplay(
+        entries = navigator.entries { destination, key -> screens(key).placedIn(destination, key) },
+        sceneStrategies = listOf(rememberListDetailStrategy()),
+        transitionSpec = switchOr(switchFade, defaultTransitionSpec()),
+        popTransitionSpec = switchOr(switchFade, defaultPopTransitionSpec()),
+        onBack = navigator::goBack,
+    )
+}
+
+private const val DESTINATION = "app.taktfahrplan.destination"
+
+/**
+ * Marks an entry with the [destination] it is open in. The same event can be open in two of them,
+ * and each needs its own state and its own pair of panes.
+ */
+private fun NavEntry<NavKey>.placedIn(destination: TopLevelDestination, key: NavKey): NavEntry<NavKey> = NavEntry(
+    key = key,
+    contentKey = "$destination/$contentKey",
+    metadata = metadata + paneOf(key, destination) + (DESTINATION to destination),
+) { Content() }
+
+private fun paneOf(key: NavKey, destination: TopLevelDestination): Map<String, Any> = when (key as TaktfahrplanKey) {
+    NowKey, ScheduleKey, PlanKey, is ShortlistKey -> listPane(destination) { NoEventSelected() }
+    is EventKey -> detailPane(destination)
+    SettingsKey -> emptyMap()
+}
+
+/** Peers fade, while everything else keeps the transition of Navigation 3. */
+private fun switchOr(
+    switch: ContentTransform,
+    other: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform,
+): AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
+    if (initialState.destination == targetState.destination) other() else switch
+}
+
+private val Scene<NavKey>.destination: Any?
+    get() = entries.last().metadata[DESTINATION]

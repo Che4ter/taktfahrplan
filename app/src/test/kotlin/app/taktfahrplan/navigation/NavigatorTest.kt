@@ -1,0 +1,79 @@
+package app.taktfahrplan.navigation
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.PlanKey
+import app.taktfahrplan.core.navigation.ScheduleKey
+import app.taktfahrplan.core.navigation.SettingsKey
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NavigatorTest {
+    private val eventA = EventKey(SessionId("a"))
+    private val eventB = EventKey(SessionId("b"))
+
+    private val navigator = Navigator(
+        selected = mutableStateOf(TopLevelDestination.Start),
+        backStacks = TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
+    )
+
+    @Test
+    fun navigate_fromListWithOpenEvent_replacesTheEvent() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.navigate(from = ScheduleKey, to = eventB)
+
+        assertEquals(listOf(ScheduleKey, eventB), navigator.backStack)
+    }
+
+    @Test
+    fun navigate_fromEventToEvent_keepsBoth() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.navigate(from = eventA, to = eventB)
+
+        assertEquals(listOf(ScheduleKey, eventA, eventB), navigator.backStack)
+    }
+
+    @Test
+    fun navigate_backToAnOpenEvent_returnsToIt() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.navigate(from = eventA, to = eventB)
+        navigator.navigate(from = eventB, to = eventA)
+
+        assertEquals(listOf(ScheduleKey, eventA), navigator.backStack)
+    }
+
+    @Test
+    fun navigate_fromScreenAlreadyLeft_isIgnored() {
+        navigator.navigate(from = eventA, to = eventB)
+
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+    }
+
+    @Test
+    fun navigate_toTopLevel_switches() {
+        navigator.navigate(from = ScheduleKey, to = PlanKey)
+
+        assertEquals(TopLevelDestination.Plan, navigator.selected)
+        assertEquals(listOf(PlanKey), navigator.backStack)
+    }
+
+    @Test
+    fun select_selectedDestination_returnsToItsRoot() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.navigate(from = eventA, to = SettingsKey)
+        navigator.select(TopLevelDestination.Schedule)
+
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+    }
+
+    @Test
+    fun goBack_rootOfOtherDestination_returnsToStart() {
+        navigator.select(TopLevelDestination.Plan)
+        navigator.goBack()
+
+        assertEquals(TopLevelDestination.Schedule, navigator.selected)
+    }
+}
