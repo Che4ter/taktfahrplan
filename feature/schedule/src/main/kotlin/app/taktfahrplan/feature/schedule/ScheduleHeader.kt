@@ -1,7 +1,6 @@
 package app.taktfahrplan.feature.schedule
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -26,9 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -44,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -60,7 +55,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
@@ -69,14 +63,14 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.activeCount
+import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.SettingsButton
-import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.trackName
-import app.taktfahrplan.core.ui.weekdayText
+import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.math.roundToInt
 
 /** Title or search, days and filter chips. Only the days stay when [collapse] says that the list is scrolled. */
@@ -127,7 +121,7 @@ internal fun ScheduleHeader(
                     )
                 }
             }
-            DayTabs(state, selectedDay, onSelectDay)
+            DayTabs(selectedDay, onSelectDay, hits = if (state.searching) state.counts.hitsPerDay else null)
             Column(
                 Modifier.collapsing(collapse).onSizeChanged {
                     bottomHeight = it.height
@@ -196,67 +190,6 @@ private fun SearchBar(query: String, onSearch: (String) -> Unit, onClose: () -> 
             ),
         )
     }
-}
-
-@Composable
-private fun DayTabs(state: ScheduleUiState.Content, selectedDay: CongressDay, onSelectDay: (CongressDay) -> Unit) {
-    SecondaryTabRow(
-        selectedTabIndex = selectedDay.ordinal,
-        modifier = Modifier.padding(horizontal = 10.dp),
-        containerColor = Color.Transparent,
-        indicator = {},
-        divider = {},
-    ) {
-        CongressDay.entries.forEach { day ->
-            DayTab(
-                day = day,
-                hits = if (state.searching) state.counts.hitsPerDay[day] ?: 0 else null,
-                selected = day == selectedDay,
-                onClick = { onSelectDay(day) },
-            )
-        }
-    }
-}
-
-/** The selected day is a filled tile, as rows and chips are. */
-@Composable
-private fun DayTab(day: CongressDay, hits: Int?, selected: Boolean, onClick: () -> Unit) {
-    val date = dayText(day.start)
-    val hitsText = hits?.let { pluralStringResource(R.plurals.day_hits, it, it) }
-    val description = if (hitsText == null) date else stringResource(R.string.day_with_hits, date, hitsText)
-    Tab(
-        selected = selected,
-        onClick = onClick,
-        modifier = Modifier
-            .padding(2.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
-            .semantics { contentDescription = description },
-        selectedContentColor = MaterialTheme.colorScheme.onPrimary,
-        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Column(
-            modifier = Modifier.heightIn(min = 48.dp).padding(4.dp).clearAndSetSemantics {},
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val weekday = weekdayText(day.start)
-            if (hitsText == null) {
-                Text(weekday, style = MaterialTheme.typography.labelSmall)
-                Text(day.start.dayOfMonth(), style = MaterialTheme.typography.titleMedium)
-            } else {
-                ShrinkingText("$weekday ${day.start.dayOfMonth()}")
-                ShrinkingText(hitsText)
-            }
-        }
-    }
-}
-
-/** A quarter of a narrow pane is little room for large text. */
-@Composable
-private fun ShrinkingText(text: String) {
-    val style = MaterialTheme.typography.labelSmall
-    Text(text, style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize))
 }
 
 @Composable

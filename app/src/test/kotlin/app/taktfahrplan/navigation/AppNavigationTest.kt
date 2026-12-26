@@ -18,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
@@ -46,6 +49,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -70,6 +74,7 @@ import app.taktfahrplan.TestApplication
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.PlanKey
@@ -96,6 +101,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
@@ -367,6 +373,86 @@ class AppNavigationTest {
         assertScreen("Yoga #2")
         composeRule.onNodeWithContentDescription("Back").performClick()
         assertMondayWithSearch()
+    }
+
+    @Test
+    fun navigation_myDayScrolledThenEventBackAndRotation_isWhereItWas() {
+        pickOneAfterTheOther()
+        val activity = launchMainActivity()
+        tab("My day").performClick()
+        val timelineMatcher = hasScrollToIndexAction() and hasAnyDescendant(hasStateDescription(ANY_TIME))
+        waitFor(timelineMatcher)
+        val timeline = composeRule.onNode(timelineMatcher)
+        timeline.performTouchInput { swipeUp() }
+        val position = timeline.scrollPosition()
+        assertTrue(position > 0)
+
+        val title = composeRule.onAllNodes(hasClickAction() and hasStateDescription(ANY_TIME)).fetchSemanticsNodes()
+            .first { it.boundsInRoot.center.y > composeRule.onRoot().fetchSemanticsNode().size.height / 3f }
+            .config[SemanticsProperties.Text].first().text
+        composeRule.onNode(hasText(title) and hasStateDescription(ANY_TIME)).performClick()
+        assertScreen(title)
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertScreen("My day")
+        assertEquals(position, timeline.scrollPosition())
+
+        rotate(activity)
+        assertScreen("My day")
+        composeRule.onNode(hasText(title) and hasStateDescription(ANY_TIME)).assertExists()
+        assertTrue(timeline.scrollPosition() > 0)
+    }
+
+    @Test
+    fun navigation_shortlistScrolledThenEventBackAndRotation_showsTheSameCard() {
+        data = FakeDataContainer(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock)
+        val activity = launchMainActivity()
+        tab("My day").performClick()
+        val tile = hasContentDescription("Shortlist, ", substring = true)
+        waitFor(tile)
+        composeRule.onNode(tile).performClick()
+        assertScreen("Shortlist")
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Security"))
+        composeRule.onNodeWithText("Security").performClick()
+        waitFor(hasText("Security") and isSelected())
+        val title = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNode().config[SemanticsProperties.PaneTitle]
+        val card = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
+        val text = composeRule.onNode(hasAnyAncestor(card) and hasScrollAction())
+        text.performTouchInput { swipeUp(startY = centerY, endY = centerY - 60.dp.toPx()) }
+        val position = text.scrollPosition()
+        assertTrue(position > 0)
+
+        composeRule.onNode(hasText(title) and hasClickAction()).performClick()
+        assertScreen(title)
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertScreen("Shortlist")
+        composeRule.onNode(card).assertIsDisplayed()
+        assertEquals(position, text.scrollPosition())
+
+        rotate(activity)
+        assertScreen("Shortlist")
+        composeRule.onNode(card).assertIsDisplayed()
+        composeRule.onNodeWithText("Going").assertIsDisplayed()
+    }
+
+    /** Plans a whole day without overlaps, long enough to scroll. */
+    private fun pickOneAfterTheOther() {
+        data = FakeDataContainer(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock)
+        val picked = congressSessions().filter { it.start > clock.now() && it.end <= CongressDay.Day1.end }.sortedBy { it.end }
+            .fold(emptyList<Session>()) { picked, next -> if (picked.isEmpty() || next.start >= picked.last().end) picked + next else picked }
+        runBlocking { picked.forEach { data.planRepository.setPick(it.id, PickState.Going) } }
+    }
+
+    private fun SemanticsNodeInteraction.scrollPosition() =
+        fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    private fun hasStateDescription(pattern: Regex) = SemanticsMatcher("state matches $pattern") {
+        it.config.getOrNull(SemanticsProperties.StateDescription)?.matches(pattern) == true
+    }
+
+    private fun rotate(activity: ActivityController<MainActivity>) {
+        RuntimeEnvironment.setQualifiers("w891dp-h411dp-land-420dpi")
+        activity.recreate()
+        composeRule.waitForIdle()
     }
 
     private fun launchMainActivity(savedState: Bundle? = null): ActivityController<MainActivity> {
@@ -708,5 +794,7 @@ private class NewViewModelStore : ViewModelStoreOwner {
 }
 
 private val hasStarAction = hasContentDescription("Plan “", substring = true)
+/** The times of an entry in the timeline. */
+private val ANY_TIME = Regex("""\d\d:\d\d to \d\d:\d\d""")
 private val SIDE_INSET = 48.dp
 private val BAR_TITLE_START = 16.dp

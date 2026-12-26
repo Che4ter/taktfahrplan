@@ -25,6 +25,9 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
+import app.taktfahrplan.core.model.nearestCongressDay
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -39,8 +42,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 

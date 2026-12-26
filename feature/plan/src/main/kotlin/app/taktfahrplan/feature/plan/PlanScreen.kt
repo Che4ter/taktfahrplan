@@ -50,6 +50,7 @@ import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayText
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun PlanScreen(
@@ -200,7 +201,7 @@ private fun Day(
                 EventRow(
                     event = event,
                     colorMode = content.colorMode,
-                    timeText = stringResource(R.string.plan_when, weekdayText(event.session.start), time),
+                    timeText = stringResource(UiR.string.weekday_time, weekdayText(event.session.start), time),
                     onClick = dropUnlessResumed { onOpenSession(event.session.id) },
                     onPick = { onRemovePick(event.session.id) },
                     modifier = Modifier.animateItem().padding(bottom = 3.dp),

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -14,16 +15,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.taktfahrplan.core.model.CongressDay
-import kotlin.time.toJavaInstant
 
-/** The days of the congress. The selected one is a filled tile. */
+/**
+ * The days of the congress. The selected one is a filled tile, as rows and chips are. With [hits] each day also says how
+ * many results a search has on it.
+ */
 @Composable
-public fun DayTabs(selected: CongressDay, onSelect: (CongressDay) -> Unit, modifier: Modifier = Modifier) {
+public fun DayTabs(
+    selected: CongressDay,
+    onSelect: (CongressDay) -> Unit,
+    modifier: Modifier = Modifier,
+    hits: Map<CongressDay, Int>? = null,
+) {
     SecondaryTabRow(
         selectedTabIndex = selected.ordinal,
         modifier = modifier.padding(horizontal = 10.dp),
@@ -31,13 +42,17 @@ public fun DayTabs(selected: CongressDay, onSelect: (CongressDay) -> Unit, modif
         indicator = {},
         divider = {},
     ) {
-        CongressDay.entries.forEach { day -> DayTab(day, isSelected = day == selected, onClick = { onSelect(day) }) }
+        CongressDay.entries.forEach { day ->
+            DayTab(day, hits = hits?.let { it[day] ?: 0 }, isSelected = day == selected, onClick = { onSelect(day) })
+        }
     }
 }
 
 @Composable
-private fun DayTab(day: CongressDay, isSelected: Boolean, onClick: () -> Unit) {
-    val description = dayText(day.start)
+private fun DayTab(day: CongressDay, hits: Int?, isSelected: Boolean, onClick: () -> Unit) {
+    val date = dayText(day.start)
+    val hitsText = hits?.let { pluralStringResource(R.plurals.day_hits, it, it) }
+    val description = if (hitsText == null) date else stringResource(R.string.day_with_hits, date, hitsText)
     val scheme = MaterialTheme.colorScheme
     Tab(
         selected = isSelected,
@@ -55,11 +70,21 @@ private fun DayTab(day: CongressDay, isSelected: Boolean, onClick: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(weekdayText(day.start), style = MaterialTheme.typography.labelSmall)
-            Text(
-                text = day.start.toJavaInstant().atZone(berlin).dayOfMonth.toString(),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            val weekday = weekdayText(day.start)
+            if (hitsText == null) {
+                Text(weekday, style = MaterialTheme.typography.labelSmall)
+                Text(dayOfMonth(day.start), style = MaterialTheme.typography.titleMedium)
+            } else {
+                ShrinkingText("$weekday ${dayOfMonth(day.start)}")
+                ShrinkingText(hitsText)
+            }
         }
     }
+}
+
+/** A quarter of a narrow pane is little room for large text. */
+@Composable
+private fun ShrinkingText(text: String) {
+    val style = MaterialTheme.typography.labelSmall
+    Text(text, style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize))
 }

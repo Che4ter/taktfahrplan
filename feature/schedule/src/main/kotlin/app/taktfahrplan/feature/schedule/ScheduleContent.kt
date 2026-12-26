@@ -13,6 +13,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.filteredBy
+import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
@@ -50,10 +51,6 @@ internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room
     fun nextRepeat(session: Session, now: Instant): Instant? =
         startsByRepeatKey[session.repeatKey]?.filter { it > session.start && it > now }?.minOrNull()
 }
-
-/** The congress day of [instant]. What lies outside the congress belongs to its first or last day. */
-internal fun nearestCongressDay(instant: Instant): CongressDay =
-    congressDayOf(instant) ?: if (instant < CongressDay.Day1.start) CongressDay.Day1 else CongressDay.entries.last()
 
 /** Everything the screen shows at [now]. Slow with a new query, so call it off the main thread. */
 internal fun contentOf(

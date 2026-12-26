@@ -78,14 +78,14 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
+import app.taktfahrplan.core.ui.weekdayTimeText
 import app.taktfahrplan.feature.plan.R
 import app.taktfahrplan.feature.plan.canOnlyBeSeenLive
 import app.taktfahrplan.feature.plan.quotedTitles
-import app.taktfahrplan.feature.plan.weekdayTimeText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import app.taktfahrplan.core.ui.R as UiR
 
 /** The part of its width a card has to be moved to count as a vote. */

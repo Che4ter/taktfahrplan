@@ -143,6 +143,22 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun star_undoFails_canBeTriedAgain() {
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+        composeRule.onNodeWithContentDescription("Plan “Running talk”").performClick()
+
+        plan.failing = true
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
+        assertEquals(PickState.Going, pickOf(plan, "running"))
+
+        plan.failing = false
+        composeRule.onNodeWithText("Undo").performClick()
+        assertEquals(null, pickOf(plan, "running"))
+    }
+
+    @Test
     fun star_storageFails_saysSo() {
         val plan = FakePlanRepository(schedule).apply { failing = true }
         show(plan = plan)

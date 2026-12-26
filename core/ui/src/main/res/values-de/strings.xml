@@ -17,6 +17,15 @@
     <!-- Both arguments are times such as 14:20. -->
     <string name="time_range">%1$s bis %2$s</string>
     <string name="time_until">bis %1$s</string>
+    <!-- A weekday such as Mon, then a time such as 13:00 or a time range such as 14:20 to 15:00 -->
+    <string name="weekday_time">%1$s %2$s</string>
+    <!-- Results of a search on one day, shown in the tab of that day -->
+    <plurals name="day_hits">
+        <item quantity="one">%1$d Treffer</item>
+        <item quantity="other">%1$d Treffer</item>
+    </plurals>
+    <!-- Read out for the tab of a day while searching: the date, then the text of day_hits -->
+    <string name="day_with_hits">%1$s, %2$s</string>
     <!-- Halls of the venue -->
     <string name="hall_a1">Halle A1</string>
     <string name="hall_a2">Halle A2</string>

@@ -6,13 +6,6 @@
     <string name="search_hint">Titel, Person, Ort</string>
     <string name="search_close">Suche beenden</string>
     <string name="search_clear">Suche leeren</string>
-    <!-- Results of a search on one day, shown in the tab of that day -->
-    <plurals name="day_hits">
-        <item quantity="one">%1$d Treffer</item>
-        <item quantity="other">%1$d Treffer</item>
-    </plurals>
-    <!-- Read out for the tab of a day while searching: the date, then the text of day_hits -->
-    <string name="day_with_hits">%1$s, %2$s</string>
 
     <!-- Button that opens the filters, and the title above them -->
     <string name="filter">Filter</string>
@@ -60,8 +53,6 @@
     </plurals>
     <!-- When a session runs again, such as Mon 13:00 -->
     <string name="repeats_at">Nochmals %1$s</string>
-    <!-- A weekday and a time, such as Mon 13:00 -->
-    <string name="weekday_time">%1$s %2$s</string>
 
     <!-- How old the schedule is, with a time such as 14:05 or Mon 14:05 -->
     <string name="old_schedule_offline">Stand %1$s, offline</string>

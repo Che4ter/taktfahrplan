@@ -60,6 +60,7 @@ import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.timeRangeText
+import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -214,7 +215,7 @@ private fun EntryCard(
                     onClick = { onRemovePick(session.id) },
                     modifier = Modifier.heightIn(min = 48.dp),
                     shape = MaterialTheme.shapes.medium,
-                ) { Text(stringResource(R.string.plan_remove), color = MaterialTheme.colorScheme.onSurface) }
+                ) { Text(stringResource(UiR.string.pick_remove), color = MaterialTheme.colorScheme.onSurface) }
             }
         }
     }

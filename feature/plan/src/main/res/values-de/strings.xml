@@ -2,8 +2,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The plan of the visitor -->
     <string name="plan_title">Mein Tag</string>
-    <!-- The arguments are a weekday such as Sun and a time or a time range such as 14:20 to 15:00. -->
-    <string name="plan_when">%1$s %2$s</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
     <string name="plan_shortlist">Vorsortieren</string>
     <plurals name="plan_conflicts">
@@ -29,7 +27,6 @@
     <!-- Actions on entries of the timeline -->
     <string name="plan_add_own">Eigenen Eintrag hinzufügen</string>
     <string name="plan_edit_own">Eintrag bearbeiten</string>
-    <string name="plan_remove">Aus dem Plan nehmen</string>
     <!-- Stands where other entries have a place -->
     <string name="plan_own_entry">Eigener Eintrag</string>
     <!-- The way between two entries. The first number is what it takes, the second one what there is. The text is a hall. -->

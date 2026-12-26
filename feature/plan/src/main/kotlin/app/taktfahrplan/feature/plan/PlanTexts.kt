@@ -9,20 +9,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
-import app.taktfahrplan.core.ui.formatTime
-import app.taktfahrplan.core.ui.weekdayText
 import kotlin.time.Duration
-import kotlin.time.Instant
 
 /** Titles in quotes, joined as the language does, such as `“A”, “B” and “C”`. */
 @Composable
 internal fun quotedTitles(titles: List<String>): String =
     ListFormatter.getInstance(LocalLocale.current.platformLocale).format(titles.map { stringResource(R.string.plan_quoted, it) })
-
-/** A weekday and a time, such as `Mon 10:00`. */
-@Composable
-internal fun weekdayTimeText(instant: Instant): String =
-    stringResource(R.string.plan_when, weekdayText(instant), formatTime(instant))
 
 /** Such as `45 min`, `2 h` or `1 h 20 min`. */
 @Composable
