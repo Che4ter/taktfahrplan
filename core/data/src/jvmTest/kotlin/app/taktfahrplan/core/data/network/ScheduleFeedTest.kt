@@ -61,6 +61,14 @@ class ScheduleFeedTest {
     }
 
     @Test
+    fun fetch_etagUnfitForHeader_isNotSent() = runTest {
+        server.enqueue(MockResponse(body = feedWith(event("a"))))
+
+        assertIs<FeedResult.Fresh>(fetch(etag = "\"zürich\""))
+        assertNull(sentRequest().headers["If-None-Match"])
+    }
+
+    @Test
     fun fetch_firstTime_sendsOnlyVersion() = runTest {
         server.enqueue(MockResponse(code = 500))
 

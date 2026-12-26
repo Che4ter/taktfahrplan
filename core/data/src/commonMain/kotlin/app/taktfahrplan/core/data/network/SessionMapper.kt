@@ -3,6 +3,7 @@ package app.taktfahrplan.core.data.network
 import app.taktfahrplan.core.data.RoomPlaces
 import app.taktfahrplan.core.data.network.dto.EventDto
 import app.taktfahrplan.core.data.network.dto.RoomDto
+import app.taktfahrplan.core.data.network.dto.RoomReferenceDto
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
@@ -34,26 +35,27 @@ internal data class Programme(val sessions: List<Session>, val rooms: Map<RoomId
 internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
     val recordedRooms = rooms.filter { it.features?.recording == "RECORD_BY_DEFAULT" }.map { it.guid }.toSet()
     val roomNames = rooms.associate { it.guid to it.name }
-    val namedByEvents = events.mapNotNull { it.room }.filter { it.guid !in roomNames }.associate { it.guid to it.name }
-    return Programme(
-        sessions = events.map { it.toSession(recordedRooms) },
-        rooms = (roomNames + namedByEvents).entries.associate { (guid, name) ->
-            val id = RoomId(guid)
-            id to Room(id, name, places.hallOf(id), places.pointOf(id))
-        },
-    )
+    val namedByEvents = events.mapNotNull { it.room?.toNamedRoom() }.filter { (guid, _) -> guid !in roomNames }
+    val rooms = (roomNames + namedByEvents).entries.associate { (guid, name) ->
+        val id = RoomId(guid)
+        id to Room(id, name, places.hallOf(id), places.pointOf(id))
+    }
+    return Programme(sessions = events.map { it.toSession(rooms, recordedRooms) }, rooms = rooms)
 }
 
-private fun EventDto.toSession(recordedRooms: Set<String>): Session {
+private fun RoomReferenceDto.toNamedRoom(): Pair<String, String>? =
+    if (guid != null && name != null) guid to name else null
+
+private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<String>): Session {
     val id = SessionId(guid)
     val kind = kind()
     return Session(
         id = id,
         title = title,
-        speakers = participants.orEmpty().map { it.name },
+        speakers = participants.orEmpty().mapNotNull { it.name },
         start = start,
         end = end,
-        roomId = room?.let { RoomId(it.guid) },
+        roomId = room?.guid?.let(::RoomId)?.takeIf { it in rooms },
         locationText = location?.name?.takeUnless { it.isBlank() || placeholder.matches(it.trim()) },
         kind = kind,
         track = tracksBySlug[track?.slug],

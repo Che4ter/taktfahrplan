@@ -5,17 +5,18 @@ import kotlinx.serialization.json.JsonElement
 import kotlin.time.Instant
 
 // Only what the app reads of https://c3voc.de/schedule/schema2.json. A field without a default is required.
-// The others are nullable, because the feed writes both a missing field and an explicit null.
+// The others are nullable, because the feed writes both a missing field and an explicit null. The same goes for the
+// fields of optional parts, so that an incomplete part does not cost the event.
 
 @Serializable
 internal data class ScheduleDocumentDto(val schedule: ScheduleDto)
 
 /** Rooms and events stay undecoded here, so that a malformed one can be left out. */
 @Serializable
-internal data class ScheduleDto(val conference: ConferenceDto, val events: List<JsonElement>)
+internal data class ScheduleDto(val conference: ConferenceDto? = null, val events: List<JsonElement>)
 
 @Serializable
-internal data class ConferenceDto(val rooms: List<JsonElement>)
+internal data class ConferenceDto(val rooms: List<JsonElement>? = null)
 
 @Serializable
 internal data class RoomDto(val guid: String, val name: String, val features: RoomFeaturesDto? = null)
@@ -48,16 +49,16 @@ internal data class EventDto(
 internal data class TranslationsDto(val de: String? = null, val en: String? = null)
 
 @Serializable
-internal data class ParticipantDto(val name: String)
+internal data class ParticipantDto(val name: String? = null)
 
 @Serializable
-internal data class RoomReferenceDto(val guid: String, val name: String)
+internal data class RoomReferenceDto(val guid: String? = null, val name: String? = null)
 
 @Serializable
 internal data class LocationDto(val name: String? = null)
 
 @Serializable
-internal data class TrackDto(val slug: String)
+internal data class TrackDto(val slug: String? = null)
 
 @Serializable
 internal data class LinkDto(val type: String? = null, val languages: List<String>? = null)

@@ -42,12 +42,20 @@ def without_addresses(value):
     return value
 
 
+def interpretation_links(event):
+    return [link for link in event.get("links") or [] if link.get("type") == "INTERPRETATION"]
+
+
 def shortened(feed):
     feed = without_addresses(feed)
     schedule = feed["schedule"]
     del schedule["persons"]
     for event in schedule["events"]:
         event["participants"] = [{"name": person["name"]} for person in event["participants"]]
+        # The other links, images and attachments can lead to personal contacts, and the app reads none of them.
+        event["links"] = interpretation_links(event)
+        event.pop("image", None)
+        event.pop("attachments", None)
         if event.get("description"):
             event["description"] = {
                 language: text[:DESCRIPTION_LENGTH] for language, text in event["description"].items()
@@ -64,6 +72,11 @@ def kind_of(event):
     if meta["kind"] == "sos":
         return "SelfOrganized"
     return "Workshop" if event["type"] == "WORKSHOP" else "Community"
+
+
+def interpretation_of(event):
+    linked = [language for link in interpretation_links(event) for language in link.get("languages") or []]
+    return list(dict.fromkeys((event.get("interpretations") or []) + linked))
 
 
 def session_of(event, recorded_rooms):
@@ -83,7 +96,7 @@ def session_of(event, recorded_rooms):
         "kind": kind_of(event),
         "track": TRACKS.get((event.get("track") or {}).get("slug")),
         "languages": languages,
-        "interpretation": list(dict.fromkeys(event.get("interpretations") or [])),
+        "interpretation": interpretation_of(event),
         "abstract": {abstract_language: abstract} if abstract else {},
         "description": event.get("description") or {},
         "recordingPlanned": room in recorded_rooms and "DO_NOT_RECORD" not in (event.get("flags") or []),

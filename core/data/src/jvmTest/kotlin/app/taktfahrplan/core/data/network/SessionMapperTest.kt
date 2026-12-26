@@ -140,10 +140,44 @@ class SessionMapperTest {
     }
 
     @Test
+    fun parse_noConferenceOrRooms_keepsEvents() {
+        val events = """"events": [${event("a", """"room": { "guid": "room-new", "name": "Saal neu" }""")}]"""
+
+        for (schedule in listOf("{ $events }", """{ "conference": null, $events }""", """{ "conference": {}, $events }""")) {
+            val programme = map("""{ "schedule": $schedule }""")
+
+            assertEquals(listOf(RoomId("room-new")), programme.sessions.map { it.roomId }, schedule)
+            assertEquals(setOf(RoomId("room-new")), programme.rooms.keys, schedule)
+        }
+    }
+
+    @Test
+    fun parse_incompleteOptionalParts_areIgnored() {
+        val session = sessionWith(
+            """"participants": [{ "role": "SPEAKER" }, { "name": "Ada" }, { "name": null }]""",
+            """"track": { "name": "Science" }""",
+            """"room": { "name": "Saal 1" }""",
+        )
+
+        assertEquals(listOf("Ada"), session.speakers)
+        assertNull(session.track)
+        assertNull(session.roomId)
+    }
+
+    @Test
+    fun parse_roomWithoutName_needsListedRoom() {
+        fun roomOf(guid: String) = sessionWith(""""room": { "guid": "$guid" }""").roomId
+
+        assertEquals(RoomId("room-1"), roomOf("room-1"))
+        assertNull(roomOf("room-new"))
+    }
+
+    @Test
     fun parse_noUsableEvents_isFormatError() {
         assertFailsWith<SerializationException> { parseSchedule(feedWith()) }
         assertFailsWith<SerializationException> { parseSchedule(feedWith("{}")) }
         assertFailsWith<SerializationException> { parseSchedule("{}") }
+        assertFailsWith<SerializationException> { parseSchedule("""{ "schedule": { "conference": { "rooms": [] } } }""") }
     }
 
     @Test

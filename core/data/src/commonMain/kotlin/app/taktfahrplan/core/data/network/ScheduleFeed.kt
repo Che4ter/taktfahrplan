@@ -38,11 +38,19 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
     /** Loads the schedule unless it is still the one that came with [etag]. */
     suspend fun fetch(etag: String?): FeedResult {
         val request = Request.Builder().url(url)
-        if (etag != null) request.header("If-None-Match", etag)
+        if (etag != null) request.ifNoneMatch(etag)
         return try {
             client.newCall(request.build()).await { it.toFeedResult() }
         } catch (_: IOException) {
             FeedResult.Failed(FeedError.Offline)
+        }
+    }
+
+    private fun Request.Builder.ifNoneMatch(etag: String) {
+        try {
+            header("If-None-Match", etag)
+        } catch (_: IllegalArgumentException) {
+            // OkHttp reads headers it does not send, such as those with umlauts. Without the ETag the feed comes in full.
         }
     }
 

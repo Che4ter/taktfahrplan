@@ -22,7 +22,7 @@ internal fun parseSchedule(json: String): ParsedSchedule {
     val schedule = feedJson.decodeFromString<ScheduleDocumentDto>(json).schedule
     val events = schedule.events.decodeWellFormed(EventDto.serializer())
     if (events.isEmpty()) throw SerializationException("The schedule has no usable event")
-    return ParsedSchedule(rooms = schedule.conference.rooms.decodeWellFormed(RoomDto.serializer()), events = events)
+    return ParsedSchedule(rooms = schedule.conference?.rooms.orEmpty().decodeWellFormed(RoomDto.serializer()), events = events)
 }
 
 private fun <T : Any> List<JsonElement>.decodeWellFormed(serializer: KSerializer<T>): List<T> = mapNotNull { element ->
