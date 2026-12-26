@@ -16,10 +16,17 @@ class WalkingTimesTest {
     }
 
     @Test
+    fun walking_sameRoom_isZero() {
+        assertEquals(0, walking.minutes(one, one))
+        assertEquals(0, walking.minutes(unknown, unknown))
+    }
+
+    @Test
     fun walking_unknownRoom_isNull() {
         assertNull(walking.minutes(one, unknown))
         assertNull(walking.minutes(unknown, other))
         assertNull(walking.minutes(null, other))
         assertNull(walking.minutes(one, null))
+        assertNull(walking.minutes(null, null))
     }
 }

@@ -34,6 +34,17 @@ class RepeatKeyTest {
     }
 
     @Test
+    fun repeatKey_digitsPartOfAName_areKept() {
+        assertNotEquals(keyOf("Web2"), keyOf("Web3"))
+        assertEquals("intro to 39c3", keyOf("Intro to 39C3"))
+    }
+
+    @Test
+    fun repeatKey_trailingNumberAfterSpace_isIgnored() {
+        assertEquals(keyOf("CCChoir Rehearsal 1"), keyOf("CCChoir Rehearsal 2"))
+    }
+
+    @Test
     fun repeatKey_mainStageDays_differ() {
         val second = repeatKeyOf(SessionId("a"), SessionKind.MainStage, "Lightning Talks – Tag 2")
         val third = repeatKeyOf(SessionId("b"), SessionKind.MainStage, "Lightning Talks – Tag 3")
