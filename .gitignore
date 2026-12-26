@@ -1,0 +1,21 @@
+# Build
+.gradle/
+.kotlin/
+build/
+*.apk
+*.aab
+
+# Machine
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing
+*.jks
+*.keystore
+*.p12
+keystore.properties
+
+# Agent work files
+.superpowers/

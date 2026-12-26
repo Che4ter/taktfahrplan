@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Generated code is not ours to fix. Lint checks it for the JVM target of KMP modules, for example Room's DAOs. -->
+    <issue id="all">
+        <ignore path="**/build/generated/**" />
+    </issue>
+</lint>

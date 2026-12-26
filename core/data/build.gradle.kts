@@ -1,0 +1,33 @@
+plugins {
+    alias(libs.plugins.taktfahrplan.kmp.library)
+    alias(libs.plugins.androidx.room3)
+    alias(libs.plugins.ksp)
+}
+
+kotlin {
+    compilerOptions {
+        // Room's generated database constructor is an expect/actual object, which Kotlin still calls Beta.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":core:model"))
+            api(libs.kotlinx.coroutines.core)
+            implementation(libs.androidx.room3.runtime)
+            implementation(libs.androidx.sqlite.bundled)
+        }
+        commonTest.dependencies {
+            implementation(project(":core:testing"))
+        }
+    }
+}
+
+dependencies {
+    add("kspAndroid", libs.androidx.room3.compiler)
+    add("kspJvm", libs.androidx.room3.compiler)
+}
+
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
