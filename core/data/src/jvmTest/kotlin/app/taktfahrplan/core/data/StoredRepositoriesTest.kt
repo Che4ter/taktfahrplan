@@ -1,6 +1,8 @@
 package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.data.db.DismissedEntity
+import app.taktfahrplan.core.data.db.PickEntity
+import app.taktfahrplan.core.data.db.PlanDao
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.RoomEntity
 import app.taktfahrplan.core.data.db.ScheduleDao
@@ -24,8 +26,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -60,6 +65,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         val scheduleDatabase: ScheduleDatabase,
         val planDatabase: PlanDatabase,
         scheduleDao: ScheduleDao = scheduleDatabase.dao(),
+        planDao: PlanDao = planDatabase.dao(),
     ) : Subject {
         var answer: FeedResult = FeedResult.Failed(FeedError.Offline)
         var answerAfter = Duration.ZERO
@@ -73,7 +79,7 @@ class StoredRepositoriesTest : RepositoryContract() {
                 answer
             },
             scheduleDao = scheduleDao,
-            planDao = planDatabase.dao(),
+            planDao = planDao,
             copying = copying,
             scope = scope.backgroundScope,
             clock = clock,
@@ -107,6 +113,36 @@ class StoredRepositoriesTest : RepositoryContract() {
     private suspend fun Stored.sync(answer: FeedResult): SyncResult {
         this.answer = answer
         return schedule.sync()
+    }
+
+    @Test
+    fun readers_ofEveryKind_shareOneTranslation() = runTest {
+        val planDatabase = with(databases) { planDatabase() }
+        val planDao = CountingPlanDao(planDatabase.dao())
+        val stored = Stored(this, with(databases) { scheduleDatabase() }, planDatabase, planDao = planDao)
+        with(stored.schedule) {
+            listOf(sessions, syncState, syncState, session(a.id)).forEach { backgroundScope.launch { it.collect {} } }
+        }
+
+        stored.sync(fresh(listOf(a, b)))
+        runCurrent()
+
+        assertEquals(1, planDao.readers)
+        assertEquals(listOf(a, b), stored.schedule.sessions.first())
+    }
+
+    /** Every translation of the schedule for its readers takes the picks once. */
+    private class CountingPlanDao(private val dao: PlanDao) : PlanDao by dao {
+        var readers = 0
+            private set
+
+        override fun observePicks(): Flow<List<PickEntity>> {
+            val picks = dao.observePicks()
+            return flow {
+                readers++
+                emitAll(picks)
+            }
+        }
     }
 
     @Test

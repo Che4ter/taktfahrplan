@@ -22,7 +22,9 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -213,6 +215,35 @@ class AppNavigationTest {
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         assertTrue(position > 0)
         assertEquals(position, list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value())
+    }
+
+    @Test
+    fun navigation_backToTheCalendar_isAsItWas() {
+        showCongress()
+        waitFor(hasContentDescription("Show as list"))
+        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        composeRule.onNodeWithContentDescription("Show as calendar").performClick()
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsEnabled().performClick()
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Time of day").performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(13 * 60f)) }
+        val time = timeInView()
+
+        val block = hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        val title = composeRule.onAllNodes(block).fetchSemanticsNodes()
+            .first { it.boundsInRoot.center.y > composeRule.onRoot().fetchSemanticsNode().size.height / 2f }
+            .config[SemanticsProperties.ContentDescription].single().substringBefore(",")
+        composeRule.onNode(block and hasContentDescription(title, substring = true)).performClick()
+        assertScreen(title)
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        waitFor(hasContentDescription("Time of day"))
+        assertEquals(time, timeInView())
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Show as list").assertIsDisplayed()
+    }
+
+    private fun timeInView() = composeRule.runOnIdle {
+        composeRule.onNodeWithContentDescription("Time of day").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
     }
 
     private fun showCongress() {

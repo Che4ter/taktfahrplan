@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -73,10 +74,13 @@ internal class OfflineFirstScheduleRepository(
     @Volatile
     private var finished: Finished? = null
 
+    /** Also translated once for all readers. Without any it is dropped, so that the next one does not see an old plan. */
     private val shown: Flow<Shown> =
         combine(stored.filterNotNull(), planDao.observePicks().retryStorage(emptyList())) { stored, picks ->
             Shown(stored.schedule.sessionsWith(picks), hasSchedule = !stored.schedule.isEmpty)
-        }.distinctUntilChanged().flowOn(mapping)
+        }.distinctUntilChanged()
+            .flowOn(mapping)
+            .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 
     override val sessions: Flow<List<Session>> = shown.map { it.sessions }
 

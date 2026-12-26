@@ -85,6 +85,20 @@ class PickEditorTest {
     }
 
     @Test
+    fun set_stateItAlreadyHas_keepsTheUndoAndWritesNothing() = runTest {
+        editor.set(talk, PickState.Maybe)
+        val change = assertNotNull(editor.lastChange.first())
+        val writes = repository.writes
+
+        List(2) { launch { editor.set(talk, PickState.Maybe) } }.joinAll()
+
+        assertEquals(writes, repository.writes)
+        assertEquals(change, editor.lastChange.first())
+        editor.undo()
+        assertNull(stateOf(talk))
+    }
+
+    @Test
     fun toggle_unknownSession_reportsNothing() = runTest {
         editor.toggle(SessionId("unknown"), PickState.Going)
 
@@ -224,9 +238,12 @@ private class FailingPlanRepository(private val delegate: PlanRepository) : Plan
     var isFailing = false
     var failsAfterWrite = false
     var isHanging = false
+    var writes = 0
+        private set
 
     override suspend fun setPick(id: SessionId, state: PickState?) {
         act { delegate.setPick(id, state) }
+        writes++
         if (failsAfterWrite) isFailing = true
     }
 

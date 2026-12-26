@@ -45,7 +45,13 @@ public class PickEditor(private val repository: PlanRepository) {
 
     private suspend fun change(id: SessionId, next: (PickState?) -> PickState?): Unit = oneAtATime.withLock {
         val before = try {
-            repository.snapshot().also { repository.setPick(id, next(it.plan.picks[id]?.state)) }
+            repository.snapshot().also {
+                val current = it.plan.picks[id]?.state
+                val state = next(current)
+                // Nothing to write, and the last change can still be undone.
+                if (state == current) return
+                repository.setPick(id, state)
+            }
         } catch (_: StorageException) {
             last.value = Attempt(PickChange.Failed(++attempts, canUndo = false), undo = null)
             return

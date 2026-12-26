@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.savedstate.serialization.encodeToSavedState
+import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -16,6 +17,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
@@ -28,6 +30,8 @@ import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -475,6 +479,26 @@ class ScheduleViewModelTest {
 
         screen.act { toggleHall(hall) }
         assertTrue(group() is HallGroup.Collapsed)
+    }
+
+    @Test
+    fun firstStart_successBeforeTheSessions_staysLoading() = runTest(dispatcher) {
+        val clock = clockAt("28T12:00")
+        val fake = FakeScheduleRepository(sessions, rooms, clock)
+        val loaded = MutableStateFlow(emptyList<Session>())
+        val late = object : ScheduleRepository by fake {
+            override val sessions: Flow<List<Session>> = loaded
+        }
+        val viewModel = ScheduleViewModel(
+            late, FakePlanRepository(fake), FakeSettingsRepository(), clock, SavedStateHandle(), dispatcher,
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(ScheduleUiState.Loading, viewModel.uiState.value)
+
+        loaded.value = sessions
+        runCurrent()
+        assertTrue(viewModel.uiState.value is ScheduleUiState.Content)
     }
 
     @Test

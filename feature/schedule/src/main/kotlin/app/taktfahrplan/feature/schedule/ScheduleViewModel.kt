@@ -189,8 +189,8 @@ private class Sources(
     fun toUiState(): ScheduleUiState {
         val error = sync.error
         return when {
-            // Without a schedule the sessions are at most what the plan remembers.
-            sync.lastSuccess != null -> contentOf(schedule, plan, colorMode, sync, now, input)
+            // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
+            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, plan, colorMode, sync, now, input)
             error != null -> ScheduleUiState.Offline(error, retrying = sync.running)
             else -> ScheduleUiState.Loading
         }
