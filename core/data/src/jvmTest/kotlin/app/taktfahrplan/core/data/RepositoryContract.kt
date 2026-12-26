@@ -23,6 +23,7 @@ import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -273,6 +274,19 @@ abstract class RepositoryContract {
         )
         assertTrue(subject.plan.change { it.withNewPicks(setOf(b.id), PickState.Going) }.isEmpty)
         assertTrue(subject.plan.change { it.withNewPicks(emptySet(), PickState.Going) }.isEmpty)
+    }
+
+    @Test
+    fun change_nextFails_changesNothingAndIsNoStorageFailure() = runTest {
+        val subject = loaded(a, b)
+        subject.plan.setPick(a.id, PickState.Going)
+
+        val failure = assertFailsWith<IllegalStateException> { subject.plan.change { error("wrong") } }
+
+        assertEquals("wrong", failure.message)
+        assertEquals(setOf(a.id), subject.plan.plan.first().picks.keys)
+        subject.plan.setPick(b.id, PickState.Going)
+        assertEquals(setOf(a.id, b.id), subject.plan.plan.first().picks.keys)
     }
 
     @Test
