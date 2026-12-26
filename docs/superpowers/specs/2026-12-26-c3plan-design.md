@@ -1,0 +1,130 @@
+> **Status (2026-12-26):** current — draft
+Spec review: offen
+
+# C3 Plan, Android-App für den 40C3
+
+**Ziel:** Überblick über 1135 Events auf einem Handy, und ein Tagesplan, der von grob über detailliert bis spontan trägt.
+
+**Mockup (verbindlich für Aufbau und Bedienung):** https://claude.ai/artifact/TJgDt8bpPg6ACNNX5Ba3T2
+
+## Entscheide
+
+| Thema | Entscheid |
+|---|---|
+| Name, applicationId | Arbeitstitel «C3 Plan», `app.c3plan`. Kein offizielles CCC-Branding. |
+| SDK | minSdk 34 (Android 14), compileSdk und targetSdk 37 (Android 17) |
+| UI | Compose, Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme.expressive()`), Navigation 3 |
+| Account | keiner, kein Tracking, kein eigener Server |
+| Sprachen | `values` Englisch (Default), `values-de` Hochdeutsch mit ss und «». Umschaltbar in der App. |
+| DI | manuell mit Containern (agent-buenzli `di-manual`). Kleiner Graph, kein Codegen nötig. |
+| Reihenfolge | 1. Programm und Mein Tag, 2. Jetzt und Benachrichtigungen, 3. Ortung, 4. Gemini. Danach on-device AI, Widget und zuletzt Orte. |
+
+## Struktur nach Googles Modularisierung
+
+Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nur nach unten (UI → data → model). Geteilte Build-Logik liegt in Convention Plugins unter `build-logic`.
+
+| Modul | Art | Aufgabe | Hängt ab von |
+|---|---|---|---|
+| `:app` | Android | Application, einzige Activity, `NavDisplay`, App-Container, WorkerFactory | alle |
+| `:core:model` | Kotlin/JVM | Typen und reine Logik (Kongresstag, Filter, Kalender-Layout, Konflikte, Lücken, Laufweg) | nichts |
+| `:core:data` | KMP (android, jvm) | Repositories, Feed, Room 3, DataStore. Interna `internal`. | model |
+| `:core:designsystem` | Android | Theme, Farben, Icons, Bausteine | nichts |
+| `:core:ui` | Android | geteilte Event-Zeile, Formatierung von Zeit und Ort | designsystem, model |
+| `:core:notifications` | Android | Alarme, Live Update, Kanäle | model, data |
+| `:core:positioning` | Android | WLAN-Scan, RTT, c3nav-Client | model, data |
+| `:core:testing` | Kotlin/JVM | Fakes, Feed-Fixture, Testuhr | model, data |
+| `:feature:schedule` | Android | Kalender, Liste, Filter | core:ui, data |
+| `:feature:event` | Android | Detail | core:ui, data |
+| `:feature:plan` | Android | Mein Tag, Vorsortieren, Nachschauen | core:ui, data |
+| `:feature:now` | Android | Nächster Termin, Spontansuche | core:ui, data, positioning |
+| `:feature:settings` | Android | Sprache, Benachrichtigungen, Ortung, Assistent | core:ui, data |
+| `:feature:assistant` | Android | AppFunctions für Gemini | data |
+
+`:core:data` ist KMP, weil Room-Tests so ohne Emulator auf der JVM laufen (KTTEST-18). In dieser Umgebung gibt es keinen Emulator.
+
+## Daten
+
+| Daten | Quelle | Speicher | Offline |
+|---|---|---|---|
+| Programm | `https://fahrplan.events.ccc.de/congress/2026/schedules/schedule.v2.json` mit ETag | Room `schedule.db`, neu aufbaubarer Cache | letzter Stand mit Zeitstempel |
+| Plan, Aussortiertes, eigene Einträge | Eingaben | Room `plan.db`, nur mit Migrationen | voll nutzbar |
+| Einstellungen | Eingaben | DataStore | voll nutzbar |
+| Stream-Räume | `https://streaming.media.ccc.de/streams/v2.json`, Join über Raum-GUID | `schedule.db` | letzter Stand |
+| Aufzeichnungen | `https://api.media.ccc.de/public/conferences/40c3`, Join über Event-GUID (39C3: 179 von 180 passten) | `schedule.db` | letzter Stand |
+| Laufzeiten | Matrix in Minuten, aus dem c3nav-Wegenetz vorberechnet | Resource in `:core:data` | immer da |
+
+Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Weil es keinen Account gibt, lässt sich der Plan als Datei exportieren und importieren.
+
+**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan.
+
+## Regeln aus dem Mockup
+
+- **Kongresstag:** 06:00 bis 06:00, Zeitzone Europe/Berlin, 27. bis 30.12.2026.
+- **Art eines Events, erste passende Regel:** Hauptprogramm (`meta.kind=official` und Track gesetzt oder Raum access, distribute, fork, inspect, modify). Tour (`meta.assembly=hackertours`). Self-organized (`meta.kind=sos`). Workshop (`type=WORKSHOP`). Sonst Community.
+- **Kalender:** Hauptbühnen einzeln. Hallen mit mehr als 2 Spuren klappen auf eine Spalte zusammen, sobald der Tag mehr als 14 Spuren hat. Die Spalte zeigt pro Stunde die Anzahl Starts. Tippen öffnet die Liste oder klappt die Halle auf.
+- **Zoom:** drei Stufen, stufenlos mit Pinch. Übersicht, Titel und Speaker, Detail mit Zeit.
+- **Farbe:** Gelb nur für den eigenen Plan. Sonst nach Art oder Track, gleiche Helligkeit, immer mit Icon.
+- **Kamera durchgestrichen:** nur im Hauptprogramm, wenn keine Aufzeichnung geplant ist (12 Events).
+- **Nein beim Vorsortieren** gilt auch für Wiederholungen (gleicher normalisierter Titel).
+- **Konflikt-Vorschlag:** überschneidungsfreie Auswahl mit dem höchsten Gewicht. Eigener Eintrag 1000, Dabei 10, Vielleicht 4, +5 ohne Aufzeichnung, −3 bei späterer Wiederholung. Was wegfällt und aufgezeichnet wird, kommt auf «Nachschauen».
+- **Spontan:** nur was man rechtzeitig erreicht. Sortiert nach Startzeit plus Laufweg, ohne Aufzeichnung und Vorgemerktes zuerst.
+
+## Screens, actors and data flow
+
+| Flow | Screen (new/existing) | Route, access scope | Actor, where checked | Reads from | Writes through, dedupe key | Updated by (topic, message) | Reference module, difference |
+|---|---|---|---|---|---|---|---|
+| Programm sichten | `ScheduleScreen` (new) | `ScheduleKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.setPick` (new), Session-ID | `sessions`- und `plan`-Flow | none |
+| Event ansehen | `EventScreen` (new) | `EventKey(sessionId)`, App | Besucher, keine Rollen | `ScheduleRepository.session` (new) | `PlanRepository.setPick` (new), Session-ID | `sessions`- und `plan`-Flow | none |
+| Vorsortieren | `ShortlistScreen` (new) | `ShortlistKey(day)`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.dismiss` (new), Wiederholungsschlüssel | `plan`-Flow | none |
+| Tag planen | `PlanScreen` (new) | `PlanKey`, App | Besucher, keine Rollen | `PlanRepository.plan` (new) | `PlanRepository.apply` (new), Session-IDs | `sessions`- und `plan`-Flow | none |
+| Spontan etwas finden | `NowScreen` (new) | `NowKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PositionRepository.position` (new) | `PlanRepository.setPick` (new), Session-ID | `position`-Flow und Minutentakt | none |
+| Einstellen | `SettingsScreen` (new) | `SettingsKey`, App | Besucher, keine Rollen | `SettingsRepository.settings` (new) | `SettingsRepository.update` (new), Feldname | `settings`-Flow | none |
+
+Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen als Feld im Inhalt, weil der letzte Stand sichtbar bleibt. Einzig das Programm kennt zusätzlich `Offline`, für den ersten Start ohne Netz. Tag, Filter, Zoom und offene Hallen überleben Rotation und Prozess-Tod im `SavedStateHandle`.
+
+## Benachrichtigungen
+
+- **Loslaufen (Live Update):** nur für «Dabei», ab 15 min vor dem Loslaufen bis zum Beginn. Google schliesst normale Kalendertermine für Live Updates aus und erlaubt sie bei zugesagten Events kurz vor Beginn.
+  - Android 17: `MetricStyle` mit «Los in», «Raum», «Weg».
+  - Android 16: Live Update mit Countdown. Android 14 und 15: normale Benachrichtigung.
+  - Aktionen: «Bin unterwegs» und «Auslassen».
+- **Planänderung:** neue Zeit, neuer Raum, abgesagt. Eine Meldung pro Sync.
+- **Aufzeichnung da:** gebündelt, höchstens einmal am Tag, nur für die Nachschau-Liste.
+- Exakte Alarme über `USE_EXACT_ALARM` (Kalender-App).
+
+## Ortung
+
+- Weg wie in der offiziellen c3nav-App: WLAN-Scan, optional RTT, Auswertung durch `POST https://40c3.c3nav.de/api/v2/positioning/locate/`. Der Gast-Key kommt von `GET /auth/session/`, ohne Account.
+- Aus Ebene und Koordinate wird der nächste Raum bestimmt. Damit rechnen «Jetzt» und die Erinnerungen.
+- **Offen:** Am 26.12. antwortete der Dienst auf zwei Testanfragen mit HTTP 500. Ob er am Kongress läuft, zeigt sich erst vor Ort.
+- **Fallback:** Raum von Hand wählen. Die App ist ohne Ortung voll nutzbar.
+- **Privacy:** standardmässig aus. Vor dem ersten Mal erklärt die App, dass sichtbare Access Points an c3nav gehen. Kein Verlauf, kein Scan im Hintergrund.
+
+## Gemini über AppFunctions
+
+- Funktionen: Events suchen, Plan eines Tages lesen, nächsten Termin lesen, Event in den Plan nehmen.
+- Ab Android 16, `androidx.appfunctions` 1.0.0. Standardmässig aus, weil ein Assistent sonst den Plan lesen könnte.
+- **Grenze:** Damit Gemini die App wirklich aufruft, verlangt Google die Connected Apps Developer Preview, eine App im Play Store sowie URLs für Privacy Policy und Terms. Bis dahin sind die Funktionen fertig und per adb testbar, Gemini nutzt sie aber noch nicht.
+
+## Berechtigungen
+
+| Berechtigung | Wann gefragt | Ohne sie |
+|---|---|---|
+| `POST_NOTIFICATIONS` | beim ersten «Dabei» | Plan ohne Erinnerung |
+| `ACCESS_FINE_LOCATION`, `NEARBY_WIFI_DEVICES` | beim Tippen auf «Standort ermitteln» | Raum von Hand wählen |
+
+## Accessibility, Layout, Tests
+
+- TalkBack muss die vier Flows Programm sichten, Vorsortieren, Tag planen und Spontan schaffen. Die Liste ist die gleichwertige Alternative zum Kalender, Wischen hat immer Knöpfe.
+- Compact zuerst, ab Medium Liste und Detail nebeneinander (Adaptive Tier 3).
+- Reine Logik und Repositories: JVM-Tests gegen eine Fixture des echten Feeds. Screens: Roborazzi hell, dunkel, breit und mit Schrift 200%, mit Accessibility-Check.
+- Pinch-Gefühl, Live Updates und Ortung lassen sich nur auf einem echten Gerät prüfen.
+
+## Nicht in diesem Plan
+
+Suche mit on-device AI, Widget, Karte und Navigation («Orte»), Tablet-Handoff, Play-Store-Release.
+
+## Risiken
+
+- **Lizenz der c3nav-Kartendaten** ist ungeklärt. Für privaten Gebrauch ok, vor einer Veröffentlichung klären.
+- **Signatur:** Updates installieren nur mit demselben Key. Der Keystore darf nicht nur in dieser Umgebung liegen.
