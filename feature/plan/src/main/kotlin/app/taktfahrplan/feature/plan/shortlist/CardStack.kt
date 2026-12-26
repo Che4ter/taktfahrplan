@@ -136,8 +136,10 @@ private fun SwipeableCard(
     onOpen: () -> Unit,
 ) {
     val swipe = rememberSwipe(onVote)
-    // Undo can bring a card back while it is still leaving, and a vote that could not be stored brings it back too.
-    LaunchedEffect(isActive, failure) { if (isActive) swipe.settle() }
+    // Undo can bring a card back while it is still leaving.
+    LaunchedEffect(isActive) { if (isActive) swipe.settle() }
+    // A vote that could not be stored brings it back too. Once the message is gone, nothing moves.
+    LaunchedEffect(failure) { if (isActive && failure != null) swipe.settle() }
 
     val title = card.session.title
     Box(

@@ -24,7 +24,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -69,11 +68,11 @@ class PlanViewModelTest {
         val viewModel = open()
         clock.advanceBy(18.hours)
         advanceTimeBy(1.minutes)
-        runCurrent()
+        settle()
         assertEquals(CongressDay.Day2, viewModel.content.day)
 
         viewModel.selectDay(CongressDay.Day1)
-        runCurrent()
+        settle()
         assertEquals(CongressDay.Day1, viewModel.content.day)
     }
 
@@ -120,7 +119,7 @@ class PlanViewModelTest {
         assertEquals(1, viewModel.content.conflictCount)
 
         viewModel.applySuggestion(viewModel.suggestion())
-        runCurrent()
+        settle()
 
         assertEquals(0, viewModel.content.conflictCount)
         assertEquals(mapOf("live" to PickState.Going, "recorded" to PickState.WatchLater), states())
@@ -133,14 +132,29 @@ class PlanViewModelTest {
         val viewModel = openWithConflict()
         val before = states()
         viewModel.applySuggestion(viewModel.suggestion())
-        runCurrent()
+        settle()
 
         viewModel.undo()
-        runCurrent()
+        settle()
 
         assertEquals(before, states())
         assertEquals(1, viewModel.content.conflictCount)
         assertNull(viewModel.content.lastChange)
+    }
+
+    @Test
+    fun applySuggestion_twiceBeforeThePlanArrives_isOneChange() = runTest {
+        val viewModel = openWithConflict()
+        val before = states()
+        val suggestion = viewModel.suggestion()
+        viewModel.applySuggestion(suggestion)
+        viewModel.applySuggestion(suggestion)
+        settle()
+
+        viewModel.undo()
+        settle()
+        assertEquals(before, states())
+        assertEquals(1, viewModel.content.conflictCount)
     }
 
     @Test
@@ -149,11 +163,11 @@ class PlanViewModelTest {
         pick(PickState.Maybe, "a")
         val viewModel = open()
         viewModel.removePick(SessionId("a"))
-        runCurrent()
+        settle()
         assertTrue(viewModel.content.rows.isEmpty())
 
         viewModel.undo()
-        runCurrent()
+        settle()
         assertEquals(mapOf("a" to PickState.Maybe), states())
     }
 
@@ -169,11 +183,11 @@ class PlanViewModelTest {
         assertEquals(listOf("fits"), viewModel.content.rows.filterIsInstance<PlanRow.Gap>().single().events.map { it.session.id.value })
 
         viewModel.attend(SessionId("fits"))
-        runCurrent()
+        settle()
         assertEquals(PickState.Going, states()["fits"])
 
         viewModel.undo()
-        runCurrent()
+        settle()
         assertNull(states()["fits"])
     }
 
@@ -182,16 +196,16 @@ class PlanViewModelTest {
         given(session("a"))
         val viewModel = open()
         viewModel.saveOwn(PlanItem.Own(0, "Dinner", berlin("27T18:00"), berlin("27T19:00"), fork.id))
-        runCurrent()
+        settle()
         val entry = viewModel.content.rows.filterIsInstance<PlanRow.Entry>().single().entry
         assertEquals(fork, entry.room)
 
         viewModel.deleteOwn((entry.item as PlanItem.Own).id)
-        runCurrent()
+        settle()
         assertTrue(viewModel.content.rows.isEmpty())
 
         viewModel.undo()
-        runCurrent()
+        settle()
         assertEquals(listOf(entry.item), plan.plan.first().own)
     }
 
@@ -209,10 +223,10 @@ class PlanViewModelTest {
         plan.failing = true
         changes.forEach { change ->
             viewModel.change()
-            runCurrent()
+            settle()
             val failure = viewModel.content.lastChange as PickChange.Failed
             viewModel.onChangeShown(failure)
-            runCurrent()
+            settle()
             assertNull(viewModel.content.lastChange)
         }
         assertEquals(before, plan.plan.first())
@@ -241,12 +255,12 @@ class PlanViewModelTest {
     private suspend fun states() = plan.plan.first().picks.entries.associate { (id, pick) -> id.value to pick.state }
 
     private fun viewModel() =
-        PlanViewModel(savedState, schedule, plan, FakeSettingsRepository(), { WalkingTimes(emptyMap()) }, clock, dispatcher)
+        PlanViewModel(savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), { WalkingTimes(emptyMap()) }, clock, dispatcher)
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
-        runCurrent()
+        settle()
         return viewModel
     }
 

@@ -14,9 +14,11 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.feature.plan.LatePlanRepository
 import app.taktfahrplan.feature.plan.berlin
 import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
+import app.taktfahrplan.feature.plan.settle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -53,6 +55,9 @@ class ShortlistViewModelTest {
     private val yoga3 = session("yoga3", "28T10:00", "28T11:00", title = "Yoga")
     private val lego = session("lego", "27T16:00", "27T17:00", title = "Lego")
 
+    /** The topic and card of every state, to notice what is there only for a moment. */
+    private val seen = mutableListOf<Pair<Topic, String?>>()
+
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
 
@@ -82,7 +87,7 @@ class ShortlistViewModelTest {
         plan.saveOwn(PlanItem.Own(0, "Coffee", berlin("27T14:30"), berlin("27T14:45")))
         val viewModel = open()
         viewModel.selectTopic(workshops)
-        runCurrent()
+        settle()
 
         val card = checkNotNull(viewModel.content.card)
         assertEquals(listOf("Session exploit", "Coffee"), card.overlaps)
@@ -98,12 +103,12 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         viewModel.selectTopic(workshops)
-        runCurrent()
+        settle()
         assertEquals("yoga1", viewModel.content.cardId)
         assertEquals(2, viewModel.content.openCount)
 
         viewModel.vote(yoga1.id, Vote.No)
-        runCurrent()
+        settle()
 
         assertEquals("lego", viewModel.content.cardId)
         assertEquals(1 to 2, viewModel.content.openCount to viewModel.content.totalCount)
@@ -115,9 +120,9 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         viewModel.vote(keynote.id, Vote.Maybe)
-        runCurrent()
+        settle()
         viewModel.vote(exploit.id, Vote.Going)
-        runCurrent()
+        settle()
 
         assertEquals(mapOf(keynote.id to PickState.Maybe, exploit.id to PickState.Going), states())
         assertNull(viewModel.content.card)
@@ -130,9 +135,9 @@ class ShortlistViewModelTest {
         val viewModel = open()
         viewModel.vote(keynote.id, Vote.Going)
         viewModel.vote(keynote.id, Vote.No)
-        runCurrent()
+        settle()
         viewModel.vote(keynote.id, Vote.No)
-        runCurrent()
+        settle()
 
         assertEquals(mapOf(keynote.id to PickState.Going), states())
         assertEquals(emptySet<String>(), plan.plan.first().dismissed)
@@ -143,23 +148,142 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         viewModel.vote(keynote.id, Vote.No)
-        runCurrent()
+        settle()
         viewModel.vote(exploit.id, Vote.Going)
-        runCurrent()
+        settle()
         viewModel.selectTopic(workshops)
-        runCurrent()
+        settle()
 
         viewModel.undo()
-        runCurrent()
+        settle()
         assertEquals(Topic.Start, viewModel.content.topic)
         assertEquals("exploit", viewModel.content.cardId)
         assertTrue(viewModel.content.canUndo)
 
         viewModel.undo()
-        runCurrent()
+        settle()
         assertEquals("keynote", viewModel.content.cardId)
         assertFalse(viewModel.content.canUndo)
         assertEquals(emptyMap<SessionId, PickState>(), states())
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_twiceInARow_returnsToTheFirstCard() = runTest {
+        given(opening, keynote, exploit, lego)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.No)
+        settle()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        assertEquals("exploit", viewModel.content.cardId)
+
+        viewModel.undo()
+        viewModel.undo()
+        settle()
+
+        assertEquals("opening", viewModel.content.cardId)
+        assertFalse(viewModel.content.canUndo)
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_fromAnotherTopic_showsNothingInBetween() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.selectTopic(workshops)
+        settle()
+        viewModel.vote(yoga1.id, Vote.Going)
+        settle()
+        assertEquals("lego", viewModel.content.cardId)
+        sync(session("tea", "27T15:00", "27T15:30"), keynote, yoga1, yoga2, lego)
+        viewModel.selectTopic(Topic.Start)
+        settle()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        viewModel.selectTopic(workshops)
+        settle()
+        seen.clear()
+
+        viewModel.undo()
+        settle()
+
+        assertEquals(listOf(Topic.Start to "keynote"), seen.distinct())
+    }
+
+    @Test
+    fun undo_anEarlierSessionIsNew_showsNothingInBetween() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        sync(opening, keynote, exploit)
+        assertEquals("exploit", viewModel.content.cardId)
+        seen.clear()
+
+        viewModel.undo()
+        settle()
+
+        assertEquals(listOf("exploit", "keynote"), seen.map { it.second }.distinct())
+        assertEquals("keynote", viewModel.content.cardId)
+    }
+
+    @Test
+    fun undo_rightAfterTheVote_returnsToTheCard() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        viewModel.undo()
+        settle()
+
+        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_topicSelectedBeforeThePlanArrives_staysThere() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        viewModel.undo()
+        runCurrent()
+        viewModel.selectTopic(workshops)
+        settle()
+
+        assertEquals(workshops to "yoga1", viewModel.content.topic to viewModel.content.cardId)
+    }
+
+    @Test
+    fun undo_cardIsGoneMeanwhile_neitherWaitsNorBlocks() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.No)
+        settle()
+        sync(keynote, exploit)
+
+        viewModel.undo()
+        settle()
+        assertEquals("keynote", viewModel.content.cardId)
+
+        viewModel.vote(keynote.id, Vote.Going)
+        settle()
+        assertEquals("exploit", viewModel.content.cardId)
+    }
+
+    @Test
+    fun vote_beforeThePlanArrives_takesNoSecondVoteAndDoesNotReturn() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.Going)
+        runCurrent()
+        assertEquals("keynote", viewModel.content.cardId)
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+
+        assertEquals(listOf("keynote", "exploit"), seen.map { it.second }.distinct())
+        assertEquals("exploit", seen.last().second)
+        assertEquals(mapOf(keynote.id to PickState.Going), states())
         assertEquals(emptySet<String>(), plan.plan.first().dismissed)
     }
 
@@ -168,7 +292,7 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         viewModel.selectTopic(Topic.OfTrack(Track.Security))
-        runCurrent()
+        settle()
 
         assertEquals("exploit", viewModel.content.cardId)
         assertEquals(1 to 1, viewModel.content.openCount to viewModel.content.totalCount)
@@ -179,13 +303,13 @@ class ShortlistViewModelTest {
         given(keynote, lego)
         val viewModel = open()
         viewModel.selectTopic(Topic.OfTrack(Track.Entertainment))
-        runCurrent()
+        settle()
         assertNull(viewModel.content.card)
         assertEquals(Topic.Start, viewModel.content.nextTopic)
 
         plan.setPick(keynote.id, PickState.Going)
         plan.dismiss(lego.repeatKey)
-        runCurrent()
+        settle()
         assertNull(viewModel.content.nextTopic)
     }
 
@@ -196,16 +320,16 @@ class ShortlistViewModelTest {
         plan.failing = true
         Vote.entries.forEach { vote ->
             viewModel.vote(keynote.id, vote)
-            runCurrent()
+            settle()
             assertEquals("keynote", viewModel.content.cardId)
             viewModel.onFailureShown(failureOf(viewModel))
-            runCurrent()
+            settle()
             assertNull(viewModel.content.failure)
         }
 
         plan.failing = false
         viewModel.vote(keynote.id, Vote.Going)
-        runCurrent()
+        settle()
         assertEquals("exploit", viewModel.content.cardId)
     }
 
@@ -214,16 +338,16 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         viewModel.vote(keynote.id, Vote.No)
-        runCurrent()
+        settle()
         plan.failing = true
         viewModel.undo()
-        runCurrent()
+        settle()
         assertTrue(failureOf(viewModel).canUndo)
         assertEquals("exploit", viewModel.content.cardId)
 
         plan.failing = false
         viewModel.undo()
-        runCurrent()
+        settle()
         assertEquals("keynote", viewModel.content.cardId)
     }
 
@@ -232,9 +356,9 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         viewModel.selectTopic(workshops)
-        runCurrent()
+        settle()
         viewModel.vote(yoga1.id, Vote.No)
-        runCurrent()
+        settle()
 
         val restored = open().content
         assertEquals(workshops, restored.topic)
@@ -252,7 +376,7 @@ class ShortlistViewModelTest {
         assertEquals(3, viewModel.content.openCount)
 
         viewModel.vote(keynote.id, Vote.Going)
-        runCurrent()
+        settle()
         assertEquals("opening", viewModel.content.cardId)
     }
 
@@ -272,7 +396,7 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         viewModel.selectTopic(workshops)
-        runCurrent()
+        settle()
         assertEquals("yoga1", viewModel.content.cardId)
 
         sync(session("yoga0", "27T12:30", "27T13:30", title = "Yoga"), yoga1, yoga2, lego)
@@ -302,14 +426,14 @@ class ShortlistViewModelTest {
 
         clock.advanceBy(1.hours)
         advanceTimeBy(1.minutes)
-        runCurrent()
+        settle()
         assertEquals("exploit", viewModel.content.cardId)
     }
 
     private suspend fun TestScope.sync(vararg sessions: Session) {
         schedule.serve(sessions.toList())
         assertEquals(SyncResult.Updated, schedule.sync())
-        runCurrent()
+        settle()
     }
 
     private fun failureOf(viewModel: ShortlistViewModel) = checkNotNull(viewModel.content.failure)
@@ -322,12 +446,14 @@ class ShortlistViewModelTest {
     private suspend fun states() = plan.plan.first().picks.mapValues { it.value.state }
 
     private fun viewModel(savedState: SavedStateHandle = this.savedState) =
-        ShortlistViewModel(CongressDay.Day1, savedState, schedule, plan, FakeSettingsRepository(), clock, dispatcher)
+        ShortlistViewModel(CongressDay.Day1, savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), clock, dispatcher)
 
     private fun TestScope.open(savedState: SavedStateHandle = this@ShortlistViewModelTest.savedState): ShortlistViewModel {
         val viewModel = viewModel(savedState)
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        runCurrent()
+        backgroundScope.launch {
+            viewModel.uiState.collect { if (it is ShortlistUiState.Content) seen += it.topic to it.cardId }
+        }
+        settle()
         return viewModel
     }
 

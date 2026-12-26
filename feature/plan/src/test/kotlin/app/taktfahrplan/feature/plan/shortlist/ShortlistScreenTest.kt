@@ -10,6 +10,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -169,6 +170,16 @@ class ShortlistScreenTest {
 
         composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
         composeRule.onNodeWithText(talk.title).assertIsDisplayed()
+    }
+
+    @Test
+    fun shortlistScreen_secondTryIsStored_keepsTheCardAway() {
+        show(content.copy(failure = PickChange.Failed(1, canUndo = false)))
+        swipeCard(0.3f, 0.75f)
+        // Stored, but the plan with the next card is still on its way.
+        composeRule.runOnIdle { state = content }
+
+        composeRule.onNodeWithText(talk.title).assertIsNotDisplayed()
     }
 
     @Test
