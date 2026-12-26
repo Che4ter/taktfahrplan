@@ -1,14 +1,16 @@
 package app.taktfahrplan.feature.event
 
 import androidx.compose.ui.text.AnnotatedString
+import app.taktfahrplan.core.data.PlanChange
+import app.taktfahrplan.core.data.PlanDecisions
 import app.taktfahrplan.core.data.PlanRepository
-import app.taktfahrplan.core.data.PlanSnapshot
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
@@ -18,6 +20,8 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
@@ -390,17 +394,11 @@ class EventViewModelTest {
 private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
     var isFailing = false
 
-    override suspend fun setPick(id: SessionId, state: PickState?) {
-        failIfAsked()
-        delegate.setPick(id, state)
-    }
-
-    override suspend fun restore(snapshot: PlanSnapshot) {
-        failIfAsked()
-        delegate.restore(snapshot)
-    }
-
-    private fun failIfAsked() {
+    override suspend fun change(
+        known: Collection<PlannedSession>,
+        next: (PlanDecisions) -> PlanDecisions,
+    ): PlanChange {
         if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
+        return delegate.change(known, next)
     }
 }

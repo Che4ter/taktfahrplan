@@ -16,14 +16,11 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.testing.FakeClock
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
+import app.taktfahrplan.core.testing.apply
+import app.taktfahrplan.core.testing.deleteOwn
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -33,6 +30,15 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 /** What the interfaces promise. The real repositories and the fakes both have to keep it. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
@@ -94,17 +100,16 @@ abstract class RepositoryContract {
     fun sync_plannedSessionRemoved_staysAsCancelled() = runTest {
         val subject = loaded(a, b, c)
         subject.plan.setPick(b.id, PickState.Going)
-        val before = subject.plan.snapshot()
 
         subject.load(a, c)
 
         assertEquals(listOf(a, c, b.copy(cancelled = true)), subject.schedule.sessions.first())
         assertEquals(mapOf(b.id to b.planned(PickState.Going)), subject.plan.plan.first().picks)
 
-        subject.plan.setPick(b.id, null)
+        val removal = subject.plan.setPick(b.id, null)
         assertEquals(listOf(a, c), subject.schedule.sessions.first())
 
-        subject.plan.restore(before)
+        subject.plan.undo(removal)
         assertEquals(listOf(a, c, b.copy(cancelled = true)), subject.schedule.sessions.first())
     }
 
@@ -254,19 +259,20 @@ abstract class RepositoryContract {
     }
 
     @Test
-    fun addPicks_someAlreadyPlanned_addsOnlyTheOthers() = runTest {
+    fun change_newPicksSomeAlreadyPlanned_addsOnlyTheOthers() = runTest {
         val subject = loaded(a, b, c)
         subject.plan.setPick(a.id, PickState.Going)
 
-        val added = subject.plan.addPicks(setOf(a.id, b.id, c.id, SessionId("unknown")), PickState.Maybe)
+        val ids = setOf(a.id, b.id, c.id, SessionId("unknown"))
+        val change = subject.plan.change { it.withNewPicks(ids, PickState.Maybe) }
 
-        assertEquals(setOf(b.id, c.id), added)
+        assertEquals(setOf(b.id, c.id), change.after.picks.keys - change.before.picks.keys)
         assertEquals(
             mapOf(a.id to a.planned(PickState.Going), b.id to b.planned(PickState.Maybe), c.id to c.planned(PickState.Maybe)),
             subject.plan.plan.first().picks,
         )
-        assertEquals(emptySet(), subject.plan.addPicks(setOf(b.id), PickState.Going))
-        assertEquals(emptySet(), subject.plan.addPicks(emptySet(), PickState.Going))
+        assertTrue(subject.plan.change { it.withNewPicks(setOf(b.id), PickState.Going) }.isEmpty)
+        assertTrue(subject.plan.change { it.withNewPicks(emptySet(), PickState.Going) }.isEmpty)
     }
 
     @Test
@@ -276,8 +282,8 @@ abstract class RepositoryContract {
         val key = repeats.first().repeatKey
         subject.plan.setPick(repeats[1].id, PickState.Going)
 
-        subject.plan.dismiss(key)
-        subject.plan.dismiss(key)
+        val dismissal = subject.plan.dismiss(key)
+        assertTrue(subject.plan.dismiss(key).isEmpty)
 
         val plan = subject.plan.plan.first()
         assertEquals(setOf(key), plan.dismissed)
@@ -285,7 +291,7 @@ abstract class RepositoryContract {
         val sessions = subject.schedule.sessions.first()
         assertEquals(listOf(a, repeats[1]), sessions.filteredBy(ScheduleFilter(), plan, emptyMap()))
 
-        subject.plan.undismiss(key)
+        subject.plan.undo(dismissal)
         assertEquals(emptySet(), subject.plan.plan.first().dismissed)
     }
 
@@ -306,33 +312,56 @@ abstract class RepositoryContract {
     }
 
     @Test
-    fun restore_afterApply_returnsPreviousPlan() = runTest {
+    fun undo_everyKindOfChange_returnsPreviousPlan() = runTest {
         val subject = loaded(a, b, c)
         listOf(a, b, c).forEach { subject.plan.setPick(it.id, PickState.Going) }
         subject.plan.dismiss("lego")
         subject.plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours, fork.id))
-        val before = subject.plan.snapshot()
+        val before = subject.plan.plan.first()
 
-        subject.plan.apply(PlanSuggestion(keep = setOf(a.id), watchLater = setOf(b.id), drop = setOf(c.id)))
-        subject.plan.undismiss("lego")
-        subject.plan.dismiss("knitting")
-        subject.plan.deleteOwn(before.plan.own.single().id)
-        subject.plan.saveOwn(PlanItem.Own(0, "Shift", noon, noon + 1.hours))
-        subject.plan.restore(before)
+        val changes = listOf(
+            subject.plan.apply(PlanSuggestion(keep = setOf(a.id), watchLater = setOf(b.id), drop = setOf(c.id))),
+            subject.plan.change { it.copy(dismissed = it.dismissed - "lego") },
+            subject.plan.dismiss("knitting"),
+            subject.plan.saveOwn(before.own.single().copy(title = "Lunch")),
+            subject.plan.deleteOwn(before.own.single().id),
+            subject.plan.saveOwn(PlanItem.Own(0, "Shift", noon, noon + 1.hours)),
+        )
+        assertEquals(changes.map { it.after }.dropLast(1), changes.map { it.before }.drop(1))
+        changes.reversed().forEach { subject.plan.undo(it) }
 
-        assertEquals(before.plan, subject.plan.plan.first())
-        assertEquals(before, subject.plan.snapshot())
+        assertEquals(before, subject.plan.plan.first())
     }
 
     @Test
-    fun restore_sessionMovedSince_keepsCurrentTime() = runTest {
+    fun removePick_plannedOrNot_leavesTheRest() = runTest {
+        val subject = loaded(a, b)
+        listOf(a, b).forEach { subject.plan.setPick(it.id, PickState.Going) }
+
+        repeat(2) { subject.plan.removePick(a.id) }
+
+        assertEquals(setOf(b.id), subject.plan.plan.first().picks.keys)
+    }
+
+    @Test
+    fun plan_changed_reachesWhoeverCollectsIt() = runTest {
+        val subject = loaded(a)
+        subject.plan.plan.test {
+            assertEquals(emptySet(), awaitItem().picks.keys)
+            subject.plan.setPick(a.id, PickState.Going)
+            assertEquals(setOf(a.id), awaitItem().picks.keys)
+        }
+    }
+
+    @Test
+    fun undo_sessionMovedSince_keepsCurrentTime() = runTest {
         val subject = loaded(a, b)
         subject.plan.setPick(a.id, PickState.Going)
-        val before = subject.plan.snapshot()
+        val removal = subject.plan.setPick(a.id, null)
         val moved = a.copy(start = b.start, end = b.end)
         subject.load(moved, b)
 
-        subject.plan.restore(before)
+        subject.plan.undo(removal)
 
         assertEquals(mapOf(a.id to moved.planned(PickState.Going)), subject.plan.plan.first().picks)
     }
@@ -383,7 +412,7 @@ abstract class RepositoryContract {
         val planImport = PlanImport(subject.plan)
         subject.plan.saveOwn(PlanItem.Own(0, "Dinner", a.start, a.end, fork.id))
         subject.plan.setPick(c.id, PickState.Going)
-        val before = subject.plan.snapshot()
+        val before = subject.plan.plan.first()
 
         planImport.add(setOf(a.id, b.id), PickState.Maybe)
         editor.set(a.id, PickState.Going)
@@ -391,7 +420,80 @@ abstract class RepositoryContract {
         repeat(2) { editor.undo() }
         planImport.undo()
 
-        assertEquals(before, subject.plan.snapshot())
+        assertEquals(before, subject.plan.plan.first())
+    }
+
+    @Test
+    fun undo_anotherWriterAtTheSameTime_losesNothing() = runTest {
+        val subject = loaded(a, b, c)
+        val editor = PickEditor(subject.plan)
+        editor.set(a.id, PickState.Going)
+
+        launch { editor.undo() }
+        launch { subject.plan.setPick(b.id, PickState.Going) }
+        launch { subject.plan.dismiss("lego") }
+        advanceUntilIdle()
+
+        assertEquals(mapOf(b.id to PickState.Going), subject.states())
+        assertEquals(setOf("lego"), subject.plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_sameSessionChangedAtTheSameTime_keepsThatChange() = runTest {
+        val subject = loaded(a, b)
+        val editor = PickEditor(subject.plan)
+        editor.set(a.id, PickState.Going)
+
+        launch { editor.undo() }
+        launch { subject.plan.setPick(a.id, PickState.Maybe) }
+        advanceUntilIdle()
+
+        assertEquals(mapOf(a.id to PickState.Maybe), subject.states())
+    }
+
+    @Test
+    fun toggle_twoScreensAtTheSameTime_seeEachOther() = runTest {
+        val subject = loaded(a, b)
+
+        repeat(2) { launch { PickEditor(subject.plan).toggle(a.id) } }
+        advanceUntilIdle()
+
+        assertEquals(emptyMap(), subject.states())
+    }
+
+    @Test
+    fun add_duringAVote_staysWhenTheVoteIsUndone() = runTest {
+        for (isVoteFirst in listOf(true, false)) {
+            val subject = loaded(a, b, c)
+            val editor = PickEditor(subject.plan)
+            val planImport = PlanImport(subject.plan)
+            val writers = listOf<suspend () -> Unit>(
+                { editor.set(a.id, PickState.Going) },
+                { planImport.add(setOf(b.id, c.id), PickState.Maybe) },
+            )
+            (if (isVoteFirst) writers else writers.reversed()).forEach { launch { it() } }
+            advanceUntilIdle()
+
+            editor.undo()
+            assertEquals(mapOf(b.id to PickState.Maybe, c.id to PickState.Maybe), subject.states())
+        }
+    }
+
+    @Test
+    fun undo_importAndAVoteAtTheSameTime_keepsTheVote() = runTest {
+        for (isVoteFirst in listOf(true, false)) {
+            val subject = loaded(a, b, c)
+            val planImport = PlanImport(subject.plan)
+            planImport.add(setOf(b.id, c.id), PickState.Maybe)
+            val writers = listOf<suspend () -> Unit>(
+                { subject.plan.setPick(b.id, PickState.Going) },
+                { planImport.undo() },
+            )
+            (if (isVoteFirst) writers else writers.reversed()).forEach { launch { it() } }
+            advanceUntilIdle()
+
+            assertEquals(PickState.Going, subject.states()[b.id])
+        }
     }
 
     private suspend fun Subject.states() = plan.plan.first().picks.mapValues { it.value.state }

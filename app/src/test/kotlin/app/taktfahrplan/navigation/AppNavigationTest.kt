@@ -85,6 +85,7 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.fork
 import app.taktfahrplan.session
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi

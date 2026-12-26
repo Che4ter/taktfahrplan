@@ -15,12 +15,17 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.feature.plan.LatePlanRepository
 import app.taktfahrplan.feature.plan.berlin
 import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
 import app.taktfahrplan.feature.plan.settle
 import app.taktfahrplan.feature.plan.untilPlanIsRead
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -39,8 +44,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class ShortlistViewModelTest {

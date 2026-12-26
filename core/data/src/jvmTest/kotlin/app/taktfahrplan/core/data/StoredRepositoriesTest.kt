@@ -22,6 +22,15 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.setPick
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -37,13 +46,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 
 /** The repositories on real databases, with a made-up feed. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
@@ -235,18 +237,17 @@ class StoredRepositoriesTest : RepositoryContract() {
     }
 
     /** Runs [change] so that it has read the old schedule when the one with [movedB] is stored. */
-    private fun changeDuringSync(change: suspend (PlanRepository, PlanSnapshot) -> Unit) = runTest {
+    private fun changeDuringSync(change: suspend (PlanRepository, removal: PlanChange) -> Unit) = runTest {
         val database = with(databases) { scheduleDatabase() }
         val dao = SlowCopies(database.dao())
         val stored = Stored(this, database, with(databases) { planDatabase() }, dao)
         stored.sync(fresh(listOf(a, b)))
         stored.plan.setPick(b.id, PickState.Going)
-        val before = stored.plan.snapshot()
-        stored.plan.setPick(b.id, null)
+        val removal = stored.plan.setPick(b.id, null)
         stored.answer = fresh(listOf(a, movedB))
 
         dao.released = CompletableDeferred()
-        val changing = launch { change(stored.plan, before) }
+        val changing = launch { change(stored.plan, removal) }
         runCurrent()
         val blocked = dao.released
         dao.released = CompletableDeferred(Unit)
@@ -263,7 +264,7 @@ class StoredRepositoriesTest : RepositoryContract() {
     fun setPick_duringSync_getsNewTimeAndPlace() = changeDuringSync { plan, _ -> plan.setPick(b.id, PickState.Going) }
 
     @Test
-    fun restore_duringSync_getsNewTimeAndPlace() = changeDuringSync { plan, before -> plan.restore(before) }
+    fun undo_duringSync_getsNewTimeAndPlace() = changeDuringSync { plan, removal -> plan.undo(removal) }
 
     @Test
     fun sync_cancelledOnceStored_updatesPlan() = runTest {
@@ -322,7 +323,7 @@ class StoredRepositoriesTest : RepositoryContract() {
     }
 
     @Test
-    fun dismiss_title_isStoredAndRestored() = runTest {
+    fun dismiss_title_isStoredAndStays() = runTest {
         val stored = stored()
         val lego = session("lego-1", title = "Lego #1")
         stored.sync(fresh(listOf(a, lego)))
@@ -333,15 +334,10 @@ class StoredRepositoriesTest : RepositoryContract() {
         val dismissed = setOf(DismissedEntity(lego.repeatKey, "Lego #1"), DismissedEntity("unknown", title = null))
         assertEquals(dismissed, dao.dismissed().toSet())
 
-        val before = stored.plan.snapshot()
-        stored.plan.undismiss(lego.repeatKey)
-        stored.plan.restore(before)
-        assertEquals(dismissed, dao.dismissed().toSet())
-
         // The schedule no longer has the session, but the plan still knows its title.
         stored.sync(fresh(listOf(a)))
         stored.scheduleDatabase.dao().deleteSessions()
-        stored.plan.restore(before)
+        stored.plan.undo(stored.plan.dismiss("knitting"))
         assertEquals(dismissed, dao.dismissed().toSet())
     }
 
@@ -384,7 +380,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         stored.plan.setPick(b.id, PickState.Going)
         // As if the app was closed after the schedule was stored and before the plan was.
         val pick = stored.planDatabase.dao().picks().single()
-        stored.planDatabase.dao().upsertPick(pick.copy(title = "Old"))
+        stored.planDatabase.dao().upsertPicks(listOf(pick.copy(title = "Old")))
 
         stored.sync(FeedResult.NotModified)
 
@@ -415,13 +411,13 @@ class StoredRepositoriesTest : RepositoryContract() {
         old.sync(fresh(listOf(a, b), etag = "one"))
         old.plan.setPick(b.id, PickState.Going)
         old.plan.dismiss("lego")
-        val plan = old.plan.snapshot()
+        val plan = old.plan.plan.first()
         val rebuilt = stored(planDatabase = old.planDatabase)
 
         rebuilt.sync(fresh(listOf(a, b), etag = "one"))
 
         assertEquals(null, rebuilt.sentEtags.single())
-        assertEquals(plan, rebuilt.plan.snapshot())
+        assertEquals(plan, rebuilt.plan.plan.first())
         assertEquals(listOf(a, b), rebuilt.schedule.sessions.first())
 
         rebuilt.sync(fresh(listOf(a)))

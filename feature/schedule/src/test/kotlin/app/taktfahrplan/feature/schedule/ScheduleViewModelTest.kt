@@ -28,6 +28,9 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.setPick
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -52,8 +55,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control of virtual time has no stable API
 @RunWith(RobolectricTestRunner::class) // For the real Bundle behind the saved state.
@@ -293,7 +294,8 @@ class ScheduleViewModelTest {
         val schedule = FakeScheduleRepository().apply { syncError = SyncError.Server }
         val plan = FakePlanRepository(schedule)
         val picked = FakePlanRepository(FakeScheduleRepository(sessions)).apply { setPick(SessionId("d1"), PickState.Going) }
-        plan.restore(picked.snapshot())
+        val known = picked.plan.first().picks.values
+        plan.change(known) { it.withPick(SessionId("d1"), known.single().state) }
         schedule.sync()
 
         assertEquals(

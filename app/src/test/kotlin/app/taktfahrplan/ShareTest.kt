@@ -26,6 +26,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.setPick
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

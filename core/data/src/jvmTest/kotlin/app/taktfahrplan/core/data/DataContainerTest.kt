@@ -7,6 +7,12 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.setPick
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,11 +26,6 @@ import okhttp3.Headers.Companion.headersOf
 import okio.Path.Companion.toOkioPath
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertSame
 
 /** The container as the app builds it, with files, a local server and the real feed. */
 class DataContainerTest {
