@@ -56,9 +56,12 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
-    fun settings_unknownColorMode_isDefault() = runTest {
+    fun settings_unknownNames_areDefaults() = runTest {
         val store = store()
-        store.edit { it[stringPreferencesKey("color_mode")] = "Mood" }
+        store.edit {
+            it[stringPreferencesKey("color_mode")] = "Mood"
+            it[stringPreferencesKey("schedule_view")] = "Map"
+        }
 
         assertEquals(Settings(), DataStoreSettingsRepository(store).settings.first())
     }

@@ -17,6 +17,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
@@ -81,8 +82,8 @@ class ScheduleViewModelTest {
         val schedule: FakeScheduleRepository = FakeScheduleRepository(sessions, rooms, clock),
         val plan: FakePlanRepository = FakePlanRepository(schedule),
         savedState: SavedStateHandle = SavedStateHandle(),
+        val settings: FakeSettingsRepository = FakeSettingsRepository(),
     ) {
-        val settings = FakeSettingsRepository()
         val viewModel = ScheduleViewModel(schedule, plan, settings, clock, savedState, dispatcher)
         private val collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
 
@@ -345,12 +346,11 @@ class ScheduleViewModelTest {
         Screen(this, savedState = handle).act {
             selectDay(CongressDay.Day4)
             setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), stages = setOf("fork"), halls = setOf(Hall.B7)))
-            setView(ScheduleView.List)
             toggleHall(CalendarGroup.InHall(Hall.B1))
         }
 
         val saved = checkNotNull(handle.get<SavedState>("schedule")).read { contentDeepToString() }
-        listOf("Day4", "Tour", "Art", "fork", "B7", "viewName=List", "B1").forEach { assertTrue(saved, it in saved) }
+        listOf("Day4", "Tour", "Art", "fork", "B7", "B1").forEach { assertTrue(saved, it in saved) }
     }
 
     @Test
@@ -359,7 +359,6 @@ class ScheduleViewModelTest {
         Screen(this, savedState = handle).act {
             selectDay(CongressDay.Day4)
             setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), stages = setOf("fork"), halls = setOf(Hall.B7)))
-            setView(ScheduleView.List)
             toggleHall(CalendarGroup.InHall(Hall.B1))
         }
         checkNotNull(handle.get<Bundle>("schedule")).apply {
@@ -368,7 +367,6 @@ class ScheduleViewModelTest {
             checkNotNull(getBundle("trackNames")).putString("0", "Cooking")
             checkNotNull(getBundle("hallNames")).putString("0", "C1")
             checkNotNull(getBundle("stageNames")).putString("0", "adams")
-            putString("viewName", "Map")
             checkNotNull(getBundle("unfoldedHallNames")).putString("0", "C1")
         }
 
@@ -376,9 +374,7 @@ class ScheduleViewModelTest {
 
         assertEquals(CongressDay.Day2, restored.content.day)
         assertEquals(ScheduleFilter(kinds = setOf(SessionKind.Tour)), restored.content.filter)
-        val input = handle.afterProcessDeath().restoreInput()
-        assertEquals(ScheduleView.Calendar, input.view)
-        assertEquals(emptySet<CalendarGroup>(), input.unfolded)
+        assertEquals(emptySet<CalendarGroup>(), handle.afterProcessDeath().restoreInput().unfolded)
     }
 
     /** Versions before the stages could be chosen did not save any. */
@@ -464,18 +460,16 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun savedState_afterProcessDeath_restoresViewAndUnfoldedHalls() = runTest(dispatcher) {
+    fun savedState_afterProcessDeath_restoresUnfoldedHalls() = runTest(dispatcher) {
         val handle = SavedStateHandle()
         Screen(this, savedState = handle).act {
             toggleHall(CalendarGroup.InHall(Hall.B1))
             toggleHall(CalendarGroup.NoRoom)
-            setView(ScheduleView.List)
         }
 
         val input = handle.afterProcessDeath().restoreInput()
 
         assertEquals(setOf(CalendarGroup.InHall(Hall.B1), CalendarGroup.NoRoom), input.unfolded)
-        assertEquals(ScheduleView.List, input.view)
     }
 
     @Test
@@ -522,6 +516,28 @@ class ScheduleViewModelTest {
 
         assertNull(screen.content.calendar)
         assertEquals(listOf("d2", "d2night"), screen.ids)
+    }
+
+    @Test
+    fun setView_list_isThereAgainAfterARestart() = runTest(dispatcher) {
+        val settings = FakeSettingsRepository()
+        Screen(this, settings = settings).act { setView(ScheduleView.List) }
+
+        val restarted = Screen(this, settings = settings)
+
+        assertNull(restarted.content.calendar)
+        restarted.act { setView(ScheduleView.Calendar) }
+        assertNotNull(Screen(this, settings = settings).content.calendar)
+    }
+
+    @Test
+    fun setView_storageFails_switchesAllTheSame() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.settings.failing = true
+
+        screen.act { setView(ScheduleView.List) }
+
+        assertNull(screen.content.calendar)
     }
 
     /** What is left of the saved state after the system wrote it down and read it again. */

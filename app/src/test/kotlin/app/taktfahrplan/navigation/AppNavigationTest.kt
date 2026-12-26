@@ -39,7 +39,6 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
@@ -86,6 +85,7 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.fork
+import app.taktfahrplan.isScreen
 import app.taktfahrplan.session
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
@@ -252,7 +252,7 @@ class AppNavigationTest {
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         val list = composeRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         list.performTouchInput { swipeUp() }
-        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
         val position = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
         open(from = ScheduleKey, to = EventKey(congressSessions()[0].id))
@@ -634,7 +634,7 @@ class AppNavigationTest {
         val edge = 300.dp
         open(from = ScheduleKey, to = event)
 
-        assertInset(SIDE_INSET, screen("Schedule").getBoundsInRoot().left - BAR_TITLE_START)
+        assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Sunday, December 27").getBoundsInRoot().left)
         assertInset(0.dp, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
         assertScreen("Event")
         assertInset(0.dp, screen("Event").getBoundsInRoot().left - BAR_TITLE_START - edge)
@@ -740,11 +740,11 @@ class AppNavigationTest {
 
     private fun tab(label: String) = composeRule.onNode(hasText(label) and hasClickAction())
 
-    private fun screen(title: String) = composeRule.onNode(hasText(title) and isHeading())
+    private fun screen(title: String) = composeRule.onNode(isScreen(title))
 
     /** Screens read their data in the background, so their title can take a moment. */
     private fun assertScreen(title: String) {
-        waitFor(hasText(title) and isHeading())
+        waitFor(isScreen(title))
         screen(title).assertIsDisplayed()
     }
 

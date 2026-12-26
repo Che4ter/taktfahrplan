@@ -20,8 +20,10 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
@@ -58,13 +60,19 @@ class ScheduleViewModel(
     private val refreshing = MutableStateFlow(false)
     private val picks = PickEditor(planRepository)
 
+    /** Counts over the stored one, so that the view changes even if the device cannot store it. */
+    private val chosenView = MutableStateFlow<ScheduleView?>(null)
+    private val shownSettings = combine(settingsRepository.settings, chosenView) { settings, chosen ->
+        settings.copy(scheduleView = chosen ?: settings.scheduleView)
+    }.distinctUntilChanged()
+
     private val shown: Flow<ScheduleUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Schedule),
         planRepository.plan,
-        settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
+        shownSettings,
         scheduleRepository.syncState,
         combine(input, clock.everyMinute(), ::Pair),
-    ) { schedule, plan, colorMode, sync, (input, now) -> Sources(schedule, plan, colorMode, sync, now, input) }
+    ) { schedule, plan, settings, sync, (input, now) -> Sources(schedule, plan, settings, sync, now, input) }
         // While one state is built, only the latest sources wait.
         .conflate()
         .map { it.toUiState() }
@@ -111,19 +119,25 @@ class ScheduleViewModel(
 
     internal fun expandGroup(id: String) = change { it.copy(expandedGroups = it.expandedGroups + id) }
 
-    internal fun setView(view: ScheduleView) = change { it.copy(view = view) }
+    /** Shows [view] now and the next time the app starts. */
+    internal fun setView(view: ScheduleView) {
+        chosenView.value = view
+        store { it.copy(scheduleView = view) }
+    }
 
     /** Unfolds a hall of the calendar, or folds it again. */
     internal fun toggleHall(group: CalendarGroup) = change { it.copy(unfolded = it.unfolded.toggled(group)) }
 
     internal fun toggleEarlier() = change { it.copy(showEarlier = !it.showEarlier) }
 
-    internal fun setColorMode(mode: ColorMode) {
+    internal fun setColorMode(mode: ColorMode) = store { it.copy(colorMode = mode) }
+
+    private fun store(edit: (Settings) -> Settings) {
         viewModelScope.launch {
             try {
-                settingsRepository.update { it.copy(colorMode = mode) }
+                settingsRepository.update(edit)
             } catch (_: StorageException) {
-                // The switch and the colours stay as they are, which shows it.
+                // What needs the storage stays as it is on the screen, which shows it.
             }
         }
     }
@@ -182,7 +196,7 @@ class ScheduleViewModel(
 private class Sources(
     val schedule: Schedule,
     val plan: Plan,
-    val colorMode: ColorMode,
+    val settings: Settings,
     val sync: SyncState,
     val now: Instant,
     val input: ScheduleInput,
@@ -191,7 +205,7 @@ private class Sources(
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
-            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, plan, colorMode, sync, now, input)
+            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, plan, settings, sync, now, input)
             error != null -> ScheduleUiState.Offline(error, retrying = sync.running)
             else -> ScheduleUiState.Loading
         }

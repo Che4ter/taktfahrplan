@@ -18,7 +18,9 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
@@ -51,11 +53,13 @@ class ScheduleScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    // With another height the lower edge would leave a line of pixels of a text, which the check takes for low contrast.
     @Test
+    @Config(qualifiers = "w411dp-h900dp-420dpi")
     fun scheduleScreen_list_light() = capture { Schedule(content()) }
 
     @Test
-    @Config(qualifiers = "de-w411dp-h891dp-night-420dpi")
+    @Config(qualifiers = "de-w411dp-h900dp-night-420dpi")
     fun scheduleScreen_list_dark() = capture { Schedule(content()) }
 
     @Test
@@ -79,6 +83,27 @@ class ScheduleScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun scheduleScreen_smallPhone() = capture { Schedule(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun scheduleScreen_smallPhone_fontScale200() = capture { Schedule(content()) }
+
+    // The check mistakes the corners of the search field for its text.
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun scheduleScreen_smallPhoneSearch() = capture(except = TextContrastCheck::class.java) {
+        Schedule(content(ScheduleInput(filter = ScheduleFilter(query = "hack"))))
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun scheduleScreen_smallPhoneSearch_fontScale200() = capture(except = TextContrastCheck::class.java) {
+        Schedule(content(ScheduleInput(filter = ScheduleFilter(query = "hack"))))
+    }
+
+    @Test
     @Config(fontScale = 2f)
     fun scheduleScreen_fontScale200_light() = capture { Schedule(content()) }
 
@@ -96,13 +121,13 @@ class ScheduleScreenshotTest {
     @Test
     fun scheduleScreen_tracksAndOldSchedule() = capture {
         val filter = ScheduleFilter(tracks = setOf(Track.Hardware))
-        Schedule(content(ScheduleInput(filter = filter, view = ScheduleView.List), offline, ColorMode.Track))
+        Schedule(content(ScheduleInput(filter = filter), offline, ColorMode.Track))
     }
 
     @Test
     fun scheduleScreen_nothingLeft_offersReset() = capture {
         val filter = ScheduleFilter(kinds = setOf(SessionKind.Tour), onlyWithoutRecording = true)
-        Schedule(content(ScheduleInput(filter = filter, view = ScheduleView.List)))
+        Schedule(content(ScheduleInput(filter = filter)))
     }
 
     @Test
@@ -137,10 +162,10 @@ class ScheduleScreenshotTest {
     private val offline = synced.copy(error = SyncError.Offline)
 
     private fun content(
-        input: ScheduleInput = ScheduleInput(view = ScheduleView.List),
+        input: ScheduleInput = ScheduleInput(),
         sync: SyncState = synced,
         colorMode: ColorMode = ColorMode.Kind,
-    ) = contentOf(Schedule(congressSessions(), congressRooms()), plan, colorMode, sync, at("27T14:05"), input)
+    ) = contentOf(Schedule(congressSessions(), congressRooms()), plan, Settings(colorMode, scheduleView = ScheduleView.List), sync, at("27T14:05"), input)
 
     @Composable
     private fun Schedule(state: ScheduleUiState) {

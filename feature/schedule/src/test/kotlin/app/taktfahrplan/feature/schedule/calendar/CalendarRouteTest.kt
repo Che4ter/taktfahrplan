@@ -124,8 +124,8 @@ class CalendarRouteTest {
         composeRule.setContent { Screen() }
         repeat(3) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 700f)) } }
         composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
-        // Scrolling away hid the button.
-        composeRule.onRoot().performTouchInput { swipe(Offset(600f, 900f), Offset(600f, 1200f), durationMillis = 800) }
+        // Scrolling away hid the button until now.
+        composeRule.mainClock.advanceTimeBy(5_000)
 
         composeRule.onNodeWithText("Now").performClick()
 
@@ -138,7 +138,32 @@ class CalendarRouteTest {
 
         composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 900f)) }
 
-        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsNotDisplayed()
         composeRule.onNodeWithContentDescription("Monday, December 28").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Time of day").assertIsDisplayed()
     }
+
+    @Test
+    fun toolbar_calendarAtRest_comesBack() {
+        composeRule.setContent { Screen() }
+        composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 900f)) }
+
+        composeRule.mainClock.advanceTimeBy(5_000)
+
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsDisplayed()
+    }
+
+    @Test
+    fun overview_wholeDay_isAboveTheToolbar() {
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithContentDescription("Zoom out").performClick()
+
+        val lowest = composeRule.onAllNodes(hasClickLabel("Show these events")).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
+        val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot
+        assertTrue("$lowest is below $toolbar", lowest <= toolbar.top)
+    }
+
+    private fun hasClickLabel(label: String) =
+        SemanticsMatcher("has the click label $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 }

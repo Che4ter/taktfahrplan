@@ -49,7 +49,6 @@ private class SavedInput(
     val expandedGroups: Set<String>,
     val showEarlier: Boolean,
     val followsNow: Boolean,
-    val viewName: String,
     val unfoldedHallNames: Set<String>,
     val unfoldedNoRoom: Boolean,
 ) {
@@ -69,7 +68,6 @@ private class SavedInput(
         expandedGroups = input.expandedGroups,
         showEarlier = input.showEarlier,
         followsNow = input.followsNow,
-        viewName = input.view.name,
         unfoldedHallNames = input.unfolded.filterIsInstance<CalendarGroup.InHall>().map { it.hall }.toSet().names(),
         unfoldedNoRoom = CalendarGroup.NoRoom in input.unfolded,
     )
@@ -92,7 +90,6 @@ private class SavedInput(
         expandedGroups = expandedGroups,
         showEarlier = showEarlier,
         followsNow = followsNow,
-        view = ScheduleView.entries.find { it.name == viewName } ?: ScheduleView.Calendar,
         unfolded = Hall.entries.named(unfoldedHallNames).map { CalendarGroup.InHall(it) }.toSet<CalendarGroup>() +
             setOfNotNull(CalendarGroup.NoRoom.takeIf { unfoldedNoRoom }),
     )
