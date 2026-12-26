@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SyncError
@@ -13,6 +14,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.time.Duration
 
@@ -42,6 +44,18 @@ class FakeRepositoriesTest : RepositoryContract() {
         assertEquals(1135, schedule.sessions.first().size)
         assertEquals(55, schedule.rooms.first().size)
         assertNotNull(schedule.syncState.first().lastSuccess)
+    }
+
+    @Test
+    fun fakePlan_failing_throwsAndKeepsPlan() = runTest {
+        val plan = FakePlanRepository(FakeScheduleRepository(congressSessions()))
+        plan.dismiss("lego")
+        plan.failing = true
+
+        assertFailsWith<StorageException> { plan.setPick(congressSessions().first().id, PickState.Going) }
+
+        assertEquals(setOf("lego"), plan.plan.first().dismissed)
+        assertEquals(emptyMap(), plan.plan.first().picks)
     }
 
     @Test

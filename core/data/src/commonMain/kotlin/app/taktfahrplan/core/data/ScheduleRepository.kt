@@ -8,7 +8,11 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import kotlinx.coroutines.flow.Flow
 
-/** The schedule as last loaded. The server decides what is in it, reading works without a network. */
+/**
+ * The schedule as last loaded. The server decides what is in it, reading works without a network.
+ *
+ * The flows never fail: while the device cannot read the schedule they stay as they were, or are empty at the start.
+ */
 public interface ScheduleRepository {
     /**
      * All sessions of the schedule, and the planned ones that are no longer in it.
@@ -30,8 +34,8 @@ public interface ScheduleRepository {
     /**
      * Loads the current schedule. When it returns, [sessions] and [rooms] show the result.
      *
-     * Without a network or with a broken schedule the last one stays, and the result says why. Only one update runs at
-     * a time: a call during another one waits for it and returns its result.
+     * Without a network, with a broken schedule or a full device the last one stays, and the result says why. Only one
+     * update runs at a time: a call during another one waits for it and returns its result.
      */
     public suspend fun sync(): SyncResult
 }

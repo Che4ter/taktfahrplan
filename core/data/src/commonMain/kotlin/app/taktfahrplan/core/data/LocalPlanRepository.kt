@@ -24,9 +24,10 @@ internal class LocalPlanRepository(database: PlanDatabase, private val scheduleD
     // One read for all tables, because a flow per table would show half of a change that touches several.
     override val plan: Flow<Plan> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
         .map { dao.read().toPlan() }
+        .retryStorage(Plan(emptyMap(), emptyList(), emptySet()))
         .distinctUntilChanged()
 
-    override suspend fun setPick(id: SessionId, state: PickState?) {
+    override suspend fun setPick(id: SessionId, state: PickState?): Unit = storage {
         if (state == null) {
             dao.deletePicks(listOf(id.value))
             return
@@ -35,23 +36,25 @@ internal class LocalPlanRepository(database: PlanDatabase, private val scheduleD
         if (copy != null) dao.upsertPick(copy.toPick(state)) else dao.setStates(listOf(id.value), state)
     }
 
-    override suspend fun dismiss(repeatKey: String) = dao.insertDismissed(DismissedEntity(repeatKey))
+    override suspend fun dismiss(repeatKey: String) = storage { dao.insertDismissed(DismissedEntity(repeatKey)) }
 
-    override suspend fun undismiss(repeatKey: String) = dao.deleteDismissed(repeatKey)
+    override suspend fun undismiss(repeatKey: String) = storage { dao.deleteDismissed(repeatKey) }
 
-    override suspend fun apply(suggestion: PlanSuggestion) = dao.setStatesAndDelete(
-        state = PickState.WatchLater,
-        ids = suggestion.watchLater.map { it.value },
-        deleted = suggestion.drop.map { it.value },
-    )
+    override suspend fun apply(suggestion: PlanSuggestion) = storage {
+        dao.setStatesAndDelete(
+            state = PickState.WatchLater,
+            ids = suggestion.watchLater.map { it.value },
+            deleted = suggestion.drop.map { it.value },
+        )
+    }
 
-    override suspend fun saveOwn(item: PlanItem.Own) = dao.upsertOwnItem(item.toEntity())
+    override suspend fun saveOwn(item: PlanItem.Own) = storage { dao.upsertOwnItem(item.toEntity()) }
 
-    override suspend fun deleteOwn(id: Long) = dao.deleteOwnItem(id)
+    override suspend fun deleteOwn(id: Long) = storage { dao.deleteOwnItem(id) }
 
-    override suspend fun snapshot(): PlanSnapshot = PlanSnapshot(dao.read().toPlan())
+    override suspend fun snapshot(): PlanSnapshot = storage { PlanSnapshot(dao.read().toPlan()) }
 
-    override suspend fun restore(snapshot: PlanSnapshot) {
+    override suspend fun restore(snapshot: PlanSnapshot): Unit = storage {
         val picks = snapshot.plan.picks.values
         // A session can have changed since. The plan takes back the decision, not the old time.
         val current = scheduleDao.copiesOf(picks.map { it.id.value }).associateBy { it.id }

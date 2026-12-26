@@ -19,18 +19,23 @@ import app.taktfahrplan.core.model.SyncState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,12 +57,11 @@ internal class OfflineFirstScheduleRepository(
     private val clock: Clock,
     private val mapping: CoroutineDispatcher = Dispatchers.Default,
 ) : ScheduleRepository {
-    /** Goes up with every stored schedule. */
+    /** Goes up with every stored schedule, and to read again. */
     private val revision = MutableStateFlow(0)
 
     /** The stored schedule, translated once for all readers. */
-    private val stored: StateFlow<StoredSchedule?> = revision
-        .map { StoredSchedule(it, scheduleDao.read()) }
+    private val stored: StateFlow<Reading?> = readings()
         .flowOn(mapping)
         .stateIn(scope, SharingStarted.Lazily, initialValue = null)
 
@@ -68,15 +72,18 @@ internal class OfflineFirstScheduleRepository(
     private var finished: Finished? = null
 
     override val sessions: Flow<List<Session>> =
-        combine(stored.filterNotNull(), planDao.observePicks()) { stored, picks -> stored.sessionsWith(picks) }
-            .distinctUntilChanged()
+        combine(stored.filterNotNull(), planDao.observePicks().retryStorage(emptyList())) { stored, picks ->
+            stored.schedule.sessionsWith(picks)
+        }.distinctUntilChanged()
 
-    override val rooms: Flow<Map<RoomId, Room>> = stored.filterNotNull().map { it.rooms }.distinctUntilChanged()
+    override val rooms: Flow<Map<RoomId, Room>> =
+        stored.filterNotNull().map { it.schedule.rooms }.distinctUntilChanged()
 
-    override val syncState: Flow<SyncState> = combine(scheduleDao.observeState(), progress) { stored, progress ->
-        // The database reports a success a moment later than the progress does.
-        SyncState(progress.lastSuccess ?: stored?.lastSuccess, progress.running, progress.error)
-    }.distinctUntilChanged()
+    override val syncState: Flow<SyncState> =
+        combine(scheduleDao.observeState().retryStorage(null), progress) { stored, progress ->
+            // The database reports a success a moment later than the progress does.
+            SyncState(progress.lastSuccess ?: stored?.lastSuccess, progress.running, progress.error)
+        }.distinctUntilChanged()
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
@@ -92,29 +99,37 @@ internal class OfflineFirstScheduleRepository(
     private suspend fun update(): SyncResult {
         progress.update { it.copy(running = true) }
         try {
-            val result = load()
-            progress.value = when (result) {
-                is SyncResult.Failed -> progress.value.copy(running = false, error = result.error)
-                SyncResult.Updated, SyncResult.Unchanged -> {
-                    updatePlan()
-                    awaitReaders()
-                    Progress(lastSuccess = scheduleDao.state()?.lastSuccess)
-                }
+            val result = try {
+                load()
+            } catch (_: StorageException) {
+                SyncResult.Failed(SyncError.Storage)
             }
+            if (result is SyncResult.Failed) progress.update { it.copy(running = false, error = result.error) }
             return result
         } finally {
             progress.update { it.copy(running = false) }
         }
     }
 
+    /** Loads the schedule and shows it, or throws a [StorageException]. */
     private suspend fun load(): SyncResult {
-        val state = scheduleDao.state()
+        val result = fetchAndStore()
+        if (result !is SyncResult.Failed) {
+            updatePlan()
+            awaitReaders()
+            progress.value = Progress(lastSuccess = storage { scheduleDao.state() }?.lastSuccess)
+        }
+        return result
+    }
+
+    private suspend fun fetchAndStore(): SyncResult {
+        val state = storage { scheduleDao.state() }
         return when (val answer = fetch(state?.etag)) {
             is FeedResult.Failed -> SyncResult.Failed(answer.cause.toSyncError())
             // Without a schedule there was no ETag to compare with, so this answer makes no sense.
             FeedResult.NotModified if state == null -> SyncResult.Failed(SyncError.Server)
             FeedResult.NotModified -> {
-                scheduleDao.setLastSuccess(clock.now())
+                storage { scheduleDao.setLastSuccess(clock.now()) }
                 SyncResult.Unchanged
             }
             is FeedResult.Fresh -> if (store(answer)) SyncResult.Updated else SyncResult.Failed(SyncError.Format)
@@ -123,22 +138,51 @@ internal class OfflineFirstScheduleRepository(
 
     /** Stores [fresh], or returns `false` if it lacks too much to be true. */
     private suspend fun store(fresh: FeedResult.Fresh): Boolean {
-        val old = scheduleDao.read()
+        val old = storage { scheduleDao.read() }
         if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled }) return false
 
-        val picks = planDao.picks()
+        val picks = picks()
         val rows = withContext(mapping) { fresh.toRows(old, picks) }
         // Cancelled in between, the readers would keep the old schedule, and the server does not send this one again.
         withContext(NonCancellable) {
-            scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, lastSuccess = clock.now()))
+            storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, lastSuccess = clock.now())) }
             revision.update { it + 1 }
         }
         return true
     }
 
     private suspend fun awaitReaders() {
+        if (stored.value?.failure != null) revision.update { it + 1 }
         val current = revision.value
-        stored.first { it != null && it.revision >= current }
+        stored.filterNotNull().first { it.revision >= current }.failure?.let { throw it }
+    }
+
+    /** Reads the database for every [revision]. While that fails, the last schedule stays. */
+    @OptIn(ExperimentalCoroutinesApi::class) // reason: transformLatest, a new revision ends the attempts for the old
+    private fun readings(): Flow<Reading> = flow {
+        var last = StoredSchedule(ScheduleRows(emptyList(), emptyList()))
+        val readings = revision.transformLatest { revision ->
+            val pauses = RetryPauses()
+            while (true) {
+                val failure = try {
+                    last = StoredSchedule(storage { scheduleDao.read() })
+                    null
+                } catch (e: StorageException) {
+                    e
+                }
+                emit(Reading(revision, last, failure))
+                if (failure == null) break
+                delay(pauses.next())
+            }
+        }
+        emitAll(readings)
+    }
+
+    /** The picks, or none if the plan cannot be read. The schedule has to work without it. */
+    private suspend fun picks(): List<PickEntity> = try {
+        storage { planDao.picks() }
+    } catch (_: StorageException) {
+        emptyList()
     }
 
     /**
@@ -146,9 +190,14 @@ internal class OfflineFirstScheduleRepository(
      * because the two databases share no transaction and the plan can have missed one.
      */
     private suspend fun updatePlan() {
-        val remembered = planDao.picks().map { it.copy }
-        val outdated = scheduleDao.copiesOf(remembered.map { it.id }) - remembered.toSet()
-        if (outdated.isNotEmpty()) planDao.updateCopies(outdated)
+        val remembered = picks().map { it.copy }
+        val outdated = storage { scheduleDao.copiesOf(remembered.map { it.id }) } - remembered.toSet()
+        if (outdated.isEmpty()) return
+        try {
+            storage { planDao.updateCopies(outdated) }
+        } catch (_: StorageException) {
+            // The next update tries again.
+        }
     }
 
     private data class Progress(
@@ -157,6 +206,9 @@ internal class OfflineFirstScheduleRepository(
         val lastSuccess: Instant? = null,
         val error: SyncError? = null,
     )
+
+    /** A look at the database. After a [failure], [schedule] is the last one that could be read, or empty. */
+    private class Reading(val revision: Int, val schedule: StoredSchedule, val failure: StorageException?)
 
     /** Tells one update from another, even if both have the same result. */
     private class Finished(val result: SyncResult)
@@ -190,7 +242,7 @@ private fun FeedError.toSyncError(): SyncError = when (this) {
 }
 
 /** The content of the schedule database in the types of the app. */
-private class StoredSchedule(val revision: Int, rows: ScheduleRows) {
+private class StoredSchedule(rows: ScheduleRows) {
     private val cancelled: Map<String, Session>
     private val listed: List<Session>
     private val listedIds: Set<String>

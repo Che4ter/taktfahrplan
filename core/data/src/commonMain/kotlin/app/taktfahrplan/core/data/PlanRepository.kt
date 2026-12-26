@@ -7,35 +7,70 @@ import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.flow.Flow
 
-/** The visitor's plan. It exists only on this device, and every change is stored at once. */
+/**
+ * The visitor's plan. It exists only on this device, and every change is stored at once.
+ *
+ * A function that throws a [StorageException] has changed nothing.
+ */
 public interface PlanRepository {
+    /** The current plan. While it cannot be read it stays as it was, or is empty at the start. It never fails. */
     public val plan: Flow<Plan>
 
     /**
      * Plans the session with this [id], or removes it from the plan if [state] is `null`.
      * An ID that is neither in the schedule nor in the plan has no effect.
+     *
+     * @throws StorageException if the plan cannot be read or stored
      */
     public suspend fun setPick(id: SessionId, state: PickState?)
 
-    /** Turns down all sessions with this [repeatKey]. The ones already picked stay in the plan. */
+    /**
+     * Turns down all sessions with this [repeatKey]. The ones already picked stay in the plan.
+     *
+     * @throws StorageException if the plan cannot be read or stored
+     */
     public suspend fun dismiss(repeatKey: String)
 
-    /** Takes back [dismiss]. */
+    /**
+     * Takes back [dismiss].
+     *
+     * @throws StorageException if the plan cannot be read or stored
+     */
     public suspend fun undismiss(repeatKey: String)
 
-    /** Applies [suggestion] as a whole to the sessions that are still picked. */
+    /**
+     * Applies [suggestion] as a whole to the sessions that are still picked.
+     *
+     * @throws StorageException if the plan cannot be read or stored
+     */
     public suspend fun apply(suggestion: PlanSuggestion)
 
-    /** Stores an own entry. One with the ID 0 is new and gets an ID, otherwise it replaces the entry with its ID. */
+    /**
+     * Stores an own entry. One with the ID 0 is new and gets an ID, otherwise it replaces the entry with its ID.
+     *
+     * @throws StorageException if the plan cannot be read or stored
+     */
     public suspend fun saveOwn(item: PlanItem.Own)
 
-    /** Deletes the own entry with this [id]. */
+    /**
+     * Deletes the own entry with this [id].
+     *
+     * @throws StorageException if the plan cannot be read or stored
+     */
     public suspend fun deleteOwn(id: Long)
 
-    /** The whole plan as it is now, for [restore]. */
+    /**
+     * The whole plan as it is now, for [restore].
+     *
+     * @throws StorageException if the plan cannot be read or stored
+     */
     public suspend fun snapshot(): PlanSnapshot
 
-    /** Brings back the plan of [snapshot] as a whole and undoes everything since. */
+    /**
+     * Brings back the plan of [snapshot] as a whole and undoes everything since.
+     *
+     * @throws StorageException if the plan cannot be read or stored
+     */
     public suspend fun restore(snapshot: PlanSnapshot)
 }
 

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import okio.IOException
 import okio.Path
 
 private val colorMode = stringPreferencesKey("color_mode")
@@ -24,10 +25,15 @@ private val assistant = booleanPreferencesKey("assistant")
 
 /** Keeps the settings in a preferences file. What it lacks has the default value. */
 internal class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
-    override val settings: Flow<Settings> = store.data.map { it.toSettings() }.distinctUntilChanged()
+    override val settings: Flow<Settings> =
+        store.data.retryStorage(emptyPreferences()).map { it.toSettings() }.distinctUntilChanged()
 
     override suspend fun update(transform: (Settings) -> Settings) {
-        store.edit { it.set(transform(it.toSettings())) }
+        try {
+            store.edit { it.set(transform(it.toSettings())) }
+        } catch (e: IOException) {
+            throw StorageException(e)
+        }
     }
 }
 

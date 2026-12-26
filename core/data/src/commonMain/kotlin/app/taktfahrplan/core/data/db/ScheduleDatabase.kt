@@ -148,5 +148,5 @@ internal expect object ScheduleDatabaseConstructor : RoomDatabaseConstructor<Sch
 internal fun RoomDatabase.Builder<ScheduleDatabase>.buildScheduleDatabase(): ScheduleDatabase {
     @Suppress("NoDestructiveMigrationInMain") // reason: a cache of the public feed without anything the visitor wrote
     val builder = fallbackToDestructiveMigration(dropAllTables = true)
-    return builder.setDriver(BundledSQLiteDriver()).build()
+    return builder.setDriver(RebuildingSQLiteDriver(BundledSQLiteDriver())).build()
 }

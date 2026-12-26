@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class DataStoreSettingsRepositoryTest {
     @get:Rule
@@ -43,6 +44,15 @@ class DataStoreSettingsRepositoryTest {
 
         repository.update { it.copy(assistant = true) }
         assertEquals(Settings(assistant = true), repository.settings.first())
+    }
+
+    @Test
+    fun settings_unusableFile_areDefaultsAndUpdateThrows() = runTest {
+        file.resolve("not empty").mkdirs()
+        val repository = DataStoreSettingsRepository(store())
+
+        assertEquals(Settings(), repository.settings.first())
+        assertFailsWith<StorageException> { repository.update { it.copy(assistant = true) } }
     }
 
     @Test

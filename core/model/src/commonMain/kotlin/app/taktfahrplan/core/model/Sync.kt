@@ -6,7 +6,14 @@ import kotlin.time.Instant
 public data class SyncState(val lastSuccess: Instant?, val running: Boolean, val error: SyncError?)
 
 /** Why the schedule could not be updated. */
-public enum class SyncError { Offline, Server, Format }
+public enum class SyncError {
+    Offline,
+    Server,
+    Format,
+
+    /** The device could not read or store the schedule, for example because it is full. */
+    Storage,
+}
 
 /** The outcome of one schedule update. */
 public sealed interface SyncResult {

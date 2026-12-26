@@ -2,6 +2,7 @@ package app.taktfahrplan.core.testing
 
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.PlanSnapshot
+import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -16,9 +17,13 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
     private val state = schedule.plan
     private var lastOwnId = 0L
 
+    /** Lets everything except reading [plan] fail with a [StorageException]. */
+    public var failing: Boolean = false
+
     override val plan: Flow<Plan> = state.asStateFlow()
 
     override suspend fun setPick(id: SessionId, state: PickState?) {
+        failIfAsked()
         this.state.update { plan ->
             val pick = state?.let { schedule.plannedSession(id, it) ?: plan.picks[id]?.copy(state = it) }
             when {
@@ -30,14 +35,17 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
     }
 
     override suspend fun dismiss(repeatKey: String) {
+        failIfAsked()
         state.update { it.copy(dismissed = it.dismissed + repeatKey) }
     }
 
     override suspend fun undismiss(repeatKey: String) {
+        failIfAsked()
         state.update { it.copy(dismissed = it.dismissed - repeatKey) }
     }
 
     override suspend fun apply(suggestion: PlanSuggestion) {
+        failIfAsked()
         state.update { plan ->
             val picks = (plan.picks - suggestion.drop).mapValues { (id, pick) ->
                 if (id in suggestion.watchLater) pick.copy(state = PickState.WatchLater) else pick
@@ -47,6 +55,7 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
     }
 
     override suspend fun saveOwn(item: PlanItem.Own) {
+        failIfAsked()
         val saved = if (item.id == 0L) item.copy(id = ++lastOwnId) else item
         lastOwnId = maxOf(lastOwnId, saved.id)
         state.update { plan ->
@@ -56,13 +65,22 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
     }
 
     override suspend fun deleteOwn(id: Long) {
+        failIfAsked()
         state.update { plan -> plan.copy(own = plan.own.filter { it.id != id }) }
     }
 
-    override suspend fun snapshot(): PlanSnapshot = PlanSnapshot(state.value)
+    override suspend fun snapshot(): PlanSnapshot {
+        failIfAsked()
+        return PlanSnapshot(state.value)
+    }
 
     override suspend fun restore(snapshot: PlanSnapshot) {
+        failIfAsked()
         val picks = snapshot.plan.picks.mapValues { (id, pick) -> schedule.plannedSession(id, pick.state) ?: pick }
         state.value = snapshot.plan.copy(picks = picks)
+    }
+
+    private fun failIfAsked() {
+        if (failing) throw StorageException(IllegalStateException("The test asked for it"))
     }
 }
