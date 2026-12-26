@@ -9,6 +9,7 @@ import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
@@ -38,30 +39,30 @@ class PlanViewModel(
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
-    private val clock: Clock,
+    clock: Clock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val picks = PickEditor(planRepository)
 
     val uiState: StateFlow<PlanUiState> = combine(
-        scheduleRepository.sessions,
-        scheduleRepository.rooms,
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
         planRepository.plan,
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         picks.lastChange,
+        clock.everyMinute(),
         ::contentOf,
     )
         .flowOn(dispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUiState.Loading)
 
     private fun contentOf(
-        sessions: List<Session>,
-        rooms: Map<RoomId, Room>,
+        schedule: Pair<List<Session>, Map<RoomId, Room>>,
         plan: Plan,
         colorMode: ColorMode,
         lastChange: PickChange?,
+        now: Instant,
     ): PlanUiState {
-        val now = clock.now()
+        val (sessions, rooms) = schedule
         val (watchLater, attending) = sessions
             .mapNotNull { session -> plan.picks[session.id]?.let { PlannedEvent(session, rooms[session.roomId], it.state) } }
             .sortedWith(compareBy({ it.session.start }, { it.session.end }, { it.session.id.value }))

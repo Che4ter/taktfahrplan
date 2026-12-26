@@ -1,20 +1,30 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressSessions
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PickEditorTest {
-    private val repository = FakePlanRepository(FakeScheduleRepository(congressSessions()))
+    private val repository = FailingPlanRepository(FakePlanRepository(FakeScheduleRepository(congressSessions())))
     private val editor = PickEditor(repository)
     private val talk = congressSessions()[0].id
     private val other = congressSessions()[1].id
@@ -24,7 +34,7 @@ class PickEditorTest {
         editor.toggle(talk, PickState.Maybe)
 
         assertEquals(PickState.Maybe, stateOf(talk))
-        assertEquals(PickState.Maybe, editor.lastChange.first()?.state)
+        assertEquals(PickState.Maybe, assertIs<PickChange.Saved>(editor.lastChange.first()).state)
     }
 
     @Test
@@ -41,8 +51,7 @@ class PickEditorTest {
         editor.toggle(talk, PickState.Going)
 
         assertNull(stateOf(talk))
-        val change = assertNotNull(editor.lastChange.first())
-        assertNull(change.state)
+        assertNull(assertIs<PickChange.Saved>(editor.lastChange.first()).state)
     }
 
     @Test
@@ -110,5 +119,94 @@ class PickEditorTest {
         assertNotEquals(first, assertNotNull(editor.lastChange.first()))
     }
 
+    @Test
+    fun toggle_storageFails_isReportedAndCannotBeUndone() = runTest {
+        repository.isFailing = true
+        editor.toggle(talk, PickState.Going)
+
+        assertFalse(assertIs<PickChange.Failed>(editor.lastChange.first()).canUndo)
+        assertNull(stateOf(talk))
+        repository.isFailing = false
+        editor.undo()
+        assertNull(stateOf(talk))
+    }
+
+    @Test
+    fun remove_storageFails_keepsThePick() = runTest {
+        repository.setPick(talk, PickState.Going)
+        repository.isFailing = true
+        editor.remove(talk)
+
+        assertIs<PickChange.Failed>(editor.lastChange.first())
+        assertEquals(PickState.Going, stateOf(talk))
+    }
+
+    @Test
+    fun toggle_failsAgain_isANewChange() = runTest {
+        repository.isFailing = true
+        editor.toggle(talk, PickState.Going)
+        val first = editor.lastChange.first()
+        editor.toggle(talk, PickState.Going)
+
+        assertNotEquals(first, editor.lastChange.first())
+    }
+
+    @Test
+    fun toggle_onlyReadingBackFails_isNoFailureButHasNoUndo() = runTest {
+        repository.failsAfterWrite = true
+        editor.toggle(talk, PickState.Going)
+
+        assertEquals(PickState.Going, stateOf(talk))
+        assertNull(editor.lastChange.first())
+    }
+
+    @Test
+    fun undo_storageFails_canBeTriedAgain() = runTest {
+        editor.toggle(talk, PickState.Going)
+        repository.isFailing = true
+        editor.undo()
+
+        assertTrue(assertIs<PickChange.Failed>(editor.lastChange.first()).canUndo)
+        assertEquals(PickState.Going, stateOf(talk))
+
+        repository.isFailing = false
+        editor.undo()
+        assertNull(stateOf(talk))
+        assertNull(editor.lastChange.first())
+    }
+
+    @Test
+    fun toggle_cancelled_isNoFailure() = runTest {
+        repository.isHanging = true
+        val change = launch { editor.toggle(talk, PickState.Going) }
+        runCurrent()
+        change.cancelAndJoin()
+
+        assertTrue(change.isCancelled)
+        assertNull(editor.lastChange.first())
+    }
+
     private suspend fun stateOf(id: SessionId): PickState? = repository.plan.first().picks[id]?.state
+}
+
+/** Passes everything on to [delegate], unless the device is told to fail or to take forever. */
+private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
+    var isFailing = false
+    var failsAfterWrite = false
+    var isHanging = false
+
+    override suspend fun setPick(id: SessionId, state: PickState?) {
+        act { delegate.setPick(id, state) }
+        if (failsAfterWrite) isFailing = true
+    }
+
+    override suspend fun snapshot() = act { delegate.snapshot() }
+
+    override suspend fun restore(snapshot: PlanSnapshot) = act { delegate.restore(snapshot) }
+
+    private suspend fun <T> act(block: suspend () -> T): T {
+        if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
+        if (isHanging) awaitCancellation()
+        return block()
+    }
 }

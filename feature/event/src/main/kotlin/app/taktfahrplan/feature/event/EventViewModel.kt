@@ -9,6 +9,7 @@ import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -17,6 +18,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SyncError
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +39,7 @@ class EventViewModel(
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
-    private val clock: Clock,
+    clock: Clock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val picks = PickEditor(planRepository)
@@ -46,27 +48,42 @@ class EventViewModel(
     @Volatile
     private var lastSeen: Session? = null
 
+    /** The texts as last formatted, because the state is derived far more often than they change. */
+    @Volatile
+    private var lastTexts: FormattedTexts? = null
+
     val uiState: StateFlow<EventUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleRepository.isFirstLoad(), ::Schedule),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleRepository.unloadedState(), ::Schedule),
         planRepository.plan,
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         picks.lastChange,
+        clock.everyMinute(),
         ::stateOf,
     )
         .flowOn(dispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventUiState.Loading)
 
-    private fun stateOf(schedule: Schedule, plan: Plan, colorMode: ColorMode, lastChange: PickChange?): EventUiState {
+    private fun stateOf(
+        schedule: Schedule,
+        plan: Plan,
+        colorMode: ColorMode,
+        lastChange: PickChange?,
+        now: Instant,
+    ): EventUiState {
         val session = schedule.sessions.find { it.id == sessionId }?.also { lastSeen = it }
             ?: lastSeen?.copy(cancelled = true)
-            ?: return if (schedule.isFirstLoad) EventUiState.Loading else EventUiState.NotFound
+            ?: return schedule.unloaded ?: EventUiState.NotFound
+        val texts = lastTexts?.takeIf { it.abstract == session.abstract && it.description == session.description }
+            ?: FormattedTexts(session).also { lastTexts = it }
         return EventUiState.Content(
             session = session,
+            germanTexts = texts.german,
+            englishTexts = texts.english,
             room = schedule.rooms[session.roomId],
             pick = plan.picks[session.id]?.state,
             colorMode = colorMode,
             overlaps = overlapsOf(session, schedule.sessions, plan),
-            repeats = repeatsOf(session, schedule.sessions, clock.now()),
+            repeats = repeatsOf(session, schedule.sessions, now),
             lastChange = lastChange,
         )
     }
@@ -82,7 +99,19 @@ class EventViewModel(
 
     fun onChangeShown(change: PickChange) = picks.forget(change)
 
-    private class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>, val isFirstLoad: Boolean)
+    private class Schedule(
+        val sessions: List<Session>,
+        val rooms: Map<RoomId, Room>,
+        /** What to show instead of an unknown session as long as there is no schedule. */
+        val unloaded: EventUiState?,
+    )
+
+    private class FormattedTexts(session: Session) {
+        val abstract = session.abstract
+        val description = session.description
+        val german = session.textsIn("de")
+        val english = session.textsIn("en")
+    }
 
     companion object {
         fun factory(
@@ -99,9 +128,14 @@ class EventViewModel(
 
 private const val MAX_REPEATS = 4
 
-/** Whether the very first schedule is on its way, so that nobody can say yet what is in it. */
-private fun ScheduleRepository.isFirstLoad(): Flow<Boolean> =
-    syncState.map { it.running && it.lastSuccess == null }.distinctUntilChanged()
+/** Without any schedule yet, nobody can say what is in it. `null` as soon as there is one. */
+private fun ScheduleRepository.unloadedState(): Flow<EventUiState?> = syncState.map {
+    when {
+        it.lastSuccess != null -> null
+        it.error == null -> EventUiState.Loading
+        else -> EventUiState.NotLoaded(isOffline = it.error == SyncError.Offline)
+    }
+}.distinctUntilChanged()
 
 /** Picks count with the current times of their sessions, not with those the plan remembers. */
 private fun overlapsOf(session: Session, sessions: List<Session>, plan: Plan): List<Overlap> {

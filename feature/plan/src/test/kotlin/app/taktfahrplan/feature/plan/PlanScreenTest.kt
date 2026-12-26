@@ -111,12 +111,20 @@ class PlanScreenTest {
     @Test
     fun planScreen_removed_offersUndo() {
         var undone = 0
-        show(content.copy(lastChange = PickChange(1, state = null)), onUndo = { undone++ })
+        show(content.copy(lastChange = PickChange.Saved(1, state = null)), onUndo = { undone++ })
 
         composeRule.onNodeWithText("Removed from your plan").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitForIdle()
         assertEquals(1, undone)
+    }
+
+    @Test
+    fun planScreen_notSaved_saysSo() {
+        show(content.copy(lastChange = PickChange.Failed(1, canUndo = false)))
+
+        composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
     }
 
     @Test

@@ -8,23 +8,26 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Changes the picks of one screen, one after the other, and can take back the last change. */
+/**
+ * Changes the picks of one screen, one after the other, and can take back the last change.
+ * It does not throw a [StorageException] but reports it as a [lastChange] that failed.
+ */
 public class PickEditor(private val repository: PlanRepository) {
     private val oneAtATime = Mutex()
-    private val last = MutableStateFlow<Undoable?>(null)
-    private var changes = 0
+    private val last = MutableStateFlow<Attempt?>(null)
+    private var attempts = 0
 
     /**
      * The last change, until it is undone or forgotten, or until the plan changes in any other way.
      * Undoing brings back the whole plan, so it would take that other change back too.
      */
-    public val lastChange: Flow<PickChange?> =
-        combine(last, repository.plan) { last, plan -> last?.change?.takeIf { last.after == plan } }.distinctUntilChanged()
+    public val lastChange: Flow<PickChange?> = combine(last, repository.plan) { last, plan ->
+        last?.change?.takeIf { last.undo == null || last.undo.after == plan }
+    }.distinctUntilChanged()
 
     /** Plans the session with this [id] as [state], or removes it from the plan if it already is. */
     public suspend fun toggle(id: SessionId, state: PickState): Unit =
@@ -33,26 +36,46 @@ public class PickEditor(private val repository: PlanRepository) {
     /** Removes the session with this [id] from the plan. */
     public suspend fun remove(id: SessionId): Unit = change(id) { null }
 
-    private suspend fun change(id: SessionId, next: (PickState?) -> PickState?) = oneAtATime.withLock {
-        val before = repository.snapshot()
-        val current = before.plan.picks[id]?.state
-        repository.setPick(id, next(current))
-        val after = repository.plan.first()
-        val new = after.picks[id]?.state
-        if (new != current) last.value = Undoable(PickChange(++changes, new), before, after)
+    private suspend fun change(id: SessionId, next: (PickState?) -> PickState?): Unit = oneAtATime.withLock {
+        val before = try {
+            repository.snapshot().also { repository.setPick(id, next(it.plan.picks[id]?.state)) }
+        } catch (_: StorageException) {
+            last.value = Attempt(PickChange.Failed(++attempts, canUndo = false), undo = null)
+            return
+        }
+        val after = planOrNull()
+        val state = after?.picks[id]?.state
+        last.value = when {
+            // The change is stored, but without knowing the plan there is no safe way to undo it.
+            after == null -> null
+            state == before.plan.picks[id]?.state -> last.value
+            else -> Attempt(PickChange.Saved(++attempts, state), Undo(before, after))
+        }
     }
 
-    /** Takes back [lastChange]. */
+    private suspend fun planOrNull(): Plan? = try {
+        repository.snapshot().plan
+    } catch (_: StorageException) {
+        null
+    }
+
+    /** Takes back [lastChange]. If that fails, it can be tried again. */
     public suspend fun undo(): Unit = oneAtATime.withLock {
-        val undoable = last.value ?: return
-        if (repository.plan.first() == undoable.after) repository.restore(undoable.before)
-        last.value = null
+        val undo = last.value?.undo ?: return
+        last.value = try {
+            if (repository.snapshot().plan == undo.after) repository.restore(undo.before)
+            null
+        } catch (_: StorageException) {
+            Attempt(PickChange.Failed(++attempts, canUndo = true), undo)
+        }
     }
 
     /** Gives up the chance to undo [change]. */
     public fun forget(change: PickChange) {
-        last.update { undoable -> undoable?.takeIf { it.change != change } }
+        last.update { attempt -> attempt?.takeIf { it.change != change } }
     }
 
-    private class Undoable(val change: PickChange, val before: PlanSnapshot, val after: Plan)
+    private class Attempt(val change: PickChange, val undo: Undo?)
+
+    private class Undo(val before: PlanSnapshot, val after: Plan)
 }

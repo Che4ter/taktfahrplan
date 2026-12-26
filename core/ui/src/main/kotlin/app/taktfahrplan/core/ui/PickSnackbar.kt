@@ -1,31 +1,41 @@
 package app.taktfahrplan.core.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.annotation.StringRes
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 
-/** Says what [change] did and offers to undo it. It disappears by itself or as soon as [change] is `null`. */
+/**
+ * Says what became of [change] and offers to undo it. It disappears by itself, as soon as [change] is `null`, or for
+ * good when its screen is left. Other messages of the screen can go to the same [hostState].
+ */
 @Composable
 public fun PickSnackbarHost(
     change: PickChange?,
     onUndo: () -> Unit,
     onShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
+    hostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val hostState = remember { SnackbarHostState() }
     if (change != null) {
-        val message = stringResource(changeText(change.state))
-        val undo = stringResource(R.string.undo)
+        val message = stringResource(messageOf(change))
+        val canUndo = change is PickChange.Saved || change is PickChange.Failed && change.canUndo
+        val undo = if (canUndo) stringResource(R.string.undo) else null
         val currentOnUndo by rememberUpdatedState(onUndo)
         val currentOnShown by rememberUpdatedState(onShown)
         LaunchedEffect(change) {
@@ -34,13 +44,25 @@ public fun PickSnackbarHost(
                 SnackbarResult.Dismissed -> currentOnShown(change)
             }
         }
+        val context = LocalContext.current
+        DisposableEffect(change) {
+            // After the screen was only rotated, the message goes on.
+            onDispose { if (!context.isRestarting()) currentOnShown(change) }
+        }
     }
     SnackbarHost(hostState, modifier)
 }
 
-private fun changeText(state: PickState?) = when (state) {
-    PickState.Going -> R.string.pick_changed_going
-    PickState.Maybe -> R.string.pick_changed_maybe
-    PickState.WatchLater -> R.string.pick_changed_watch_later
-    null -> R.string.pick_changed_none
+private fun Context.isRestarting(): Boolean = generateSequence(this) { (it as? ContextWrapper)?.baseContext }
+    .filterIsInstance<Activity>().firstOrNull()?.isChangingConfigurations == true
+
+@StringRes
+private fun messageOf(change: PickChange): Int = when (change) {
+    is PickChange.Failed -> R.string.pick_not_saved
+    is PickChange.Saved -> when (change.state) {
+        PickState.Going -> R.string.pick_changed_going
+        PickState.Maybe -> R.string.pick_changed_maybe
+        PickState.WatchLater -> R.string.pick_changed_watch_later
+        null -> R.string.pick_changed_none
+    }
 }

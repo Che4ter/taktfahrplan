@@ -1,6 +1,12 @@
 package app.taktfahrplan.feature.event
 
+import androidx.compose.ui.text.AnnotatedString
+import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.PlanSnapshot
+import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
@@ -12,6 +18,8 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -31,8 +39,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class EventViewModelTest {
@@ -42,6 +48,7 @@ class EventViewModelTest {
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
+    private lateinit var storage: FailingPlanRepository
 
     @Before
     fun setMainDispatcher() = Dispatchers.setMain(dispatcher)
@@ -89,15 +96,57 @@ class EventViewModelTest {
     }
 
     @Test
-    fun uiState_unknownIdAndFirstLoadFailed_showsNotFound() = runTest {
+    fun uiState_unknownIdBeforeTheFirstLoad_isLoading() = runTest {
         given()
-        schedule.syncError = SyncError.Offline
+
+        assertEquals(EventUiState.Loading, open("talk").uiState.value)
+    }
+
+    @Test
+    fun uiState_unknownIdAndFirstLoadFailed_showsNotLoaded() = runTest {
+        given()
         val viewModel = open("talk")
+        schedule.syncError = SyncError.Offline
         schedule.sync()
         runCurrent()
+        assertEquals(EventUiState.NotLoaded(isOffline = true), viewModel.uiState.value)
 
-        assertEquals(EventUiState.NotFound, viewModel.uiState.value)
+        schedule.syncError = SyncError.Server
+        schedule.sync()
+        runCurrent()
+        assertEquals(EventUiState.NotLoaded(isOffline = false), viewModel.uiState.value)
     }
+
+    @Test
+    fun uiState_unknownIdAndLaterLoadFailed_showsNotFound() = runTest {
+        given(talk)
+        schedule.syncError = SyncError.Offline
+        schedule.sync()
+
+        assertEquals(EventUiState.NotFound, open("unknown").uiState.value)
+    }
+
+    @Test
+    fun texts_appLanguageFirst_otherwiseTheOther() = runTest {
+        given(talk.copy(abstract = LocalizedText(de = "Kurz", en = "Short"), description = LocalizedText(de = "Mehr *dazu*", en = " ")))
+        val content = open("talk").content
+
+        assertEquals(listOf("Kurz", "Mehr dazu"), content.germanTexts.shown())
+        assertEquals(listOf("Short", "Mehr dazu"), content.englishTexts.shown())
+        assertEquals("en", content.englishTexts.abstract!!.language())
+        assertEquals("de", content.englishTexts.description!!.language())
+    }
+
+    @Test
+    fun texts_descriptionRepeatsTheAbstract_abstractIsLeftOut() = runTest {
+        given(talk.copy(abstract = LocalizedText(de = null, en = "Short"), description = LocalizedText(de = null, en = "Short and long")))
+
+        assertEquals(listOf(null, "Short and long"), open("talk").content.englishTexts.shown())
+    }
+
+    private fun EventTexts.shown() = listOf(abstract?.text, description?.text)
+
+    private fun AnnotatedString.language() = spanStyles.firstNotNullOf { it.item.localeList }.single().language
 
     @Test
     fun eventViewModel_setWatchLater_updatesPlan() = runTest {
@@ -108,7 +157,7 @@ class EventViewModelTest {
 
         assertEquals(PickState.WatchLater, plan.plan.first().picks[talk.id]?.state)
         assertEquals(PickState.WatchLater, viewModel.content.pick)
-        assertEquals(PickState.WatchLater, viewModel.content.lastChange?.state)
+        assertEquals(PickState.WatchLater, (viewModel.content.lastChange as PickChange.Saved).state)
     }
 
     @Test
@@ -134,6 +183,37 @@ class EventViewModelTest {
         runCurrent()
 
         assertEquals(PickState.Maybe, viewModel.content.pick)
+        assertNull(viewModel.content.lastChange)
+    }
+
+    @Test
+    fun togglePick_storageFails_isReportedAndKeepsThePick() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Maybe)
+        val viewModel = open("talk")
+        storage.isFailing = true
+        viewModel.togglePick(PickState.Going)
+        runCurrent()
+
+        assertFalse((viewModel.content.lastChange as PickChange.Failed).canUndo)
+        assertEquals(PickState.Maybe, viewModel.content.pick)
+    }
+
+    @Test
+    fun undo_storageFails_canBeTriedAgain() = runTest {
+        given(talk)
+        val viewModel = open("talk")
+        viewModel.togglePick(PickState.Going)
+        runCurrent()
+        storage.isFailing = true
+        viewModel.undo()
+        runCurrent()
+        assertTrue((viewModel.content.lastChange as PickChange.Failed).canUndo)
+
+        storage.isFailing = false
+        viewModel.undo()
+        runCurrent()
+        assertNull(viewModel.content.pick)
         assertNull(viewModel.content.lastChange)
     }
 
@@ -219,12 +299,30 @@ class EventViewModelTest {
     }
 
     @Test
-    fun repeats_timePasses_areLeftOutNextTime() = runTest {
+    fun repeats_timePasses_areLeftOutWhileOpen() = runTest {
         given(session("a", title = "Yoga"), session("b", "28T10:00", "28T11:00", title = "Yoga"))
-        assertEquals(1, open("a").content.repeats.size)
-        clock.advanceBy(24.hours)
+        val viewModel = open("a")
+        assertEquals(1, viewModel.content.repeats.size)
 
-        assertEquals(emptyList<Session>(), open("a").content.repeats)
+        clock.advanceBy(24.hours)
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertEquals(emptyList<Session>(), viewModel.content.repeats)
+    }
+
+    @Test
+    fun uiState_nobodyCollects_theTimeStandsStill() = runTest {
+        given(session("a", title = "Yoga"), session("b", "28T10:00", "28T11:00", title = "Yoga"))
+        val viewModel = viewModel("a")
+        val screen = launch { viewModel.uiState.collect {} }
+        runCurrent()
+        screen.cancel()
+        advanceTimeBy(1.minutes)
+
+        clock.advanceBy(24.hours)
+        advanceTimeBy(10.minutes)
+        runCurrent()
+        assertEquals(1, viewModel.content.repeats.size)
     }
 
     @Test
@@ -266,12 +364,13 @@ class EventViewModelTest {
     private fun given(vararg sessions: Session) {
         schedule = FakeScheduleRepository(sessions.toList(), mapOf(fork.id to fork), clock)
         plan = FakePlanRepository(schedule)
+        storage = FailingPlanRepository(plan)
     }
 
     private fun viewModel(id: String = "talk") = EventViewModel(
         sessionId = SessionId(id),
         scheduleRepository = schedule,
-        planRepository = plan,
+        planRepository = storage,
         settingsRepository = FakeSettingsRepository(Settings(colorMode = ColorMode.Track)),
         clock = clock,
         dispatcher = dispatcher,
@@ -285,4 +384,23 @@ class EventViewModelTest {
     }
 
     private val EventViewModel.content get() = uiState.value as EventUiState.Content
+}
+
+/** Passes everything on to [delegate], unless the device is told to fail. */
+private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
+    var isFailing = false
+
+    override suspend fun setPick(id: SessionId, state: PickState?) {
+        failIfAsked()
+        delegate.setPick(id, state)
+    }
+
+    override suspend fun restore(snapshot: PlanSnapshot) {
+        failIfAsked()
+        delegate.restore(snapshot)
+    }
+
+    private fun failIfAsked() {
+        if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
+    }
 }

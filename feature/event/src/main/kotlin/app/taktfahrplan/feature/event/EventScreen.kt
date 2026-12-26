@@ -25,13 +25,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
-import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
@@ -68,7 +72,6 @@ import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.isWebUrl
 import app.taktfahrplan.core.ui.kindName
-import app.taktfahrplan.core.ui.markdown
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
@@ -95,16 +98,24 @@ internal fun EventScreen(
     val content = uiState as? EventUiState.Content
     // Up here, so that the position outlives the moment without content after a restart.
     val scrollState = rememberScrollState()
+    val snackbars = remember { SnackbarHostState() }
+    val uriHandler = rememberReportingUriHandler(snackbars)
     Scaffold(
         modifier = modifier,
         topBar = { EventTopBar(content, onShare, onBack) },
         bottomBar = { if (content != null) EventPickBar(content, onPick) },
-        snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown) },
+        snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbars) },
     ) { padding ->
         when (uiState) {
             EventUiState.Loading -> Unit
-            EventUiState.NotFound -> NotFound(Modifier.padding(padding))
-            is EventUiState.Content -> EventContent(uiState, scrollState, padding, onOpenSession)
+            is EventUiState.NotLoaded -> {
+                val text = if (uiState.isOffline) R.string.event_not_loaded_offline else R.string.event_not_loaded
+                Notice(stringResource(text), Modifier.padding(padding))
+            }
+            EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), Modifier.padding(padding))
+            is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+                EventContent(uiState, scrollState, padding, onOpenSession)
+            }
         }
     }
 }
@@ -163,10 +174,10 @@ private fun EventPickBar(content: EventUiState.Content, onPick: (PickState) -> U
 }
 
 @Composable
-private fun NotFound(modifier: Modifier = Modifier) {
+private fun Notice(text: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(
-            text = stringResource(R.string.event_not_found),
+            text = text,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
         )
@@ -200,7 +211,7 @@ private fun EventContent(
         ) {
             Facts(content, onOpenSession)
             if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps)
-            Texts(session)
+            Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
             if (isWebUrl(session.hubUrl)) HubLink(session.hubUrl)
         }
     }
@@ -294,15 +305,17 @@ private fun iconSize(): Dp = with(LocalDensity.current) { 21.sp.toDp() }
 
 @Composable
 private fun Languages(session: Session) {
-    if (session.languages.isEmpty() && session.interpretation.isEmpty()) return
+    val languages = languageNames(session.languages)
+    val interpretation = languageNames(session.interpretation)
+    if (languages.isEmpty() && interpretation.isEmpty()) return
     IconLine(TaktfahrplanIcons.Translate) {
         Column {
-            if (session.languages.isNotEmpty()) {
-                Text(languageNames(session.languages), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
+            if (languages.isNotEmpty()) {
+                Text(languages, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
             }
-            if (session.interpretation.isNotEmpty()) {
+            if (interpretation.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.event_interpretation, languageNames(session.interpretation)),
+                    text = stringResource(R.string.event_interpretation, interpretation),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -311,10 +324,13 @@ private fun Languages(session: Session) {
     }
 }
 
+/** The names of the [languages], without codes that are not well-formed. */
 @Composable
 private fun languageNames(languages: List<String>): String {
     val locale = LocalLocale.current.platformLocale
-    return remember(languages, locale) { languages.joinToString { Locale.forLanguageTag(it).getDisplayLanguage(locale) } }
+    return remember(languages, locale) {
+        languages.map { Locale.forLanguageTag(it).getDisplayLanguage(locale) }.filter { it.isNotEmpty() }.joinToString()
+    }
 }
 
 @Composable
@@ -356,41 +372,46 @@ private fun Overlaps(overlaps: List<Overlap>) {
 }
 
 @Composable
-private fun Texts(session: Session) {
-    val language = LocalLocale.current.language
-    val description = session.description.resolve(language)
-    // Some descriptions begin by repeating the abstract.
-    val abstract = session.abstract.resolve(language)?.takeUnless { description.orEmpty().trim().startsWith(it.trim()) }
-    if (abstract == null && description == null) return
+private fun Texts(texts: EventTexts) {
+    if (texts.abstract == null && texts.description == null) return
+    val style = MaterialTheme.typography.bodyLarge
     SelectionContainer {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (abstract != null) LongText(session.abstract, abstract, FontWeight.Medium)
-            if (description != null) LongText(session.description, description)
+            if (texts.abstract != null) Text(texts.abstract, fontWeight = FontWeight.Medium, style = style)
+            if (texts.description != null) Text(texts.description, style = style)
         }
     }
-}
-
-/** The [text] that was chosen from [source], formatted and marked with its language. */
-@Composable
-private fun LongText(source: LocalizedText, text: String, weight: FontWeight? = null) {
-    val formatted = remember(source, text) { markdown(text).inLanguage(if (text == source.de) "de" else "en") }
-    Text(formatted, fontWeight = weight, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
 private fun HubLink(url: String) {
     val uriHandler = LocalUriHandler.current
-    FilledTonalButton(onClick = { uriHandler.openOrIgnore(url) }, shape = MaterialTheme.shapes.medium) {
+    FilledTonalButton(onClick = { uriHandler.openUri(url) }, shape = MaterialTheme.shapes.medium) {
         Icon(painterResource(TaktfahrplanIcons.OpenInNew), contentDescription = null, Modifier.size(iconSize()))
         Text(stringResource(R.string.event_open_in_hub), Modifier.padding(start = 8.dp))
     }
 }
 
-private fun UriHandler.openOrIgnore(url: String) {
-    try {
-        openUri(url)
-    } catch (_: IllegalArgumentException) {
-        // Without a browser nothing happens, just as with the links within the texts.
+/** Opens links as usual, and says so in [snackbars] if the device has no app for them. */
+@Composable
+private fun rememberReportingUriHandler(snackbars: SnackbarHostState): UriHandler {
+    val original = LocalUriHandler.current
+    val message = stringResource(R.string.event_no_browser)
+    var isFailed by remember { mutableStateOf(false) }
+    if (isFailed) {
+        LaunchedEffect(snackbars, message) {
+            snackbars.showSnackbar(message)
+            isFailed = false
+        }
+    }
+    return remember(original) {
+        object : UriHandler {
+            override fun openUri(uri: String) = try {
+                original.openUri(uri)
+            } catch (_: IllegalArgumentException) {
+                isFailed = true
+            }
+        }
     }
 }
 

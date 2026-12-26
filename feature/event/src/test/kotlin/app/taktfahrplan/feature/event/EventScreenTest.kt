@@ -1,9 +1,12 @@
 package app.taktfahrplan.feature.event
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -18,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -70,6 +74,8 @@ class EventScreenTest {
     private val content = EventUiState.Content(
         session = talk,
         room = fork,
+        germanTexts = talk.textsIn("de"),
+        englishTexts = talk.textsIn("en"),
         pick = PickState.Going,
         colorMode = ColorMode.Kind,
         overlaps = emptyList(),
@@ -77,11 +83,15 @@ class EventScreenTest {
         lastChange = null,
     )
 
+    private val yoga = session("yoga", title = "Morning Yoga for people who sit all day").copy(
+        languages = listOf("de", "en"),
+        description = LocalizedText(de = "Bringt eine Matte mit.", en = null),
+    )
+
     private val workshop = content.copy(
-        session = session("yoga", title = "Morning Yoga for people who sit all day").copy(
-            languages = listOf("de", "en"),
-            description = LocalizedText(de = "Bringt eine Matte mit.", en = null),
-        ),
+        session = yoga,
+        germanTexts = yoga.textsIn("de"),
+        englishTexts = yoga.textsIn("en"),
         pick = PickState.Maybe,
         overlaps = listOf(
             Overlap("Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
@@ -103,7 +113,14 @@ class EventScreenTest {
 
     @Test
     @Config(qualifiers = "de-w360dp-h2300dp-420dpi", fontScale = 2f)
-    fun eventScreen_fontScale200() = capture(workshop.copy(session = talk, pick = PickState.WatchLater))
+    fun eventScreen_fontScale200() = capture(
+        workshop.copy(
+            session = talk,
+            germanTexts = content.germanTexts,
+            englishTexts = content.englishTexts,
+            pick = PickState.WatchLater,
+        ),
+    )
 
     @Test
     @Config(qualifiers = "w800dp-h900dp-320dpi")
@@ -117,9 +134,50 @@ class EventScreenTest {
     fun eventScreen_notFound() = capture(EventUiState.NotFound)
 
     @Test
+    fun eventScreen_notSaved() = capture(content.copy(lastChange = PickChange.Failed(1, canUndo = true)))
+
+    @Test
+    fun eventScreen_neverLoaded_saysWhy() {
+        var uiState by mutableStateOf<EventUiState>(EventUiState.NotLoaded(isOffline = true))
+        composeRule.setContent { Screen(uiState) }
+        composeRule.onNodeWithText("The schedule has not been loaded yet, and this device is offline.").assertIsDisplayed()
+
+        uiState = EventUiState.NotLoaded(isOffline = false)
+        composeRule.onNodeWithText("The schedule could not be loaded yet.").assertIsDisplayed()
+    }
+
+    @Test
+    fun eventScreen_noBrowser_saysSo() {
+        val noBrowser = object : UriHandler {
+            override fun openUri(uri: String) = throw IllegalArgumentException("No app for $uri")
+        }
+        composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides noBrowser) { Screen(content) } }
+        composeRule.onNodeWithText("Open in the Hub").performScrollTo().performClick()
+        composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
+    }
+
+    @Test
+    fun eventScreen_noBrowserForLinkInText_saysSo() {
+        val noBrowser = object : UriHandler {
+            override fun openUri(uri: String) = throw IllegalArgumentException("No app for $uri")
+        }
+        composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides noBrowser) { Screen(content) } }
+        composeRule.onNodeWithText("a small program", substring = true).performFirstLinkClick()
+        composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
+    }
+
+    @Test
+    fun eventScreen_malformedLanguages_areLeftOut() {
+        show(content.copy(session = talk.copy(languages = listOf("??", "de", ""), interpretation = listOf("??"))))
+
+        composeRule.onNodeWithText("German").assertIsDisplayed()
+        composeRule.onNodeWithText("Interpreted", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun eventScreen_change_offersUndo() {
         var undone = 0
-        show(content.copy(lastChange = PickChange(1, PickState.Going)), onUndo = { undone++ })
+        show(content.copy(lastChange = PickChange.Saved(1, PickState.Going)), onUndo = { undone++ })
 
         composeRule.onNodeWithText("Added to your plan").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()

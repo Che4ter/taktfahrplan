@@ -1,29 +1,36 @@
 package app.taktfahrplan.feature.plan
 
+import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PlanViewModelTest {
@@ -32,6 +39,7 @@ class PlanViewModelTest {
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
+    private lateinit var storage: FailingPlanRepository
 
     @Before
     fun setMainDispatcher() = Dispatchers.setMain(dispatcher)
@@ -118,7 +126,7 @@ class PlanViewModelTest {
         viewModel.removePick(session("a").id)
         runCurrent()
         assertTrue(viewModel.content.days.isEmpty())
-        assertNull(checkNotNull(viewModel.content.lastChange).state)
+        assertNull((viewModel.content.lastChange as PickChange.Saved).state)
 
         viewModel.undo()
         runCurrent()
@@ -126,14 +134,41 @@ class PlanViewModelTest {
         assertNull(viewModel.content.lastChange)
     }
 
+    @Test
+    fun removePick_storageFails_isReportedAndKeepsThePick() = runTest {
+        given(session("a"))
+        pick(PickState.Going, "a")
+        val viewModel = open()
+        storage.isFailing = true
+        viewModel.removePick(session("a").id)
+        runCurrent()
+
+        assertTrue(viewModel.content.lastChange is PickChange.Failed)
+        assertEquals(PickState.Going, viewModel.content.days.single().events.single().pick)
+    }
+
+    @Test
+    fun days_nextDayBegins_becomePastWhileOpen() = runTest {
+        given(session("a"))
+        pick(PickState.Going, "a")
+        val viewModel = open()
+        assertFalse(viewModel.content.days.single().isPast)
+
+        clock.advanceBy(18.hours)
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertTrue(viewModel.content.days.single().isPast)
+    }
+
     private fun given(vararg sessions: Session) {
         schedule = FakeScheduleRepository(sessions.toList(), mapOf(fork.id to fork), clock)
         plan = FakePlanRepository(schedule)
+        storage = FailingPlanRepository(plan)
     }
 
     private suspend fun pick(state: PickState, vararg ids: String) = ids.forEach { plan.setPick(session(it).id, state) }
 
-    private fun viewModel() = PlanViewModel(schedule, plan, FakeSettingsRepository(), clock, dispatcher)
+    private fun viewModel() = PlanViewModel(schedule, storage, FakeSettingsRepository(), clock, dispatcher)
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()
@@ -145,4 +180,18 @@ class PlanViewModelTest {
     private val PlanViewModel.content get() = uiState.value as PlanUiState.Content
 
     private fun List<PlannedEvent>.ids() = map { it.session.id.value }
+}
+
+/** Passes everything on to [delegate], unless the device is told to fail. */
+private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
+    var isFailing = false
+
+    override suspend fun setPick(id: SessionId, state: PickState?) {
+        failIfAsked()
+        delegate.setPick(id, state)
+    }
+
+    private fun failIfAsked() {
+        if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
+    }
 }

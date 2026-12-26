@@ -14,9 +14,16 @@ sealed interface EventUiState {
     /** Neither the schedule nor the plan knows the session. */
     data object NotFound : EventUiState
 
+    /** The session is unknown, because no schedule could be loaded yet. */
+    data class NotLoaded(val isOffline: Boolean) : EventUiState
+
     data class Content(
         val session: Session,
         val room: Room?,
+        /** The texts if the app is in German. */
+        val germanTexts: EventTexts,
+        /** The texts if the app is in any other language. */
+        val englishTexts: EventTexts,
         /** `null` if the session is not in the plan. */
         val pick: PickState?,
         val colorMode: ColorMode,

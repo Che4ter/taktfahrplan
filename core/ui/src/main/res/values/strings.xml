@@ -45,5 +45,7 @@
     <string name="pick_changed_maybe">Marked as maybe</string>
     <string name="pick_changed_watch_later">Saved to watch later</string>
     <string name="pick_changed_none">Removed from your plan</string>
+    <!-- Shown instead when the device could not store the change, for example because it is full -->
+    <string name="pick_not_saved">Could not be saved</string>
     <string name="undo">Undo</string>
 </resources>

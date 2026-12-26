@@ -4,6 +4,9 @@
     <string name="event_share">Teilen</string>
     <!-- Shown when a link leads to an event that is not in the schedule -->
     <string name="event_not_found">Dieses Event ist nicht im Programm.</string>
+    <!-- Shown instead of the event as long as there is no schedule on the device -->
+    <string name="event_not_loaded_offline">Das Programm wurde noch nicht geladen, und dieses Gerät ist offline.</string>
+    <string name="event_not_loaded">Das Programm konnte noch nicht geladen werden.</string>
     <string name="event_cancelled">Dieses Event ist abgesagt</string>
     <!-- The arguments are a date such as Sunday, December 27 and a time range such as 14:20 to 15:00. -->
     <string name="event_when">%1$s, %2$s</string>
@@ -18,4 +21,6 @@
     <string name="event_overlap">%1$s %2$s</string>
     <!-- The Hub is the website of the congress. -->
     <string name="event_open_in_hub">Im Hub öffnen</string>
+    <!-- Shown for a few seconds, usually because the device has no browser -->
+    <string name="event_no_browser">Keine App kann diesen Link öffnen</string>
 </resources>
