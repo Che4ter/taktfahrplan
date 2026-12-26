@@ -25,7 +25,7 @@ public interface ScheduleRepository {
     /** The rooms of the schedule. */
     public val rooms: Flow<Map<RoomId, Room>>
 
-    /** How current the schedule is. */
+    /** How current the schedule is. The first success shows up only once [sessions] has its schedule. */
     public val syncState: Flow<SyncState>
 
     /** The session with this [id] out of [sessions], or `null` while there is none. */

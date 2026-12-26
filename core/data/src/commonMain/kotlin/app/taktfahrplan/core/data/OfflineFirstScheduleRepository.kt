@@ -73,19 +73,26 @@ internal class OfflineFirstScheduleRepository(
     @Volatile
     private var finished: Finished? = null
 
-    override val sessions: Flow<List<Session>> =
+    private val shown: Flow<Shown> =
         combine(stored.filterNotNull(), planDao.observePicks().retryStorage(emptyList())) { stored, picks ->
-            stored.schedule.sessionsWith(picks)
+            Shown(stored.schedule.sessionsWith(picks), hasSchedule = !stored.schedule.isEmpty)
         }.distinctUntilChanged().flowOn(mapping)
+
+    override val sessions: Flow<List<Session>> = shown.map { it.sessions }
 
     override val rooms: Flow<Map<RoomId, Room>> =
         stored.filterNotNull().map { it.schedule.rooms }.distinctUntilChanged()
 
     override val syncState: Flow<SyncState> =
-        combine(scheduleDao.observeState().retryStorage(null), progress) { stored, progress ->
+        combine(
+            scheduleDao.observeState().retryStorage(null),
+            // Behind the sessions, so that whoever collects both does not see a success without a schedule.
+            shown.map { it.hasSchedule }.distinctUntilChanged(),
+            progress,
+        ) { state, hasSchedule, progress ->
             // The database reports a success a moment later than the progress does.
-            val lastSuccess = listOfNotNull(progress.lastSuccess, stored?.lastSuccess).maxOrNull()
-            SyncState(lastSuccess, progress.running, progress.error)
+            val lastSuccess = listOfNotNull(progress.lastSuccess, state?.lastSuccess).maxOrNull()
+            SyncState(lastSuccess.takeIf { hasSchedule }, progress.running, progress.error)
         }.distinctUntilChanged()
 
     override fun session(id: SessionId): Flow<Session?> =
@@ -215,6 +222,9 @@ internal class OfflineFirstScheduleRepository(
     /** A look at the database. After a [failure], [schedule] is the last one that could be read, or empty. */
     private class Reading(val revision: Int, val schedule: StoredSchedule, val failure: StorageException?)
 
+    /** Without a schedule, [sessions] are what the plan remembers. */
+    private data class Shown(val sessions: List<Session>, val hasSchedule: Boolean)
+
     /** Tells one update from another, even if both have the same result. */
     private class Finished(val result: SyncResult)
 }
@@ -251,6 +261,9 @@ private class StoredSchedule(rows: ScheduleRows) {
     private val cancelled: Map<String, Session>
     private val listed: List<Session>
     private val listedIds: Set<String>
+
+    /** Nothing was loaded yet, because a feed without sessions is never stored. */
+    val isEmpty: Boolean = rows.sessions.isEmpty()
 
     val rooms: Map<RoomId, Room> = rows.rooms.associate { row ->
         val id = RoomId(row.id)

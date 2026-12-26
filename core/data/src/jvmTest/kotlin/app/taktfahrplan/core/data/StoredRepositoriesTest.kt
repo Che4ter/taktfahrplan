@@ -24,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -37,6 +38,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 /** The repositories on real databases, with a made-up feed. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
@@ -246,6 +248,31 @@ class StoredRepositoriesTest : RepositoryContract() {
         syncing.join()
 
         assertEquals(mapOf(b.id to plannedMovedB), stored.plan.plan.first().picks)
+    }
+
+    @Test
+    fun syncState_firstSuccess_comesNotBeforeItsSessions() = runTest {
+        val old = stored()
+        old.sync(fresh(listOf(a, b)))
+        old.plan.setPick(b.id, PickState.Going)
+        val database = with(databases) { scheduleDatabase() }
+        val slowToRead = object : ScheduleDao by database.dao() {
+            override suspend fun read(): ScheduleRows {
+                delay(1.seconds)
+                return database.dao().read()
+            }
+        }
+        val rebuilt = Stored(this, database, old.planDatabase, slowToRead)
+        val sessionsWithSuccess = mutableListOf<List<Session>>()
+        backgroundScope.launch {
+            combine(rebuilt.schedule.sessions, rebuilt.schedule.syncState, ::Pair)
+                .collect { (sessions, sync) -> if (sync.lastSuccess != null) sessionsWithSuccess += sessions }
+        }
+
+        rebuilt.sync(fresh(listOf(a, b)))
+        runCurrent()
+
+        assertEquals(setOf(listOf(a, b)), sessionsWithSuccess.toSet())
     }
 
     @Test
