@@ -1,7 +1,7 @@
 > **Status (2026-12-26):** current — draft
-Spec review: offen
+Spec review: fix-spec (2026-12-26, Befunde eingearbeitet, siehe «Review» am Schluss)
 
-# C3 Plan, Android-App für den 40C3
+# Taktfahrplan, Android-App für den 40C3
 
 **Ziel:** Überblick über 1135 Events auf einem Handy, und ein Tagesplan, der von grob über detailliert bis spontan trägt.
 
@@ -11,13 +11,13 @@ Spec review: offen
 
 | Thema | Entscheid |
 |---|---|
-| Name, applicationId | Arbeitstitel «C3 Plan», `app.c3plan`. Kein offizielles CCC-Branding. |
+| Name, applicationId | «Taktfahrplan», `app.taktfahrplan`. Kein offizielles CCC-Branding. |
 | SDK | minSdk 34 (Android 14), compileSdk und targetSdk 37 (Android 17) |
 | UI | Compose, Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme.expressive()`), Navigation 3 |
 | Account | keiner, kein Tracking, kein eigener Server |
 | Sprachen | `values` Englisch (Default), `values-de` Hochdeutsch mit ss und «». Umschaltbar in der App. |
 | DI | manuell mit Containern (agent-buenzli `di-manual`). Kleiner Graph, kein Codegen nötig. |
-| Reihenfolge | 1. Programm und Mein Tag, 2. Jetzt und Benachrichtigungen, 3. Ortung, 4. Gemini. Danach on-device AI, Widget und zuletzt Orte. |
+| Reihenfolge | 1. Programm als Liste mit Merken (sofort nutzbar), 2. Kalender, 3. Mein Tag, 4. Jetzt und Benachrichtigungen, 5. Ortung, 6. Gemini. Danach on-device AI, Widget und zuletzt Orte. Der Kongress startet am 27.12., darum kommt früh eine brauchbare APK und der Rest als Update. |
 
 ## Struktur nach Googles Modularisierung
 
@@ -26,17 +26,17 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | Modul | Art | Aufgabe | Hängt ab von |
 |---|---|---|---|
 | `:app` | Android | Application, einzige Activity, `NavDisplay`, App-Container, WorkerFactory | alle |
-| `:core:model` | Kotlin/JVM | Typen und reine Logik (Kongresstag, Filter, Kalender-Layout, Konflikte, Lücken, Laufweg) | nichts |
+| `:core:model` | KMP (android, jvm) | Typen und reine Logik (Kongresstag, Filter, Kalender-Layout, Konflikte, Lücken, Laufweg) | nichts |
 | `:core:data` | KMP (android, jvm) | Repositories, Feed, Room 3, DataStore. Interna `internal`. | model |
-| `:core:designsystem` | Android | Theme, Farben, Icons, Bausteine | nichts |
-| `:core:ui` | Android | geteilte Event-Zeile, Formatierung von Zeit und Ort | designsystem, model |
+| `:core:designsystem` | Android | Theme, Farbrollen, Icons, Bausteine. Kennt keine Fachtypen. | nichts |
+| `:core:ui` | Android | geteilte Event-Zeile, Farbe und Icon pro Art und Track, Formatierung von Zeit und Ort | designsystem, model |
 | `:core:notifications` | Android | Alarme, Live Update, Kanäle | model, data |
-| `:core:positioning` | Android | WLAN-Scan, RTT, c3nav-Client | model, data |
-| `:core:testing` | Kotlin/JVM | Fakes, Feed-Fixture, Testuhr | model, data |
+| `:core:positioning` | Android | WLAN-Scan, RTT, c3nav-Client. Liefert Messungen an `PositionRepository` in `:core:data`. | model, data |
+| `:core:testing` | KMP (android, jvm) | Fakes, übersetzte Fixture des echten Feeds als `List<Session>`, Testuhr | model, data |
 | `:feature:schedule` | Android | Kalender, Liste, Filter | core:ui, data |
 | `:feature:event` | Android | Detail | core:ui, data |
 | `:feature:plan` | Android | Mein Tag, Vorsortieren, Nachschauen | core:ui, data |
-| `:feature:now` | Android | Nächster Termin, Spontansuche | core:ui, data, positioning |
+| `:feature:now` | Android | Nächster Termin, Spontansuche | core:ui, data |
 | `:feature:settings` | Android | Sprache, Benachrichtigungen, Ortung, Assistent | core:ui, data |
 | `:feature:assistant` | Android | AppFunctions für Gemini | data |
 
@@ -51,11 +51,11 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | Einstellungen | Eingaben | DataStore | voll nutzbar |
 | Stream-Räume | `https://streaming.media.ccc.de/streams/v2.json`, Join über Raum-GUID | `schedule.db` | letzter Stand |
 | Aufzeichnungen | `https://api.media.ccc.de/public/conferences/40c3`, Join über Event-GUID (39C3: 179 von 180 passten) | `schedule.db` | letzter Stand |
-| Laufzeiten | Matrix in Minuten, aus dem c3nav-Wegenetz vorberechnet | Resource in `:core:data` | immer da |
+| Halle, Ebene, Koordinate und Laufzeiten pro Raum-GUID | aus dem c3nav-Wegenetz vorberechnet, weil die Hallen im Feed fehlen oder falsch sind (`inspect` steht dort in A4, ist aber in B4) | Resource in `:core:data` | immer da |
 
 Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Weil es keinen Account gibt, lässt sich der Plan als Datei exportieren und importieren.
 
-**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan.
+**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
 
 ## Regeln aus dem Mockup
 
@@ -65,7 +65,9 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Weil
 - **Zoom:** drei Stufen, stufenlos mit Pinch. Übersicht, Titel und Speaker, Detail mit Zeit.
 - **Farbe:** Gelb nur für den eigenen Plan. Sonst nach Art oder Track, gleiche Helligkeit, immer mit Icon.
 - **Kamera durchgestrichen:** nur im Hauptprogramm, wenn keine Aufzeichnung geplant ist (12 Events).
-- **Nein beim Vorsortieren** gilt auch für Wiederholungen (gleicher normalisierter Titel).
+- **Nein beim Vorsortieren** gilt auch für Wiederholungen (gleicher normalisierter Titel). Im Hauptprogramm gibt es keine Wiederholungen, «Lightning Talks – Tag 2» und «Tag 3» sind verschiedene Events.
+- **Ohne Halle:** Events ohne Raum bekommen die Spalte «Ohne Raum» mit ihrem Ortstext, ohne beides steht «Ort offen».
+- **Texte:** Abstract und Beschreibung in der App-Sprache, sonst in der anderen.
 - **Konflikt-Vorschlag:** überschneidungsfreie Auswahl mit dem höchsten Gewicht. Eigener Eintrag 1000, Dabei 10, Vielleicht 4, +5 ohne Aufzeichnung, −3 bei späterer Wiederholung. Was wegfällt und aufgezeichnet wird, kommt auf «Nachschauen».
 - **Spontan:** nur was man rechtzeitig erreicht. Sortiert nach Startzeit plus Laufweg, ohne Aufzeichnung und Vorgemerktes zuerst.
 
@@ -90,7 +92,7 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
   - Aktionen: «Bin unterwegs» und «Auslassen».
 - **Planänderung:** neue Zeit, neuer Raum, abgesagt. Eine Meldung pro Sync.
 - **Aufzeichnung da:** gebündelt, höchstens einmal am Tag, nur für die Nachschau-Liste.
-- Exakte Alarme über `USE_EXACT_ALARM` (Kalender-App).
+- Exakte Alarme über `USE_EXACT_ALARM` (Kalender-App). Im Manifest zudem `POST_PROMOTED_NOTIFICATIONS` für Live Updates und `RECEIVE_BOOT_COMPLETED` für den Neustart. Sind Live Updates abgeschaltet (`canPostPromotedNotifications`), kommt eine normale Benachrichtigung.
 
 ## Ortung
 
@@ -111,7 +113,7 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
 | Berechtigung | Wann gefragt | Ohne sie |
 |---|---|---|
 | `POST_NOTIFICATIONS` | beim ersten «Dabei» | Plan ohne Erinnerung |
-| `ACCESS_FINE_LOCATION`, `NEARBY_WIFI_DEVICES` | beim Tippen auf «Standort ermitteln» | Raum von Hand wählen |
+| `ACCESS_FINE_LOCATION`, `NEARBY_WIFI_DEVICES` | beim Tippen auf «Standort ermitteln» | Raum von Hand wählen, ebenso bei nur ungefährem Standort oder ausgeschalteter Ortung im System |
 
 ## Accessibility, Layout, Tests
 
@@ -128,3 +130,7 @@ Suche mit on-device AI, Widget, Karte und Navigation («Orte»), Tablet-Handoff,
 
 - **Lizenz der c3nav-Kartendaten** ist ungeklärt. Für privaten Gebrauch ok, vor einer Veröffentlichung klären.
 - **Signatur:** Updates installieren nur mit demselben Key. Der Keystore darf nicht nur in dieser Umgebung liegen.
+
+## Review
+
+Ein frischer Reviewer hat Spec und Plan gegen echte Feed-Daten und die offiziellen Docs geprüft. Alle Befunde sind eingearbeitet, bis auf einen: Core 1.20.0 und Activity 1.13.1 sind laut Google Maven stabil erschienen und bleiben gesetzt.
