@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.taktfahrplan.kmp.library)
     alias(libs.plugins.androidx.room3)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
@@ -16,9 +17,14 @@ kotlin {
             api(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.room3.runtime)
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.okhttp)
         }
         commonTest.dependencies {
             implementation(project(":core:testing"))
+        }
+        jvmTest.dependencies {
+            implementation(libs.okhttp.mockwebserver3)
         }
     }
 }

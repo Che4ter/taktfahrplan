@@ -1,0 +1,130 @@
+package app.taktfahrplan.core.data.network
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
+import okhttp3.Call
+import okhttp3.EventListener
+import okhttp3.Headers.Companion.headersOf
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ScheduleFeedTest {
+    private val server = MockWebServer()
+    private val client = feedClient(version = "1.2.3")
+
+    @BeforeTest
+    fun startServer() = server.start()
+
+    @AfterTest
+    fun closeServer() {
+        server.close()
+        client.dispatcher.executorService.shutdown()
+        client.connectionPool.evictAll()
+    }
+
+    private suspend fun fetch(etag: String? = null): FeedResult =
+        ScheduleFeed(client, server.url("/schedule.v2.json")).fetch(etag)
+
+    private fun sentRequest(): RecordedRequest =
+        checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)) { "The server got no request" }
+
+    @Test
+    fun fetch_newSchedule_isFreshWithEtag() = runTest {
+        server.enqueue(MockResponse(headers = headersOf("ETag", "W/\"one\""), body = feedWith(event("a"))))
+
+        val result = assertIs<FeedResult.Fresh>(fetch())
+
+        assertEquals(listOf("a"), result.sessions.map { it.id.value })
+        assertEquals(1, result.rooms.size)
+        assertEquals("W/\"one\"", result.etag)
+    }
+
+    @Test
+    fun fetch_sameEtag_isNotModified() = runTest {
+        server.enqueue(MockResponse(code = 304))
+
+        assertEquals(FeedResult.NotModified, fetch(etag = "W/\"one\""))
+        assertEquals("W/\"one\"", sentRequest().headers["If-None-Match"])
+    }
+
+    @Test
+    fun fetch_firstTime_sendsOnlyVersion() = runTest {
+        server.enqueue(MockResponse(code = 500))
+
+        fetch()
+
+        val headers = sentRequest().headers
+        assertNull(headers["If-None-Match"])
+        assertEquals("Taktfahrplan/1.2.3", headers["User-Agent"])
+        assertEquals(setOf("Host", "Connection", "Accept-Encoding", "User-Agent"), headers.names())
+    }
+
+    @Test
+    fun fetch_serverError_isFailed() = runTest {
+        server.enqueue(MockResponse(code = 500))
+
+        assertEquals(FeedResult.Failed(FeedError.Server), fetch())
+    }
+
+    @Test
+    fun fetch_brokenJson_isFailed() = runTest {
+        server.enqueue(MockResponse(body = realFeed.take(5000)))
+        server.enqueue(MockResponse(body = "<html>Please log in</html>"))
+        server.enqueue(MockResponse(body = feedWith()))
+
+        repeat(3) { assertEquals(FeedResult.Failed(FeedError.Format), fetch()) }
+    }
+
+    @Test
+    fun fetch_noConnection_isOffline() = runTest {
+        val url = server.url("/")
+        server.close()
+
+        assertEquals(FeedResult.Failed(FeedError.Offline), ScheduleFeed(client, url).fetch(etag = null))
+    }
+
+    @Test
+    fun fetch_connectionLostInBody_isOffline() = runTest {
+        server.enqueue(
+            MockResponse.Builder().body(realFeed).onResponseBody(SocketEffect.CloseSocket()).build(),
+        )
+
+        assertEquals(FeedResult.Failed(FeedError.Offline), fetch())
+    }
+
+    @Test
+    fun fetch_cancelled_cancelsCall() = runTest {
+        val sent = CompletableDeferred<Unit>()
+        var cancelled = false
+        val listener = object : EventListener() {
+            override fun requestHeadersEnd(call: Call, request: Request) {
+                sent.complete(Unit)
+            }
+
+            override fun canceled(call: Call) {
+                cancelled = true
+            }
+        }
+        val observed = client.newBuilder().eventListener(listener).build()
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
+
+        val fetching = launch { ScheduleFeed(observed, server.url("/")).fetch(etag = null) }
+        sent.await()
+        fetching.cancelAndJoin()
+
+        assertTrue(cancelled)
+    }
+}

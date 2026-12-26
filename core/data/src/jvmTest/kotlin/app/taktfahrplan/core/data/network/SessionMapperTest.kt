@@ -1,0 +1,221 @@
+package app.taktfahrplan.core.data.network
+
+import app.taktfahrplan.core.data.RoomPlaces
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
+import kotlinx.serialization.SerializationException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class SessionMapperTest {
+    private fun map(feed: String): Programme = parseSchedule(feed).toProgramme(RoomPlaces.bundled)
+
+    private fun sessionWith(vararg fields: String): Session = map(feedWith(event("a", *fields))).sessions.single()
+
+    @Test
+    fun parse_realFeed_hasExpectedCounts() {
+        val programme = map(realFeed)
+
+        assertEquals(1135, programme.sessions.size)
+        assertEquals(
+            mapOf(
+                SessionKind.MainStage to 205,
+                SessionKind.Workshop to 433,
+                SessionKind.SelfOrganized to 241,
+                SessionKind.Community to 215,
+                SessionKind.Tour to 41,
+            ),
+            programme.sessions.groupingBy { it.kind }.eachCount(),
+        )
+        assertEquals(55, programme.rooms.size)
+    }
+
+    @Test
+    fun parse_mainStage_recordingFlag() {
+        val mainStage = map(realFeed).sessions.filter { it.kind == SessionKind.MainStage }
+
+        assertEquals(12, mainStage.count { !it.recordingPlanned })
+    }
+
+    @Test
+    fun parse_sessionWithoutLanguageOrPlace_keepsSession() {
+        val schedule = parseSchedule(realFeed)
+        val sessions = map(realFeed).sessions
+
+        assertEquals(43, sessions.count { it.languages.isEmpty() })
+        assertEquals(72, schedule.events.count { it.room == null && it.location?.name == null })
+        // Another 31 events name a placeholder such as "TBA" as their place.
+        assertEquals(72 + 31, sessions.count { it.roomId == null && it.locationText == null })
+    }
+
+    @Test
+    fun mapper_realFeed_equalsSharedFixture() {
+        val programme = map(realFeed)
+
+        // One by one, so that a failure shows one session instead of all.
+        congressSessions().zip(programme.sessions).forEach { (expected, actual) -> assertEquals(expected, actual) }
+        assertEquals(congressSessions().size, programme.sessions.size)
+        assertEquals(congressRooms(), programme.rooms)
+    }
+
+    @Test
+    fun parse_unknownTrackAndMissingRoom_keepsSession() {
+        val session = sessionWith(
+            """"track": { "slug": "underwater-basket-weaving" }""",
+            """"room": { "guid": "room-new", "name": "Saal neu" }""",
+        )
+
+        assertNull(session.track)
+        assertEquals(RoomId("room-new"), session.roomId)
+        assertFalse(session.recordingPlanned)
+    }
+
+    @Test
+    fun parse_roomOnlyNamedByEvent_isListed() {
+        val rooms = map(feedWith(event("a", """"room": { "guid": "room-new", "name": "Saal neu" }"""))).rooms
+
+        assertEquals(Room(RoomId("room-new"), "Saal neu", Hall.Unknown, point = null), rooms[RoomId("room-new")])
+        assertEquals("Saal 1", rooms[RoomId("room-1")]?.name)
+    }
+
+    @Test
+    fun parse_minimalEvent_hasEmptyDefaults() {
+        val expected = Session(
+            id = SessionId("a"),
+            title = "Title of a",
+            speakers = emptyList(),
+            start = Instant.parse("2026-12-27T10:00:00Z"),
+            end = Instant.parse("2026-12-27T10:30:00Z"),
+            roomId = null,
+            locationText = null,
+            kind = SessionKind.Community,
+            track = null,
+            languages = emptyList(),
+            interpretation = emptyList(),
+            abstract = LocalizedText(de = null, en = null),
+            description = LocalizedText(de = null, en = null),
+            recordingPlanned = false,
+            hubUrl = "https://example.org/a",
+            repeatKey = "title of a",
+            cancelled = false,
+        )
+
+        assertEquals(expected, sessionWith())
+        assertEquals(
+            expected,
+            sessionWith(
+                """"participants": null, "room": null, "location": null, "languages": null, "links": null""",
+                """"interpretations": null, "abstract": null, "description": null, "flags": null, "meta": null""",
+            ),
+        )
+    }
+
+    @Test
+    fun parse_malformedEvent_keepsOthers() {
+        val withoutTitle = """{ "guid": "b", "start": "2026-12-27T11:00:00+01:00" }"""
+        val withoutValidStart = event("c").replace("2026-12-27T11:00:00+01:00", "tomorrow")
+        val feed = feedWith(event("a"), withoutTitle, withoutValidStart, "42", "null", event("d"))
+
+        assertEquals(listOf("a", "d"), map(feed).sessions.map { it.id.value })
+    }
+
+    @Test
+    fun parse_malformedRoom_keepsOthers() {
+        val feed = feedWith(event("a")).replace(""""rooms": [""", """"rooms": [{ "name": "No GUID" }, """)
+
+        assertEquals(setOf(RoomId("room-1")), map(feed).rooms.keys)
+    }
+
+    @Test
+    fun parse_noUsableEvents_isFormatError() {
+        assertFailsWith<SerializationException> { parseSchedule(feedWith()) }
+        assertFailsWith<SerializationException> { parseSchedule(feedWith("{}")) }
+        assertFailsWith<SerializationException> { parseSchedule("{}") }
+    }
+
+    @Test
+    fun kind_severalRulesMatch_firstWins() {
+        fun kindOf(vararg fields: String) = sessionWith(*fields).kind
+        val official = """"meta": { "kind": "official", "assembly": "hackertours" }"""
+        val workshop = """"type": "WORKSHOP""""
+
+        assertEquals(SessionKind.MainStage, kindOf(official, workshop, """"track": { "slug": "science" }"""))
+        assertEquals(SessionKind.MainStage, kindOf(official, """"track": { "slug": "brand-new" }"""))
+        assertEquals(SessionKind.MainStage, kindOf(official, """"room": { "guid": "x", "name": "fork" }"""))
+        assertEquals(SessionKind.Tour, kindOf(official, workshop))
+        assertEquals(SessionKind.SelfOrganized, kindOf(""""meta": { "kind": "sos", "assembly": "sos" }""", workshop))
+        assertEquals(SessionKind.Workshop, kindOf(""""meta": { "kind": "assembly" }""", workshop))
+        assertEquals(SessionKind.Community, kindOf(""""type": "TALK", "track": { "slug": "science" }"""))
+    }
+
+    @Test
+    fun track_officialSlugs_areAllKnown() {
+        fun trackOf(slug: String) = sessionWith(""""track": { "slug": "$slug" }""").track
+
+        assertEquals(Track.Security, trackOf("security-hacking"))
+        assertEquals(Track.Hardware, trackOf("hardware"))
+        assertEquals(Track.Science, trackOf("science"))
+        assertEquals(Track.Society, trackOf("ethics-society-politics"))
+        assertEquals(Track.Community, trackOf("chaos-community-creations"))
+        assertEquals(Track.Art, trackOf("art-culture-beauty"))
+        assertEquals(Track.Entertainment, trackOf("entertainment"))
+    }
+
+    @Test
+    fun recording_recordedRoom_dependsOnFlag() {
+        val room = """"room": { "guid": "room-1", "name": "Saal 1" }"""
+
+        assertTrue(sessionWith(room).recordingPlanned)
+        assertFalse(sessionWith(room, """"flags": ["DO_NOT_RECORD"]""").recordingPlanned)
+    }
+
+    @Test
+    fun location_placeholder_isMissing() {
+        fun locationOf(name: String) = sessionWith(""""location": { "name": "$name" }""").locationText
+
+        listOf("TBA", "tbd", "Tbd", "t.b.d.", "T.B.A", " tbc ", "", " ").forEach { assertNull(locationOf(it), it) }
+        assertEquals("Bällebad", locationOf("Bällebad"))
+        assertEquals("tbd-Tisch", locationOf("tbd-Tisch"))
+    }
+
+    @Test
+    fun abstract_firstLanguage_decidesSide() {
+        fun abstractIn(languages: String) =
+            sessionWith(""""abstract": "*Text*", "languages": [$languages]""").abstract
+
+        assertEquals(LocalizedText(de = "*Text*", en = null), abstractIn(""""de", "en""""))
+        assertEquals(LocalizedText(de = "*Text*", en = null), abstractIn(""""de-DE""""))
+        assertEquals(LocalizedText(de = null, en = "*Text*"), abstractIn(""""en", "de""""))
+        assertEquals(LocalizedText(de = null, en = "*Text*"), abstractIn(""""gsg", "de""""))
+        assertEquals(LocalizedText(de = null, en = "*Text*"), abstractIn(""))
+    }
+
+    @Test
+    fun interpretation_linksAndField_areMergedOnce() {
+        val session = sessionWith(
+            """"interpretations": ["en"]""",
+            """
+            "links": [
+              { "type": "INTERPRETATION", "languages": ["en"] },
+              { "type": "INTERPRETATION", "languages": ["fr"] },
+              { "type": "WEB", "languages": ["it"] }
+            ]
+            """,
+        )
+
+        assertEquals(listOf("en", "fr"), session.interpretation)
+    }
+}
