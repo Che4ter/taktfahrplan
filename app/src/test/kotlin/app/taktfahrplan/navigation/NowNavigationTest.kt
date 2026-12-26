@@ -30,6 +30,7 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.core.ui.formatTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
