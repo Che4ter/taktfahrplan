@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data.network
 
+import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -43,12 +44,13 @@ class ScheduleFeedTest {
 
     @Test
     fun fetch_newSchedule_isFreshWithEtag() = runTest {
-        server.enqueue(MockResponse(headers = headersOf("ETag", "W/\"one\""), body = feedWith(event("a"))))
+        server.enqueue(MockResponse(headers = headersOf("ETag", "W/\"one\""), body = feedWith(event("a"), """{ "guid": "b" }""")))
 
         val result = assertIs<FeedResult.Fresh>(fetch())
 
         assertEquals(listOf("a"), result.sessions.map { it.id.value })
         assertEquals(1, result.rooms.size)
+        assertEquals(setOf(SessionId("b")), result.skipped)
         assertEquals("W/\"one\"", result.etag)
     }
 

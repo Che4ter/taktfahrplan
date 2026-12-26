@@ -11,9 +11,8 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.repeatKeyOf
-
-private val mainStages = setOf("access", "distribute", "fork", "inspect", "modify")
 
 private val tracksBySlug = mapOf(
     "security-hacking" to Track.Security,
@@ -29,7 +28,12 @@ private val tracksBySlug = mapOf(
 private val placeholder = Regex("""t\.?b\.?[acd]\.?""", RegexOption.IGNORE_CASE)
 
 /** The schedule in the types of the app, in feed order. */
-internal data class Programme(val sessions: List<Session>, val rooms: Map<RoomId, Room>)
+internal data class Programme(
+    val sessions: List<Session>,
+    val rooms: Map<RoomId, Room>,
+    /** Events that are in the feed, but malformed. */
+    val skipped: Set<SessionId>,
+)
 
 /** Translates the feed. Rooms that only an event names are listed too, so that every room of a session has a name. */
 internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
@@ -40,7 +44,11 @@ internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
         val id = RoomId(guid)
         id to Room(id, name, places.hallOf(id), places.pointOf(id))
     }
-    return Programme(sessions = events.map { it.toSession(rooms, recordedRooms) }, rooms = rooms)
+    return Programme(
+        sessions = events.map { it.toSession(rooms, recordedRooms) },
+        rooms = rooms,
+        skipped = skippedEvents.map(::SessionId).toSet(),
+    )
 }
 
 private fun RoomReferenceDto.toNamedRoom(): Pair<String, String>? =
@@ -48,31 +56,33 @@ private fun RoomReferenceDto.toNamedRoom(): Pair<String, String>? =
 
 private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<String>): Session {
     val id = SessionId(guid)
-    val kind = kind()
+    val room = room?.guid?.let { rooms[RoomId(it)] }
+    val track = tracksBySlug[track?.slug]
+    val kind = kind(track, room)
     return Session(
         id = id,
         title = title,
         speakers = participants.orEmpty().mapNotNull { it.name },
         start = start,
         end = end,
-        roomId = room?.guid?.let(::RoomId)?.takeIf { it in rooms },
+        roomId = room?.id,
         locationText = location?.name?.takeUnless { it.isBlank() || placeholder.matches(it.trim()) },
         kind = kind,
-        track = tracksBySlug[track?.slug],
+        track = track,
         languages = languages.orEmpty(),
         interpretation = interpretationLanguages(),
         abstract = abstractInItsLanguage(),
         description = LocalizedText(de = description?.de, en = description?.en),
-        recordingPlanned = room?.guid in recordedRooms && "DO_NOT_RECORD" !in flags.orEmpty(),
+        recordingPlanned = room?.id?.value in recordedRooms && "DO_NOT_RECORD" !in flags.orEmpty(),
         hubUrl = url,
         repeatKey = repeatKeyOf(id, kind, title),
         cancelled = false,
     )
 }
 
-/** The first rule that matches wins. */
-private fun EventDto.kind(): SessionKind = when {
-    meta?.kind == "official" && (track != null || room?.name in mainStages) -> SessionKind.MainStage
+/** The first rule that matches wins. An unknown [track] is `null` and says nothing about the kind. */
+private fun EventDto.kind(track: Track?, room: Room?): SessionKind = when {
+    meta?.kind == "official" && (track != null || room?.isMainStage == true) -> SessionKind.MainStage
     meta?.assembly == "hackertours" -> SessionKind.Tour
     meta?.kind == "sos" -> SessionKind.SelfOrganized
     type == "WORKSHOP" -> SessionKind.Workshop

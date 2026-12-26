@@ -62,7 +62,7 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim
 
 - **Kongresstag:** 06:00 bis 06:00, Zeitzone Europe/Berlin, 27. bis 30.12.2026.
 - **Uhrzeiten:** immer im 24-Stunden-Format und in Berliner Zeit, unabhängig von der Einstellung des Geräts.
-- **Art eines Events, erste passende Regel:** Hauptprogramm (`meta.kind=official` und Track gesetzt oder Raum access, distribute, fork, inspect, modify). Tour (`meta.assembly=hackertours`). Self-organized (`meta.kind=sos`). Workshop (`type=WORKSHOP`). Sonst Community.
+- **Art eines Events, erste passende Regel:** Hauptprogramm (`meta.kind=official` und einer der sieben Tracks oder Raum access, distribute, fork, inspect, modify). Tour (`meta.assembly=hackertours`). Self-organized (`meta.kind=sos`). Workshop (`type=WORKSHOP`). Sonst Community.
 - **Kalender:** Hauptbühnen einzeln. Hallen mit mehr als 2 Spuren klappen auf eine Spalte zusammen, sobald der Tag mehr als 14 Spuren hat. Die Spalte zeigt pro Stunde die Anzahl Starts. Tippen öffnet die Liste oder klappt die Halle auf.
 - **Zoom:** drei Stufen, stufenlos mit Pinch. Übersicht, Titel und Speaker, Detail mit Zeit.
 - **Farbe:** Gelb nur für den eigenen Plan. Sonst nach Art oder Track, gleiche Helligkeit, immer mit Icon.

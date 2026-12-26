@@ -4,6 +4,7 @@ import app.taktfahrplan.core.data.RoomPlaces
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.SerializationException
 import okhttp3.Call
@@ -59,7 +60,7 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
         !isSuccessful -> FeedResult.Failed(FeedError.Server)
         else -> try {
             val programme = parseSchedule(body.string()).toProgramme(RoomPlaces.bundled)
-            FeedResult.Fresh(programme.sessions, programme.rooms, header("ETag"))
+            FeedResult.Fresh(programme.sessions, programme.rooms, programme.skipped, header("ETag"))
         } catch (_: SerializationException) {
             FeedResult.Failed(FeedError.Format)
         }
@@ -85,8 +86,16 @@ private suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellabl
 
 /** The outcome of one request for the schedule. */
 internal sealed interface FeedResult {
-    /** The current schedule. Send [etag] with the next request. */
-    data class Fresh(val sessions: List<Session>, val rooms: Map<RoomId, Room>, val etag: String?) : FeedResult
+    /** The current schedule. */
+    data class Fresh(
+        /** Each session once, in feed order. */
+        val sessions: List<Session>,
+        val rooms: Map<RoomId, Room>,
+        /** Events that are still in the schedule, but cannot be read. */
+        val skipped: Set<SessionId>,
+        /** To send with the next request. */
+        val etag: String?,
+    ) : FeedResult
 
     /** The schedule has not changed. */
     data object NotModified : FeedResult

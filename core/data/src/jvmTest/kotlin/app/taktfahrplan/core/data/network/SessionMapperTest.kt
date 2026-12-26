@@ -187,12 +187,38 @@ class SessionMapperTest {
         val workshop = """"type": "WORKSHOP""""
 
         assertEquals(SessionKind.MainStage, kindOf(official, workshop, """"track": { "slug": "science" }"""))
-        assertEquals(SessionKind.MainStage, kindOf(official, """"track": { "slug": "brand-new" }"""))
         assertEquals(SessionKind.MainStage, kindOf(official, """"room": { "guid": "x", "name": "fork" }"""))
         assertEquals(SessionKind.Tour, kindOf(official, workshop))
         assertEquals(SessionKind.SelfOrganized, kindOf(""""meta": { "kind": "sos", "assembly": "sos" }""", workshop))
         assertEquals(SessionKind.Workshop, kindOf(""""meta": { "kind": "assembly" }""", workshop))
         assertEquals(SessionKind.Community, kindOf(""""type": "TALK", "track": { "slug": "science" }"""))
+    }
+
+    @Test
+    fun kind_officialWithUnknownTrack_isMainStageOnlyInMainStageRoom() {
+        fun kindOf(vararg fields: String) =
+            sessionWith(""""meta": { "kind": "official" }, "track": { "slug": "dj-set" }""", *fields).kind
+
+        assertEquals(SessionKind.MainStage, kindOf(""""room": { "guid": "x", "name": "fork" }"""))
+        assertEquals(SessionKind.Community, kindOf(""""room": { "guid": "x", "name": "Lounge" }"""))
+        assertEquals(SessionKind.Workshop, kindOf(""""type": "WORKSHOP""""))
+    }
+
+    @Test
+    fun parse_repeatedGuid_keepsFirst() {
+        val again = event("a").replace("Title of a", "Again")
+
+        assertEquals(listOf("Title of a", "Title of b"), map(feedWith(event("a"), event("b"), again)).sessions.map { it.title })
+    }
+
+    @Test
+    fun parse_malformedEventWithGuid_isReportedAsSkipped() {
+        val withoutTitle = """{ "guid": "b", "start": "2026-12-27T11:00:00+01:00" }"""
+        val malformedCopy = """{ "guid": "a" }"""
+        val feed = feedWith(event("a"), withoutTitle, malformedCopy, """{ "title": "No GUID" }""", """{ "guid": 7 }""", "42")
+
+        assertEquals(setOf(SessionId("b")), map(feed).skipped)
+        assertEquals(emptySet(), map(realFeed).skipped)
     }
 
     @Test

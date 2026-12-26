@@ -65,7 +65,8 @@ def shortened(feed):
 
 def kind_of(event):
     meta = event["meta"]
-    if meta["kind"] == "official" and (event.get("track") or (event.get("room") or {}).get("name") in MAIN_STAGES):
+    known_track = (event.get("track") or {}).get("slug") in TRACKS
+    if meta["kind"] == "official" and (known_track or (event.get("room") or {}).get("name") in MAIN_STAGES):
         return "MainStage"
     if meta["assembly"] == "hackertours":
         return "Tour"

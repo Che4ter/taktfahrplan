@@ -7,11 +7,19 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 private val feedJson = Json { ignoreUnknownKeys = true }
 
 /** The rooms and events of a feed, without the malformed ones. */
-internal class ParsedSchedule(val rooms: List<RoomDto>, val events: List<EventDto>)
+internal class ParsedSchedule(
+    val rooms: List<RoomDto>,
+    /** One per GUID. */
+    val events: List<EventDto>,
+    /** The GUIDs of the malformed events, as far as they have one. */
+    val skippedEvents: Set<String>,
+)
 
 /**
  * Reads the schedule from [json].
@@ -20,16 +28,21 @@ internal class ParsedSchedule(val rooms: List<RoomDto>, val events: List<EventDt
  */
 internal fun parseSchedule(json: String): ParsedSchedule {
     val schedule = feedJson.decodeFromString<ScheduleDocumentDto>(json).schedule
-    val events = schedule.events.decodeWellFormed(EventDto.serializer())
+    val events = schedule.events.mapNotNull { it.decodeOrNull(EventDto.serializer()) }.distinctBy { it.guid }
     if (events.isEmpty()) throw SerializationException("The schedule has no usable event")
-    return ParsedSchedule(rooms = schedule.conference?.rooms.orEmpty().decodeWellFormed(RoomDto.serializer()), events = events)
+    return ParsedSchedule(
+        rooms = schedule.conference?.rooms.orEmpty().mapNotNull { it.decodeOrNull(RoomDto.serializer()) },
+        events = events,
+        skippedEvents = schedule.events.mapNotNull { it.guidOrNull() }.toSet() - events.map { it.guid }.toSet(),
+    )
 }
 
-private fun <T : Any> List<JsonElement>.decodeWellFormed(serializer: KSerializer<T>): List<T> = mapNotNull { element ->
-    try {
-        feedJson.decodeFromJsonElement(serializer, element)
-    } catch (_: IllegalArgumentException) {
-        // A missing field, a wrong type or an invalid time. One bad entry must not cost the whole schedule.
-        null
-    }
+private fun <T : Any> JsonElement.decodeOrNull(serializer: KSerializer<T>): T? = try {
+    feedJson.decodeFromJsonElement(serializer, this)
+} catch (_: IllegalArgumentException) {
+    // A missing field, a wrong type or an invalid time. One bad entry must not cost the whole schedule.
+    null
 }
+
+private fun JsonElement.guidOrNull(): String? =
+    ((this as? JsonObject)?.get("guid") as? JsonPrimitive)?.takeIf { it.isString }?.content
