@@ -10,6 +10,9 @@ public interface PlanRepository {
     /** The current plan. While it cannot be read it stays as it was, or is empty at the start. It never fails. */
     public val plan: Flow<Plan>
 
+    /** What is known of the plan. Unlike [plan] it tells an empty plan from one that could not be read yet. */
+    public val planState: Flow<PlanState>
+
     /**
      * Changes the plan in one transaction, so that no other writer gets in between. [next] gets the decisions as they
      * are and returns them as they should be. It only computes, and it can run more than once.
@@ -24,6 +27,15 @@ public interface PlanRepository {
         known: Collection<PlannedSession> = emptyList(),
         next: (PlanDecisions) -> PlanDecisions,
     ): PlanChange
+}
+
+/** What a [PlanRepository] knows of the plan. */
+public sealed interface PlanState {
+    /** The device could not read the plan yet. Nobody knows whether there is anything in it. */
+    public data object Unreadable : PlanState
+
+    /** The plan as last read. */
+    public data class Readable(val plan: Plan) : PlanState
 }
 
 /**
