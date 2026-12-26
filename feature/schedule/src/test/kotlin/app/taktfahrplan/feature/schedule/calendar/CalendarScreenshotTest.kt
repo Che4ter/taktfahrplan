@@ -116,6 +116,19 @@ class CalendarScreenshotTest {
         Screen(content(ScheduleFilter(kinds = setOf(SessionKind.MainStage), halls = setOf(Hall.B7))))
     }
 
+    /** More columns than have room for text. */
+    @Test
+    fun calendar_sevenColumns_overview() = capture(zoomSteps = -1, except = smallBars) {
+        Screen(content(ScheduleFilter(halls = setOf(Hall.B1)), unfolded = setOf(hallB1)))
+    }
+
+    @Test
+    fun calendar_withoutARoom() = capture {
+        var unfolded by remember { mutableStateOf(emptySet<CalendarGroup>()) }
+        LaunchedEffect(Unit) { unfolded = setOf(CalendarGroup.NoRoom) }
+        Screen(content(unfolded = unfolded))
+    }
+
     @Test
     fun calendar_byTrack() = capture { Screen(content(colorMode = ColorMode.Track)) }
 
@@ -136,6 +149,10 @@ class CalendarScreenshotTest {
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
     fun calendar_expandedWidth_alone() = capture { Screen(content()) }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp")
+    fun calendar_expandedWidth_overview() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
 
     /** Cancelled, not recorded, only noted for later, too short for its title, and with a message above the strip. */
     @Test

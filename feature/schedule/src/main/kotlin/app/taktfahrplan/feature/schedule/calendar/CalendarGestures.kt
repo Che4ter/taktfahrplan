@@ -145,11 +145,12 @@ internal class CalendarGestures(
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.changes.all { !it.pressed }) {
                 val up = event.changes.first()
+                // The system took the finger away, for example to go back.
+                val isCancelled = event.changes.none { it.changedToUp() }
                 return when {
                     zoomed -> End.Zoomed
+                    isCancelled -> if (direction == null) End.Taken else End.Moved(Velocity.Zero)
                     direction != null -> End.Moved(direction.only(tracker.calculateVelocity()))
-                    // The system took the finger away, for example to go back.
-                    !up.changedToUp() -> End.Taken
                     up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis -> End.Taken
                     else -> End.Tapped(up.uptimeMillis)
                 }

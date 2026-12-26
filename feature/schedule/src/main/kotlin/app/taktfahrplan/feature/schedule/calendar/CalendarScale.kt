@@ -30,7 +30,7 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     val gap = with(density) { 1.5f.dp.toPx() }
     val endPadding = with(density) { 12.dp.toPx() }
 
-    /** Below [narrow] a block is a coloured bar, from [wide] on it is a card with text. */
+    /** Up to [narrow] a block is a coloured bar, from [wide] on it can be a card with text. */
     private val narrow = with(density) { 44.dp.toPx() }
     private val wide = with(density) { 64.dp.toPx() }
 
@@ -41,24 +41,27 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     val titlesMinute = with(density) { 2.1f.dp.toPx() } * growth
     val detailsMinute = with(density) { 3.dp.toPx() } * growth
 
-    /** 0 for a bar, 1 for a card, and between them while zooming. */
-    fun cardness(columnWidth: Float): Float = ((columnWidth - narrow) / (wide - narrow)).coerceIn(0f, 1f)
+    /** The width at which bars start to turn into cards, if the whole day rests with [overviewColumn]. */
+    fun startOfCards(overviewColumn: Float): Float = if (overviewColumn < wide) maxOf(narrow, overviewColumn) else narrow
 
-    /** The names of the rooms need the width of cards. */
-    fun headerHeight(columnWidth: Float): Float = hallRow + roomRow * cardness(columnWidth)
+    /** 0 for a bar, 1 for a card, and between them while zooming. */
+    fun cardness(columnWidth: Float, startOfCards: Float): Float =
+        ((columnWidth - startOfCards) / (wide - narrow)).coerceIn(0f, 1f)
 }
 
 /**
  * The scale at every zoom, for a pane of a certain size and a day with [columns] columns and [minutes] minutes.
  * Columns and minutes have a scale of their own at every level, and each grows evenly from one level to the next.
  */
-internal class ScalePath(metrics: CalendarMetrics, width: Float, height: Float, columns: Float, minutes: Int) {
+internal class ScalePath(private val metrics: CalendarMetrics, width: Float, height: Float, columns: Float, minutes: Int) {
     private val levels: List<Scale>
+    private val startOfCards: Float
 
     init {
         val fitting = width / columns.coerceAtLeast(1f)
         val overviewColumn = fitting.coerceIn(1f, metrics.widestOverviewColumn)
-        val body = height - metrics.headerHeight(overviewColumn) - metrics.endPadding
+        startOfCards = metrics.startOfCards(overviewColumn)
+        val body = height - headerHeight(overviewColumn) - metrics.endPadding
         val overview = Scale(overviewColumn, (body / minutes).coerceIn(LOWEST_MINUTE, metrics.titlesMinute))
         // Few columns share the whole width.
         val spread = fitting.coerceAtMost(metrics.widestColumn)
@@ -72,6 +75,12 @@ internal class ScalePath(metrics: CalendarMetrics, width: Float, height: Float, 
         )
         levels = listOf(overview, titles, details)
     }
+
+    /** 0 for a bar, 1 for a card, and between them while zooming. The overview is always one of the two. */
+    fun cardness(columnWidth: Float): Float = metrics.cardness(columnWidth, startOfCards)
+
+    /** The names of the rooms need the width of cards. */
+    fun headerHeight(columnWidth: Float): Float = metrics.hallRow + metrics.roomRow * cardness(columnWidth)
 
     fun at(zoom: Float): Scale {
         val from = zoom.toInt().coerceIn(0, levels.lastIndex - 1)

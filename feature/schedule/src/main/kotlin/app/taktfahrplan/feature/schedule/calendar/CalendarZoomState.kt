@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -17,6 +18,8 @@ import androidx.compose.ui.util.lerp
 import app.taktfahrplan.core.model.HallGroup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.job
 import kotlin.math.roundToInt
 
@@ -85,9 +88,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     val canZoomOut: Boolean by derivedStateOf { this.zoom > ZOOM_TOLERANCE }
 
     /** 0 while the columns are too narrow for text, 1 once they are cards. */
-    val cardness: Float by derivedStateOf { metrics?.cardness(scale.columnWidth) ?: 0f }
+    val cardness: Float by derivedStateOf { path?.cardness(scale.columnWidth) ?: 0f }
 
-    val headerHeight: Float by derivedStateOf { metrics?.headerHeight(scale.columnWidth) ?: 0f }
+    val headerHeight: Float by derivedStateOf { path?.headerHeight(scale.columnWidth) ?: 0f }
 
     // Position
 
@@ -290,10 +293,19 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
             zoom == 0f -> Unit
             zoom < ALMOST_OVERVIEW -> animateTo(ZoomLevel.Overview, center)
             // Half faded texts are good for a moment only.
-            cardness > 0f && cardness < 1f -> animateTo(ZoomLevel.Titles, center)
+            isHalfFaded -> animateTo(ZoomLevel.Titles, center)
             else -> move(Motion.Scroll) { snapToColumn(scrollX, 0f) }
         }
     }
+
+    private val isHalfFaded: Boolean
+        get() = cardness > 0f && cardness < 1f
+
+    /** Brings the calendar to rest again when another number of columns or size of the pane left texts half faded. */
+    suspend fun settleAfterChanges() =
+        snapshotFlow { Triple(totalColumns, size, metrics).takeIf { foldProgress == 1f } }
+            .filterNotNull()
+            .collectLatest { if (isHalfFaded) settle() }
 
     /** Whether columns come to rest at the left edge. */
     val snaps: Boolean by derivedStateOf { cardness > 0f }

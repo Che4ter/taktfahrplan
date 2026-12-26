@@ -116,6 +116,7 @@
     <string name="calendar_main_stages_short">Haupt</string>
     <!-- Header above rooms whose hall is not known -->
     <string name="calendar_other_rooms">Weitere Räume</string>
+    <string name="calendar_no_room">Ohne Raum</string>
     <!-- Short for East foyer and for Entrance, at most four letters -->
     <string name="calendar_foyer_short">Ost</string>
     <string name="calendar_entrance_short">Ein</string>

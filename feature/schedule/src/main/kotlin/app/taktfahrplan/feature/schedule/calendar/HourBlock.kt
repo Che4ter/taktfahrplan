@@ -28,7 +28,6 @@ import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.feature.schedule.R
-import app.taktfahrplan.core.ui.R as CoreUiR
 
 /** How many sessions start within an hour in a folded hall, and of which kinds. A tap lists them. */
 @Composable
@@ -56,7 +55,7 @@ internal fun HourBlock(
 @Composable
 internal fun groupName(group: CalendarGroup): String = when (group) {
     CalendarGroup.MainStages -> stringResource(R.string.calendar_main_stages)
-    CalendarGroup.NoRoom -> stringResource(CoreUiR.string.place_not_set)
+    CalendarGroup.NoRoom -> stringResource(R.string.calendar_no_room)
     is CalendarGroup.InHall ->
         stringResource(hallName(group.hall) ?: R.string.calendar_other_rooms)
 }

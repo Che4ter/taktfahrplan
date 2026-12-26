@@ -94,6 +94,28 @@ class CalendarScaleTest {
     }
 
     @Test
+    fun levels_anyNumberOfColumns_areNeverHalfFaded() {
+        for (columns in 1..90) {
+            for (width in listOf(180f, 255f, 355f, 555f, 955f)) {
+                val path = path(width = width, columns = columns.toFloat())
+                val overview = path.cardness(path.at(0f).columnWidth)
+                assertTrue("$columns columns in $width dp: $overview", overview == 0f || overview == 1f)
+                assertEquals("$columns columns in $width dp", 1f, path.cardness(path.at(1f).columnWidth), 0f)
+            }
+        }
+    }
+
+    @Test
+    fun blockText_withPlace_showsItAfterTheTitle() {
+        fun text(lines: Int) = blockText(lines * 16f, lineHeight = 16f, isWide = true, hasSpeakers = true, hasPlace = true)
+
+        assertEquals(BlockText(titleLines = 2), text(2))
+        assertEquals(BlockText(titleLines = 2, place = true), text(3))
+        assertEquals(BlockText(titleLines = 2, place = true, speakers = true), text(4))
+        assertEquals(BlockText(titleLines = 3, place = true, speakers = true, time = true, kind = true), text(7))
+    }
+
+    @Test
     fun labelStep_lessSpace_keepsRoundHours() {
         assertEquals(1, labelStep(minuteHeight = 2f, lineHeight = 16f))
         assertEquals(3, labelStep(minuteHeight = 0.2f, lineHeight = 16f))

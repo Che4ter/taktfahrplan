@@ -6,6 +6,7 @@ import kotlin.math.floor
 internal data class BlockText(
     /** 0 if there is no room for any text. */
     val titleLines: Int,
+    val place: Boolean = false,
     val speakers: Boolean = false,
     val time: Boolean = false,
     val kind: Boolean = false,
@@ -15,20 +16,30 @@ internal data class BlockText(
 }
 
 /**
- * Fits texts into a block with [height] pixels for them. The title comes first and keeps the larger part, then who speaks.
+ * Fits texts into a block with [height] pixels for them. The title comes first and keeps the larger part, then the place,
+ * then who speaks.
  * Time and kind need a [isWide] block, on others the time rail and the colour have to do.
  */
-internal fun blockText(height: Float, lineHeight: Float, isWide: Boolean, hasSpeakers: Boolean): BlockText {
+internal fun blockText(
+    height: Float,
+    lineHeight: Float,
+    isWide: Boolean,
+    hasSpeakers: Boolean,
+    hasPlace: Boolean = false,
+): BlockText {
     val lines = floor(height / lineHeight + LINE_TOLERANCE).toInt()
-    val speakers = hasSpeakers && lines >= LINES_FOR_SPEAKERS
-    val time = isWide && lines >= if (speakers) LINES_FOR_SPEAKERS + 1 else LINES_FOR_SPEAKERS
-    val kind = isWide && lines >= LINES_FOR_KIND
-    val others = listOf(speakers, time, kind).count { it }
-    return BlockText((lines - others).coerceAtLeast(0), speakers, time, kind)
+    val place = hasPlace && lines >= LINES_FOR_MORE
+    val placeLines = if (place) 1 else 0
+    val speakers = hasSpeakers && lines >= LINES_FOR_MORE + placeLines
+    val time = isWide && lines >= LINES_FOR_MORE + placeLines + if (speakers) 1 else 0
+    val kind = isWide && lines >= LINES_FOR_KIND + placeLines
+    val others = listOf(place, speakers, time, kind).count { it }
+    return BlockText((lines - others).coerceAtLeast(0), place, speakers, time, kind)
 }
 
 /** A line may reach a little into the padding of the block. */
 private const val LINE_TOLERANCE = 0.12f
 
-private const val LINES_FOR_SPEAKERS = 3
+/** From here on the title does not need every line. */
+private const val LINES_FOR_MORE = 3
 private const val LINES_FOR_KIND = 6

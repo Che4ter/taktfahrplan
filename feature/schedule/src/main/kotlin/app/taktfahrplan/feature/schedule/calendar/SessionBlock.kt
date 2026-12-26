@@ -61,8 +61,9 @@ internal fun SessionBlock(
     val colors = sessionColors(row.kind, row.track, colorMode)
     val time = timeRangeText(row.start, row.end)
     val kind = stringResource(row.track?.takeIf { colorMode == ColorMode.Track }?.let(::trackName) ?: kindName(row.kind))
-    val painter = remember(row, item.isPast, colors, style, time, kind, colorMode) {
-        SessionPainter(row, item.isPast, colors, sessionIcon(row.kind, row.track, colorMode), time, kind, style)
+    val place = if (row.room == null) placeText(row.room, row.locationText) else null
+    val painter = remember(row, item.isPast, colors, style, time, kind, place, colorMode) {
+        SessionPainter(row, item.isPast, colors, sessionIcon(row.kind, row.track, colorMode), time, kind, place, style)
     }
     // Keeps the title in view while the block leaves at the top. Constant for every block that is in view as a whole.
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
@@ -112,6 +113,8 @@ internal class SessionPainter(
     private val icon: Int,
     private val time: String,
     private val kind: String,
+    /** Set if the column does not already say where it is. */
+    private val place: String?,
     private val style: CalendarStyle,
 ) {
     /** The symbol before the title. */
@@ -148,6 +151,14 @@ internal class SessionPainter(
     /** The laid out texts in the order from top to bottom. */
     internal var lines: List<TextLayoutResult> = emptyList()
         private set
+
+    /** Of all lines, with the one for the icon. */
+    private var textHeight = 0
+    private var iconTop = 0
+    private var iconIsAtStart = false
+
+    /** Whether the icon has a line of its own. */
+    private var iconIsBelow = false
 
     fun DrawScope.draw(cardness: Float, hiddenAbove: Float) {
         val isPick = row.pick == PickState.Going || row.pick == PickState.Maybe
@@ -194,24 +205,18 @@ internal class SessionPainter(
         layOut(size)
         val plan = plan ?: return
         if (plan.isEmpty) return drawOnlyIcon(alpha)
-        val height = lines.sumOf { it.size.height }
-        val top = style.padding.y + hiddenAbove.coerceIn(0f, max(0f, size.height - height - 2 * style.padding.y))
+        val top = style.padding.y + hiddenAbove.coerceIn(0f, max(0f, size.height - textHeight - 2 * style.padding.y))
         val left = style.padding.x
         if (mark != null) with(style) { drawIcon(mark, Offset(left, top), onContainerVariant, alpha) }
         var y = top
         lines.forEachIndexed { index, line ->
             val isKind = plan.kind && index == lines.lastIndex
-            if (isKind) with(style) { drawIcon(icon, Offset(left, y), onContainerVariant, alpha) }
             val x = if (isKind) left + style.iconSize + MarkGap.toPx() else left
             drawText(line, if (index == 0) onContainer else onContainerVariant, Offset(x, y), alpha)
             y += line.size.height
         }
-        // Beside who speaks, where the last line has room. The colour alone would not tell the kind to everyone.
-        if (plan.speakers && !plan.kind) {
-            with(style) {
-                drawIcon(icon, Offset(size.width - padding.x - iconSize, y - lines.last().size.height), onContainerVariant, alpha)
-            }
-        }
+        // The colour alone would not tell the kind to everyone.
+        iconSpot(size)?.let { with(style) { drawIcon(icon, Offset(left, top) + it, onContainerVariant, alpha) } }
     }
 
     private fun DrawScope.drawOnlyIcon(alpha: Float) {
@@ -232,22 +237,59 @@ internal class SessionPainter(
                 lineHeight = style.lineHeight,
                 isWide = inner >= style.lineHeight * WIDE_IN_LINES,
                 hasSpeakers = row.speakers != null,
+                hasPlace = place != null,
             )
         }
         if (newPlan == plan && (inner == width || newPlan.isEmpty)) return
         plan = newPlan
         width = inner
         val besideIcon = (inner - style.iconSize - with(style.density) { MarkGap.toPx() }).toInt()
-        lines = if (newPlan.isEmpty) {
-            emptyList()
-        } else {
-            buildList {
-                add(style.measure(row.title, titleStyle, inner, newPlan.titleLines))
-                if (newPlan.speakers) add(style.measure(row.speakers.orEmpty(), style.body, if (newPlan.kind) inner else besideIcon))
-                if (newPlan.time) add(style.measure(time, style.body, if (newPlan.kind || newPlan.speakers) inner else besideIcon))
-                if (newPlan.kind) add(style.measure(kind, style.body, besideIcon))
+        val others = listOfNotNull(
+            place.takeIf { newPlan.place },
+            row.speakers.takeIf { newPlan.speakers },
+            time.takeIf { newPlan.time },
+            kind.takeIf { newPlan.kind },
+        )
+        lines = when {
+            newPlan.isEmpty -> emptyList()
+            others.isEmpty() -> listOf(titleAndIcon(newPlan.titleLines, inner, besideIcon))
+            else -> {
+                val title = style.measure(row.title, titleStyle, inner, newPlan.titleLines)
+                val texts = others.mapIndexed { index, text ->
+                    style.measure(text, style.body, if (index == others.lastIndex) besideIcon else inner)
+                }
+                placeIcon(title.size.height + texts.dropLast(1).sumOf { it.size.height }, isAtStart = newPlan.kind)
+                listOf(title) + texts
             }
         }
+        textHeight = max(lines.sumOf { it.size.height }, iconTop + if (iconIsBelow) style.lineHeight.toInt() else 0)
+    }
+
+    /** Lays out a title that is alone in its block, and finds a place for the icon that it does not cover. */
+    private fun titleAndIcon(maxLines: Int, inner: Int, besideIcon: Int): TextLayoutResult {
+        val whole = style.measure(row.title, titleStyle, inner, maxLines)
+        val last = whole.lineCount - 1
+        val isNarrow = besideIcon < style.lineHeight * NARROWEST_TEXT_IN_LINES
+        return when {
+            whole.getLineRight(last) <= besideIcon -> whole.also { placeIcon(it.getLineTop(last).toInt()) }
+            whole.lineCount < maxLines -> whole.also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
+            isNarrow && maxLines > 1 -> style.measure(row.title, titleStyle, inner, maxLines - 1)
+                .also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
+            else -> style.measure(row.title, titleStyle, besideIcon, maxLines)
+                .also { placeIcon(it.getLineTop(it.lineCount - 1).toInt()) }
+        }
+    }
+
+    private fun placeIcon(top: Int, isAtStart: Boolean = false, isBelow: Boolean = false) {
+        iconTop = top
+        iconIsAtStart = isAtStart
+        iconIsBelow = isBelow
+    }
+
+    /** Where the icon for the kind or track is in a block of [size], below and right of its padding. */
+    internal fun iconSpot(size: Size): Offset? {
+        if (lines.isEmpty()) return null
+        return Offset(if (iconIsAtStart) 0f else size.width - 2 * style.padding.x - style.iconSize, iconTop.toFloat())
     }
 
     private companion object {

@@ -3,6 +3,7 @@ package app.taktfahrplan.feature.schedule.calendar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ExperimentalComposeRuntimeApi
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.RecomposeScope
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,11 +43,14 @@ import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.feature.schedule.ScheduleInput
+import app.taktfahrplan.feature.schedule.ScheduleRow
+import app.taktfahrplan.feature.schedule.ScheduleUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -74,8 +79,9 @@ class CalendarPaneTest {
     private val picked = mutableListOf<PickState?>()
     private val haptics = mutableListOf<HapticFeedbackType>()
 
-    private fun show(state: CalendarZoomState, input: ScheduleInput = ScheduleInput()) {
-        val content = mutableStateOf(congressContent(input))
+    private fun show(state: CalendarZoomState, input: ScheduleInput = ScheduleInput()) = show(state, mutableStateOf(congressContent(input)))
+
+    private fun show(state: CalendarZoomState, content: MutableState<ScheduleUiState.Content>) {
         composeRule.setContent {
             val feedback = object : HapticFeedback {
                 override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
@@ -221,6 +227,27 @@ class CalendarPaneTest {
             assertEquals(0f, state.scrollX, 0f)
             assertTrue(state.scrollY > top + 500f)
         }
+    }
+
+    @Test
+    fun drag_takenOverByTheSystem_doesNotFling() {
+        val state = CalendarZoomState()
+        show(state, ScheduleInput(unfolded = setOf(hallB1)))
+        val top = state.scrollY
+
+        touch {
+            down(Offset(600f, 1200f))
+            repeat(5) { moveBy(Offset(0f, -60f)) }
+            cancel()
+        }
+        composeRule.runOnIdle { assertTrue("moved by ${state.scrollY - top}", state.scrollY - top in 1f..300f) }
+
+        touch {
+            down(Offset(1000f, 700f))
+            repeat(5) { moveBy(Offset(-state.scale.columnWidth * 0.26f, 0f)) }
+            cancel()
+        }
+        composeRule.runOnIdle { assertEquals(1f, state.leftColumn(), 0.01f) }
     }
 
     @Test
@@ -373,7 +400,7 @@ class CalendarPaneTest {
                 style = rememberCalendarStyle()
                 val row = congressDay().items.filterIsInstance<SessionItem>().first { it.row.speakers != null }.row
                 val colors = sessionColors(row.kind, row.track, ColorMode.Kind)
-                painter = SessionPainter(row, isPast = false, colors, sessionIcon(row.kind, null, ColorMode.Kind), "time", "kind", style)
+                painter = SessionPainter(row, isPast = false, colors, sessionIcon(row.kind, null, ColorMode.Kind), "time", "kind", place = null, style)
             }
         }
         composeRule.runOnIdle {
@@ -389,6 +416,98 @@ class CalendarPaneTest {
             painter.layOut(Size(width, height + style.lineHeight))
             assertNotSame(lines, painter.lines)
         }
+    }
+
+    @Test
+    fun sessionsWithoutARoom_sayWhereTheyAre() {
+        val state = CalendarZoomState()
+        show(state)
+        composeRule.onNode(hasContentDescription("No room", substring = true) and isHeading()).assertExists()
+        composeRule.onNode(hasContentDescription("Location not set", substring = true) and isHeading()).assertDoesNotExist()
+    }
+
+    @Test
+    fun place_ofASessionWithoutARoom_isTheSecondLine() {
+        val painted = painterFor(place = "Meeting point at the entrance") { it.row.speakers != null }
+
+        composeRule.runOnIdle {
+            painted.painter.layOut(painted.sizeOf(lines = 4.3f))
+            val texts = painted.painter.lines.map { it.layoutInput.text.text }
+            assertEquals(listOf(painted.row.title, "Meeting point at the entrance", painted.row.speakers), texts)
+        }
+    }
+
+    @Test
+    fun icon_withoutSpeakers_isBesideTheLastLineOfTheTitle() {
+        val painted = painterFor(place = null) { it.row.speakers == null && it.row.title.length > 60 }
+
+        composeRule.runOnIdle {
+            for (lines in listOf(1.2f, 2.2f, 4.3f)) {
+                val size = painted.sizeOf(lines)
+                painted.painter.layOut(size)
+                val title = painted.painter.lines.single()
+                val icon = checkNotNull(painted.painter.iconSpot(size))
+                assertTrue("covers the title", title.getLineRight(title.lineCount - 1) <= icon.x)
+                assertEquals(title.getLineTop(title.lineCount - 1), icon.y, 1f)
+            }
+        }
+    }
+
+    @Test
+    fun icon_inANarrowBlock_hasALineOfItsOwn() {
+        val painted = painterFor(place = null) { it.row.speakers == null && it.row.title.length > 60 }
+
+        composeRule.runOnIdle {
+            val size = painted.sizeOf(lines = 4.3f, widthInLines = 3f)
+            painted.painter.layOut(size)
+            val title = painted.painter.lines.single()
+            assertEquals(3, title.lineCount)
+            assertEquals(Offset(0f, title.size.height.toFloat()), painted.painter.iconSpot(size))
+        }
+    }
+
+    private class Painted(val painter: SessionPainter, val row: ScheduleRow, private val style: CalendarStyle) {
+        /** The size of a block with room for this many [lines], and as wide as in a phone unless told otherwise. */
+        fun sizeOf(lines: Float, widthInLines: Float = 6f) = with(style) {
+            Size(steppedWidth(lineHeight * widthInLines + 20f) + 2 * padding.x + 1f, lineHeight * lines + 2 * padding.y)
+        }
+    }
+
+    private fun painterFor(place: String?, matches: (SessionItem) -> Boolean): Painted {
+        lateinit var painted: Painted
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                val style = rememberCalendarStyle()
+                val row = congressDay(*everyHall).items.filterIsInstance<SessionItem>().first(matches).row
+                val colors = sessionColors(row.kind, row.track, ColorMode.Kind)
+                val icon = sessionIcon(row.kind, null, ColorMode.Kind)
+                painted = Painted(SessionPainter(row, isPast = false, colors, icon, "time", "kind", place, style), row, style)
+            }
+        }
+        composeRule.waitForIdle()
+        return painted
+    }
+
+    private val everyHall = (Hall.entries.map { CalendarGroup.InHall(it) } + CalendarGroup.NoRoom).toTypedArray()
+
+    @Test
+    fun filter_betweenTheLevels_doesNotLeaveTextsHalfFaded() {
+        val state = CalendarZoomState(zoom = 0.4f)
+        show(state, ScheduleInput(filter = ScheduleFilter(halls = setOf(Hall.B1)), unfolded = setOf(hallB1)))
+
+        composeRule.runOnIdle { assertTrue("cardness ${state.cardness}", state.cardness == 0f || state.cardness == 1f) }
+    }
+
+    @Test
+    fun unfold_betweenTheLevels_doesNotLeaveTextsHalfFaded() {
+        val state = CalendarZoomState(zoom = 0.75f)
+        val content = mutableStateOf(congressContent(ScheduleInput()))
+        show(state, content)
+        composeRule.runOnIdle { assertEquals(1f, state.cardness) }
+
+        composeRule.runOnIdle { content.value = congressContent(ScheduleInput(unfolded = everyHall.toSet())) }
+
+        composeRule.runOnIdle { assertTrue("cardness ${state.cardness}", state.cardness == 0f || state.cardness == 1f) }
     }
 
     private fun composedBlocks() =
