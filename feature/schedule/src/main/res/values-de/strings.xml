@@ -90,7 +90,9 @@
     <string name="language">Sprache</string>
     <string name="language_de">Deutsch</string>
     <string name="language_en">Englisch</string>
-    <string name="hall">Halle</string>
+    <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
+    <string name="stage">Saal</string>
+    <string name="other_rooms">Weitere Räume</string>
     <string name="reset">Zurücksetzen</string>
     <!-- Closes the filters. The number is what the list will show. -->
     <plurals name="show_hits">
@@ -108,7 +110,7 @@
     <!-- Header above rooms whose hall is not known -->
     <string name="calendar_other_rooms">Weitere Räume</string>
     <string name="calendar_no_room">Ohne Raum</string>
-    <!-- Short for East foyer and for Entrance, at most four letters -->
+    <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">Ost</string>
     <string name="calendar_entrance_short">Ein</string>
     <plurals name="calendar_rooms">

@@ -65,6 +65,7 @@ import app.taktfahrplan.core.ui.pickName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayText
+import app.taktfahrplan.core.ui.withStrongPlace
 import app.taktfahrplan.feature.plan.R
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -282,13 +283,17 @@ private fun SharedRow(row: ImportRow, onSelect: (SessionId, Boolean) -> Unit) {
 
 @Composable
 private fun SharedTexts(row: ImportRow, modifier: Modifier = Modifier) {
+    val place = placeText(row.room, row.locationText)
     Column(modifier) {
         Text(row.title, style = MaterialTheme.typography.titleSmall)
         Text(
-            text = stringResource(
-                R.string.import_when_and_where,
-                stringResource(UiR.string.weekday_time, weekdayText(row.start), timeRangeText(row.start, row.end)),
-                placeText(row.room, row.locationText),
+            text = withStrongPlace(
+                stringResource(
+                    R.string.import_when_and_where,
+                    stringResource(UiR.string.weekday_time, weekdayText(row.start), timeRangeText(row.start, row.end)),
+                    place,
+                ),
+                place,
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,

@@ -90,7 +90,9 @@
     <string name="language">Language</string>
     <string name="language_de">German</string>
     <string name="language_en">English</string>
-    <string name="hall">Hall</string>
+    <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
+    <string name="stage">Stage</string>
+    <string name="other_rooms">Other rooms</string>
     <string name="reset">Reset</string>
     <!-- Closes the filters. The number is what the list will show. -->
     <plurals name="show_hits">
@@ -109,7 +111,7 @@
     <string name="calendar_other_rooms">Other rooms</string>
     <!-- Header above events without a room, which may still say where they are -->
     <string name="calendar_no_room">No room</string>
-    <!-- Short for East foyer and for Entrance, at most four letters -->
+    <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">East</string>
     <string name="calendar_entrance_short">Ent</string>
     <plurals name="calendar_rooms">

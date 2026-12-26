@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.floor
 import app.taktfahrplan.core.testing.congressRooms
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,6 +25,34 @@ class RoomPlacesTest {
         )
 
         assertEquals(expected, expected.mapValues { (name, _) -> places.hallOf(roomNamed(name)) })
+    }
+
+    @Test
+    fun roomPlaces_buildingsWithSeveralFloors_haveTheFloorOfTheMap() {
+        val expected = mapOf(
+            "inspect" to 1,
+            "modify" to 3,
+            "SoS Prag" to 2,
+            "SoS Petersburg" to 2,
+            "SoS Shanghai" to 2,
+            "NapLab" to 1,
+            "Hexenhaus" to 0,
+        )
+
+        assertEquals(expected, expected.mapValues { (name, _) -> congressRooms().values.single { it.name == name }.floor })
+    }
+
+    /** They are named after the upper floor of B4. The map shows them in the passage from there to the Foyer East. */
+    @Test
+    fun roomPlaces_workshopSpacesOfB4_areInB4() {
+        val spaces = congressRooms().values.filter { it.name.startsWith("B4/1") }
+
+        assertEquals(3, spaces.size)
+        spaces.forEach {
+            assertEquals(Hall.B4, places.hallOf(it.id))
+            assertEquals(Hall.B4, it.hall)
+            assertEquals(1, it.floor)
+        }
     }
 
     @Test

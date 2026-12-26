@@ -52,12 +52,15 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.buildingText
 import app.taktfahrplan.core.ui.hallName
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -155,7 +158,16 @@ internal fun FilterSheetContent(
                     )
                 }
             }
-            Section(R.string.hall) {
+            Section(R.string.stage) {
+                state.stages.forEach { stage ->
+                    StageChip(
+                        stage = stage,
+                        selected = stage.name in filter.stages,
+                        onClick = { change(filter.copy(stages = filter.stages.toggled(stage.name))) },
+                    )
+                }
+            }
+            Section(R.string.other_rooms) {
                 state.halls.forEach { hall ->
                     ChoiceChip(
                         label = hallName(hall)?.let { stringResource(it) } ?: hall.name,
@@ -186,6 +198,17 @@ internal fun FilterSheetContent(
             ) { Text(pluralStringResource(R.plurals.show_hits, state.counts.hits, state.counts.hits), textAlign = TextAlign.Center) }
         }
     }
+}
+
+@Composable
+private fun StageChip(stage: Room, selected: Boolean, onClick: () -> Unit) {
+    val building = buildingText(stage)
+    ChoiceChip(
+        label = stage.name,
+        selected = selected,
+        onClick = onClick,
+        trailingIcon = building?.let { { Text(it, fontWeight = FontWeight.Normal, style = MaterialTheme.typography.labelMedium) } },
+    )
 }
 
 /** The languages nearly all sessions are held in, by their code in the schedule. */

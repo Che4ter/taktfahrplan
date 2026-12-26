@@ -2,7 +2,6 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
@@ -60,8 +59,8 @@ sealed interface PlanRow {
         val minutes: Int,
         /** The minutes there are, if they are not enough. */
         val available: Int?,
-        /** Where it goes, if that is another hall. */
-        val hall: Hall?,
+        /** Where it goes, if that is another building. */
+        val to: Room?,
         val isOver: Boolean,
         override val key: String,
     ) : PlanRow

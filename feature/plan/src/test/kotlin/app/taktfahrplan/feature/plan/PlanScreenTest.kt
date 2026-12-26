@@ -169,7 +169,7 @@ class PlanScreenTest {
     fun planScreen_tooLittleTimeToWalk_saysSo() {
         show(content)
 
-        composeRule.onNodeWithText("9 min walk to Hall B7").assertIsDisplayed()
+        composeRule.onNodeWithText("9 min walk to fork · B7").assertIsDisplayed()
         composeRule.onNodeWithText("9 min walk, you only have 5 min").assertIsDisplayed()
     }
 
