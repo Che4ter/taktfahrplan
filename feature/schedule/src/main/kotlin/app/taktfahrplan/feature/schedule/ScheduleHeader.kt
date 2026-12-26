@@ -90,6 +90,8 @@ internal fun ScheduleHeader(
     onCloseSearch: () -> Unit,
     onSearch: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onSetView: (ScheduleView) -> Unit,
+    onRefresh: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
     onOpenFilter: () -> Unit,
     onShowNow: () -> Unit,
@@ -116,6 +118,7 @@ internal fun ScheduleHeader(
                     TaktfahrplanTopAppBar(
                         title = stringResource(R.string.schedule),
                         actions = {
+                            ViewButton(showsCalendar = state.calendar != null, onSetView)
                             IconButton(onOpenSearch, shape = MaterialTheme.shapes.medium) {
                                 Icon(painterResource(TaktfahrplanIcons.Search), stringResource(R.string.search))
                             }
@@ -131,10 +134,20 @@ internal fun ScheduleHeader(
                     updateLimit()
                 },
             ) {
-                ChipRow(state, onOpenFilter, onShowNow, onToggleKind, onToggleTrack, onSetColorMode)
+                ChipRow(state, onOpenFilter, onShowNow, onRefresh, onToggleKind, onToggleTrack, onSetColorMode)
                 state.sync?.let { OldScheduleLine(it) }
             }
         }
+    }
+}
+
+@Composable
+private fun ViewButton(showsCalendar: Boolean, onSetView: (ScheduleView) -> Unit) {
+    IconButton({ onSetView(if (showsCalendar) ScheduleView.List else ScheduleView.Calendar) }, shape = MaterialTheme.shapes.medium) {
+        Icon(
+            painter = painterResource(if (showsCalendar) TaktfahrplanIcons.List else TaktfahrplanIcons.CalendarColumns),
+            contentDescription = stringResource(if (showsCalendar) R.string.show_list else R.string.show_calendar),
+        )
     }
 }
 
@@ -251,10 +264,22 @@ private fun ChipRow(
     state: ScheduleUiState.Content,
     onOpenFilter: () -> Unit,
     onShowNow: () -> Unit,
+    onRefresh: () -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
 ) {
+    // The list is pulled down for this. In the calendar that would be in the way of scrolling.
+    val refresh = @Composable {
+        AssistChip(
+            onClick = onRefresh,
+            label = { Text(stringResource(R.string.refresh)) },
+            enabled = !state.refreshing,
+            leadingIcon = { ChipIcon(TaktfahrplanIcons.Refresh) },
+            colors = AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.surfaceContainer),
+            border = null,
+        )
+    }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -274,6 +299,7 @@ private fun ChipRow(
                 )
             }
         }
+        if (state.calendar != null && state.sync != null) item(key = "refresh") { refresh() }
         item(key = "colors") { ColorModeButton(state.colorMode, onSetColorMode) }
         when (state.colorMode) {
             ColorMode.Kind -> items(SessionKind.entries, key = { it.name }) { kind ->
@@ -283,6 +309,7 @@ private fun ChipRow(
                 TrackChip(track, track in state.filter.tracks, { onToggleTrack(track) }, count = state.counts.tracks[track] ?: 0)
             }
         }
+        if (state.calendar != null && state.sync == null) item(key = "refresh") { refresh() }
     }
 }
 

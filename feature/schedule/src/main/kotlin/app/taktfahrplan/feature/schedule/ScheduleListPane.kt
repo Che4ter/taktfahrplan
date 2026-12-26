@@ -141,7 +141,7 @@ private fun Modifier.animatedIn(scope: LazyItemScope): Modifier = with(scope) {
 }
 
 @Composable
-private fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean) = SessionRowState(
+internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean) = SessionRowState(
     title = row.title,
     speakers = row.speakers,
     timeText = if (isRunning) timeRangeText(row.start, row.end) else untilText(row.end),
@@ -223,7 +223,7 @@ private fun MoreButton(group: SessionGroup, onClick: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun EmptyResult(state: ScheduleUiState.Content, onResetFilter: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EmptyResult(state: ScheduleUiState.Content, onResetFilter: () -> Unit, modifier: Modifier = Modifier) {
     val filtered = state.filter.activeCount > 0
     Column(
         modifier = modifier.padding(24.dp),

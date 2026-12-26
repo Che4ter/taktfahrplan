@@ -96,13 +96,13 @@ class ScheduleScreenshotTest {
     @Test
     fun scheduleScreen_tracksAndOldSchedule() = capture {
         val filter = ScheduleFilter(tracks = setOf(Track.Hardware))
-        Schedule(content(ScheduleInput(filter = filter), offline, ColorMode.Track))
+        Schedule(content(ScheduleInput(filter = filter, view = ScheduleView.List), offline, ColorMode.Track))
     }
 
     @Test
     fun scheduleScreen_nothingLeft_offersReset() = capture {
         val filter = ScheduleFilter(kinds = setOf(SessionKind.Tour), onlyWithoutRecording = true)
-        Schedule(content(ScheduleInput(filter = filter)))
+        Schedule(content(ScheduleInput(filter = filter, view = ScheduleView.List)))
     }
 
     @Test
@@ -137,7 +137,7 @@ class ScheduleScreenshotTest {
     private val offline = synced.copy(error = SyncError.Offline)
 
     private fun content(
-        input: ScheduleInput = ScheduleInput(),
+        input: ScheduleInput = ScheduleInput(view = ScheduleView.List),
         sync: SyncState = synced,
         colorMode: ColorMode = ColorMode.Kind,
     ) = contentOf(Schedule(congressSessions(), congressRooms()), plan, colorMode, sync, at("27T14:05"), input)
@@ -158,6 +158,8 @@ class ScheduleScreenshotTest {
             onSetFilter = { _, _ -> },
             onResetFilter = {},
             onExpandGroup = {},
+            onSetView = {},
+            onToggleHall = {},
             onToggleEarlier = {},
             onTogglePick = {},
             onSetPick = { _, _ -> },

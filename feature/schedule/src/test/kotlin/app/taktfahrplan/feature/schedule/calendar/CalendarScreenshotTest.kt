@@ -1,0 +1,266 @@
+package app.taktfahrplan.feature.schedule.calendar
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.designsystem.listPane
+import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
+import app.taktfahrplan.core.model.CalendarGroup
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.feature.schedule.Schedule
+import app.taktfahrplan.feature.schedule.ScheduleInput
+import app.taktfahrplan.feature.schedule.ScheduleScreen
+import app.taktfahrplan.feature.schedule.ScheduleUiState
+import app.taktfahrplan.feature.schedule.access
+import app.taktfahrplan.feature.schedule.at
+import app.taktfahrplan.feature.schedule.contentOf
+import app.taktfahrplan.feature.schedule.fork
+import app.taktfahrplan.feature.schedule.rooms
+import app.taktfahrplan.feature.schedule.session
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.checkRoboAccessibility
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesCheck
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult
+import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
+import org.hamcrest.CoreMatchers.anything
+import org.hamcrest.CoreMatchers.not
+import org.hamcrest.Matcher
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private const val DARK = "de-w411dp-h891dp-night-420dpi"
+
+/** The second day of the congress, with a plan that lies partly in folded halls. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class CalendarScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun calendar_overview_light() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
+
+    @Test
+    @Config(qualifiers = DARK)
+    fun calendar_overview_dark() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
+
+    @Test
+    fun calendar_titles_light() = capture { Screen(content()) }
+
+    @Test
+    @Config(qualifiers = DARK)
+    fun calendar_titles_dark() = capture { Screen(content()) }
+
+    @Test
+    fun calendar_details_light() = capture(zoomSteps = 1) { Screen(content()) }
+
+    @Test
+    @Config(qualifiers = DARK)
+    fun calendar_details_dark() = capture(zoomSteps = 1) { Screen(content()) }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun calendar_fontScale200_light() = capture { Screen(content()) }
+
+    @Test
+    @Config(qualifiers = DARK, fontScale = 2f)
+    fun calendar_fontScale200_dark() = capture { Screen(content()) }
+
+    @Test
+    fun calendar_unfoldedHall() = capture {
+        // Starts folded, then the screen follows the hall that unfolds.
+        var unfolded by remember { mutableStateOf(emptySet<CalendarGroup>()) }
+        LaunchedEffect(Unit) { unfolded = setOf(hallB1) }
+        Screen(content(unfolded = unfolded))
+    }
+
+    @Test
+    fun calendar_allHallsUnfolded_overview() = capture(zoomSteps = -1, except = smallBars) { Screen(content(unfolded = everyHall)) }
+
+    @Test
+    fun calendar_filteredDay_sharesTheWidth() = capture {
+        Screen(content(ScheduleFilter(kinds = setOf(SessionKind.MainStage), halls = setOf(Hall.B7))))
+    }
+
+    @Test
+    fun calendar_byTrack() = capture { Screen(content(colorMode = ColorMode.Track)) }
+
+    @Test
+    fun calendar_nothingLeft_offersReset() = capture {
+        Screen(content(ScheduleFilter(kinds = setOf(SessionKind.Tour), onlyWithoutRecording = true)))
+    }
+
+    /** The calendar gets 300 dp here, less than on any phone. */
+    @Test
+    @Config(qualifiers = "de-w600dp-h891dp-420dpi")
+    fun calendar_mediumWidth() = capture { BesideDetail(content()) }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp")
+    fun calendar_expandedWidth_besideAnEvent() = capture { BesideDetail(content()) }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp")
+    fun calendar_expandedWidth_alone() = capture { Screen(content()) }
+
+    /** Cancelled, not recorded, only noted for later, too short for its title, and with a message above the strip. */
+    @Test
+    fun calendar_everyState() = capture(except = shortSession) { Screen(everyState()) }
+
+    @Test
+    fun hourSheet_light() = capture {
+        val hour = checkNotNull(content().calendar).items.filterIsInstance<HourItem>()
+            .first { it.group == hallB1 && it.start >= at("28T14:00") }
+        Surface { HourSheetContent(hour, ColorMode.Kind, {}, {}, { _, _ -> }, {}) }
+    }
+
+    // A finger that taps one of them zooms in. Only screen readers use them as buttons.
+    private val smallBars = TouchTargetSizeCheck::class.java
+
+    // Five minutes stay shorter than a finger, or they would cover what comes next.
+    private val shortSession = TouchTargetSizeCheck::class.java
+
+    private val hallB1 = CalendarGroup.InHall(Hall.B1)
+    private val everyHall = Hall.entries.map { CalendarGroup.InHall(it) }.toSet() + CalendarGroup.NoRoom
+
+    /** Sessions around [NOW] on a main stage and in halls that are folded. */
+    private val plan = planOf(
+        pick("28T13:50", PickState.Going) { it.kind == SessionKind.MainStage },
+        pick("28T14:30", PickState.Maybe) { it.kind == SessionKind.MainStage },
+        pick("28T15:00", PickState.Going) { congressRooms()[it.roomId]?.hall == Hall.B1 },
+        pick("28T16:00", PickState.Maybe) { congressRooms()[it.roomId]?.hall == Hall.B1 },
+    )
+
+    private fun everyState(): ScheduleUiState {
+        val now = at("27T14:05")
+        val live = session("live", "27T14:10", title = "Only here and never again", kind = SessionKind.MainStage, room = fork)
+            .copy(recordingPlanned = false)
+        val later = session("later", "27T14:00", title = "One for the way home", kind = SessionKind.MainStage, room = access)
+        val sessions = listOf(
+            live,
+            later,
+            session("over", "27T13:00", "27T13:50", title = "Already over", room = fork),
+            session("off", "27T15:20", title = "This one does not take place", room = fork, cancelled = true),
+            session("short", "27T15:10", "27T15:15", title = "Five minutes", room = access),
+            session("next", "27T15:30", "27T15:50", title = "Twenty minutes with a long title", room = access),
+        )
+        val sync = SyncState(now, running = false, error = null)
+        return contentOf(Schedule(sessions, rooms), planOf(later to PickState.WatchLater), ColorMode.Kind, sync, now, ScheduleInput())
+            .copy(lastChange = PickChange.Saved(1, PickState.WatchLater))
+    }
+
+    private fun pick(from: String, state: PickState, matches: (Session) -> Boolean) =
+        congressSessions().sortedBy { it.start }.first { it.start >= at(from) && matches(it) } to state
+
+    private fun content(
+        filter: ScheduleFilter = ScheduleFilter(),
+        unfolded: Set<CalendarGroup> = emptySet(),
+        colorMode: ColorMode = ColorMode.Kind,
+    ) = congressContent(ScheduleInput(filter = filter, unfolded = unfolded), plan, NOW, colorMode)
+
+    @Composable
+    private fun Screen(state: ScheduleUiState) {
+        ScheduleScreen(
+            uiState = state,
+            onOpenSession = {},
+            onOpenSettings = {},
+            onRefresh = {},
+            onSelectDay = {},
+            onShowNow = {},
+            onSearch = {},
+            onToggleKind = {},
+            onToggleTrack = {},
+            onSetColorMode = {},
+            onSetFilter = { _, _ -> },
+            onResetFilter = {},
+            onExpandGroup = {},
+            onSetView = {},
+            onToggleHall = {},
+            onToggleEarlier = {},
+            onTogglePick = {},
+            onSetPick = { _, _ -> },
+            onUndo = {},
+            onChangeShown = {},
+        )
+    }
+
+    @Composable
+    private fun BesideDetail(state: ScheduleUiState) {
+        NavDisplay(
+            backStack = listOf("calendar"),
+            sceneStrategies = listOf(rememberListDetailStrategy()),
+            onBack = {},
+            entryProvider = { key ->
+                NavEntry(key, metadata = listPane("schedule") { Surface(Modifier.fillMaxSize()) { Box(Modifier) } }) { Screen(state) }
+            },
+        )
+    }
+
+    /** Presses a zoom button for each of the [zoomSteps], negative ones for zooming out. */
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
+    private fun capture(
+        zoomSteps: Int = 0,
+        except: Class<out AccessibilityHierarchyCheck>? = null,
+        content: @Composable () -> Unit,
+    ) {
+        val suppressed: Matcher<in AccessibilityViewCheckResult> =
+            if (except == null) not(anything()) else matchesCheck(except)
+        composeRule.setContent { TaktfahrplanTheme { content() } }
+        repeat(zoomSteps) { press("Zoom in", "Hineinzoomen") }
+        repeat(-zoomSteps) { press("Zoom out", "Herauszoomen") }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+        composeRule.onRoot().checkRoboAccessibility(
+            RoborazziATFAccessibilityCheckOptions(
+                checker = RoborazziATFAccessibilityChecker(
+                    preset = AccessibilityCheckPreset.LATEST,
+                    suppressions = suppressed,
+                ),
+                failureLevel = CheckLevel.Warning,
+            ),
+        )
+    }
+
+    /** Without a finger, because the ripple below it fades at its own pace. */
+    private fun press(vararg names: String) = composeRule
+        .onNode(names.map { hasContentDescription(it) }.reduce(SemanticsMatcher::or))
+        .performSemanticsAction(SemanticsActions.OnClick)
+
+    private companion object {
+        const val NOW = "28T14:05"
+    }
+}

@@ -6,9 +6,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.savedstate.serialization.encodeToSavedState
+import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.HallGroup
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
@@ -22,6 +24,8 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -337,10 +341,12 @@ class ScheduleViewModelTest {
         Screen(this, savedState = handle).act {
             selectDay(CongressDay.Day4)
             setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), halls = setOf(Hall.B7)))
+            setView(ScheduleView.List)
+            toggleHall(CalendarGroup.InHall(Hall.B1))
         }
 
         val saved = checkNotNull(handle.get<SavedState>("schedule")).read { contentDeepToString() }
-        listOf("Day4", "Tour", "Art", "B7").forEach { assertTrue(saved, it in saved) }
+        listOf("Day4", "Tour", "Art", "B7", "viewName=List", "B1").forEach { assertTrue(saved, it in saved) }
     }
 
     @Test
@@ -349,18 +355,25 @@ class ScheduleViewModelTest {
         Screen(this, savedState = handle).act {
             selectDay(CongressDay.Day4)
             setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), halls = setOf(Hall.B7)))
+            setView(ScheduleView.List)
+            toggleHall(CalendarGroup.InHall(Hall.B1))
         }
         checkNotNull(handle.get<Bundle>("schedule")).apply {
             putString("dayName", "Day5")
             checkNotNull(getBundle("kindNames")).putString("1", "Parade")
             checkNotNull(getBundle("trackNames")).putString("0", "Cooking")
             checkNotNull(getBundle("hallNames")).putString("0", "C1")
+            putString("viewName", "Map")
+            checkNotNull(getBundle("unfoldedHallNames")).putString("0", "C1")
         }
 
         val restored = Screen(this, savedState = handle.afterProcessDeath())
 
         assertEquals(CongressDay.Day2, restored.content.day)
         assertEquals(ScheduleFilter(kinds = setOf(SessionKind.Tour)), restored.content.filter)
+        val input = handle.afterProcessDeath().restoreInput()
+        assertEquals(ScheduleView.Calendar, input.view)
+        assertEquals(emptySet<CalendarGroup>(), input.unfolded)
     }
 
     @Test
@@ -432,6 +445,47 @@ class ScheduleViewModelTest {
         restored.act { selectDay(CongressDay.Day4) }
         restored.act { selectDay(CongressDay.Day2) }
         assertEquals(ScheduleFilter(), restored.content.filter)
+    }
+
+    @Test
+    fun savedState_afterProcessDeath_restoresViewAndUnfoldedHalls() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        Screen(this, savedState = handle).act {
+            toggleHall(CalendarGroup.InHall(Hall.B1))
+            toggleHall(CalendarGroup.NoRoom)
+            setView(ScheduleView.List)
+        }
+
+        val input = handle.afterProcessDeath().restoreInput()
+
+        assertEquals(setOf(CalendarGroup.InHall(Hall.B1), CalendarGroup.NoRoom), input.unfolded)
+        assertEquals(ScheduleView.List, input.view)
+    }
+
+    @Test
+    fun scheduleViewModel_expandHall_showsItsRooms() = runTest(dispatcher) {
+        val clock = clockAt("28T14:00")
+        val hall = CalendarGroup.InHall(Hall.B1)
+        val screen = Screen(this, clock, FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        fun group() = checkNotNull(screen.content.calendar).layout.groups.first { it.group == hall }
+        assertTrue(group() is HallGroup.Collapsed)
+
+        screen.act { toggleHall(hall) }
+        assertTrue((group() as HallGroup.Expanded).rooms.size > 1)
+
+        screen.act { toggleHall(hall) }
+        assertTrue(group() is HallGroup.Collapsed)
+    }
+
+    @Test
+    fun setView_list_leavesOutTheCalendar() = runTest(dispatcher) {
+        val screen = Screen(this)
+        assertNotNull(screen.content.calendar)
+
+        screen.act { setView(ScheduleView.List) }
+
+        assertNull(screen.content.calendar)
+        assertEquals(listOf("d2", "d2night"), screen.ids)
     }
 
     /** What is left of the saved state after the system wrote it down and read it again. */

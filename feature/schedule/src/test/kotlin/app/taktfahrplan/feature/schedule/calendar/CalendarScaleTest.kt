@@ -1,0 +1,121 @@
+package app.taktfahrplan.feature.schedule.calendar
+
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.ui.geometry.Offset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CalendarScaleTest {
+    private fun path(columns: Float, width: Float = 355f, fontScale: Float = 1f) =
+        ScalePath(metrics(fontScale), width, height = 600f, columns, minutes = 18 * 60)
+
+    @Test
+    fun levels_fewColumns_shareTheWidthUpToALimit() {
+        assertEquals(355f / 2, path(columns = 2f).at(1f).columnWidth, 0.01f)
+        assertEquals(280f, path(columns = 1f).at(1f).columnWidth, 0.01f)
+    }
+
+    @Test
+    fun levels_anyNumberOfColumns_neverShrinkWhileZoomingIn() {
+        for (columns in 1..90) {
+            for (width in listOf(255f, 355f, 955f)) {
+                val path = path(columns.toFloat(), width)
+                val scales = (0..27).map { path.at(it / 10f) }
+                scales.zipWithNext().forEach { (a, b) ->
+                    assertTrue("$columns columns", b.columnWidth >= a.columnWidth - 0.001f && b.minuteHeight >= a.minuteHeight)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun levels_doubleFontSize_getMoreSpace() {
+        val large = path(columns = 80f, fontScale = 2f).at(1f)
+        val normal = path(columns = 80f).at(1f)
+
+        assertTrue(large.columnWidth > normal.columnWidth && large.minuteHeight > normal.minuteHeight)
+    }
+
+    @Test
+    fun zoomed_acrossLevels_isTheSameInOneOrManySteps() {
+        val path = path(columns = 80f)
+
+        val many = (1..10).fold(0f) { zoom, _ -> path.zoomed(zoom, 1.15f) }
+        val one = path.zoomed(0f, Math.pow(1.15, 10.0).toFloat())
+
+        assertEquals(one, many, 0.001f)
+        assertTrue(one > 1f)
+    }
+
+    @Test
+    fun snappedColumn_betweenTwo_isTheCloserOne() {
+        assertEquals(3f, snappedColumn(3.4f, end = 10.3f), 0f)
+        assertEquals(4f, snappedColumn(3.6f, end = 10.3f), 0f)
+    }
+
+    @Test
+    fun snappedColumn_atTheEnd_showsTheLastColumnWhole() {
+        assertEquals(10.3f, snappedColumn(10.2f, end = 10.3f), 0f)
+        assertEquals(10.3f, snappedColumn(25f, end = 10.3f), 0f)
+        assertEquals(0f, snappedColumn(-3f, end = 10.3f), 0f)
+        assertEquals(0f, snappedColumn(2f, end = 0f), 0f)
+    }
+
+    @Test
+    fun velocityFor_distance_endsExactlyThere() {
+        val decay = exponentialDecay<Float>()
+
+        listOf(150f, -480f, 2_000f).forEach { distance ->
+            assertEquals(distance, decay.calculateTargetValue(0f, decay.velocityFor(distance)), 0.5f)
+        }
+    }
+
+    @Test
+    fun directionOf_steepMovement_doesNotDriftSideways() {
+        val direction = directionOf(x = 40f, y = -100f)
+
+        assertEquals(Offset(0f, -100f), direction.only(Offset(40f, -100f)))
+        assertEquals(Direction.Free, directionOf(x = 80f, y = -100f))
+        assertEquals(Direction.Horizontal, directionOf(x = 80f, y = -10f))
+    }
+
+    @Test
+    fun blockText_moreHeight_addsSpeakerThenTimeThenKind() {
+        fun text(lines: Float, isWide: Boolean = true) = blockText(lines * 16, lineHeight = 16f, isWide, hasSpeakers = true)
+
+        assertTrue(text(0.5f).isEmpty)
+        assertEquals(BlockText(titleLines = 2), text(2f))
+        assertEquals(BlockText(titleLines = 2, speakers = true), text(3f))
+        assertEquals(BlockText(titleLines = 2, speakers = true, time = true), text(4f))
+        assertEquals(BlockText(titleLines = 3, speakers = true, time = true, kind = true), text(6f))
+        assertEquals(BlockText(titleLines = 5, speakers = true), text(6f, isWide = false))
+    }
+
+    @Test
+    fun labelStep_lessSpace_keepsRoundHours() {
+        assertEquals(1, labelStep(minuteHeight = 2f, lineHeight = 16f))
+        assertEquals(3, labelStep(minuteHeight = 0.2f, lineHeight = 16f))
+        assertEquals(6, labelStep(minuteHeight = 0.01f, lineHeight = 16f))
+    }
+
+    @Test
+    fun scrub_insideTheWindow_movesItWithTheFinger() {
+        val scrub = Scrub(first = 600, last = 1200, width = 300f, inView = 700f..900f, x = 60f)
+        assertEquals(800f, scrub.minute, 0f)
+
+        scrub.moveBy(30f)
+        assertEquals(860f, scrub.minute, 0.01f)
+        scrub.moveBy(1_000f)
+        assertEquals(1200f, scrub.minute, 0f)
+    }
+
+    @Test
+    fun scrub_outsideTheWindow_jumpsThere() {
+        val scrub = Scrub(first = 600, last = 1200, width = 300f, inView = 700f..900f, x = 240f)
+
+        assertTrue(scrub.jumps)
+        assertEquals(1080f, scrub.minute, 0f)
+    }
+}

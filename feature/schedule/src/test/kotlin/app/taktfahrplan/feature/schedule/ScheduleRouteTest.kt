@@ -78,10 +78,12 @@ class ScheduleRouteTest {
         schedule: FakeScheduleRepository = this.schedule,
         plan: PlanRepository = FakePlanRepository(schedule),
         clock: FakeClock = this.clock,
+        view: ScheduleView = ScheduleView.List,
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel =
             ScheduleViewModel(schedule, plan, FakeSettingsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
+        viewModel.setView(view)
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed
@@ -377,6 +379,30 @@ class ScheduleRouteTest {
         composeRule.onNodeWithText("Try again").performClick()
 
         composeRule.onNodeWithText("Running talk").assertIsDisplayed()
+    }
+
+    @Test
+    fun views_calendarFirst_switchWithTheButton() {
+        show(view = ScheduleView.Calendar)
+        composeRule.onNode(hasContentDescription("Running talk", substring = true)).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        composeRule.onNodeWithText("Running now").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Show as calendar").performClick()
+        composeRule.onNodeWithText("Running now").assertDoesNotExist()
+    }
+
+    @Test
+    fun search_inTheCalendar_showsTheList() {
+        show(view = ScheduleView.Calendar)
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("tomorrow")
+
+        composeRule.onNodeWithText("Tomorrow talk").assertIsDisplayed()
+
+        composeRule.runOnIdle { pressBack() }
+        composeRule.onNode(hasContentDescription("Running talk", substring = true)).assertIsDisplayed()
     }
 
     @Test

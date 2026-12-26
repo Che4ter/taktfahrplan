@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.savedstate.SavedState
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
+import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.ScheduleFilter
@@ -45,6 +46,9 @@ private class SavedInput(
     val expandedGroups: Set<String>,
     val showEarlier: Boolean,
     val followsNow: Boolean,
+    val viewName: String,
+    val unfoldedHallNames: Set<String>,
+    val unfoldedNoRoom: Boolean,
 ) {
     constructor(input: ScheduleInput) : this(
         dayName = input.day?.name,
@@ -61,6 +65,9 @@ private class SavedInput(
         expandedGroups = input.expandedGroups,
         showEarlier = input.showEarlier,
         followsNow = input.followsNow,
+        viewName = input.view.name,
+        unfoldedHallNames = input.unfolded.filterIsInstance<CalendarGroup.InHall>().map { it.hall }.toSet().names(),
+        unfoldedNoRoom = CalendarGroup.NoRoom in input.unfolded,
     )
 
     fun toInput() = ScheduleInput(
@@ -80,6 +87,9 @@ private class SavedInput(
         expandedGroups = expandedGroups,
         showEarlier = showEarlier,
         followsNow = followsNow,
+        view = ScheduleView.entries.find { it.name == viewName } ?: ScheduleView.Calendar,
+        unfolded = Hall.entries.named(unfoldedHallNames).map { CalendarGroup.InHall(it) }.toSet<CalendarGroup>() +
+            setOfNotNull(CalendarGroup.NoRoom.takeIf { unfoldedNoRoom }),
     )
 }
 

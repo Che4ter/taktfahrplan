@@ -149,8 +149,9 @@ private fun otherPicks(pick: PickState?): List<PickState?> = PickState.entries.p
 @StringRes
 private fun pickAction(pick: PickState?) = if (pick == null) R.string.pick_remove else pickName(pick)
 
+/** What screen readers offer to change the [pick] of a session. */
 @Composable
-private fun pickActions(pick: PickState?, onSetPick: (PickState?) -> Unit): List<CustomAccessibilityAction> =
+public fun pickActions(pick: PickState?, onSetPick: (PickState?) -> Unit): List<CustomAccessibilityAction> =
     otherPicks(pick).map { other ->
         CustomAccessibilityAction(stringResource(pickAction(other))) {
             onSetPick(other)

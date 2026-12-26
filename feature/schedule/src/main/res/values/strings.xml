@@ -106,4 +106,41 @@
         <item quantity="one">Show %1$d event</item>
         <item quantity="other">Show %1$d events</item>
     </plurals>
+
+    <!-- Buttons that switch between the two views of the schedule -->
+    <string name="show_list">Show as list</string>
+    <string name="show_calendar">Show as calendar</string>
+    <string name="refresh">Refresh</string>
+    <!-- Header above the five big stages, and a shorter word for narrow columns -->
+    <string name="calendar_main_stages">Main stages</string>
+    <string name="calendar_main_stages_short">Main</string>
+    <!-- Header above rooms whose hall is not known -->
+    <string name="calendar_other_rooms">Other rooms</string>
+    <!-- Short for East foyer and for Entrance, at most four letters -->
+    <string name="calendar_foyer_short">East</string>
+    <string name="calendar_entrance_short">Ent</string>
+    <plurals name="calendar_rooms">
+        <item quantity="one">%1$d room</item>
+        <item quantity="other">%1$d rooms</item>
+    </plurals>
+    <!-- Read out for the header of a hall, as what a tap does -->
+    <string name="calendar_unfold">Show all rooms</string>
+    <string name="calendar_fold">Fold the rooms</string>
+    <!-- Read out for one hour of a folded hall. The hour and the hall come before it. -->
+    <plurals name="calendar_starting">
+        <item quantity="one">%1$d event starts</item>
+        <item quantity="other">%1$d events start</item>
+    </plurals>
+    <string name="calendar_show_hour">Show these events</string>
+    <!-- Title of the events of one hour: a hall, then a time such as 14:00 -->
+    <string name="calendar_hour_title">%1$s from %2$s</string>
+    <!-- Title above events that started before the hour and are still on -->
+    <string name="calendar_already_running">Already running</string>
+    <string name="calendar_all_rooms">Show all rooms in the calendar</string>
+    <!-- Read out as what a long press on an event does -->
+    <string name="calendar_plan">Add to plan</string>
+    <string name="calendar_zoom_in">Zoom in</string>
+    <string name="calendar_zoom_out">Zoom out</string>
+    <!-- Read out for the strip that shows the whole day, followed by the times in view -->
+    <string name="calendar_time">Time of day</string>
 </resources>

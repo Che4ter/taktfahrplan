@@ -10,6 +10,7 @@ public object TaktfahrplanIcons {
     @DrawableRes public val BoltFilled: Int = R.drawable.ic_bolt_filled
     @DrawableRes public val Calendar: Int = R.drawable.ic_calendar_month
     @DrawableRes public val CalendarFilled: Int = R.drawable.ic_calendar_month_filled
+    @DrawableRes public val CalendarColumns: Int = R.drawable.ic_calendar_view_week
     @DrawableRes public val Cancelled: Int = R.drawable.ic_event_busy
     @DrawableRes public val Close: Int = R.drawable.ic_close
     @DrawableRes public val Diversity: Int = R.drawable.ic_diversity_3
@@ -18,6 +19,7 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Flag: Int = R.drawable.ic_tour
     @DrawableRes public val Forum: Int = R.drawable.ic_forum
     @DrawableRes public val Groups: Int = R.drawable.ic_groups
+    @DrawableRes public val List: Int = R.drawable.ic_view_agenda
     @DrawableRes public val Lock: Int = R.drawable.ic_lock
     @DrawableRes public val Memory: Int = R.drawable.ic_memory
     @DrawableRes public val Mic: Int = R.drawable.ic_mic
@@ -27,6 +29,7 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Place: Int = R.drawable.ic_location_on
     @DrawableRes public val Play: Int = R.drawable.ic_play_circle
     @DrawableRes public val Recording: Int = R.drawable.ic_videocam
+    @DrawableRes public val Refresh: Int = R.drawable.ic_refresh
     @DrawableRes public val Repeat: Int = R.drawable.ic_event_repeat
     @DrawableRes public val Schedule: Int = R.drawable.ic_schedule
     @DrawableRes public val Science: Int = R.drawable.ic_science
@@ -39,4 +42,8 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Theater: Int = R.drawable.ic_theater_comedy
     @DrawableRes public val Tools: Int = R.drawable.ic_construction
     @DrawableRes public val Translate: Int = R.drawable.ic_translate
+    @DrawableRes public val UnfoldLess: Int = R.drawable.ic_unfold_less
+    @DrawableRes public val UnfoldMore: Int = R.drawable.ic_unfold_more
+    @DrawableRes public val ZoomIn: Int = R.drawable.ic_zoom_in
+    @DrawableRes public val ZoomOut: Int = R.drawable.ic_zoom_out
 }

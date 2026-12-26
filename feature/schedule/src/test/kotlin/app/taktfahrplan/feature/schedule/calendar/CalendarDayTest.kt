@@ -1,0 +1,151 @@
+package app.taktfahrplan.feature.schedule.calendar
+
+import app.taktfahrplan.core.model.CalendarGroup
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.feature.schedule.Schedule
+import app.taktfahrplan.feature.schedule.ScheduleInput
+import app.taktfahrplan.feature.schedule.ScheduleView
+import app.taktfahrplan.feature.schedule.at
+import app.taktfahrplan.feature.schedule.contentOf
+import app.taktfahrplan.feature.schedule.fork
+import app.taktfahrplan.feature.schedule.session
+import kotlinx.datetime.LocalTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CalendarDayTest {
+    private val b1Rooms = (1..16).map { Room(RoomId("b1-$it"), "Room $it", Hall.B1, point = null) }
+    private val rooms = (b1Rooms + fork).associateBy { it.id }
+    private val now = at("27T14:05")
+
+    /** Enough rooms for a folded hall. */
+    private val crowd = b1Rooms.map { session("in ${it.id.value}", "27T14:00", end = "27T15:30", room = it) }
+
+    private fun contentOf(sessions: List<Session>, plan: Plan = planOf(), input: ScheduleInput = ScheduleInput()) =
+        contentOf(Schedule(sessions, rooms), plan, ColorMode.Kind, SyncState(now, running = false, error = null), now, input)
+
+    private fun dayOf(sessions: List<Session>, plan: Plan = planOf(), input: ScheduleInput = ScheduleInput()) =
+        checkNotNull(contentOf(sessions, plan, input).calendar)
+
+    @Test
+    fun range_ofTheDay_isInFullHours() {
+        val day = dayOf(listOf(session("a", "27T10:30"), session("b", "28T01:15")))
+
+        assertEquals(at("27T10:00"), day.instantAt(day.first.toFloat()))
+        assertEquals(at("28T03:00"), day.instantAt(day.last.toFloat()))
+    }
+
+    @Test
+    fun range_filteredDay_staysTheSame() {
+        val sessions = listOf(session("a", "27T10:30"), session("b", "27T15:00"), session("c", "28T01:15"))
+        val all = dayOf(sessions)
+        val filtered = dayOf(sessions, input = ScheduleInput(filter = ScheduleFilter(startFrom = LocalTime(14, 0), startUntil = LocalTime(16, 0))))
+
+        assertEquals(all.first to all.last, filtered.first to filtered.last)
+        assertEquals(1, filtered.items.size)
+    }
+
+    @Test
+    fun items_withinARoom_areInTheOrderOfTime() {
+        val day = congressDay(CalendarGroup.InHall(Hall.B1))
+        val rooms = day.items.filterIsInstance<SessionItem>().filter { it.overlay == null }.groupBy { it.row.room }
+
+        rooms.values.forEach { inRoom -> assertEquals(inRoom.sortedBy { it.from }, inRoom) }
+        assertEquals(day.items.size, day.items.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun items_shortSession_isLongEnoughToRead() {
+        val sessions = listOf(
+            session("short", "27T14:00", "27T14:05", room = fork),
+            session("next", "27T14:08", "27T14:30", room = fork),
+            session("last", "27T15:00", "27T15:05", room = fork),
+        )
+        val lengths = dayOf(sessions).items.associate { it.key to it.until - it.from }
+
+        assertEquals(mapOf("short" to 8f, "next" to 22f, "last" to 15f), lengths)
+    }
+
+    @Test
+    fun hour_foldedHall_tellsWhatStartsAndWhatIsRunning() {
+        val later = session("later", "27T15:10", room = b1Rooms[0])
+        val hours = dayOf(crowd + later).items.filterIsInstance<HourItem>()
+
+        assertEquals(listOf(16, 1), hours.map { it.starting.size })
+        assertEquals(16, hours[1].running.size)
+        assertEquals(listOf(SessionKind.Workshop), hours[0].kinds.map { it.kind })
+    }
+
+    @Test
+    fun picks_inAFoldedHall_stayOnTopSideBySide() {
+        val plan = planOf(crowd[0] to PickState.Going, crowd[1] to PickState.Maybe, crowd[2] to PickState.WatchLater)
+        val day = dayOf(crowd, plan)
+
+        val picks = day.items.filterIsInstance<SessionItem>()
+        assertEquals(listOf(Overlay(0, 2), Overlay(1, 2)), picks.map { it.overlay })
+        assertTrue(day.items.filterIsInstance<HourItem>().single().isCovered)
+    }
+
+    @Test
+    fun strip_countsWhatIsOn_andShowsThePlan() {
+        val sessions = listOf(
+            session("a", "27T14:00", "27T15:00", kind = SessionKind.MainStage, room = fork),
+            session("b", "27T14:30", "27T15:00"),
+            session("off", "27T14:00", "27T15:00", cancelled = true),
+        )
+        val strip = dayOf(sessions, planOf(sessions[0] to PickState.Going)).strip
+
+        assertEquals(listOf(SessionKind.MainStage, SessionKind.Workshop), strip.layers.map { it.kind })
+        assertEquals(listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)), strip.layers.map { it.counts })
+        assertEquals(2, strip.peak)
+        assertEquals(listOf(MinuteSpan(480f, 540f)), strip.plan)
+    }
+
+    @Test
+    fun now_onAnotherDayOrInTheNight_isNotShown() {
+        val sessions = crowd + session("other", "28T14:00")
+
+        assertNotNull(dayOf(sessions).now)
+        assertNull(dayOf(sessions, input = ScheduleInput(day = CongressDay.Day2)).now)
+    }
+
+    @Test
+    fun closestToNow_beforeTheFirstSession_isTheStart() {
+        val day = dayOf(listOf(session("evening", "27T20:00")))
+
+        assertNull(day.now)
+        assertEquals(day.first.toFloat(), day.closestToNow)
+    }
+
+    @Test
+    fun calendar_whileSearchingOrInTheList_isNotArranged() {
+        assertNull(contentOf(crowd, input = ScheduleInput(filter = ScheduleFilter(query = "in"))).calendar)
+        assertNull(contentOf(crowd, input = ScheduleInput(view = ScheduleView.List)).calendar)
+    }
+
+    @Test
+    fun columnMap_whileUnfolding_movesFromOneColumnToMany() {
+        val folded = dayOf(crowd).layout
+        val unfolded = dayOf(crowd, input = ScheduleInput(unfolded = setOf(CalendarGroup.InHall(Hall.B1)))).layout
+        val map = ColumnMap(folded, unfolded)
+
+        assertTrue(unfolded.differsOnlyInFolding(folded))
+        assertEquals(1f, map.total(0f), 0f)
+        assertEquals(16f, map.total(1f), 0f)
+        assertEquals(1f / 16, map.width(3, 0f), 0.001f)
+        assertEquals(3f, map.left(3, 1f), 0f)
+    }
+}

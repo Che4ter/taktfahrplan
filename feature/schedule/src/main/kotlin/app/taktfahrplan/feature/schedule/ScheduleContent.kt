@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.schedule
 
+import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
@@ -12,6 +13,8 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.filteredBy
+import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
+import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 
 private const val LARGEST_WHOLE_GROUP = 7
@@ -26,7 +29,13 @@ internal data class ScheduleInput(
     val followsNow: Boolean = false,
     val expandedGroups: Set<String> = emptySet(),
     val showEarlier: Boolean = false,
+    val view: ScheduleView = ScheduleView.Calendar,
+    /** The halls that the visitor unfolded in the calendar. */
+    val unfolded: Set<CalendarGroup> = emptySet(),
 )
+
+/** How the visitor wants to see the schedule. The results of a search are always a list. */
+internal enum class ScheduleView { Calendar, List }
 
 /** The whole schedule with what the list looks up in it. */
 internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
@@ -46,7 +55,7 @@ internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room
 internal fun nearestCongressDay(instant: Instant): CongressDay =
     congressDayOf(instant) ?: if (instant < CongressDay.Day1.start) CongressDay.Day1 else CongressDay.entries.last()
 
-/** Everything the list shows at [now]. Slow with a new query, so call it off the main thread. */
+/** Everything the screen shows at [now]. Slow with a new query, so call it off the main thread. */
 internal fun contentOf(
     schedule: Schedule,
     plan: Plan,
@@ -76,6 +85,9 @@ internal fun contentOf(
     val grouping = Grouping(schedule, plan, now, input, showsAll = searching)
     val parts = if (!searching && day == today) grouping.around(now, day, listed) else Parts(upcoming = grouping.byStart(listed))
 
+    fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, colorMode, grouping::row)
+        .build(schedule.sessions.listed(), listed, input.unfolded)
+
     return ScheduleUiState.Content(
         day = day,
         today = today,
@@ -96,6 +108,7 @@ internal fun contentOf(
         halls = schedule.halls,
         colorMode = colorMode,
         sync = oldScheduleOf(sync, now),
+        calendar = if (searching || input.view == ScheduleView.List) null else calendar(),
     )
 }
 
@@ -147,7 +160,7 @@ private class Grouping(
         return SessionGroup(id, day, start, sessions.size, rows.map(::row))
     }
 
-    private fun row(session: Session) = ScheduleRow(
+    fun row(session: Session) = ScheduleRow(
         id = session.id,
         title = session.title,
         speakers = session.speakers.joinToString().ifEmpty { null },

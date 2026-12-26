@@ -1,0 +1,428 @@
+package app.taktfahrplan.feature.schedule.calendar
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ExperimentalComposeRuntimeApi
+import androidx.compose.runtime.RecomposeScope
+import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.tooling.CompositionObserver
+import androidx.compose.runtime.tooling.CompositionRegistrationObserver
+import androidx.compose.runtime.tooling.ObservableComposition
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.CalendarGroup
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.core.ui.sessionColors
+import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.feature.schedule.ScheduleInput
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.math.roundToInt
+
+private const val PANE = "pane"
+
+/** A block with its semantics and texts takes this many when it is composed for the first time. */
+private const val SCOPES_PER_BLOCK = 10
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class CalendarPaneTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val hallB1 = CalendarGroup.InHall(Hall.B1)
+    private val opened = mutableListOf<SessionId>()
+    private val toggled = mutableListOf<SessionId>()
+    private val picked = mutableListOf<PickState?>()
+    private val haptics = mutableListOf<HapticFeedbackType>()
+
+    private fun show(state: CalendarZoomState, input: ScheduleInput = ScheduleInput()) {
+        val content = mutableStateOf(congressContent(input))
+        composeRule.setContent {
+            val feedback = object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    haptics += hapticFeedbackType
+                }
+            }
+            TaktfahrplanTheme {
+                CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                    CalendarPane(
+                        state = content.value,
+                        day = checkNotNull(content.value.calendar),
+                        zoomState = state,
+                        onOpenSession = { opened += it },
+                        onTogglePick = { toggled += it },
+                        onSetPick = { _, pick -> picked += pick },
+                        onToggleHall = { content.value = congressContent(ScheduleInput(unfolded = setOf(it))) },
+                        onResetFilter = {},
+                        modifier = Modifier.fillMaxSize().testTag(PANE),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun touch(block: TouchInjectionScope.() -> Unit) = composeRule.onNodeWithTag(PANE).performTouchInput(block)
+
+    /** A main stage session with its room in view that is long enough to be tapped. */
+    private fun CalendarZoomState.someBlock(): SessionItem = checkNotNull(day).items.filterIsInstance<SessionItem>().first {
+        val bounds = boundsOf(it).translate(-scrollX, -scrollY)
+        bounds.left >= 0 && bounds.right < 900 && bounds.top > 100 && bounds.bottom < 1500 && it.until - it.from >= 40
+    }
+
+    private fun blockOf(item: SessionItem) = composeRule.onNode(hasContentDescription(item.row.title, substring = true))
+
+    private fun waitForNoSecondTap() = composeRule.mainClock.advanceTimeBy(300)
+
+    private fun CalendarZoomState.leftColumn() = scrollX / scale.columnWidth
+
+    @Test
+    fun tap_atTitles_opensTheSession() {
+        val state = CalendarZoomState()
+        show(state)
+        val block = state.someBlock()
+
+        blockOf(block).performClick()
+        waitForNoSecondTap()
+
+        assertEquals(listOf(block.row.id), opened)
+    }
+
+    @Test
+    fun tap_inTheOverview_zoomsInAtThatPoint() {
+        val state = CalendarZoomState(zoom = 0f)
+        show(state)
+        val focus = Offset(700f, 900f)
+        val minute = state.minuteAt(focus.y)
+
+        touch { click(focus) }
+
+        composeRule.runOnIdle {
+            assertEquals(1f, state.zoom, 0.01f)
+            assertEquals(minute, state.minuteAt(focus.y), 2f)
+            assertTrue(opened.isEmpty())
+        }
+    }
+
+    @Test
+    fun doubleTap_atTitles_zoomsInAndOpensNothing() {
+        val state = CalendarZoomState()
+        show(state)
+
+        blockOf(state.someBlock()).performTouchInput { doubleClick() }
+
+        composeRule.runOnIdle {
+            assertEquals(ZoomLevel.Details, state.level)
+            assertTrue(opened.isEmpty())
+        }
+    }
+
+    @Test
+    fun longPress_session_togglesItsPickWithAHaptic() {
+        val state = CalendarZoomState()
+        show(state)
+        val block = state.someBlock()
+
+        blockOf(block).performTouchInput { longClick() }
+
+        assertEquals(listOf(block.row.id), toggled)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertTrue(opened.isEmpty())
+    }
+
+    @OptIn(ExperimentalTestApi::class) // reason: the only way to run a custom action
+    @Test
+    fun screenReader_session_offersThePicks() {
+        val state = CalendarZoomState()
+        show(state)
+
+        blockOf(state.someBlock()).performCustomAccessibilityActionWithLabel("Maybe")
+
+        assertEquals(listOf<PickState?>(PickState.Maybe), picked)
+    }
+
+    @Test
+    fun fling_sideways_endsAtAWholeColumn() {
+        val state = CalendarZoomState()
+        show(state, ScheduleInput(unfolded = setOf(hallB1)))
+
+        touch { swipe(Offset(900f, 700f), Offset(400f, 690f), durationMillis = 100) }
+
+        composeRule.runOnIdle {
+            val left = state.leftColumn()
+            assertTrue("went to $left", left >= 2f)
+            assertEquals(left.roundToInt().toFloat(), left, 0.01f)
+        }
+    }
+
+    @Test
+    fun drag_sidewaysAndSlow_snapsToTheClosestColumn() {
+        val state = CalendarZoomState()
+        show(state, ScheduleInput(unfolded = setOf(hallB1)))
+        val width = state.scale.columnWidth
+
+        touch {
+            down(Offset(900f, 700f))
+            repeat(10) { moveBy(Offset(-width * 0.14f, 0f), delayMillis = 30) }
+            repeat(5) { moveBy(Offset.Zero, delayMillis = 60) }
+            up()
+        }
+
+        composeRule.runOnIdle { assertEquals(1f, state.leftColumn(), 0.01f) }
+    }
+
+    @Test
+    fun fling_upwards_doesNotDriftSideways() {
+        val state = CalendarZoomState()
+        show(state, ScheduleInput(unfolded = setOf(hallB1)))
+        val top = state.scrollY
+
+        touch { swipe(Offset(600f, 1200f), Offset(480f, 700f), durationMillis = 100) }
+
+        composeRule.runOnIdle {
+            assertEquals(0f, state.scrollX, 0f)
+            assertTrue(state.scrollY > top + 500f)
+        }
+    }
+
+    @Test
+    fun touch_duringAFling_onlyStopsIt() {
+        val state = CalendarZoomState()
+        show(state)
+        composeRule.mainClock.autoAdvance = false
+        touch { swipe(Offset(600f, 1200f), Offset(600f, 700f), durationMillis = 60) }
+        composeRule.mainClock.advanceTimeBy(100)
+
+        touch { click(Offset(600f, 900f)) }
+        val stopped = state.scrollY
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(stopped, state.scrollY, 1f)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun pinch_atTitles_zoomsAroundTheFingers() {
+        val state = CalendarZoomState()
+        show(state, ScheduleInput(unfolded = setOf(hallB1)))
+        val center = Offset(600f, 900f)
+        val minute = state.minuteAt(center.y)
+
+        touch { pinch(center - Offset(0f, 100f), center - Offset(0f, 300f), center + Offset(0f, 100f), center + Offset(0f, 300f), 400) }
+
+        composeRule.runOnIdle {
+            assertTrue(state.zoom > 1.8f)
+            assertEquals(minute, state.minuteAt(center.y), 2f)
+        }
+    }
+
+    @Test
+    fun zoomButtons_atTheEnds_areDisabled() {
+        val state = CalendarZoomState()
+        show(state)
+
+        composeRule.onNodeWithContentDescription("Zoom in").performClick()
+        composeRule.runOnIdle { assertEquals(2f, state.zoom, 0.01f) }
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsNotEnabled()
+
+        composeRule.onNodeWithContentDescription("Zoom out").performClick()
+        composeRule.onNodeWithContentDescription("Zoom out").performClick()
+        composeRule.runOnIdle { assertEquals(0f, state.zoom, 0.01f) }
+        composeRule.onNodeWithContentDescription("Zoom out").assertIsNotEnabled()
+    }
+
+    @Test
+    fun hallHeader_tapAtDetails_unfoldsInPlaceAndKeepsTheZoom() {
+        val state = CalendarZoomState(zoom = 2f)
+        show(state)
+        val top = state.scrollY
+        val folded = checkNotNull(state.day).layout.groups.first { it.group == hallB1 }
+        composeRule.runOnIdle { state.scrollBy(Offset(folded.firstColumn * state.scale.columnWidth, 0f)) }
+
+        composeRule.onNode(hasContentDescription("Hall B1", substring = true) and hasClickLabel("Show all rooms")).performClick()
+
+        composeRule.onNode(hasClickLabel("Fold the rooms")).assertIsDisplayed()
+        composeRule.runOnIdle {
+            assertEquals(2f, state.zoom, 0f)
+            assertEquals(top, state.scrollY, 1f)
+            assertEquals(folded.firstColumn.toFloat(), state.leftColumn(), 0.01f)
+        }
+    }
+
+    @Test
+    fun hour_tap_listsItsSessions() {
+        val state = CalendarZoomState()
+        show(state)
+        val hour = checkNotNull(state.day).items.filterIsInstance<HourItem>()
+            .first { it.group == hallB1 && it.from >= state.minutesInView.start && it.starting.size > 1 }
+        composeRule.runOnIdle { state.scrollBy(Offset(state.boundsOf(hour).left - state.scrollX, 0f)) }
+
+        composeRule.onNodeWithContentDescription("${formatTime(hour.start)}, Hall B1", substring = true).performClick()
+        waitForNoSecondTap()
+
+        composeRule.onNodeWithText(hour.starting.first().title).assertIsDisplayed()
+    }
+
+    @Test
+    fun strip_drag_scrubsThroughTheDay() {
+        val state = CalendarZoomState()
+        show(state)
+        val before = state.minutesInView.start
+
+        composeRule.onNodeWithContentDescription("Time of day").performTouchInput {
+            val day = checkNotNull(state.day)
+            val x = (state.minutesInView.run { (start + endInclusive) / 2 } - day.first) / day.minutes * width
+            swipe(Offset(x, centerY), Offset(x + width / 6f, centerY), durationMillis = 200)
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(before + checkNotNull(state.day).minutes / 6f, state.minutesInView.start, 5f)
+            assertTrue(HapticFeedbackType.SegmentFrequentTick in haptics)
+        }
+    }
+
+    @Test
+    fun strip_tapInTheOverview_showsTitlesAtThatTime() {
+        val state = CalendarZoomState(zoom = 0f)
+        show(state)
+
+        composeRule.onNodeWithContentDescription("Time of day").performTouchInput { click(center) }
+
+        composeRule.runOnIdle {
+            val day = checkNotNull(state.day)
+            assertEquals(1f, state.zoom, 0.01f)
+            assertEquals((day.first + day.last) / 2f, state.minutesInView.run { (start + endInclusive) / 2 }, 5f)
+        }
+    }
+
+    @Test
+    fun panAndZoom_wholeCongressDay_composeOnlyWhatComesIntoView() {
+        val state = CalendarZoomState()
+        val unfolded = Hall.entries.map { CalendarGroup.InHall(it) }.toSet() + CalendarGroup.NoRoom
+        show(state, ScheduleInput(unfolded = unfolded))
+        val all = checkNotNull(state.day)
+        assertTrue("${all.layout.columns} columns, ${all.items.size} sessions", all.layout.columns > 60 && all.items.size > 200)
+        val blocks = composedBlocks()
+        assertTrue("$blocks blocks", blocks in 1..60)
+
+        val counter = ScopeCounter()
+        composeRule.runOnIdle { counter.start() }
+        repeat(20) { composeRule.runOnIdle { state.scrollBy(Offset(0f, 2f)) } }
+        assertEquals("while no block comes into view", 0, counter.entered.size)
+
+        val seen = state.visibleItems.toMutableSet()
+        val before = seen.size
+        repeat(60) {
+            composeRule.runOnIdle { state.scrollBy(Offset(20f, 25f)) }
+            composeRule.runOnIdle { seen += state.visibleItems }
+        }
+        val perNewBlock = counter.entered.size / (seen.size - before)
+        assertTrue("$perNewBlock scopes per block", perNewBlock <= SCOPES_PER_BLOCK)
+        assertTrue(composedBlocks() <= 60)
+
+        counter.entered.clear()
+        repeat(20) { composeRule.runOnIdle { state.zoomBy(1.01f, Offset(600f, 900f)) } }
+        // The one around the zoom buttons checks whether they are still enabled, and then composes nothing.
+        assertEquals(1, counter.entered.toSet().size)
+    }
+
+    @Test
+    fun texts_whileTheirClassStays_areNotLaidOutAgain() {
+        lateinit var painter: SessionPainter
+        lateinit var style: CalendarStyle
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                style = rememberCalendarStyle()
+                val row = congressDay().items.filterIsInstance<SessionItem>().first { it.row.speakers != null }.row
+                val colors = sessionColors(row.kind, row.track, ColorMode.Kind)
+                painter = SessionPainter(row, isPast = false, colors, sessionIcon(row.kind, null, ColorMode.Kind), "time", "kind", style)
+            }
+        }
+        composeRule.runOnIdle {
+            val width = style.steppedWidth(300f) + 2 * style.padding.x + 1f
+            val height = style.lineHeight * 4.3f + 2 * style.padding.y
+            painter.layOut(Size(width, height))
+            val lines = painter.lines
+            assertEquals(2, lines.size)
+
+            painter.layOut(Size(width + 3f, height + style.lineHeight * 0.3f))
+            assertSame(lines, painter.lines)
+
+            painter.layOut(Size(width, height + style.lineHeight))
+            assertNotSame(lines, painter.lines)
+        }
+    }
+
+    private fun composedBlocks() =
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes().size
+
+    private fun hasClickLabel(label: String) =
+        SemanticsMatcher("click does $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+}
+
+@OptIn(ExperimentalComposeRuntimeApi::class) // reason: the only way to count what is composed
+private class ScopeCounter : CompositionRegistrationObserver, CompositionObserver {
+    val entered = mutableListOf<RecomposeScope>()
+
+    fun start() = Recomposer.runningRecomposers.value.forEach { it.observe(this) }
+
+    override fun onCompositionRegistered(composition: ObservableComposition) {
+        composition.setObserver(this)
+    }
+
+    override fun onCompositionUnregistered(composition: ObservableComposition) = Unit
+
+    override fun onBeginComposition(composition: ObservableComposition) = Unit
+
+    override fun onScopeEnter(scope: RecomposeScope) {
+        entered += scope
+    }
+
+    override fun onReadInScope(scope: RecomposeScope, value: Any) = Unit
+
+    override fun onScopeExit(scope: RecomposeScope) = Unit
+
+    override fun onEndComposition(composition: ObservableComposition) = Unit
+
+    override fun onScopeInvalidated(scope: RecomposeScope, value: Any?) = Unit
+
+    override fun onScopeDisposed(scope: RecomposeScope) = Unit
+}

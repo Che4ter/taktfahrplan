@@ -7,7 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.model.SessionId
 
-/** The schedule as a list with search and filters. */
+/** The schedule as a calendar or a list, with search and filters. */
 @Composable
 fun ScheduleRoute(
     viewModel: ScheduleViewModel,
@@ -30,6 +30,8 @@ fun ScheduleRoute(
         onSetFilter = viewModel::setFilter,
         onResetFilter = viewModel::resetFilter,
         onExpandGroup = viewModel::expandGroup,
+        onSetView = viewModel::setView,
+        onToggleHall = viewModel::toggleHall,
         onToggleEarlier = viewModel::toggleEarlier,
         onTogglePick = viewModel::togglePick,
         onSetPick = viewModel::setPick,

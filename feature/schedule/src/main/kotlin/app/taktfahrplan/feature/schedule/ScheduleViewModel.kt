@@ -13,6 +13,7 @@ import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.data.everyMinute
+import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
@@ -43,7 +44,7 @@ import kotlin.time.Instant
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-/** The schedule as a list. [dispatcher] is where the list is filtered and grouped. */
+/** The schedule as a calendar or a list. [dispatcher] is where both are filtered and arranged. */
 class ScheduleViewModel(
     private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
@@ -108,6 +109,11 @@ class ScheduleViewModel(
     internal fun resetFilter() = setFilter(ScheduleFilter())
 
     internal fun expandGroup(id: String) = change { it.copy(expandedGroups = it.expandedGroups + id) }
+
+    internal fun setView(view: ScheduleView) = change { it.copy(view = view) }
+
+    /** Unfolds a hall of the calendar, or folds it again. */
+    internal fun toggleHall(group: CalendarGroup) = change { it.copy(unfolded = it.unfolded.toggled(group)) }
 
     internal fun toggleEarlier() = change { it.copy(showEarlier = !it.showEarlier) }
 

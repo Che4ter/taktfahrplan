@@ -1,0 +1,414 @@
+package app.taktfahrplan.feature.schedule.calendar
+
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.util.lerp
+import app.taktfahrplan.core.model.HallGroup
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.job
+import kotlin.math.roundToInt
+
+/** How much of the pane lies above the current time after a jump to it. */
+private const val SHARE_ABOVE_NOW = 0.25f
+
+/** This part of the hour before is also in view when the calendar opens at the current time. */
+private const val MINUTES_BEFORE_NOW = 45f
+
+/** Picks in a folded hall leave this part of the cells below them free. */
+internal const val OVERLAY_START = 0.42f
+
+/**
+ * Which part of the calendar is in view, and how large. The position is kept as a time and a column and not in pixels,
+ * so it survives another zoom, another size of the pane and another day.
+ *
+ * Read the position and the scale only in layout or draw: they change with every frame.
+ */
+internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Float? = null, left: Float = 0f) {
+    /** From 0 for [ZoomLevel.Overview] to 2 for [ZoomLevel.Details], and a bit further. */
+    var zoom by mutableFloatStateOf(zoom)
+        private set
+
+    /** The minute at the upper edge. `NaN` until the first day is shown. */
+    private var top by mutableFloatStateOf(top ?: Float.NaN)
+
+    /** The column at the left edge. */
+    private var left by mutableFloatStateOf(left)
+
+    /** Moves everything. The pane sets the one of the theme. */
+    var motionSpec: AnimationSpec<Float> = snap()
+
+    // Everything below comes from the pane.
+
+    var day by mutableStateOf<CalendarDay?>(null)
+        private set
+    private var metrics by mutableStateOf<CalendarMetrics?>(null)
+    private var size by mutableStateOf(Size.Zero)
+
+    // Folding
+
+    private var columnMap by mutableStateOf<ColumnMap?>(null)
+    private var foldProgress by mutableFloatStateOf(1f)
+    private var pendingFold: Fold? = null
+
+    private class Fold(val from: Float, val to: Float)
+
+    private val totalColumns by derivedStateOf { columnMap?.total(foldProgress) ?: 1f }
+
+    // Scale
+
+    private val path by derivedStateOf {
+        val metrics = metrics
+        val day = day
+        if (metrics == null || day == null || size == Size.Zero) return@derivedStateOf null
+        ScalePath(metrics, size.width - metrics.railWidth, size.height, totalColumns, day.minutes)
+    }
+
+    val scale: Scale by derivedStateOf { path?.at(this.zoom) ?: Scale(1f, 1f) }
+
+    val level: ZoomLevel by derivedStateOf {
+        ZoomLevel.entries[this.zoom.roundToInt().coerceIn(ZoomLevel.entries.indices)]
+    }
+
+    val canZoomIn: Boolean by derivedStateOf { this.zoom < ZoomLevel.Details.zoom() - ZOOM_TOLERANCE }
+    val canZoomOut: Boolean by derivedStateOf { this.zoom > ZOOM_TOLERANCE }
+
+    /** 0 while the columns are too narrow for text, 1 once they are cards. */
+    val cardness: Float by derivedStateOf { metrics?.cardness(scale.columnWidth) ?: 0f }
+
+    val headerHeight: Float by derivedStateOf { metrics?.headerHeight(scale.columnWidth) ?: 0f }
+
+    // Position
+
+    private val first: Int
+        get() = day?.first ?: 0
+    private val bodyWidth: Float
+        get() = (size.width - (metrics?.railWidth ?: 0f)).coerceAtLeast(0f)
+    private val bodyHeight: Float
+        get() = (size.height - headerHeight).coerceAtLeast(0f)
+
+    val maxScrollX: Float
+        get() = (totalColumns * scale.columnWidth - bodyWidth).coerceAtLeast(0f)
+    val maxScrollY: Float
+        get() = ((day?.minutes ?: 0) * scale.minuteHeight + (metrics?.endPadding ?: 0f) - bodyHeight).coerceAtLeast(0f)
+    val scrollX: Float
+        get() = (left * scale.columnWidth).coerceIn(0f, maxScrollX)
+    val scrollY: Float
+        get() = if (top.isNaN()) 0f else ((top - first) * scale.minuteHeight).coerceIn(0f, maxScrollY)
+
+    /** The left column when the calendar is scrolled to its end. */
+    val lastLeft: Float
+        get() = maxScrollX / scale.columnWidth
+
+    /** The times in view. */
+    val minutesInView: ClosedFloatingPointRange<Float>
+        get() = minuteAt(headerHeight)..minuteAt(size.height).coerceAtMost((day?.last ?: 0).toFloat())
+
+    /** The time at the height [y] of the pane. */
+    fun minuteAt(y: Float): Float = first + (y - headerHeight + scrollY) / scale.minuteHeight
+
+    /** The column at [x] in the pane. */
+    fun columnAt(x: Float): Float = (x - railWidth + scrollX) / scale.columnWidth
+
+    /** Where [minute] is in the pane. */
+    fun yOf(minute: Float): Float = headerHeight + (minute - first) * scale.minuteHeight - scrollY
+
+    private val railWidth: Float
+        get() = metrics?.railWidth ?: 0f
+
+    /** Where [item] is in the whole calendar, with a gap to its neighbours. */
+    fun boundsOf(item: CalendarItem): Rect = geometry()?.boundsOf(item) ?: Rect.Zero
+
+    /** The state as of now, for the bounds of many items. */
+    private fun geometry(): Geometry? {
+        val metrics = metrics ?: return null
+        val gap = metrics.gap * lerp(GAP_OF_BARS, 1f, cardness)
+        return Geometry(columnMap ?: return null, foldProgress, scale, first, gap)
+    }
+
+    private class Geometry(val map: ColumnMap, val fold: Float, val scale: Scale, val first: Int, val gap: Float) {
+        fun boundsOf(item: CalendarItem): Rect {
+            if (!map.hasColumn(item.column)) return Rect.Zero
+            var left = map.left(item.column, fold)
+            var width = map.width(item.column, fold)
+            (item as? SessionItem)?.overlay?.let { overlay ->
+                left += width * OVERLAY_START
+                width *= (1 - OVERLAY_START) / overlay.lanes
+                left += width * overlay.lane
+            }
+            return Rect(
+                left = left * scale.columnWidth + gap,
+                top = (item.from - first) * scale.minuteHeight + gap,
+                right = (left + width) * scale.columnWidth - gap,
+                bottom = (item.until - first) * scale.minuteHeight - gap,
+            )
+        }
+    }
+
+    /** From where to where the group [index] reaches in the whole calendar. */
+    fun groupSpan(index: Int): ClosedFloatingPointRange<Float> {
+        val map = columnMap?.takeIf { it.hasGroup(index) } ?: return 0f..0f
+        val start = map.groupLeft(index, foldProgress) * scale.columnWidth
+        return start..start + map.groupWidth(index, foldProgress) * scale.columnWidth
+    }
+
+    /** The indices of the items in or near the pane. Changes far less often than the position. */
+    val visibleItems: List<Int> by derivedStateOf {
+        val day = day ?: return@derivedStateOf emptyList()
+        // Composed ahead, so that a fling does not have to compose what is already in view.
+        val aheadX = minOf(scale.columnWidth, bodyWidth / 2) * COMPOSED_AHEAD
+        val aheadY = bodyHeight / 2 * COMPOSED_AHEAD
+        val area = Rect(scrollX - aheadX, scrollY - aheadY, scrollX + bodyWidth + aheadX, scrollY + bodyHeight + aheadY)
+        val geometry = geometry() ?: return@derivedStateOf emptyList()
+        day.items.indices.filter { geometry.boundsOf(day.items[it]).overlaps(area) }
+    }
+
+    // What the pane tells
+
+    /** Shows [newDay] at the same time of the day. Halls that only fold or unfold are still to be moved with [settleFold]. */
+    fun show(newDay: CalendarDay) {
+        val old = day
+        if (newDay == old) return
+        if (top.isNaN()) top = newDay.closestToNow?.minus(MINUTES_BEFORE_NOW) ?: newDay.first.toFloat()
+        val layout = newDay.layout
+        if (old == null) {
+            columnMap = ColumnMap(layout, layout)
+        } else if (old.layout != layout) {
+            val target = layout.sameColumn(left, old.layout)
+            if (old.day == newDay.day && layout.differsOnlyInFolding(old.layout)) {
+                columnMap = ColumnMap(old.layout, layout)
+                foldProgress = 0f
+                pendingFold = Fold(left, unfoldedGroup(old, newDay) ?: target)
+            } else {
+                columnMap = ColumnMap(layout, layout)
+                foldProgress = 1f
+                pendingFold = null
+                left = target
+            }
+        }
+        day = newDay
+    }
+
+    /** A hall that unfolds comes to the left edge, so that as many of its rooms as possible are in view. */
+    private fun unfoldedGroup(old: CalendarDay, new: CalendarDay): Float? =
+        new.layout.groups.zip(old.layout.groups)
+            .firstOrNull { (after, before) -> after is HallGroup.Expanded && before is HallGroup.Collapsed }
+            ?.first?.firstColumn?.toFloat()?.takeIf { level != ZoomLevel.Overview }
+
+    /** Moves the halls that were folded or unfolded to their new place. */
+    suspend fun settleFold() {
+        val fold = pendingFold ?: return
+        try {
+            animateProgress { value ->
+                val progress = value.coerceIn(0f, 1f)
+                // Added to what a finger does at the same time.
+                left += (fold.to - fold.from) * (progress - foldProgress)
+                foldProgress = progress
+            }
+        } finally {
+            if (pendingFold === fold) {
+                left += (fold.to - fold.from) * (1 - foldProgress)
+                foldProgress = 1f
+                pendingFold = null
+            }
+        }
+    }
+
+    fun measured(newSize: Size, newMetrics: CalendarMetrics) {
+        size = newSize
+        metrics = newMetrics
+    }
+
+    // Movement
+
+    /** What moves on its own at the moment. */
+    var motion: Motion = Motion.None
+        private set
+    private var moving: Job? = null
+
+    enum class Motion { None, Scroll, Zoom }
+
+    /** Whether the blocks are only bars. A finger cannot tell them apart. */
+    val showsBars: Boolean by derivedStateOf { cardness < 0.5f }
+
+    /** Runs [block], which moves the calendar, and ends every other movement. */
+    suspend fun move(kind: Motion, block: suspend () -> Unit) {
+        stop()
+        coroutineScope {
+            val job = coroutineContext.job
+            moving = job
+            motion = kind
+            try {
+                block()
+            } finally {
+                if (moving === job) {
+                    moving = null
+                    motion = Motion.None
+                }
+            }
+        }
+    }
+
+    fun stop() {
+        moving?.cancel()
+        moving = null
+        motion = Motion.None
+    }
+
+    /** Moves the view by [delta] pixels, as far as the calendar goes. Returns how far that was. */
+    fun scrollBy(delta: Offset): Offset {
+        val x = scrollX
+        val y = scrollY
+        left = (x + delta.x).coerceIn(0f, maxScrollX) / scale.columnWidth
+        top = first + (y + delta.y).coerceIn(0f, maxScrollY) / scale.minuteHeight
+        return Offset(scrollX - x, scrollY - y)
+    }
+
+    /** Spreads the time by [factor]. What is at [focus] stays there. */
+    fun zoomBy(factor: Float, focus: Offset) {
+        val path = path ?: return
+        val anchor = anchorAt(focus)
+        zoom = path.zoomed(zoom, factor)
+        hold(anchor)
+    }
+
+    /** Brings the calendar to rest after fingers zoomed it. */
+    suspend fun settle() {
+        val center = Offset(railWidth + bodyWidth / 2, headerHeight + bodyHeight / 2)
+        when {
+            zoom == 0f -> Unit
+            zoom < ALMOST_OVERVIEW -> animateTo(ZoomLevel.Overview, center)
+            // Half faded texts are good for a moment only.
+            cardness > 0f && cardness < 1f -> animateTo(ZoomLevel.Titles, center)
+            else -> move(Motion.Scroll) { snapToColumn(scrollX, 0f) }
+        }
+    }
+
+    /** Whether columns come to rest at the left edge. */
+    val snaps: Boolean by derivedStateOf { cardness > 0f }
+
+    /** Moves the column closest to [target] to the left edge. */
+    suspend fun snapToColumn(target: Float, velocity: Float) {
+        if (!snaps) return
+        val width = scale.columnWidth
+        val end = snappedColumn(target / width, lastLeft) * width
+        animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) }
+    }
+
+    /** For screen readers, which scroll without a finger. */
+    suspend fun animateScrollBy(distance: Offset) = move(Motion.Scroll) {
+        val start = Offset(scrollX, scrollY)
+        animateProgress { scrollBy(start + distance * it - Offset(scrollX, scrollY)) }
+        snapToColumn(scrollX, 0f)
+    }
+
+    private suspend fun animateProgress(block: (Float) -> Unit) =
+        animate(0f, PROGRESS_STEPS, animationSpec = motionSpec) { value, _ -> block(value / PROGRESS_STEPS) }
+
+    /** Zooms to [level] around [focus]. The columns end at a whole one, unless the whole day is shown. */
+    suspend fun animateTo(level: ZoomLevel, focus: Offset) = animateTo(level, anchorAt(focus))
+
+    /** Shows the current time, with titles if the whole day was in view. */
+    suspend fun goToNow() {
+        val now = day?.closestToNow ?: return
+        if (level == ZoomLevel.Overview) {
+            animateTo(ZoomLevel.Titles, Anchor(now, left, Offset(railWidth, 0f), SHARE_ABOVE_NOW))
+        } else {
+            move(Motion.Scroll) { goTo(now - bodyHeight * SHARE_ABOVE_NOW / scale.minuteHeight) }
+        }
+    }
+
+    private suspend fun goTo(minute: Float) {
+        val start = first + scrollY / scale.minuteHeight
+        val target = minute.coerceIn(first.toFloat(), first + maxScrollY / scale.minuteHeight)
+        animate(start, target, animationSpec = motionSpec) { value, _ -> top = value }
+    }
+
+    /** Puts [minute] in the middle. If the whole day is in view, there is nothing to scroll and [zoomToTime] helps. */
+    fun scrubTo(minute: Float) {
+        if (motion == Motion.Zoom) {
+            zoomAnchor = zoomAnchor?.copy(minute = minute, share = MIDDLE)
+        } else {
+            stop()
+            top = (minute - bodyHeight * MIDDLE / scale.minuteHeight)
+                .coerceIn(first.toFloat(), first + maxScrollY / scale.minuteHeight)
+        }
+    }
+
+    /** Shows titles with [minute] in the middle. */
+    suspend fun zoomToTime(minute: Float) =
+        animateTo(ZoomLevel.Titles, Anchor(minute, left, Offset(railWidth, 0f), MIDDLE))
+
+    /** A point of the calendar and where in the pane it is. With a [share] this part of the height is above it. */
+    private data class Anchor(val minute: Float, val column: Float, val focus: Offset, val share: Float? = null)
+
+    /** What the running zoom holds on to. */
+    private var zoomAnchor: Anchor? = null
+
+    private fun anchorAt(focus: Offset) = Anchor(minuteAt(focus.y), columnAt(focus.x), focus)
+
+    /** Scrolls so that [anchor] is at its place, with its column [shift] further to the left. */
+    private fun hold(anchor: Anchor, shift: Float = 0f) {
+        val y = anchor.share?.let { it * bodyHeight } ?: (anchor.focus.y - headerHeight)
+        left = (anchor.column - (anchor.focus.x - railWidth) / scale.columnWidth + shift).coerceIn(0f, lastLeft)
+        top = (anchor.minute - y / scale.minuteHeight).coerceIn(first.toFloat(), first + maxScrollY / scale.minuteHeight)
+    }
+
+    private suspend fun animateTo(level: ZoomLevel, anchor: Anchor) {
+        val path = path ?: return
+        val start = zoom
+        val target = level.zoom()
+        val end = path.at(target)
+        val freeLeft = (anchor.column - (anchor.focus.x - railWidth) / end.columnWidth)
+        val endOfColumns = (totalColumns - bodyWidth / end.columnWidth).coerceAtLeast(0f)
+        val shift = if (level == ZoomLevel.Overview) 0f else snappedColumn(freeLeft.coerceIn(0f, endOfColumns), endOfColumns) - freeLeft
+        move(Motion.Zoom) {
+            zoomAnchor = anchor
+            animateProgress { progress ->
+                zoom = lerp(start, target, progress).coerceIn(0f, MAX_ZOOM)
+                hold(zoomAnchor ?: anchor, shift * progress)
+            }
+        }
+    }
+
+    /** The level after or before the current zoom, for the buttons. */
+    fun nextLevel(): ZoomLevel = ZoomLevel.entries.first { it.zoom() > zoom + ZOOM_TOLERANCE || it == ZoomLevel.Details }
+
+    fun previousLevel(): ZoomLevel = ZoomLevel.entries.last { it.zoom() < zoom - ZOOM_TOLERANCE || it == ZoomLevel.Overview }
+
+    /** Where the buttons zoom: the left column stays, and so does the current time if it is in view. */
+    fun focusOfButtons(): Offset {
+        val now = day?.now?.takeIf { it in minutesInView }
+        return Offset(railWidth, if (now != null) yOf(now) else headerHeight + bodyHeight / 3)
+    }
+
+    companion object {
+        /** Differences of the zoom below this are not seen. */
+        private const val ZOOM_TOLERANCE = 0.05f
+        private const val ALMOST_OVERVIEW = 0.12f
+        private const val COMPOSED_AHEAD = 0.5f
+
+        /** Springs end a hundredth before their target, which must not be seen. */
+        private const val PROGRESS_STEPS = 1000f
+        private const val MIDDLE = 0.5f
+
+        /** The gap between bars, compared to that between cards. */
+        private const val GAP_OF_BARS = 0.35f
+
+        val Saver: Saver<CalendarZoomState, Any> = listSaver(
+            save = { listOf(it.zoom, it.top, it.left) },
+            restore = { (zoom, top, left) -> CalendarZoomState(zoom, top.takeUnless { it.isNaN() }, left) },
+        )
+    }
+}

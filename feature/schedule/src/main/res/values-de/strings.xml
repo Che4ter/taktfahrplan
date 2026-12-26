@@ -106,4 +106,41 @@
         <item quantity="one">%1$d Event anzeigen</item>
         <item quantity="other">%1$d Events anzeigen</item>
     </plurals>
+
+    <!-- Buttons that switch between the two views of the schedule -->
+    <string name="show_list">Als Liste zeigen</string>
+    <string name="show_calendar">Als Kalender zeigen</string>
+    <string name="refresh">Aktualisieren</string>
+    <!-- Header above the five big stages, and a shorter word for narrow columns -->
+    <string name="calendar_main_stages">Hauptbühnen</string>
+    <string name="calendar_main_stages_short">Haupt</string>
+    <!-- Header above rooms whose hall is not known -->
+    <string name="calendar_other_rooms">Weitere Räume</string>
+    <!-- Short for East foyer and for Entrance, at most four letters -->
+    <string name="calendar_foyer_short">Ost</string>
+    <string name="calendar_entrance_short">Ein</string>
+    <plurals name="calendar_rooms">
+        <item quantity="one">%1$d Raum</item>
+        <item quantity="other">%1$d Räume</item>
+    </plurals>
+    <!-- Read out for the header of a hall, as what a tap does -->
+    <string name="calendar_unfold">Alle Räume zeigen</string>
+    <string name="calendar_fold">Räume zusammenfassen</string>
+    <!-- Read out for one hour of a folded hall. The hour and the hall come before it. -->
+    <plurals name="calendar_starting">
+        <item quantity="one">%1$d Event beginnt</item>
+        <item quantity="other">%1$d Events beginnen</item>
+    </plurals>
+    <string name="calendar_show_hour">Diese Events zeigen</string>
+    <!-- Title of the events of one hour: a hall, then a time such as 14:00 -->
+    <string name="calendar_hour_title">%1$s ab %2$s</string>
+    <!-- Title above events that started before the hour and are still on -->
+    <string name="calendar_already_running">Läuft schon</string>
+    <string name="calendar_all_rooms">Alle Räume im Kalender zeigen</string>
+    <!-- Read out as what a long press on an event does -->
+    <string name="calendar_plan">In den Plan aufnehmen</string>
+    <string name="calendar_zoom_in">Hineinzoomen</string>
+    <string name="calendar_zoom_out">Herauszoomen</string>
+    <!-- Read out for the strip that shows the whole day, followed by the times in view -->
+    <string name="calendar_time">Tageszeit</string>
 </resources>

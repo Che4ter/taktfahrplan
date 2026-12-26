@@ -1,0 +1,270 @@
+package app.taktfahrplan.feature.schedule.calendar
+
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.layout.LazyLayout
+import androidx.compose.foundation.lazy.layout.LazyLayoutItemProvider
+import androidx.compose.foundation.lazy.layout.LazyLayoutMeasurePolicy
+import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.semantics.verticalScrollAxisRange
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Velocity
+import app.taktfahrplan.core.model.CalendarGroup
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.feature.schedule.EmptyResult
+import app.taktfahrplan.feature.schedule.R
+import app.taktfahrplan.feature.schedule.ScheduleUiState
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** Keeps the zoom and the position when the calendar leaves the screen, and over the end of the process. */
+@Composable
+internal fun rememberCalendarZoomState(): CalendarZoomState =
+    rememberSaveable(saver = CalendarZoomState.Saver) { CalendarZoomState() }
+
+/** The [day] as a calendar with rooms side by side, and the whole day in small below it. */
+@Composable
+internal fun CalendarPane(
+    state: ScheduleUiState.Content,
+    day: CalendarDay,
+    zoomState: CalendarZoomState,
+    onOpenSession: (SessionId) -> Unit,
+    onTogglePick: (SessionId) -> Unit,
+    onSetPick: (SessionId, PickState?) -> Unit,
+    onToggleHall: (CalendarGroup) -> Unit,
+    onResetFilter: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val style = rememberCalendarStyle()
+    var openHour by rememberSaveable { mutableStateOf<String?>(null) }
+    val motionSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    SideEffect {
+        zoomState.motionSpec = motionSpec
+        zoomState.show(day)
+    }
+    LaunchedEffect(zoomState, day.layout) { zoomState.settleFold() }
+
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (day.items.isEmpty()) {
+                EmptyResult(state, onResetFilter, Modifier.fillMaxSize())
+            } else {
+                CalendarGrid(
+                    day = day,
+                    colorMode = state.colorMode,
+                    state = zoomState,
+                    style = style,
+                    onOpenSession = onOpenSession,
+                    onOpenHour = { openHour = it.key },
+                    onTogglePick = onTogglePick,
+                    onSetPick = onSetPick,
+                    onToggleHall = onToggleHall,
+                )
+            }
+            if (state.refreshing) {
+                val description = stringResource(R.string.loading)
+                LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = description })
+            }
+        }
+        if (day.items.isNotEmpty()) TimeScrubber(day, state.colorMode, zoomState, style)
+    }
+
+    val hour = day.items.firstOrNull { it.key == openHour } as? HourItem
+    if (hour != null) {
+        HourSheet(
+            hour = hour,
+            colorMode = state.colorMode,
+            onOpenSession = onOpenSession,
+            onTogglePick = onTogglePick,
+            onSetPick = onSetPick,
+            onUnfold = { onToggleHall(hour.group) },
+            onDismiss = { openHour = null },
+        )
+    }
+}
+
+@Composable
+private fun CalendarGrid(
+    day: CalendarDay,
+    colorMode: ColorMode,
+    state: CalendarZoomState,
+    style: CalendarStyle,
+    onOpenSession: (SessionId) -> Unit,
+    onOpenHour: (HourItem) -> Unit,
+    onTogglePick: (SessionId) -> Unit,
+    onSetPick: (SessionId, PickState?) -> Unit,
+    onToggleHall: (CalendarGroup) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val overscroll = rememberOverscrollEffect() ?: NoOverscroll
+    val decay = rememberSplineBasedDecay<Float>()
+    val nestedScroll = remember { NestedScrollDispatcher() }
+    val gestures = remember(state, scope, decay, overscroll) { CalendarGestures(state, scope, decay, overscroll, nestedScroll) }
+    val scroll = { distance: Offset ->
+        scope.launch { state.animateScrollBy(distance) }
+        Unit
+    }
+
+    val currentOnOpenSession by rememberUpdatedState(onOpenSession)
+    val currentOnOpenHour by rememberUpdatedState(onOpenHour)
+    val currentOnTogglePick by rememberUpdatedState(onTogglePick)
+    val currentOnSetPick by rememberUpdatedState(onSetPick)
+    val items = remember(day, colorMode, state, style, gestures) {
+        CalendarItems(day) { index, item ->
+            val order = Modifier.semantics { traversalIndex = index.toFloat() }
+            when (item) {
+                is SessionItem -> SessionBlock(
+                    item = item,
+                    colorMode = colorMode,
+                    state = state,
+                    style = style,
+                    onClick = { gestures.click { currentOnOpenSession(item.row.id) } },
+                    onTogglePick = { currentOnTogglePick(item.row.id) },
+                    onSetPick = { currentOnSetPick(item.row.id, it) },
+                    modifier = order,
+                )
+                is HourItem -> HourBlock(item, state, style, onClick = { gestures.click { currentOnOpenHour(item) } }, modifier = order)
+            }
+        }
+    }
+
+    Layout(
+        content = {
+            LazyLayout(
+                itemProvider = { items },
+                modifier = Modifier
+                    .clipToBounds()
+                    .overscroll(overscroll)
+                    .timeGrid(day, state, style)
+                    .semantics {
+                        isTraversalGroup = true
+                        // Sideways it is the header that scrolls: with both, a screen reader would only ever go sideways.
+                        verticalScrollAxisRange = ScrollAxisRange({ state.scrollY }, { state.maxScrollY })
+                        scrollBy { x, y ->
+                            scroll(Offset(x, y))
+                            true
+                        }
+                    },
+                measurePolicy = remember(items, state) { visibleItemsPolicy(items.day, state) },
+            )
+            CalendarHeader(day, state, style, onToggleHall, scroll)
+            TimeRail(day, state, style)
+        },
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(NoNestedScroll, nestedScroll)
+            .pointerInput(gestures) { with(gestures) { detect() } },
+    ) { (body, header, rail), constraints ->
+        state.measured(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), style.metrics)
+        val left = style.metrics.railWidth.roundToInt()
+        val top = state.headerHeight.roundToInt()
+        val width = (constraints.maxWidth - left).coerceAtLeast(0)
+        val height = (constraints.maxHeight - top).coerceAtLeast(0)
+        val bodyPlaced = body.measure(Constraints.fixed(width, height))
+        val headerPlaced = header.measure(Constraints.fixed(width, top))
+        val railPlaced = rail.measure(Constraints.fixed(left, height))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            bodyPlaced.place(left, top)
+            headerPlaced.place(left, 0)
+            railPlaced.place(0, top)
+        }
+    }
+}
+
+private data class PlacedBlock(val block: Placeable, val left: Int, val top: Int, val zIndex: Float)
+
+/** Composes what is in view. Moving the calendar only moves the layers, so it neither composes nor measures. */
+private fun visibleItemsPolicy(day: CalendarDay, state: CalendarZoomState) = LazyLayoutMeasurePolicy { constraints ->
+    val placed = state.visibleItems.filter { it < day.items.size }.flatMap { index ->
+        val item = day.items[index]
+        val bounds = state.boundsOf(item)
+        val left = bounds.left.roundToInt()
+        val top = bounds.top.roundToInt()
+        val size = Constraints.fixed(
+            width = (bounds.right.roundToInt() - left).coerceAtLeast(1),
+            height = (bounds.bottom.roundToInt() - top).coerceAtLeast(1),
+        )
+        // Picks can be wider than their column.
+        val zIndex = if ((item as? SessionItem)?.row?.pick != null) 1f else 0f
+        compose(index).map { PlacedBlock(it.measure(size), left, top, zIndex) }
+    }
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placed.forEach { (block, left, top, zIndex) ->
+            block.placeWithLayer(0, 0, zIndex) {
+                translationX = (left - state.scrollX).roundToInt().toFloat()
+                translationY = (top - state.scrollY).roundToInt().toFloat()
+            }
+        }
+    }
+}
+
+private class CalendarItems(
+    val day: CalendarDay,
+    private val content: @Composable (index: Int, item: CalendarItem) -> Unit,
+) : LazyLayoutItemProvider {
+    private val indices by lazy { day.items.withIndex().associate { (index, item) -> item.key to index } }
+
+    override val itemCount: Int
+        get() = day.items.size
+
+    @Composable
+    override fun Item(index: Int, key: Any) = content(index, day.items[index])
+
+    override fun getKey(index: Int): Any = day.items[index].key
+
+    override fun getContentType(index: Int): Any = day.items[index]::class
+
+    override fun getIndex(key: Any): Int = indices[key] ?: -1
+}
+
+private object NoNestedScroll : NestedScrollConnection
+
+private object NoOverscroll : OverscrollEffect {
+    override val isInProgress: Boolean
+        get() = false
+
+    override fun applyToScroll(delta: Offset, source: NestedScrollSource, performScroll: (Offset) -> Offset): Offset =
+        performScroll(delta)
+
+    override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
+        val _ = performFling(velocity)
+    }
+}

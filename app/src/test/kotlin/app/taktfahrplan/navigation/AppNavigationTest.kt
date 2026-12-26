@@ -180,7 +180,7 @@ class AppNavigationTest {
     @Test
     fun navigation_pickOnEventFromTheList_isInTheListAndInMyDay() {
         showApp()
-        waitFor(hasText("Yoga #1"))
+        showList()
         composeRule.onNodeWithText("Yoga #1").performClick()
         waitFor(hasText("Going"))
         composeRule.onNodeWithText("Going").performClick()
@@ -198,6 +198,8 @@ class AppNavigationTest {
     @Test
     fun navigation_backToAScrolledList_isWhereItWas() {
         showCongress()
+        waitFor(hasContentDescription("Show as list"))
+        composeRule.onNodeWithContentDescription("Show as list").performClick()
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         val list = composeRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         list.performTouchInput { swipeUp() }
@@ -229,7 +231,7 @@ class AppNavigationTest {
 
         data.scheduleSync.start()
 
-        waitFor(hasText("Yoga #1"))
+        waitFor(block("Yoga #1"))
         composeRule.onNodeWithContentDescription("Loading the schedule").assertDoesNotExist()
     }
 
@@ -237,7 +239,7 @@ class AppNavigationTest {
     @Config(qualifiers = "w600dp-h960dp-320dpi")
     fun navigation_mediumWidth_eventsOpenBesideTheList() {
         showApp()
-        waitFor(hasText("Yoga #1"))
+        showList()
         composeRule.onNodeWithText("Yoga #1").performClick()
         assertScreen("Yoga #1")
 
@@ -315,7 +317,7 @@ class AppNavigationTest {
     }
 
     private fun searchOnMonday() {
-        waitFor(hasText("Yoga #1"))
+        waitFor(block("Yoga #1"))
         composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
         composeRule.onNodeWithContentDescription("Search").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("yoga")
@@ -327,7 +329,7 @@ class AppNavigationTest {
         composeRule.onNode(hasSetTextAction() and hasText("yoga")).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Close search").performClick()
         waitFor(hasContentDescription("Monday, December 28") and isSelected())
-        composeRule.onNodeWithText("Yoga #2").assertIsDisplayed()
+        composeRule.onNode(block("Yoga #2")).assertIsDisplayed()
     }
 
     @Test
@@ -591,6 +593,15 @@ class AppNavigationTest {
     private fun waitFor(matcher: SemanticsMatcher) =
         composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
+    /** The session in the calendar, which is what the schedule starts with. */
+    private fun block(title: String) = hasContentDescription(title, substring = true) and hasClickAction()
+
+    private fun showList() {
+        waitFor(block("Yoga #1"))
+        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        waitFor(hasText("Yoga #1"))
+    }
+
     private fun plan(id: String, state: PickState) = runBlocking { data.planRepository.setPick(SessionId(id), state) }
 
     private fun assertLabelFits(label: String) {
@@ -603,8 +614,8 @@ class AppNavigationTest {
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
     private fun capture() {
-        // The list, which is in every picture, comes from the background.
-        waitFor(hasText("Yoga #1"))
+        // The calendar, which is in every picture, comes from the background.
+        waitFor(block("Yoga #1"))
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
         composeRule.onRoot().checkRoboAccessibility(

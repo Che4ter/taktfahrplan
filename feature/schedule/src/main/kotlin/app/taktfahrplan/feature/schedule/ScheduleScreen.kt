@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
+import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
@@ -52,6 +53,9 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.SettingsButton
+import app.taktfahrplan.feature.schedule.calendar.CalendarPane
+import app.taktfahrplan.feature.schedule.calendar.rememberCalendarZoomState
+import app.taktfahrplan.feature.schedule.calendar.timeScrubberHeight
 import kotlinx.coroutines.launch
 
 @Composable
@@ -69,6 +73,8 @@ internal fun ScheduleScreen(
     onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
     onResetFilter: () -> Unit,
     onExpandGroup: (String) -> Unit,
+    onSetView: (ScheduleView) -> Unit,
+    onToggleHall: (CalendarGroup) -> Unit,
     onToggleEarlier: () -> Unit,
     onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
@@ -89,6 +95,7 @@ internal fun ScheduleScreen(
         is ScheduleUiState.Content -> {
             val listState = rememberListState(uiState)
             val dayInView = rememberDayInView(uiState, listState)
+            val calendarState = rememberCalendarZoomState()
             val scope = rememberCoroutineScope()
             val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(listState)
             var searchOpen by rememberSaveable { mutableStateOf(uiState.searching) }
@@ -104,7 +111,12 @@ internal fun ScheduleScreen(
                 // The list for today may arrive later than the tap.
                 val isThere = uiState.day == uiState.today && !uiState.searching && uiState.filter.startWindow == StartWindow.Any
                 if (nowRequested && isThere) {
-                    uiState.indexOfNow()?.let { listState.scrollToItem(it) }
+                    if (uiState.calendar != null) {
+                        // Outlives this effect, which ends with the next state.
+                        scope.launch { calendarState.goToNow() }
+                    } else {
+                        uiState.indexOfNow()?.let { listState.scrollToItem(it) }
+                    }
                     nowRequested = false
                 }
             }
@@ -121,6 +133,11 @@ internal fun ScheduleScreen(
                         onCloseSearch = closeSearch,
                         onSearch = onSearch,
                         onOpenSettings = onOpenSettings,
+                        onSetView = {
+                            scrollBehavior.state.heightOffset = 0f
+                            onSetView(it)
+                        },
+                        onRefresh = onRefresh,
                         onSelectDay = { day ->
                             onSelectDay(day)
                             dayInView.onTap(day)
@@ -138,8 +155,29 @@ internal fun ScheduleScreen(
                         onSetColorMode = onSetColorMode,
                     )
                 },
-                snackbarHost = { PickSnackbarHost(uiState.lastChange, onUndo, onChangeShown) },
+                snackbarHost = {
+                    PickSnackbarHost(
+                        change = uiState.lastChange,
+                        onUndo = onUndo,
+                        onShown = onChangeShown,
+                        modifier = Modifier.padding(bottom = if (uiState.calendar == null) 0.dp else timeScrubberHeight()),
+                    )
+                },
             ) { padding ->
+                if (uiState.calendar != null) {
+                    CalendarPane(
+                        state = uiState,
+                        day = uiState.calendar,
+                        zoomState = calendarState,
+                        onOpenSession = onOpenSession,
+                        onTogglePick = onTogglePick,
+                        onSetPick = onSetPick,
+                        onToggleHall = onToggleHall,
+                        onResetFilter = onResetFilter,
+                        modifier = Modifier.padding(padding),
+                    )
+                    return@Scaffold
+                }
                 PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize().padding(padding)) {
                     ScheduleListPane(
                         state = uiState,

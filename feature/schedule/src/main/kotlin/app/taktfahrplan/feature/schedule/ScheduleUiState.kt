@@ -11,6 +11,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 
 internal sealed interface ScheduleUiState {
@@ -40,6 +41,8 @@ internal sealed interface ScheduleUiState {
         val colorMode: ColorMode,
         /** Set if the last update failed. */
         val sync: OldSchedule?,
+        /** `null` for the list. */
+        val calendar: CalendarDay?,
         val refreshing: Boolean = false,
         val lastChange: PickChange? = null,
     ) : ScheduleUiState {
