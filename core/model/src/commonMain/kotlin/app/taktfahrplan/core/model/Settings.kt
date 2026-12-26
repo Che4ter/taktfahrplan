@@ -3,11 +3,11 @@ package app.taktfahrplan.core.model
 /** What the colour of a session stands for. */
 public enum class ColorMode { Kind, Track }
 
-/** The visitor's settings. */
+/** The visitor's settings. The default values are those of a new installation. */
 public data class Settings(
-    val colorMode: ColorMode,
-    val reminders: Boolean,
-    val positioning: Boolean,
+    val colorMode: ColorMode = ColorMode.Kind,
+    val reminders: Boolean = true,
+    val positioning: Boolean = false,
     /** Whether an assistant may use the app. */
-    val assistant: Boolean,
+    val assistant: Boolean = false,
 )

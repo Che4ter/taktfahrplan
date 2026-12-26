@@ -25,6 +25,7 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(libs.okhttp.mockwebserver3)
+            implementation(libs.turbine)
         }
     }
 }

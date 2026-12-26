@@ -1,0 +1,37 @@
+package app.taktfahrplan.core.data
+
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SyncResult
+import app.taktfahrplan.core.model.SyncState
+import kotlinx.coroutines.flow.Flow
+
+/** The schedule as last loaded. The server decides what is in it, reading works without a network. */
+public interface ScheduleRepository {
+    /**
+     * All sessions of the schedule, and the planned ones that are no longer in it.
+     *
+     * Those are cancelled and have the last known data. Without any schedule on the device, planned sessions are listed
+     * with what the plan remembers and are not cancelled.
+     */
+    public val sessions: Flow<List<Session>>
+
+    /** The rooms of the schedule. */
+    public val rooms: Flow<Map<RoomId, Room>>
+
+    /** How current the schedule is. */
+    public val syncState: Flow<SyncState>
+
+    /** The session with this [id] out of [sessions], or `null` while there is none. */
+    public fun session(id: SessionId): Flow<Session?>
+
+    /**
+     * Loads the current schedule. When it returns, [sessions] and [rooms] show the result.
+     *
+     * Without a network or with a broken schedule the last one stays, and the result says why. Only one update runs at
+     * a time: a call during another one waits for it and returns its result.
+     */
+    public suspend fun sync(): SyncResult
+}
