@@ -1,0 +1,152 @@
+package app.taktfahrplan.core.data.db
+
+import androidx.room3.ColumnTypeConverters
+import androidx.room3.ConstructedBy
+import androidx.room3.Dao
+import androidx.room3.Database
+import androidx.room3.Entity
+import androidx.room3.Insert
+import androidx.room3.PrimaryKey
+import androidx.room3.Query
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.Transaction
+import androidx.room3.Upsert
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Track
+import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
+
+@Entity(tableName = "session")
+internal data class SessionEntity(
+    @PrimaryKey val id: String,
+    /** Keeps the feed order. */
+    val position: Int,
+    val title: String,
+    val speakers: List<String>,
+    val startTime: Instant,
+    val endTime: Instant,
+    val roomId: String?,
+    val locationText: String?,
+    val kind: SessionKind,
+    val track: Track?,
+    val languages: List<String>,
+    val interpretation: List<String>,
+    val abstractDe: String?,
+    val abstractEn: String?,
+    val descriptionDe: String?,
+    val descriptionEn: String?,
+    val recordingPlanned: Boolean,
+    val hubUrl: String,
+    val repeatKey: String,
+    /** No longer in the feed. The row stays, because the session can be in the plan or return to it with an undo. */
+    val cancelled: Boolean,
+)
+
+/** Hall and point are not stored: an app update can correct them, and they do not come from the feed. */
+@Entity(tableName = "room")
+internal data class RoomEntity(@PrimaryKey val id: String, val name: String)
+
+/** The one row that says where the content comes from. */
+@Entity(tableName = "schedule_state")
+internal data class ScheduleStateEntity(
+    val etag: String?,
+    val lastSuccess: Instant,
+    @PrimaryKey val id: Int = 0,
+)
+
+/** Sessions and rooms that belong together. */
+internal class ScheduleRows(val sessions: List<SessionEntity>, val rooms: List<RoomEntity>)
+
+/** What the plan remembers of a session. */
+internal data class SessionCopy(
+    val id: String,
+    val title: String,
+    val startTime: Instant,
+    val endTime: Instant,
+    val place: String?,
+)
+
+@Dao
+internal interface ScheduleDao {
+    @Query("SELECT * FROM schedule_state")
+    fun observeState(): Flow<ScheduleStateEntity?>
+
+    @Transaction
+    suspend fun read(): ScheduleRows = ScheduleRows(sessions(), rooms())
+
+    @Query("SELECT * FROM session ORDER BY position")
+    suspend fun sessions(): List<SessionEntity>
+
+    @Query("SELECT * FROM room")
+    suspend fun rooms(): List<RoomEntity>
+
+    @Query("SELECT * FROM schedule_state")
+    suspend fun state(): ScheduleStateEntity?
+
+    @Query(
+        """
+        SELECT session.id, title, startTime, endTime, COALESCE(room.name, locationText) AS place
+        FROM session LEFT JOIN room ON room.id = roomId
+        WHERE session.id IN (:ids)
+        """,
+    )
+    suspend fun copiesOf(ids: List<String>): List<SessionCopy>
+
+    @Query("UPDATE schedule_state SET lastSuccess = :lastSuccess")
+    suspend fun setLastSuccess(lastSuccess: Instant)
+
+    /** Replaces the whole content at once, so that no reader sees half of it. */
+    @Transaction
+    suspend fun replace(rows: ScheduleRows, state: ScheduleStateEntity) {
+        deleteSessions()
+        deleteRooms()
+        insertSessions(rows.sessions)
+        insertRooms(rows.rooms)
+        upsertState(state)
+    }
+
+    @Query("DELETE FROM session")
+    suspend fun deleteSessions()
+
+    @Query("DELETE FROM room")
+    suspend fun deleteRooms()
+
+    @Insert
+    suspend fun insertSessions(sessions: List<SessionEntity>)
+
+    @Insert
+    suspend fun insertRooms(rooms: List<RoomEntity>)
+
+    @Upsert
+    suspend fun upsertState(state: ScheduleStateEntity)
+}
+
+/**
+ * The last loaded schedule. It can be loaded again at any time, so it needs no migrations.
+ *
+ * Raise the version also when the translation of the feed changes. The server does not send an unchanged feed again, so
+ * the old translation would stay.
+ */
+@Database(entities = [SessionEntity::class, RoomEntity::class, ScheduleStateEntity::class], version = 1)
+@ColumnTypeConverters(Converters::class)
+@ConstructedBy(ScheduleDatabaseConstructor::class)
+internal abstract class ScheduleDatabase : RoomDatabase() {
+    abstract fun dao(): ScheduleDao
+
+    companion object {
+        const val FILE_NAME = "schedule.db"
+    }
+}
+
+// Room generates the actual objects.
+internal expect object ScheduleDatabaseConstructor : RoomDatabaseConstructor<ScheduleDatabase> {
+    override fun initialize(): ScheduleDatabase
+}
+
+internal fun RoomDatabase.Builder<ScheduleDatabase>.buildScheduleDatabase(): ScheduleDatabase {
+    @Suppress("NoDestructiveMigrationInMain") // reason: a cache of the public feed without anything the visitor wrote
+    val builder = fallbackToDestructiveMigration(dropAllTables = true)
+    return builder.setDriver(BundledSQLiteDriver()).build()
+}

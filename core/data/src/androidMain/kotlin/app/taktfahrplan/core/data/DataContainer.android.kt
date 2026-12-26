@@ -1,0 +1,35 @@
+package app.taktfahrplan.core.data
+
+import android.content.Context
+import androidx.room3.Room
+import app.taktfahrplan.core.data.db.PlanDatabase
+import app.taktfahrplan.core.data.db.ScheduleDatabase
+import app.taktfahrplan.core.data.db.buildPlanDatabase
+import app.taktfahrplan.core.data.db.buildScheduleDatabase
+import app.taktfahrplan.core.data.network.ScheduleFeed
+import app.taktfahrplan.core.data.network.feedClient
+import app.taktfahrplan.core.data.network.scheduleFeedUrl
+import kotlinx.coroutines.CoroutineScope
+import okio.Path.Companion.toOkioPath
+import kotlin.time.Clock
+
+/** The data layer of the app that [context] belongs to. [scope] has to live as long as the process. */
+public fun DataContainer(context: Context, scope: CoroutineScope): DataContainer {
+    val app = context.applicationContext
+    // The HTTP client is slow to build, and the application starts on the main thread.
+    val feed by lazy { ScheduleFeed(feedClient(app.versionName()), scheduleFeedUrl) }
+    return DataContainer(
+        scheduleDatabase = Room
+            .databaseBuilder<ScheduleDatabase>(app, app.getDatabasePath(ScheduleDatabase.FILE_NAME).path)
+            .buildScheduleDatabase(),
+        planDatabase = Room
+            .databaseBuilder<PlanDatabase>(app, app.getDatabasePath(PlanDatabase.FILE_NAME).path)
+            .buildPlanDatabase(),
+        settingsStore = settingsStore(scope) { app.filesDir.resolve("settings.preferences_pb").toOkioPath() },
+        fetchSchedule = { etag -> feed.fetch(etag) },
+        scope = scope,
+        clock = Clock.System,
+    )
+}
+
+private fun Context.versionName(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()

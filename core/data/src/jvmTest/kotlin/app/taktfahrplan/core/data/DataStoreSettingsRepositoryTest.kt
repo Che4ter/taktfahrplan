@@ -1,0 +1,55 @@
+package app.taktfahrplan.core.data
+
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.taktfahrplan.core.model.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class DataStoreSettingsRepositoryTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val file by lazy { folder.root.resolve("settings.preferences_pb") }
+
+    private fun TestScope.store(job: Job = Job(backgroundScope.coroutineContext[Job])) =
+        settingsStore(CoroutineScope(StandardTestDispatcher(testScheduler) + job)) { file.toOkioPath() }
+
+    @Test
+    fun settings_update_isStored() = runTest {
+        val firstRun = Job()
+        checkSettings(DataStoreSettingsRepository(store(firstRun)))
+        firstRun.cancelAndJoin()
+
+        assertEquals(changedSettings, DataStoreSettingsRepository(store()).settings.first())
+    }
+
+    @Test
+    fun settings_corruptedFile_areDefaultsAndWritable() = runTest {
+        file.writeBytes(ByteArray(64) { 0x7F })
+        val repository = DataStoreSettingsRepository(store())
+
+        assertEquals(Settings(), repository.settings.first())
+
+        repository.update { it.copy(assistant = true) }
+        assertEquals(Settings(assistant = true), repository.settings.first())
+    }
+
+    @Test
+    fun settings_unknownColorMode_isDefault() = runTest {
+        val store = store()
+        store.edit { it[stringPreferencesKey("color_mode")] = "Mood" }
+
+        assertEquals(Settings(), DataStoreSettingsRepository(store).settings.first())
+    }
+}

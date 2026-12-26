@@ -1,0 +1,90 @@
+package app.taktfahrplan.core.data
+
+import app.taktfahrplan.core.data.network.ScheduleFeed
+import app.taktfahrplan.core.data.network.feedClient
+import app.taktfahrplan.core.data.network.realFeed
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.Headers.Companion.headersOf
+import okio.Path.Companion.toOkioPath
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
+
+/** The container as the app builds it, with files, a local server and the real feed. */
+class DataContainerTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val databases = TestDatabases()
+    private val server = MockWebServer()
+    private val client = feedClient(version = "1.2.3")
+    private val job = Job()
+
+    @BeforeTest
+    fun startServer() = server.start()
+
+    @AfterTest
+    fun close() {
+        databases.close()
+        server.close()
+        client.dispatcher.executorService.shutdown()
+        client.connectionPool.evictAll()
+    }
+
+    private fun TestScope.container(): DataContainer = with(databases) {
+        val scope = CoroutineScope(Dispatchers.Default + job)
+        DataContainer(
+            scheduleDatabase = scheduleDatabase(folder.root.resolve("schedule.db")),
+            planDatabase = planDatabase(folder.root.resolve("plan.db")),
+            settingsStore = settingsStore(scope) { folder.root.resolve("settings.preferences_pb").toOkioPath() },
+            fetchSchedule = ScheduleFeed(client, server.url("/"))::fetch,
+            scope = scope,
+            clock = FakeClock(),
+        )
+    }
+
+    @Test
+    fun container_repositories_areSingletons() = runTest {
+        val container = container()
+
+        assertSame(container.scheduleRepository, container.scheduleRepository)
+        assertSame(container.planRepository, container.planRepository)
+        assertSame(container.settingsRepository, container.settingsRepository)
+        assertSame(container.scheduleSync, container.scheduleSync)
+        assertSame(container.walkingTimes, container.walkingTimes)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun container_startSync_downloadReachesSessions() = runTest {
+        server.enqueue(MockResponse(headers = headersOf("ETag", "\"one\""), body = realFeed))
+        val container = container()
+
+        container.scheduleSync.start()
+
+        assertEquals(congressSessions(), container.scheduleRepository.sessions.first { it.isNotEmpty() })
+        assertEquals(congressRooms(), container.scheduleRepository.rooms.first())
+
+        val keynote = congressSessions().first()
+        container.planRepository.setPick(keynote.id, PickState.Going)
+        val pick = container.planRepository.plan.first().picks.getValue(keynote.id)
+        assertEquals(keynote.title to congressRooms()[keynote.roomId]?.name, pick.title to pick.place)
+        job.cancelAndJoin()
+    }
+}

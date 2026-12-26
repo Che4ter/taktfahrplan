@@ -15,6 +15,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":core:model"))
             api(libs.kotlinx.coroutines.core)
+            implementation(libs.androidx.datastore.preferences)
             implementation(libs.androidx.room3.runtime)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.kotlinx.serialization.json)

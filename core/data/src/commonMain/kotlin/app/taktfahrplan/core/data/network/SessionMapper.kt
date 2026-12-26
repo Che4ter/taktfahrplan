@@ -35,7 +35,11 @@ internal data class Programme(
     val skipped: Set<SessionId>,
 )
 
-/** Translates the feed. Rooms that only an event names are listed too, so that every room of a session has a name. */
+/**
+ * Translates the feed. Rooms that only an event names are listed too, so that every room of a session has a name.
+ *
+ * After a change of these rules, raise the version of the schedule database. Otherwise the old translation stays.
+ */
 internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
     val recordedRooms = rooms.filter { it.features?.recording == "RECORD_BY_DEFAULT" }.map { it.guid }.toSet()
     val roomNames = rooms.associate { it.guid to it.name }
