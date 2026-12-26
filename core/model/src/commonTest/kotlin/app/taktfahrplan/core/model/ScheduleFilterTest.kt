@@ -208,6 +208,34 @@ class ScheduleFilterTest {
         assertIds(listOf("going", "also-going", "maybe"), sessions, ScheduleFilter(onlyFittingPlan = true), plan)
     }
 
+    @Test
+    fun filter_fittingPlanMovedPick_usesCurrentTime() {
+        val sessions = listOf(
+            session("moved", start = "16:00"),
+            session("at-old-time", start = "12:00"),
+            session("at-new-time", start = "16:30"),
+        )
+        val plan = plan(pick("moved", PickState.Going, "12:00"))
+
+        assertIds(listOf("moved", "at-old-time"), sessions, ScheduleFilter(onlyFittingPlan = true), plan)
+    }
+
+    @Test
+    fun filter_fittingPlanCancelledPick_hidesNothing() {
+        val sessions = listOf(session("dropped", cancelled = true), session("same-time"))
+        val plan = plan(pick("dropped", PickState.Going))
+
+        assertIds(listOf("dropped", "same-time"), sessions, ScheduleFilter(onlyFittingPlan = true), plan)
+    }
+
+    @Test
+    fun filter_fittingPlanPickOutsideList_usesPlanTime() {
+        val sessions = listOf(session("same-time"), session("later", start = "13:00"))
+        val plan = plan(pick("gone", PickState.Going, "12:00"))
+
+        assertIds(listOf("later"), sessions, ScheduleFilter(onlyFittingPlan = true), plan)
+    }
+
     private val searchable = listOf(
         session("title", title = "Löten für Anfänger"),
         session("speaker", speakers = listOf("Ada", "Zoë Faßbender")),
@@ -242,6 +270,24 @@ class ScheduleFilterTest {
         assertIds(listOf("speaker"), searchable, ScheduleFilter(query = "ZOE"))
         // Decomposed input: an o followed by a combining diaeresis.
         assertIds(listOf("title"), searchable, ScheduleFilter(query = "lo\u0308ten"))
+    }
+
+    @Test
+    fun filter_query_seesChangedTextsOfKnownSession() {
+        val query = ScheduleFilter(query = "lockpicking")
+        assertIds(listOf("changed"), listOf(session("changed", title = "Lockpicking")), query)
+
+        assertIds(emptyList(), listOf(session("changed", title = "Soldering")), query)
+    }
+
+    @Test
+    fun filter_query_seesRenamedRoom() {
+        val sessions = listOf(session("talk"))
+        assertIds(listOf("talk"), sessions, ScheduleFilter(query = "zuse"))
+
+        val renamed = mapOf(saal.id to saal.copy(name = "Saal Ada"))
+        assertEquals(emptyList(), sessions.filteredBy(ScheduleFilter(query = "zuse"), noPlan, renamed))
+        assertEquals(sessions, sessions.filteredBy(ScheduleFilter(query = "ada"), noPlan, renamed))
     }
 
     @Test

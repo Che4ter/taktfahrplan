@@ -3,6 +3,7 @@ package app.taktfahrplan.core.model
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
+import kotlin.concurrent.Volatile
 import kotlin.time.Instant
 
 /** What the schedule list shows. The default of every property leaves it off. */
@@ -38,14 +39,19 @@ public val ScheduleFilter.activeCount: Int
         showDismissed,
     ).count { it }
 
-/** The sessions that pass [filter], in the same order. Picked sessions are never hidden by [plan] itself. */
+/**
+ * The sessions that pass [filter], in the same order. Picked sessions are never hidden by [plan] itself.
+ * Call it on the unfiltered schedule: [ScheduleFilter.onlyFittingPlan] reads the current times of the picks from it.
+ */
 public fun List<Session>.filteredBy(filter: ScheduleFilter, plan: Plan, rooms: Map<RoomId, Room>): List<Session> {
     val words = filter.query.folded().split(whitespace).filter { it.isNotEmpty() }
     val showDismissed = filter.showDismissed || filter.query.isNotBlank()
     val startsInWindow = if (filter.hasTimeWindow) startWindow(filter.startFrom, filter.startUntil) else null
-    val taken = if (filter.onlyFittingPlan) plan.takenTimes() else emptyList()
+    val taken = if (filter.onlyFittingPlan) takenTimes(plan) else emptyList()
 
-    return filter { session ->
+    val search = TextSearch(words, searchTexts)
+
+    val result = filter { session ->
         val picked = session.id in plan.picks
         (showDismissed || picked || session.repeatKey !in plan.dismissed) &&
             filter.matchesTopic(session) &&
@@ -55,8 +61,10 @@ public fun List<Session>.filteredBy(filter: ScheduleFilter, plan: Plan, rooms: M
             (!filter.onlyWithoutRecording || session.kind == SessionKind.MainStage && !session.recordingPlanned) &&
             (startsInWindow == null || startsInWindow(session.start)) &&
             (picked || taken.none { (start, end) -> session.start < end && start < session.end }) &&
-            (words.isEmpty() || session.containsAll(words, rooms[session.roomId]))
+            (words.isEmpty() || search.matches(session, rooms[session.roomId]))
     }
+    search.remember()
+    return result
 }
 
 private val ScheduleFilter.hasTimeWindow: Boolean
@@ -90,24 +98,59 @@ private fun startWindow(from: LocalTime?, until: LocalTime?): (Instant) -> Boole
     }
 }
 
-private fun Plan.takenTimes(): List<Pair<Instant, Instant>> =
-    picks.values.filter { it.state == PickState.Going }.map { it.start to it.end } +
-        own.map { it.start to it.end }
+/** When [plan] is busy. A pick counts with the time of its listed session, so moves and cancellations apply. */
+private fun List<Session>.takenTimes(plan: Plan): List<Pair<Instant, Instant>> {
+    val going = plan.picks.values.filter { it.state == PickState.Going }
+    val goingIds = going.mapTo(HashSet()) { it.id }
+    val listed = filter { it.id in goingIds }.associateBy { it.id }
+    val pickTimes = going.mapNotNull { pick ->
+        val session = listed[pick.id]
+        when {
+            session == null -> pick.start to pick.end
+            session.cancelled -> null
+            else -> session.start to session.end
+        }
+    }
+    return pickTimes + plan.own.map { it.start to it.end }
+}
 
-private fun Session.containsAll(words: List<String>, room: Room?): Boolean {
+/** The folded texts of one session, valid as long as the session and its room name stay equal. */
+private class SearchText(val session: Session, val roomName: String?, val text: String)
+
+/**
+ * Folding every text on each keystroke is too slow, so it is kept between calls.
+ * The map is replaced, never changed: concurrent calls can at worst fold a text twice.
+ */
+@Volatile
+private var searchTexts: Map<SessionId, SearchText> = emptyMap()
+
+private class TextSearch(private val words: List<String>, private val known: Map<SessionId, SearchText>) {
+    private val added = HashMap<SessionId, SearchText>()
+
+    fun matches(session: Session, room: Room?): Boolean {
+        val cached = known[session.id]?.takeIf { it.roomName == room?.name && it.session == session }
+        val text = cached?.text
+            ?: session.searchText(room?.name).also { added[session.id] = SearchText(session, room?.name, it) }
+        return words.all { it in text }
+    }
+
+    fun remember() {
+        if (added.isNotEmpty()) searchTexts = known + added
+    }
+}
+
+private fun Session.searchText(roomName: String?): String =
     // Words contain no whitespace, so the line breaks keep them from matching across two texts.
-    val text = buildList {
+    buildList {
         add(title)
         addAll(speakers)
         add(abstract.de)
         add(abstract.en)
         add(description.de)
         add(description.en)
-        add(room?.name)
+        add(roomName)
         add(locationText)
     }.filterNotNull().joinToString("\n").folded()
-    return words.all { it in text }
-}
 
 private val whitespace = Regex("""\s+""")
 
