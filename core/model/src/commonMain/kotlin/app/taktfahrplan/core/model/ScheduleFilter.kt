@@ -1,7 +1,6 @@
 package app.taktfahrplan.core.model
 
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.concurrent.Volatile
 import kotlin.time.Instant
@@ -76,13 +75,11 @@ private fun ScheduleFilter.matchesTopic(session: Session): Boolean {
     return session.kind in kinds && (tracks.isEmpty() || session.kind != SessionKind.MainStage)
 }
 
-private val berlin = TimeZoneContext.System.get("Europe/Berlin")
-
 private const val SECONDS_PER_DAY = 24 * 60 * 60
 
 /** An open side reaches to the boundary of the congress day, not to midnight. */
 private fun startWindow(from: LocalTime?, until: LocalTime?): (Instant) -> Boolean {
-    val dayStart = CongressDay.Day1.start.toLocalDateTime(berlin).time.toSecondOfDay()
+    val dayStart = LocalTime(DAY_STARTS_AT_HOUR, 0).toSecondOfDay()
     fun sinceDayStart(time: LocalTime) = (time.toSecondOfDay() - dayStart).mod(SECONDS_PER_DAY)
     val begin = from?.let(::sinceDayStart) ?: 0
     // Until the start of the day means until its end.
@@ -129,8 +126,9 @@ private class TextSearch(private val words: List<String>, private val known: Map
 
     fun matches(session: Session, room: Room?): Boolean {
         val cached = known[session.id]?.takeIf { it.roomName == room?.name && it.session == session }
-        val text = cached?.text
-            ?: session.searchText(room?.name).also { added[session.id] = SearchText(session, room?.name, it) }
+        val text = cached?.text ?: session.searchText(room?.name)
+        // Also for an equal but new instance, so that later calls compare by identity again.
+        if (cached?.session !== session) added[session.id] = SearchText(session, room?.name, text)
         return words.all { it in text }
     }
 
@@ -179,7 +177,7 @@ private val diacritics = mapOf(
 private val combiningMarks = '\u0300'..'\u036F'
 
 /**
- * Lower case without diacritics, for precomposed and decomposed input alike.
+ * Lower case without diacritics and with ß, æ and œ spelled out, for precomposed and decomposed input alike.
  * A table, because common code has no Unicode normalisation.
  */
 private fun String.folded(): String {
@@ -187,7 +185,13 @@ private fun String.folded(): String {
     for (char in this) {
         if (char in combiningMarks) continue
         val lower = char.lowercaseChar()
-        result.append(if (lower < '\u0080') lower else diacritics[lower] ?: lower)
+        when {
+            lower < '\u0080' -> result.append(lower)
+            lower == 'ß' -> result.append("ss")
+            lower == 'æ' -> result.append("ae")
+            lower == 'œ' -> result.append("oe")
+            else -> result.append(diacritics[lower] ?: lower)
+        }
     }
     return result.toString()
 }

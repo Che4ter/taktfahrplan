@@ -9,9 +9,9 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlin.time.Instant
 
-private val berlin = TimeZoneContext.System.get("Europe/Berlin")
+internal val berlin = TimeZoneContext.System.get("Europe/Berlin")
 
-private const val DAY_STARTS_AT_HOUR = 6
+internal const val DAY_STARTS_AT_HOUR = 6
 
 /** A day of the congress. It runs from 06:00 to 06:00 Berlin time, so the night belongs to the day before. */
 public enum class CongressDay(date: LocalDate) {

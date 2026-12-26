@@ -144,6 +144,11 @@ class ScheduleFilterTest {
     }
 
     @Test
+    fun filter_openWindowFromAfterMidnight_endsAtSixInTheMorning() {
+        assertIds(listOf("01:30", "02:00"), clock, window("01:00", null))
+    }
+
+    @Test
     fun filter_openWindowUntil_startsAtSixInTheMorning() {
         assertIds(listOf("06:00", "12:00", "21:59"), clock, window(null, "22:00"))
         assertIds(listOf("06:00", "01:30", "12:00", "21:59", "22:00", "23:30"), clock, window(null, "02:00"))
@@ -194,6 +199,14 @@ class ScheduleFilterTest {
             ScheduleFilter(onlyFittingPlan = true),
             plan,
         )
+    }
+
+    @Test
+    fun filter_fittingPlanTouchingOwnEntry_keepsSession() {
+        val sessions = listOf(session("before", start = "12:00"), session("after", start = "14:00"))
+        val own = PlanItem.Own(1, "Dinner", instant("13:00"), instant("14:00"))
+
+        assertIds(listOf("before", "after"), sessions, ScheduleFilter(onlyFittingPlan = true), noPlan.copy(own = listOf(own)))
     }
 
     @Test
@@ -288,6 +301,19 @@ class ScheduleFilterTest {
         val renamed = mapOf(saal.id to saal.copy(name = "Saal Ada"))
         assertEquals(emptyList(), sessions.filteredBy(ScheduleFilter(query = "zuse"), noPlan, renamed))
         assertEquals(sessions, sessions.filteredBy(ScheduleFilter(query = "ada"), noPlan, renamed))
+    }
+
+    @Test
+    fun filter_query_spellsOutLigatures() {
+        val sessions = listOf(
+            session("street", title = "Straße"),
+            session("capital", title = "STRAẞE"),
+            session("ligatures", title = "Æther Œuvre"),
+        )
+
+        assertIds(listOf("street", "capital"), sessions, ScheduleFilter(query = "strasse"))
+        assertIds(listOf("street", "capital"), sessions, ScheduleFilter(query = "straße"))
+        assertIds(listOf("ligatures"), sessions, ScheduleFilter(query = "aether oeuvre"))
     }
 
     @Test
