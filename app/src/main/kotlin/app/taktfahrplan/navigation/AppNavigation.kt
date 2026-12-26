@@ -168,7 +168,7 @@ private const val DESTINATION = "app.taktfahrplan.destination"
  * Marks an entry with the [destination] it is open in. The same event can be open in two of them,
  * and each needs its own state and its own pair of panes.
  */
-private fun NavEntry<NavKey>.placedIn(destination: TopLevelDestination, key: NavKey): NavEntry<NavKey> = NavEntry(
+internal fun NavEntry<NavKey>.placedIn(destination: TopLevelDestination, key: NavKey): NavEntry<NavKey> = NavEntry(
     key = key,
     contentKey = "$destination/$contentKey",
     metadata = metadata + paneOf(key, destination) + (DESTINATION to destination),

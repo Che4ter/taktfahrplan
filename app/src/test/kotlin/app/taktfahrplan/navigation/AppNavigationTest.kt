@@ -1,6 +1,10 @@
 package app.taktfahrplan.navigation
 
+import android.os.Bundle
+import android.os.Parcel
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,11 +27,13 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,18 +41,24 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.FakeDataContainer
+import app.taktfahrplan.MainActivity
+import app.taktfahrplan.TestApplication
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
@@ -72,7 +84,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -224,6 +238,104 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Going").assertIsOn()
         back()
         assertScreen("My day")
+    }
+
+    @Test
+    fun navigation_processDeathOnList_restoresDayAndSearch() {
+        val activity = launchMainActivity()
+        searchOnMonday()
+
+        killProcess(activity)
+
+        assertMondayWithSearch()
+    }
+
+    @Test
+    fun navigation_processDeathOnEvent_restoresTheListBehindIt() {
+        val activity = launchMainActivity()
+        searchOnMonday()
+        composeRule.onNodeWithText("Yoga #2").performClick()
+        assertScreen("Yoga #2")
+
+        killProcess(activity)
+
+        assertScreen("Yoga #2")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertMondayWithSearch()
+    }
+
+    private fun launchMainActivity(savedState: Bundle? = null): ActivityController<MainActivity> {
+        ApplicationProvider.getApplicationContext<TestApplication>().container = AppContainer(data, clock)
+        val activity = Robolectric.buildActivity(MainActivity::class.java)
+        return if (savedState == null) activity.setup() else activity.setup(savedState)
+    }
+
+    /** Leaves only what the system wrote down, and starts again from there. */
+    private fun killProcess(activity: ActivityController<MainActivity>) {
+        composeRule.waitForIdle()
+        val saved = Bundle()
+        activity.pause().stop().saveInstanceState(saved).destroy()
+        val parcel = Parcel.obtain()
+        val bytes = parcel.run { writeBundle(saved); marshall() }
+        parcel.recycle()
+        val read = Parcel.obtain().apply { unmarshall(bytes, 0, bytes.size); setDataPosition(0) }
+        launchMainActivity(read.readBundle(MainActivity::class.java.classLoader))
+        read.recycle()
+    }
+
+    private fun searchOnMonday() {
+        waitFor(hasText("Yoga #1"))
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("yoga")
+        waitFor(hasContentDescription("Monday, December 28, 1 hit"))
+    }
+
+    private fun assertMondayWithSearch() {
+        waitFor(hasContentDescription("Monday, December 28, 1 hit"))
+        composeRule.onNode(hasSetTextAction() and hasText("yoga")).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Close search").performClick()
+        waitFor(hasContentDescription("Monday, December 28") and isSelected())
+        composeRule.onNodeWithText("Yoga #2").assertIsDisplayed()
+    }
+
+    @Test
+    fun navigation_sameEventInTwoDestinations_eachHasItsOwnViewModel() {
+        val created = mutableListOf<String>()
+        val cleared = mutableListOf<String>()
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val content = @Composable {
+            navigator = rememberNavigator()
+            NavDisplay(
+                entries = navigator.entries { destination, key ->
+                    NavEntry(key) {
+                        val name = "$destination $key"
+                        viewModel { ProbeViewModel(name, cleared).also { created += name } }
+                        Text(name)
+                    }.placedIn(destination, key)
+                },
+                onBack = {},
+            )
+        }
+        activity.get().setContent(content = content)
+        open(from = ScheduleKey, to = event)
+        composeRule.onNodeWithText("Schedule $event").assertIsDisplayed()
+        composeRule.runOnIdle { navigator.select(TopLevelDestination.Plan) }
+        open(from = PlanKey, to = event)
+        composeRule.onNodeWithText("Plan $event").assertIsDisplayed()
+        val before = created.toList()
+        assertEquals(listOf("Schedule $event", "Plan $event"), before.filter { it.endsWith("$event") })
+
+        activity.recreate()
+        activity.get().setContent(content = content)
+        composeRule.onNodeWithText("Plan $event").assertIsDisplayed()
+        composeRule.runOnIdle { navigator.goBack() }
+        composeRule.onNodeWithText("Plan $PlanKey").assertIsDisplayed()
+
+        assertEquals(listOf("Plan $event"), cleared)
+        composeRule.runOnIdle { navigator.select(TopLevelDestination.Schedule) }
+        composeRule.onNodeWithText("Schedule $event").assertIsDisplayed()
+        assertEquals(before, created)
     }
 
     @Test
@@ -467,6 +579,13 @@ class AppNavigationTest {
         composeRule.onRoot().checkRoboAccessibility(
             RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
         )
+    }
+}
+
+/** Tells when its navigation entry is gone for good. */
+private class ProbeViewModel(private val name: String, private val cleared: MutableList<String>) : ViewModel() {
+    override fun onCleared() {
+        cleared += name
     }
 }
 

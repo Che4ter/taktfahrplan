@@ -5,5 +5,5 @@ import app.taktfahrplan.core.testing.FakeClock
 
 /** Stands in for [TaktfahrplanApplication], which opens native libraries that the host lacks. */
 class TestApplication : Application(), AppContainerOwner {
-    override val container = AppContainer(FakeDataContainer(), FakeClock())
+    override var container = AppContainer(FakeDataContainer(), FakeClock())
 }
