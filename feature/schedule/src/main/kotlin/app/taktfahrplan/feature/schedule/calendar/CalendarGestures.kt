@@ -102,7 +102,13 @@ internal class CalendarGestures(
         // What lies below the finger must not take these for a tap.
         if (stopsFling || isSecond || state.showsBars) down.consume()
 
-        when (val end = follow(down, zooms = isSecond && state.canZoomIn)) {
+        state.isHeld = true
+        val end = try {
+            follow(down, zooms = isSecond && state.canZoomIn)
+        } finally {
+            state.isHeld = false
+        }
+        when (end) {
             End.Taken -> Unit
             End.Zoomed -> scope.launch { state.settle() }
             is End.Moved -> scope.launch { fling(end.velocity) }

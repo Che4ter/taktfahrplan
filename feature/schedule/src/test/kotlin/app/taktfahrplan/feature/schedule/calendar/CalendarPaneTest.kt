@@ -6,7 +6,9 @@ import androidx.compose.runtime.ExperimentalComposeRuntimeApi
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.RecomposeScope
 import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.tooling.CompositionObserver
 import androidx.compose.runtime.tooling.CompositionRegistrationObserver
 import androidx.compose.runtime.tooling.ObservableComposition
@@ -35,6 +37,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
@@ -45,12 +48,16 @@ import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.ScheduleUiState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -81,8 +88,13 @@ class CalendarPaneTest {
 
     private fun show(state: CalendarZoomState, input: ScheduleInput = ScheduleInput()) = show(state, mutableStateOf(congressContent(input)))
 
-    private fun show(state: CalendarZoomState, content: MutableState<ScheduleUiState.Content>) {
+    private fun show(state: CalendarZoomState, content: MutableState<ScheduleUiState.Content>) = show(mutableStateOf(state), content)
+
+    private lateinit var scope: CoroutineScope
+
+    private fun show(state: State<CalendarZoomState>, content: MutableState<ScheduleUiState.Content>) {
         composeRule.setContent {
+            scope = rememberCoroutineScope()
             val feedback = object : HapticFeedback {
                 override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                     haptics += hapticFeedbackType
@@ -93,7 +105,7 @@ class CalendarPaneTest {
                     CalendarPane(
                         state = content.value,
                         day = checkNotNull(content.value.calendar),
-                        zoomState = state,
+                        zoomState = state.value,
                         onOpenSession = { opened += it },
                         onTogglePick = { toggled += it },
                         onSetPick = { _, pick -> picked += pick },
@@ -466,19 +478,66 @@ class CalendarPaneTest {
         }
     }
 
+    @Test
+    fun title_inOneLineWithAMark_leavesRoomForBothIcons() {
+        val painted = painterFor(place = null, { it.copy(title = "Science Pub Quiz", pick = PickState.WatchLater) }) {
+            it.row.speakers == null
+        }
+
+        composeRule.runOnIdle {
+            for (width in 3..12) {
+                val size = painted.sizeOf(lines = 1.2f, widthInLines = width.toFloat())
+                painted.painter.layOut(size)
+                val title = painted.painter.lines.singleOrNull() ?: continue
+                val icon = checkNotNull(painted.painter.iconSpot(size))
+                assertTrue("covers the icon at $width", painted.painter.titleLeft + title.getLineRight(0) <= icon.x)
+                assertTrue("covers the mark at $width", painted.painter.titleLeft >= painted.lineHeight)
+            }
+            assertEquals(1, painted.painter.lines.size)
+        }
+    }
+
+    @Test
+    fun title_withAHyphen_breaksOnlyBetweenSyllables() {
+        val painted = painterFor(place = null, { it.copy(title = "CCC-Jahresrückblick", languages = listOf("de")) }) {
+            it.row.speakers == null
+        }
+        val syllables = listOf("CCC-", "Jah", "res", "rück", "blick")
+        val ends = syllables.runningReduce(String::plus)
+
+        composeRule.runOnIdle {
+            for (width in 40..80) {
+                painted.painter.layOut(painted.sizeOf(lines = 5.3f, widthInLines = width / 10f))
+                val title = painted.painter.lines.firstOrNull() ?: continue
+                val text = title.layoutInput.text.text
+                for (line in 0 until title.lineCount) {
+                    val end = text.take(title.getLineEnd(line)).filter { it.isLetter() || it == '-' }
+                    assertTrue("$end at ${width / 10f}", end in ends)
+                }
+            }
+        }
+    }
+
     private class Painted(val painter: SessionPainter, val row: ScheduleRow, private val style: CalendarStyle) {
+        val lineHeight: Float
+            get() = style.lineHeight
+
         /** The size of a block with room for this many [lines], and as wide as in a phone unless told otherwise. */
         fun sizeOf(lines: Float, widthInLines: Float = 6f) = with(style) {
             Size(steppedWidth(lineHeight * widthInLines + 20f) + 2 * padding.x + 1f, lineHeight * lines + 2 * padding.y)
         }
     }
 
-    private fun painterFor(place: String?, matches: (SessionItem) -> Boolean): Painted {
+    private fun painterFor(
+        place: String?,
+        change: (ScheduleRow) -> ScheduleRow = { it },
+        matches: (SessionItem) -> Boolean,
+    ): Painted {
         lateinit var painted: Painted
         composeRule.setContent {
             TaktfahrplanTheme {
                 val style = rememberCalendarStyle()
-                val row = congressDay(*everyHall).items.filterIsInstance<SessionItem>().first(matches).row
+                val row = congressDay(*everyHall).items.filterIsInstance<SessionItem>().first(matches).row.let(change)
                 val colors = sessionColors(row.kind, row.track, ColorMode.Kind)
                 val icon = sessionIcon(row.kind, null, ColorMode.Kind)
                 painted = Painted(SessionPainter(row, isPast = false, colors, icon, "time", "kind", place, style), row, style)
@@ -508,6 +567,125 @@ class CalendarPaneTest {
         composeRule.runOnIdle { content.value = congressContent(ScheduleInput(unfolded = everyHall.toSet())) }
 
         composeRule.runOnIdle { assertTrue("cardness ${state.cardness}", state.cardness == 0f || state.cardness == 1f) }
+    }
+
+    /** Every way to start a zoom, and the zoom it starts from. */
+    private fun zoomStarts(): Map<String, Pair<Float, () -> Unit>> = mapOf(
+        "Zoom out" to (1f to { press("Zoom out") }),
+        "Zoom out from details" to (2f to { press("Zoom out") }),
+        "Zoom in" to (0f to { press("Zoom in") }),
+        "tap" to (0f to { touch { click(Offset(600f, 900f)) } }),
+        "double tap" to (1f to { touch { doubleClick(Offset(600f, 900f)) } }),
+        "double tap and drag" to (1f to {
+            touch {
+                click(Offset(600f, 900f))
+                advanceEventTime(80)
+                down(Offset(600f, 900f))
+                repeat(4) { moveBy(Offset(0f, -60f)) }
+                up()
+            }
+        }),
+        "pinch" to (1f to {
+            val center = Offset(600f, 900f)
+            touch { pinch(center - Offset(0f, 300f), center - Offset(0f, 200f), center + Offset(0f, 300f), center + Offset(0f, 200f), 100) }
+        }),
+    )
+
+    private fun press(name: String) = composeRule.onNodeWithContentDescription(name).performClick().let { }
+
+    private fun interruptions(state: () -> CalendarZoomState, content: MutableState<ScheduleUiState.Content>): Map<String, () -> Unit> {
+        fun TouchInjectionScope.drag() {
+            down(Offset(600f, 900f))
+            repeat(4) { moveBy(Offset(0f, -40f)) }
+        }
+        return mapOf(
+            "drag" to { touch { drag().also { up() } } },
+            "cancelled drag" to { touch { drag().also { cancel() } } },
+            "sideways drag" to { touch { swipe(Offset(800f, 900f), Offset(500f, 900f), durationMillis = 80) } },
+            "now" to { composeRule.runOnUiThread { scope.launch { state().goToNow() } } },
+            "other day" to { content.value = congressContent(now = "29T14:05") },
+            "filter" to { content.value = congressContent(ScheduleInput(filter = ScheduleFilter(halls = setOf(Hall.B1)))) },
+            "nothing left" to {
+                content.value = congressContent(ScheduleInput(filter = ScheduleFilter(halls = setOf(Hall.B1), kinds = setOf(SessionKind.MainStage))))
+            },
+            "scrubber" to {
+                composeRule.onNodeWithContentDescription("Time of day").performSemanticsAction(SemanticsActions.SetProgress) {
+                    assertTrue(it(20 * 60f))
+                }
+            },
+            "drag on the scrubber" to {
+                composeRule.onNodeWithContentDescription("Time of day").performTouchInput { swipe(centerLeft, center, durationMillis = 80) }
+            },
+        )
+    }
+
+    @Test
+    fun zoom_interruptedInAnyWay_isNeverLeftHalfFaded() {
+        val state = mutableStateOf(CalendarZoomState())
+        // Few sessions, but in enough rooms for thin columns in the overview.
+        val someHours = congressContent(ScheduleInput(filter = ScheduleFilter(startFrom = LocalTime(14, 0), startUntil = LocalTime(16, 0))))
+        val content = mutableStateOf(someHours)
+        show(state, content)
+        val problems = mutableListOf<String>()
+
+        for ((start, action) in zoomStarts()) {
+            for ((interruption, interrupt) in interruptions({ state.value }, content)) {
+                for (millis in listOf(48L, 64L, 96L)) {
+                    composeRule.runOnIdle {
+                        content.value = someHours
+                        state.value = CalendarZoomState(zoom = action.first)
+                    }
+                    composeRule.waitForIdle()
+                    composeRule.mainClock.autoAdvance = false
+                    action.second()
+                    composeRule.mainClock.advanceTimeBy(millis)
+                    interrupt()
+                    composeRule.mainClock.autoAdvance = true
+                    composeRule.waitForIdle()
+                    val cardness = state.value.cardness
+                    if (cardness > 0f && cardness < 1f) problems += "$start, $interruption after $millis ms: $cardness"
+                }
+            }
+        }
+
+        assertEquals(emptyList<String>(), problems)
+    }
+
+    @Test
+    fun filter_duringAZoom_letsItFinish() {
+        val state = CalendarZoomState()
+        val content = mutableStateOf(congressContent())
+        show(state, content)
+        composeRule.mainClock.autoAdvance = false
+        press("Zoom out")
+        composeRule.mainClock.advanceTimeBy(96)
+
+        content.value = congressContent(ScheduleInput(filter = ScheduleFilter(halls = setOf(Hall.B1)), unfolded = setOf(hallB1)))
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.runOnIdle { assertEquals(0f, state.zoom, 0.001f) }
+    }
+
+    @Test
+    fun now_duringAZoom_isInView() {
+        val state = CalendarZoomState()
+        val content = mutableStateOf(congressContent())
+        show(state, content)
+        for (millis in 32L..240L step 16) {
+            composeRule.mainClock.autoAdvance = false
+            press("Zoom out")
+            composeRule.mainClock.advanceTimeBy(millis)
+
+            composeRule.runOnUiThread { scope.launch { state.goToNow() } }
+            composeRule.mainClock.autoAdvance = true
+
+            composeRule.runOnIdle {
+                assertEquals("after $millis ms", 1f, state.cardness, 0f)
+                val now = checkNotNull(checkNotNull(state.day).now)
+                val inView = state.minutesInView
+                assertEquals("after $millis ms", 0.25f, (now - inView.start) / (inView.endInclusive - inView.start), 0.02f)
+            }
+        }
     }
 
     private fun composedBlocks() =

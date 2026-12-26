@@ -18,9 +18,9 @@ import androidx.compose.ui.util.lerp
 import app.taktfahrplan.core.model.HallGroup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** How much of the pane lies above the current time after a jump to it. */
@@ -236,8 +236,11 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     // Movement
 
     /** What moves on its own at the moment. */
-    var motion: Motion = Motion.None
+    var motion by mutableStateOf(Motion.None)
         private set
+
+    /** Whether a finger is on the calendar. The gestures set it. */
+    var isHeld by mutableStateOf(false)
     private var moving: Job? = null
 
     enum class Motion { None, Scroll, Zoom }
@@ -301,11 +304,24 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     private val isHalfFaded: Boolean
         get() = cardness > 0f && cardness < 1f
 
-    /** Brings the calendar to rest again when another number of columns or size of the pane left texts half faded. */
-    suspend fun settleAfterChanges() =
-        snapshotFlow { Triple(totalColumns, size, metrics).takeIf { foldProgress == 1f } }
-            .filterNotNull()
-            .collectLatest { if (isHalfFaded) settle() }
+    /** Whether nothing moves and the zoom is still where it must not stay. */
+    private val needsToSettle: Boolean
+        get() {
+            val isAtRest = motion == Motion.None && !isHeld && foldProgress == 1f
+            return isAtRest && path != null && zoom > 0f && (zoom < ALMOST_OVERVIEW || isHalfFaded && zoom < ZoomLevel.Titles.zoom())
+        }
+
+    /**
+     * Never lets the calendar rest with half faded texts, whatever ended the last movement or changed the columns.
+     * Runs for as long as the calendar is shown.
+     */
+    suspend fun keepReadable(): Unit = coroutineScope {
+        while (true) {
+            val _ = snapshotFlow { needsToSettle }.first { it }
+            // A child, because whatever interrupts it cancels only that.
+            launch { if (needsToSettle) settle() }.join()
+        }
+    }
 
     /** Whether columns come to rest at the left edge. */
     val snaps: Boolean by derivedStateOf { cardness > 0f }
@@ -331,10 +347,10 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** Zooms to [level] around [focus]. The columns end at a whole one, unless the whole day is shown. */
     suspend fun animateTo(level: ZoomLevel, focus: Offset) = animateTo(level, anchorAt(focus))
 
-    /** Shows the current time, with titles if the whole day was in view. */
+    /** Shows the current time, with titles if the whole day was in view or a zoom was on its way. */
     suspend fun goToNow() {
         val now = day?.closestToNow ?: return
-        if (level == ZoomLevel.Overview) {
+        if (level == ZoomLevel.Overview || isHalfFaded) {
             animateTo(ZoomLevel.Titles, Anchor(now, left, Offset(railWidth, 0f), SHARE_ABOVE_NOW))
         } else {
             move(Motion.Scroll) { goTo(now - bodyHeight * SHARE_ABOVE_NOW / scale.minuteHeight) }

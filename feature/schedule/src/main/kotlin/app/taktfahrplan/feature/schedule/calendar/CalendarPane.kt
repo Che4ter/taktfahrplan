@@ -80,7 +80,7 @@ internal fun CalendarPane(
         zoomState.show(day)
     }
     LaunchedEffect(zoomState, day.layout) { zoomState.settleFold() }
-    LaunchedEffect(zoomState) { zoomState.settleAfterChanges() }
+    LaunchedEffect(zoomState) { zoomState.keepReadable() }
 
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {

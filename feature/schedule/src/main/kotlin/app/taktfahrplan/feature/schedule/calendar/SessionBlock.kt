@@ -128,6 +128,13 @@ internal class SessionPainter(
         textIndent = mark?.let { TextIndent(firstLine = with(style.density) { (style.iconSize + MarkGap.toPx()).toSp() }) },
         localeList = row.languages.firstOrNull()?.let { LocaleList(it) },
     )
+
+    /** A line with an ellipsis ignores its indent, so a title in a single line is moved instead. */
+    private val singleLineStyle = titleStyle.copy(textIndent = null)
+    private val markWidth = if (mark == null) 0f else style.iconSize + with(style.density) { MarkGap.toPx() }
+
+    /** What follows a hyphen becomes a word of its own, because words with a hyphen are broken anywhere and not hyphenated. */
+    private val title = row.title.replace(LongAfterHyphen, "-\u200B")
     private val isGoing = row.pick == PickState.Going
     private val onContainer = when {
         isPast -> style.scheme.onSurfaceVariant
@@ -150,6 +157,10 @@ internal class SessionPainter(
 
     /** The laid out texts in the order from top to bottom. */
     internal var lines: List<TextLayoutResult> = emptyList()
+        private set
+
+    /** Where the title starts, right of the padding. */
+    internal var titleLeft = 0f
         private set
 
     /** Of all lines, with the one for the icon. */
@@ -211,7 +222,11 @@ internal class SessionPainter(
         var y = top
         lines.forEachIndexed { index, line ->
             val isKind = plan.kind && index == lines.lastIndex
-            val x = if (isKind) left + style.iconSize + MarkGap.toPx() else left
+            val x = when {
+                index == 0 -> left + titleLeft
+                isKind -> left + style.iconSize + MarkGap.toPx()
+                else -> left
+            }
             drawText(line, if (index == 0) onContainer else onContainerVariant, Offset(x, y), alpha)
             y += line.size.height
         }
@@ -229,7 +244,8 @@ internal class SessionPainter(
     /** Lays out the texts for a block of [size], unless the last ones still fit. */
     internal fun layOut(size: Size) {
         val inner = style.steppedWidth(size.width - 2 * style.padding.x)
-        val newPlan = if (inner < style.lineHeight * NARROWEST_TEXT_IN_LINES) {
+        val besideIcon = (inner - style.iconSize - with(style.density) { MarkGap.toPx() }).toInt()
+        val fitting = if (inner < style.lineHeight * NARROWEST_TEXT_IN_LINES) {
             BlockText(0)
         } else {
             blockText(
@@ -240,10 +256,12 @@ internal class SessionPainter(
                 hasPlace = place != null,
             )
         }
+        // Beside two symbols there has to be room for a few letters.
+        val isCrowded = mark != null && fitting.titleLines == 1 && besideIcon - markWidth < style.lineHeight
+        val newPlan = if (isCrowded) BlockText(0) else fitting
         if (newPlan == plan && (inner == width || newPlan.isEmpty)) return
         plan = newPlan
         width = inner
-        val besideIcon = (inner - style.iconSize - with(style.density) { MarkGap.toPx() }).toInt()
         val others = listOfNotNull(
             place.takeIf { newPlan.place },
             row.speakers.takeIf { newPlan.speakers },
@@ -254,7 +272,7 @@ internal class SessionPainter(
             newPlan.isEmpty -> emptyList()
             others.isEmpty() -> listOf(titleAndIcon(newPlan.titleLines, inner, besideIcon))
             else -> {
-                val title = style.measure(row.title, titleStyle, inner, newPlan.titleLines)
+                val title = measureTitle(inner, newPlan.titleLines)
                 val texts = others.mapIndexed { index, text ->
                     style.measure(text, style.body, if (index == others.lastIndex) besideIcon else inner)
                 }
@@ -265,17 +283,26 @@ internal class SessionPainter(
         textHeight = max(lines.sumOf { it.size.height }, iconTop + if (iconIsBelow) style.lineHeight.toInt() else 0)
     }
 
+    private fun measureTitle(width: Int, maxLines: Int): TextLayoutResult {
+        titleLeft = if (maxLines == 1) markWidth else 0f
+        return if (maxLines == 1) {
+            style.measure(title, singleLineStyle, (width - markWidth).toInt(), 1)
+        } else {
+            style.measure(title, titleStyle, width, maxLines)
+        }
+    }
+
     /** Lays out a title that is alone in its block, and finds a place for the icon that it does not cover. */
     private fun titleAndIcon(maxLines: Int, inner: Int, besideIcon: Int): TextLayoutResult {
-        val whole = style.measure(row.title, titleStyle, inner, maxLines)
+        val whole = measureTitle(inner, maxLines)
         val last = whole.lineCount - 1
         val isNarrow = besideIcon < style.lineHeight * NARROWEST_TEXT_IN_LINES
         return when {
-            whole.getLineRight(last) <= besideIcon -> whole.also { placeIcon(it.getLineTop(last).toInt()) }
+            titleLeft + whole.getLineRight(last) <= besideIcon -> whole.also { placeIcon(it.getLineTop(last).toInt()) }
             whole.lineCount < maxLines -> whole.also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
-            isNarrow && maxLines > 1 -> style.measure(row.title, titleStyle, inner, maxLines - 1)
+            isNarrow && maxLines > 1 -> measureTitle(inner, maxLines - 1)
                 .also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
-            else -> style.measure(row.title, titleStyle, besideIcon, maxLines)
+            else -> measureTitle(besideIcon, maxLines)
                 .also { placeIcon(it.getLineTop(it.lineCount - 1).toInt()) }
         }
     }
@@ -294,6 +321,9 @@ internal class SessionPainter(
 
     private companion object {
         val MarkGap = 3.dp
+
+        /** Short parts as in "E-Mail" stay together. */
+        val LongAfterHyphen = Regex("-(?=\\p{L}{5})")
         val NarrowestPick = 7.dp
 
         /** How much of its colour a bar has. Below 1, so that yellow stands out. */
