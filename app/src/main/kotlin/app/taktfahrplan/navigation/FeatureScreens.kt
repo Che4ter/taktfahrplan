@@ -33,6 +33,7 @@ import app.taktfahrplan.feature.settings.SystemLanguageSettings
 internal fun EntryProviderScope<NavKey>.featureEntries(
     container: AppContainer,
     onNavigate: (from: TaktfahrplanKey, to: TaktfahrplanKey) -> Unit,
+    onClose: (TaktfahrplanKey) -> Unit,
     onBack: () -> Unit,
 ) {
     val data = container.data
@@ -100,7 +101,8 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                 ),
             ),
             onOpenSession = { onNavigate(key, EventKey(it)) },
-            onBack = onBack,
+            // An event can be open beside it, and going back would close only that.
+            onBack = { onClose(key) },
         )
     }
     entry<EventKey> { key ->

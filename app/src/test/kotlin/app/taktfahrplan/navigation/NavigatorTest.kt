@@ -134,6 +134,30 @@ class NavigatorTest {
     }
 
     @Test
+    fun close_shortlistWithEventBesideIt_closesBoth() {
+        navigator.navigate(from = ScheduleKey, to = PlanKey)
+        navigator.navigate(from = PlanKey, to = shortlist)
+        navigator.navigate(from = shortlist, to = eventA)
+        navigator.close(shortlist)
+        assertEquals(listOf(PlanKey), navigator.backStack)
+
+        // A second tap while the screen is leaving.
+        navigator.close(shortlist)
+        assertEquals(listOf(PlanKey), navigator.backStack)
+        assertEquals(TopLevelDestination.Plan, navigator.selected)
+    }
+
+    @Test
+    fun goBack_shortlistWithEventBesideIt_closesTheEvent() {
+        navigator.navigate(from = ScheduleKey, to = PlanKey)
+        navigator.navigate(from = PlanKey, to = shortlist)
+        navigator.navigate(from = shortlist, to = eventA)
+        navigator.goBack()
+
+        assertEquals(listOf(PlanKey, shortlist), navigator.backStack)
+    }
+
+    @Test
     fun goBack_rootOfOtherDestination_returnsToStart() {
         navigator.select(TopLevelDestination.Plan)
         navigator.goBack()
