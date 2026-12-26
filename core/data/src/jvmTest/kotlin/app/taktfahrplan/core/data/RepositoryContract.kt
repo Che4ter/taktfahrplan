@@ -338,6 +338,65 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun undo_changesBeforeAnImport_keepTheImportedOnes() = runTest {
+        val subject = loaded(a, b, c)
+        val editor = PickEditor(subject.plan)
+        val planImport = PlanImport(subject.plan)
+        editor.set(a.id, PickState.Going)
+        editor.set(b.id, PickState.Going)
+        editor.remove(b.id)
+
+        planImport.add(setOf(a.id, b.id, c.id), PickState.Maybe)
+        // The import has brought back what the last change had removed.
+        repeat(3) { editor.undo() }
+
+        assertEquals(mapOf(b.id to PickState.Maybe, c.id to PickState.Maybe), subject.states())
+        // The plan is no longer what the import left.
+        assertNull(planImport.lastImport.first())
+        planImport.undo()
+        assertEquals(setOf(b.id, c.id), subject.states().keys)
+    }
+
+    @Test
+    fun undo_importBeforeLaterChanges_keepsThem() = runTest {
+        val subject = loaded(a, b, c)
+        val editor = PickEditor(subject.plan)
+        val planImport = PlanImport(subject.plan)
+        editor.saveOwn(PlanItem.Own(0, "Dinner", a.start, a.end, fork.id))
+
+        planImport.add(setOf(a.id, b.id), PickState.Maybe)
+        editor.set(a.id, PickState.Going)
+        editor.set(c.id, PickState.Going)
+        planImport.undo()
+
+        assertEquals(
+            mapOf(a.id to PickState.Going, b.id to PickState.Maybe, c.id to PickState.Going),
+            subject.states(),
+        )
+        assertEquals(listOf("Dinner"), subject.plan.plan.first().own.map { it.title })
+    }
+
+    @Test
+    fun undo_laterChangesAndThenTheImport_keepsWhatWasBefore() = runTest {
+        val subject = loaded(a, b, c)
+        val editor = PickEditor(subject.plan)
+        val planImport = PlanImport(subject.plan)
+        subject.plan.saveOwn(PlanItem.Own(0, "Dinner", a.start, a.end, fork.id))
+        subject.plan.setPick(c.id, PickState.Going)
+        val before = subject.plan.snapshot()
+
+        planImport.add(setOf(a.id, b.id), PickState.Maybe)
+        editor.set(a.id, PickState.Going)
+        editor.remove(c.id)
+        repeat(2) { editor.undo() }
+        planImport.undo()
+
+        assertEquals(before, subject.plan.snapshot())
+    }
+
+    private suspend fun Subject.states() = plan.plan.first().picks.mapValues { it.value.state }
+
+    @Test
     fun saveOwn_newAndExisting_areToldApart() = runTest {
         val plan = newInstallation().plan
         plan.saveOwn(PlanItem.Own(0, "Shift", noon + 1.hours, noon + 2.hours))

@@ -7,9 +7,11 @@ import android.os.Looper
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isOff
@@ -92,6 +94,46 @@ class ShareTest {
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil(5_000) { picks() == before }
         composeRule.onNodeWithText("2 talks imported").assertDoesNotExist()
+    }
+
+    @Test
+    fun share_changeFailsAfterImport_messagesDoNotCoverEachOther() {
+        launch(share("lego", "yoga"))
+        waitFor("Import 2")
+        composeRule.onNodeWithText("Import 2").performClick()
+        waitFor("2 talks imported")
+        waitFor("Apply")
+
+        data.planRepository.failing = true
+        composeRule.onNodeWithText("Apply").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("2 talks imported").assertIsDisplayed()
+        composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
+
+        composeRule.mainClock.advanceTimeBy(11_000)
+        composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
+        composeRule.onNodeWithText("2 talks imported").assertDoesNotExist()
+    }
+
+    @Test
+    fun share_shortlistOpen_goesBackToItOrOnToMyDay() {
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        waitForScreen("Schedule")
+        composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
+        waitFor(hasText("Shortlist") and hasClickAction())
+        composeRule.onNode(hasText("Shortlist") and hasClickAction()).performClick()
+        waitForScreen("Shortlist")
+
+        activity.newIntent(share("lego"))
+        waitFor("Import 1")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForScreen("Shortlist")
+
+        activity.newIntent(share("lego"))
+        waitFor("Import 1")
+        composeRule.onNodeWithText("Import 1").performClick()
+        waitForScreen("My day")
+        waitFor("1 talk imported")
     }
 
     @Test
@@ -203,14 +245,14 @@ class ShareTest {
         waitFor("Import 2")
         composeRule.onNodeWithText("Maybe").assertIsSelected()
         composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
-        waitFor("The lego")
+        waitFor(legoInTheSchedule)
     }
 
     @Test
     fun launcher_foreignExtras_changeNothing() {
         launch(Intent(Intent.ACTION_MAIN).putExtras(foreignExtras()).throughParcel())
 
-        waitFor("The lego")
+        waitFor(legoInTheSchedule)
         waitForScreen("Schedule")
     }
 
@@ -309,6 +351,8 @@ class ShareTest {
         val activity = Robolectric.buildActivity(MainActivity::class.java, intent)
         return if (savedState == null) activity.setup() else activity.setup(savedState)
     }
+
+    private val legoInTheSchedule = hasContentDescription("The lego", substring = true)
 
     private fun picks() = runBlocking { data.planRepository.plan.first().picks }
 

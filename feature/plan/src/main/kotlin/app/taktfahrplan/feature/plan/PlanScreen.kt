@@ -15,12 +15,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,6 +69,7 @@ internal fun PlanScreen(
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val content = uiState as? PlanUiState.Content
     // Up here, so that the positions outlive the moment without content after a restart.
@@ -85,7 +88,7 @@ internal fun PlanScreen(
                 if (content != null) DayTabs(content.day, onSelectDay)
             }
         },
-        snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown) },
+        snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },
     ) { padding ->
         if (content != null) {
             Day(

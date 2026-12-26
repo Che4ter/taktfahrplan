@@ -1,5 +1,9 @@
 package app.taktfahrplan.feature.plan.importing
 
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -157,7 +161,7 @@ class ImportScreenTest {
     @Test
     fun importedPicksSnackbar_import_saysHowMany() {
         composeRule.setContent {
-            TaktfahrplanTheme { ImportedPicksSnackbar(ImportedPicks(1, count = 23, undoFailed = false), onUndo = {}, onShown = {}) }
+            Snackbar(ImportedPicks(1, count = 23, undoFailed = false))
         }
         composeRule.onNodeWithText("23 talks imported").assertIsDisplayed()
     }
@@ -166,14 +170,19 @@ class ImportScreenTest {
     fun importedPicksSnackbar_undoFailed_offersItAgain() {
         var undone = 0
         composeRule.setContent {
-            TaktfahrplanTheme {
-                ImportedPicksSnackbar(ImportedPicks(2, count = 23, undoFailed = true), onUndo = { undone++ }, onShown = {})
-            }
+            Snackbar(ImportedPicks(2, count = 23, undoFailed = true), onUndo = { undone++ })
         }
         composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitForIdle()
         assertEquals(1, undone)
+    }
+
+    @Composable
+    private fun Snackbar(lastImport: ImportedPicks, onUndo: () -> Unit = {}) = TaktfahrplanTheme {
+        val hostState = remember { SnackbarHostState() }
+        SnackbarHost(hostState)
+        ImportedPicksSnackbar(lastImport, onUndo, onShown = {}, hostState)
     }
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check

@@ -1,5 +1,6 @@
 package app.taktfahrplan.navigation
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
@@ -34,8 +35,11 @@ internal fun EntryProviderScope<NavKey>.importEntries(
     }
 }
 
-/** Reports the last import above the plan. */
+/** Reports the last import on the screen with this [hostState]. */
 @Composable
-internal fun ImportedPicksMessage(container: AppContainer) {
-    ImportedPicksRoute(viewModel<ImportedPicksViewModel>(factory = ImportedPicksViewModel.factory(container.planImport)))
+internal fun ImportedPicksMessage(container: AppContainer, hostState: SnackbarHostState) {
+    ImportedPicksRoute(
+        viewModel = viewModel<ImportedPicksViewModel>(factory = ImportedPicksViewModel.factory(container.planImport)),
+        hostState = hostState,
+    )
 }

@@ -5,7 +5,9 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SharedSessions
 import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
@@ -17,6 +19,7 @@ class NavigatorTest {
     private val eventA = EventKey(SessionId("a"))
     private val eventB = EventKey(SessionId("b"))
     private val shortlist = ShortlistKey(CongressDay.Day1)
+    private val import = ImportKey(SharedSessions.None)
 
     private val navigator = Navigator(
         selected = mutableStateOf(TopLevelDestination.Start),
@@ -93,6 +96,31 @@ class NavigatorTest {
         navigator.navigate(from = ScheduleKey, to = PlanKey)
 
         assertEquals(TopLevelDestination.Plan, navigator.selected)
+        assertEquals(listOf(PlanKey), navigator.backStack)
+    }
+
+    @Test
+    fun openImport_shortlistOpen_goesBackToIt() {
+        navigator.navigate(from = ScheduleKey, to = PlanKey)
+        navigator.navigate(from = PlanKey, to = shortlist)
+        navigator.navigate(from = shortlist, to = eventA)
+        navigator.select(TopLevelDestination.Schedule)
+
+        navigator.openImport(import)
+        assertEquals(TopLevelDestination.Plan, navigator.selected)
+        assertEquals(listOf(PlanKey, shortlist, eventA, import), navigator.backStack)
+
+        navigator.goBack()
+        assertEquals(listOf(PlanKey, shortlist, eventA), navigator.backStack)
+    }
+
+    @Test
+    fun finishImport_shortlistOpen_showsThePlan() {
+        navigator.navigate(from = ScheduleKey, to = PlanKey)
+        navigator.navigate(from = PlanKey, to = shortlist)
+        navigator.openImport(import)
+        navigator.finishImport()
+
         assertEquals(listOf(PlanKey), navigator.backStack)
     }
 
