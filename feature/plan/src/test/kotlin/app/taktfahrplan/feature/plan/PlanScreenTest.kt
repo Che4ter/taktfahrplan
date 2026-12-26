@@ -200,6 +200,20 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_openGapIsFilledElsewhere_staysClosedWhenThatIsUndone() {
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).assertIsDisplayed()
+
+        composeRule.runOnIdle { state = content.copy(rows = content.rows.filter { it !is PlanRow.Gap }) }
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+        composeRule.runOnIdle { state = content }
+
+        composeRule.onNodeWithText("1 event fits").assertIsDisplayed()
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    @Test
     fun planScreen_ownEntry_isAddedAfterFixingWhatIsWrong() {
         show(content)
 

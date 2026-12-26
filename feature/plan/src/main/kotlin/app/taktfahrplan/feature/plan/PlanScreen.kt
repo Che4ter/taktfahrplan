@@ -108,6 +108,8 @@ internal fun PlanScreen(
 
     if (content == null) return
     val gap = content.rows.firstNotNullOfOrNull { row -> (row as? PlanRow.Gap)?.takeIf { it.key == openGap } }
+    // Filled in the meantime, for example by an import. Undoing that must not open the sheet again.
+    LaunchedEffect(gap == null) { if (gap == null) openGap = null }
     otherMessages(snackbarHostState, gap != null || openOwnEntry != null)
     if (gap != null) {
         GapSheet(
