@@ -105,13 +105,13 @@ class NowNavigationTest {
         composeRule.onNodeWithContentDescription("Choose your room").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("access")
         composeRule.onNode(hasText("access") and !hasSetTextAction()).performClick()
-        waitFor(hasText("access · Hall A4"))
+        waitFor(hasText("access · A4"))
 
         val saved = Bundle()
         activity.pause().stop().saveInstanceState(saved).destroy()
         launch(saved)
 
-        waitFor(hasText("access · Hall A4"))
+        waitFor(hasText("access · A4"))
         composeRule.onNodeWithText("1 h").assertIsSelected()
     }
 

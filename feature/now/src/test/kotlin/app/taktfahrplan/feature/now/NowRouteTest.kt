@@ -213,7 +213,7 @@ class NowRouteTest {
         composeRule.onNodeWithText("Lounge").assertDoesNotExist()
         composeRule.onNodeWithText("fork").performClick()
 
-        composeRule.onNodeWithContentDescription("Choose your room").assert(hasText("fork · Hall B7"))
+        composeRule.onNodeWithContentDescription("Choose your room").assert(hasText("fork · B7"))
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
