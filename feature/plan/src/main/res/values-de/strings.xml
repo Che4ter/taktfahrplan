@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_title">Mein Tag</string>
+    <!-- Heading above the sessions to be watched as a recording -->
+    <string name="plan_watch_later">Nachschauen</string>
+    <string name="plan_empty">Tippe im Programm auf den Stern eines Events, dann erscheint es hier.</string>
+    <!-- The arguments are a weekday such as Sun and a time range such as 14:20 to 15:00. -->
+    <string name="plan_when">%1$s %2$s</string>
+    <!-- Beside the date of a past day, whose events are folded away -->
+    <plurals name="plan_events">
+        <item quantity="one">%d Event</item>
+        <item quantity="other">%d Events</item>
+    </plurals>
+    <!-- Read out by the screen reader for the header of a past day, first the actions, then the states -->
+    <string name="plan_expand">Events anzeigen</string>
+    <string name="plan_collapse">Events ausblenden</string>
+    <string name="plan_expanded">Aufgeklappt</string>
+    <string name="plan_collapsed">Zugeklappt</string>
+</resources>
