@@ -3,6 +3,8 @@ package app.taktfahrplan.feature.schedule
 import android.os.Bundle
 import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
+import androidx.savedstate.SavedState
+import androidx.savedstate.read
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
@@ -321,6 +323,19 @@ class ScheduleViewModelTest {
         screen.clock.advanceBy(60.minutes)
         advanceTimeBy(120.seconds)
         assertNull(screen.content.earlier)
+    }
+
+    /** A new hall must not shift the halls that an older version of the app saved. */
+    @Test
+    fun savedState_halls_areSavedByName() = runTest(dispatcher) {
+        val clock = clockAt("27T14:30")
+        val handle = SavedStateHandle()
+        val screen = Screen(this, clock, FakeScheduleRepository(sessions, rooms, clock), savedState = handle)
+
+        screen.act { setFilter(ScheduleFilter(halls = setOf(Hall.B7))) }
+
+        val saved = checkNotNull(handle.get<SavedState>("schedule")).read { contentDeepToString() }
+        assertTrue(saved, "B7" in saved)
     }
 
     @Test

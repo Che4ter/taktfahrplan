@@ -34,8 +34,13 @@ KNOWN_LOCATIONS = {
     "Workshop Room 1 + 2": 2368,
     "Workshop Room 1": 2368,
     "Workshop Room 2": 2368,
+    # c3nav knows one Lounge. The floors and the Synth Space have no location of their own.
+    "c3lounge": "c3lounge",
+    "Chill Floor": "c3lounge",
+    "Synth Space": "c3lounge",
+    "Open Source Floor": "c3lounge",
 }
-HALLS = {"A1", "A4", "B1", "B2", "B3", "B4", "B7", "A4Upper", "FoyerEast", "Entrance", "Unknown"}
+HALLS = {"A1", "A2", "A4", "B1", "B2", "B3", "B4", "B7", "A4Upper", "FoyerEast", "Entrance", "Unknown"}
 
 GUID = re.compile(r"[0-9a-f-]{36}$")
 METRES_PER_SECOND = 1.05

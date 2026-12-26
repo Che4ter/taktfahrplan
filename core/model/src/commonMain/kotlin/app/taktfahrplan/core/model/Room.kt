@@ -7,7 +7,7 @@ import kotlin.jvm.JvmInline
 public value class RoomId(public val value: String)
 
 /** The halls of the congress venue. */
-public enum class Hall { A1, A4, A4Upper, B1, B2, B3, B4, B7, FoyerEast, Entrance, Unknown }
+public enum class Hall { A1, A2, A4, A4Upper, B1, B2, B3, B4, B7, FoyerEast, Entrance, Unknown }
 
 /** A room and, if known, where it is. */
 public data class Room(val id: RoomId, val name: String, val hall: Hall, val point: MapPoint?)

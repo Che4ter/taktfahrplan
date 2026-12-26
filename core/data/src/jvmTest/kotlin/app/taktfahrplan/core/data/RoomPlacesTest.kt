@@ -36,6 +36,24 @@ class RoomPlacesTest {
     }
 
     @Test
+    fun roomPlaces_loungeRooms_areInA2WithWalkingMinutes() {
+        val lounge = listOf(
+            "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b", // c3lounge
+            "3fd7f12e-7ffd-4e54-be42-c7f9c1d1d622", // Chill Floor
+            "b1044ee3-6a3b-468b-a715-941e718c5e3f", // Synth Space
+            "4493670e-bed8-4c56-8f70-a3a6a051fcf8", // Open Source Floor
+        ).map(::RoomId)
+        val access = roomNamed("access")
+
+        lounge.forEach { room ->
+            assertEquals(Hall.A2, places.hallOf(room))
+            assertEquals(2, places.pointOf(room)?.level)
+            assertNotNull(places.walkingTimes.minutes(room, access))
+            assertNotNull(places.walkingTimes.minutes(access, room))
+        }
+    }
+
+    @Test
     fun walkingTimes_mainStages_areMinutesPerDirection() {
         assertEquals(10, places.walkingTimes.minutes(roomNamed("access"), roomNamed("fork")))
         assertEquals(9, places.walkingTimes.minutes(roomNamed("fork"), roomNamed("access")))

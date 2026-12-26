@@ -22,6 +22,7 @@ public fun placeText(room: Room?, locationText: String?): String = when {
 @StringRes
 public fun hallName(hall: Hall): Int? = when (hall) {
     Hall.A1 -> R.string.hall_a1
+    Hall.A2 -> R.string.hall_a2
     Hall.A4 -> R.string.hall_a4
     Hall.A4Upper -> R.string.hall_a4_upper
     Hall.B1 -> R.string.hall_b1

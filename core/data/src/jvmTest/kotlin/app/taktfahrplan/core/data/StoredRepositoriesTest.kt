@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.PlanDatabase
+import app.taktfahrplan.core.data.db.RoomEntity
 import app.taktfahrplan.core.data.db.ScheduleDao
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.db.ScheduleRows
@@ -9,9 +10,11 @@ import app.taktfahrplan.core.data.db.ScheduleStateEntity
 import app.taktfahrplan.core.data.db.SessionCopy
 import app.taktfahrplan.core.data.network.FeedError
 import app.taktfahrplan.core.data.network.FeedResult
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
@@ -290,6 +293,20 @@ class StoredRepositoriesTest : RepositoryContract() {
         assertEquals(SyncState(clock.now(), running = false, error = null), stored.schedule.syncState.first())
         assertEquals(clock.now(), stored.scheduleDatabase.dao().state()?.lastSuccess)
         assertEquals(listOf(a, b), stored.schedule.sessions.first())
+    }
+
+    /** The cache holds the names of the rooms, so an app update also places rooms that were cached before it. */
+    @Test
+    fun rooms_cachedBeforeTheirPlaceWasKnown_havePlaceWithoutDownload() = runTest {
+        val stored = stored()
+        val lounge = RoomId("fd9d8ea5-f5df-466b-aba0-7267aeacdc8b")
+        val rows = ScheduleRows(sessions = emptyList(), rooms = listOf(RoomEntity(lounge.value, "c3lounge")))
+        stored.scheduleDatabase.dao().replace(rows, ScheduleStateEntity(etag = "one", lastSuccess = clock.now()))
+
+        assertEquals(SyncResult.Unchanged, stored.sync(FeedResult.NotModified))
+
+        assertEquals(Hall.A2, stored.schedule.rooms.first().getValue(lounge).hall)
+        assertEquals(listOf<String?>("one"), stored.sentEtags)
     }
 
     @Test

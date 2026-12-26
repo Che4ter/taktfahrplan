@@ -6,12 +6,15 @@ internal val realFeed: String by lazy {
 }
 
 /** A feed with [events] in one listed room, `room-1`, that is recorded by default. */
-internal fun feedWith(vararg events: String): String =
+internal fun feedWith(
+    vararg events: String,
+    rooms: String = """[{ "guid": "room-1", "name": "Saal 1", "features": { "recording": "RECORD_BY_DEFAULT" } }]""",
+): String =
     """
     {
       "schedule": {
         "conference": {
-          "rooms": [{ "guid": "room-1", "name": "Saal 1", "features": { "recording": "RECORD_BY_DEFAULT" } }]
+          "rooms": $rooms
         },
         "events": [${events.joinToString()}]
       }

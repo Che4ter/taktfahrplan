@@ -19,6 +19,7 @@
     <string name="time_until">bis %1$s</string>
     <!-- Halls of the venue -->
     <string name="hall_a1">Halle A1</string>
+    <string name="hall_a2">Halle A2</string>
     <string name="hall_a4">Halle A4</string>
     <string name="hall_a4_upper">Halle A4 oben</string>
     <string name="hall_b1">Halle B1</string>
