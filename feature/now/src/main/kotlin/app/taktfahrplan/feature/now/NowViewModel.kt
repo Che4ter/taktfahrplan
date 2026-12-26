@@ -11,9 +11,9 @@ import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.PositionRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
-import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -25,6 +25,7 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.WalkingTimes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,12 +33,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -54,7 +55,7 @@ class NowViewModel(
     private val positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
     private val walkingTimes: () -> WalkingTimes,
-    clock: Clock,
+    private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -67,14 +68,18 @@ class NowViewModel(
         Whereabouts(position?.roomId, recent)
     }
 
+    /** The room is read again for every minute, so that one that has expired does not appear with the new time. */
+    @OptIn(ExperimentalCoroutinesApi::class) // reason: the stable operators do not replace a flow by the next one
+    private val moment = clock.everyMinute().flatMapLatest { time -> whereabouts.map { Moment(time, it) } }
+
     private val shown: Flow<NowUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Schedule),
-        combine(planRepository.plan, whereabouts, ::Pair),
+        planRepository.plan,
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         scheduleRepository.syncState,
-        combine(input, clock.everyMinute(), ::Pair),
-    ) { schedule, (plan, whereabouts), colorMode, sync, (input, time) ->
-        Sources(schedule, plan, whereabouts, colorMode, sync, time, input)
+        combine(input, moment, ::Pair),
+    ) { schedule, plan, colorMode, sync, (input, moment) ->
+        Sources(schedule, plan, moment, colorMode, sync, input)
     }
         // While one state is built, only the latest sources wait.
         .conflate()
@@ -89,6 +94,10 @@ class NowViewModel(
                 NowUiState.Loading -> state
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), NowUiState.Loading)
+
+    /** Whether [state] is of the current minute, as far as it depends on the time. */
+    internal fun isCurrent(state: NowUiState): Boolean =
+        state !is NowUiState.Content || state.now == clock.now().startOfMinute()
 
     internal fun setFreeTime(freeTime: FreeTime) = change { it.copy(freeTime = freeTime) }
 
@@ -151,7 +160,7 @@ class NowViewModel(
             positionRepository: PositionRepository,
             settingsRepository: SettingsRepository,
             walkingTimes: () -> WalkingTimes,
-            clock: Clock,
+            clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 NowViewModel(
@@ -168,17 +177,18 @@ class NowViewModel(
     }
 }
 
+private class Moment(val time: Instant, val whereabouts: Whereabouts)
+
 private class Sources(
     val schedule: Schedule,
     val plan: Plan,
-    val whereabouts: Whereabouts,
+    val moment: Moment,
     val colorMode: ColorMode,
     val sync: SyncState,
-    val time: Instant,
     val input: NowInput,
 ) {
     fun toUiState(walking: WalkingTimes): NowUiState {
-        val content = contentOf(schedule, plan, whereabouts, walking, colorMode, time, input)
+        val content = contentOf(schedule, plan, moment.whereabouts, walking, colorMode, moment.time, input)
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.

@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +49,8 @@ import app.taktfahrplan.core.ui.SettingsButton
 @Composable
 internal fun NowScreen(
     uiState: NowUiState,
+    /** Whether the content is of the current minute. If not, its place stays empty. Read only while drawing. */
+    showsContent: () -> Boolean,
     onOpenSession: (SessionId) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSchedule: () -> Unit,
@@ -95,7 +98,7 @@ internal fun NowScreen(
                     onResetKinds = onResetKinds,
                     onTogglePick = onTogglePick,
                     onSetPick = onSetPick,
-                    modifier = Modifier.padding(padding),
+                    modifier = Modifier.padding(padding).drawWithContent { if (showsContent()) drawContent() },
                 )
                 if (choosesRoom && uiState.spontaneous != null) {
                     RoomSheet(uiState.spontaneous.rooms, uiState.spontaneous.room, onSetRoom, onDismiss = { choosesRoom = false })

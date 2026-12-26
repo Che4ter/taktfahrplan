@@ -12,8 +12,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
-import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** Goes through the open sessions of one [day], one after the other. */
@@ -50,7 +49,7 @@ class ShortlistViewModel(
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
-    clock: Clock,
+    clock: ScreenClock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val editor = PickEditor(planRepository)
@@ -227,7 +226,7 @@ class ShortlistViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
-            clock: Clock,
+            clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ShortlistViewModel(day, createSavedStateHandle(), scheduleRepository, planRepository, settingsRepository, clock)

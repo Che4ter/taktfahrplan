@@ -49,7 +49,7 @@ internal fun contentOf(
     input: NowInput,
 ): NowUiState.Content {
     // The clock of the phone shows full minutes too, and the numbers have to match it.
-    val now = Instant.fromEpochSeconds(time.epochSeconds - time.epochSeconds.mod(60))
+    val now = time.startOfMinute()
     val today = congressDayOf(now)
     val endOfDay = endOfDay(now)
     val room = schedule.rooms[whereabouts.room]
@@ -80,6 +80,8 @@ internal fun contentOf(
         colorMode = colorMode,
     )
 }
+
+internal fun Instant.startOfMinute(): Instant = Instant.fromEpochSeconds(epochSeconds - epochSeconds.mod(60))
 
 /** Days start at the same time as those of the congress, also around it. */
 private fun endOfDay(now: Instant): Instant =

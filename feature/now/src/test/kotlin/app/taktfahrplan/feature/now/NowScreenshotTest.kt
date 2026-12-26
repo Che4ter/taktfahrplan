@@ -149,6 +149,7 @@ class NowScreenshotTest {
 @Composable
 internal fun Now(state: NowUiState) = NowScreen(
     uiState = state,
+    showsContent = { true },
     onOpenSession = {},
     onOpenSettings = {},
     onOpenSchedule = {},
