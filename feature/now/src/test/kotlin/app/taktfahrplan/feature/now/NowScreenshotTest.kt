@@ -1,0 +1,167 @@
+package app.taktfahrplan.feature.now
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.designsystem.listPane
+import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.checkRoboAccessibility
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class NowScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val rooms = congressRooms()
+    private val access = rooms.values.first { it.name == "access" }
+    private val sessions = congressSessions()
+
+    /** 2 minutes within a hall and 9 to every other one. */
+    private val walking = WalkingTimes(
+        rooms.mapValues { (_, from) -> rooms.mapValues { (_, to) -> if (from.hall == to.hall) 2 else 9 } },
+    )
+
+    /** The next talk in fork, and the one after it. */
+    private val talks = sessions.filter { rooms[it.roomId]?.name == "fork" && it.start > at("27T14:04") }.sortedBy { it.start }.take(2)
+
+    @Test
+    fun nowScreen_light() = capture { Now(content()) }
+
+    @Test
+    fun nowScreen_timeToLeave() = capture { Now(content("27T14:12", planOf(talks[0]))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_overlap() {
+        val overlapping = sessions.first { it.id != talks[0].id && it.start > talks[0].start && it.start < talks[0].end }
+        capture { Now(content("27T14:12", planOf(talks[0], overlapping))) }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-night-420dpi")
+    fun nowScreen_dark() = capture { Now(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h1800dp-420dpi", fontScale = 2f)
+    fun nowScreen_fontScale200() = capture { Now(content()) }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp")
+    fun nowScreen_expandedWidth() = capture { ListBesideDetail(content()) }
+
+    /** The list gets 300 dp here, less than on any phone. */
+    @Test
+    @Config(qualifiers = "de-w600dp-h891dp-420dpi")
+    fun nowScreen_mediumWidth() = capture { ListBesideDetail(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h2000dp-420dpi")
+    fun nowScreen_wholeWithoutRoom() = capture { Now(content("27T14:12", room = null)) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_nothingLeftAndFiltered() =
+        capture { Now(content("27T21:30", input = NowInput(FreeTime.HalfHour, setOf(SessionKind.Tour)))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_night() = capture { Now(content("28T04:00", plan = planOf(sessions.first { it.start > at("28T06:00") }))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_beforeTheCongress() = capture { Now(content("26T20:00")) }
+
+    @Test
+    fun nowScreen_afterTheCongress() = capture { Now(content("31T12:00")) }
+
+    @Test
+    fun nowScreen_offline() = capture { Now(NowUiState.Offline(SyncError.Offline, retrying = false)) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun roomSheet_light() = capture { Rooms() }
+
+    @Test
+    @Config(qualifiers = "w360dp-h891dp-night-420dpi", fontScale = 2f)
+    fun roomSheet_fontScale200_dark() = capture { Rooms() }
+
+    @Composable
+    private fun Rooms() {
+        val spontaneous = checkNotNull(content().spontaneous)
+        val recent = rooms.values.filter { it.name in setOf("fork", "Späti x Komona") }
+        Surface { RoomSheetContent(spontaneous.rooms.copy(recent = recent), selected = access, onSelect = {}) }
+    }
+
+    private fun content(
+        time: String = "27T14:04",
+        plan: Plan = planOf(talks[1]),
+        room: Room? = access,
+        input: NowInput = NowInput(),
+    ) = contentOf(
+        Schedule(sessions, rooms), plan, Whereabouts(room?.id, emptyList()), walking, ColorMode.Kind, at(time), input,
+    )
+
+    @Composable
+    private fun ListBesideDetail(state: NowUiState) {
+        NavDisplay(
+            backStack = listOf("list"),
+            sceneStrategies = listOf(rememberListDetailStrategy()),
+            onBack = {},
+            entryProvider = { key ->
+                NavEntry(key, metadata = listPane("now") { Surface(Modifier.fillMaxSize()) {} }) { Now(state) }
+            },
+        )
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
+    private fun capture(content: @Composable () -> Unit) {
+        composeRule.setContent { TaktfahrplanTheme { content() } }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+        composeRule.onRoot().checkRoboAccessibility(RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning))
+    }
+}
+
+@Composable
+internal fun Now(state: NowUiState) = NowScreen(
+    uiState = state,
+    onOpenSession = {},
+    onOpenSettings = {},
+    onOpenSchedule = {},
+    onOpenPlan = {},
+    onOpenShortlist = {},
+    onRetry = {},
+    onSetRoom = {},
+    onRoomNotSavedShown = {},
+    onSetFreeTime = {},
+    onToggleKind = {},
+    onResetKinds = {},
+    onTogglePick = {},
+    onSetPick = { _, _ -> },
+    onUndo = {},
+    onChangeShown = {},
+)

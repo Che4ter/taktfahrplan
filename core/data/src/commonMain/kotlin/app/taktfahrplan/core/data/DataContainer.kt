@@ -15,6 +15,7 @@ public interface DataContainer {
     public val scheduleRepository: ScheduleRepository
     public val planRepository: PlanRepository
     public val settingsRepository: SettingsRepository
+    public val positionRepository: PositionRepository
     public val scheduleSync: ScheduleSync
 
     /** The first access reads a file. */
@@ -26,6 +27,7 @@ internal class StoredDataContainer(
     scheduleDatabase: ScheduleDatabase,
     planDatabase: PlanDatabase,
     settingsStore: DataStore<Preferences>,
+    positionStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
     scope: CoroutineScope,
     clock: Clock,
@@ -45,6 +47,8 @@ internal class StoredDataContainer(
     override val planRepository: PlanRepository = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
+
+    override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
 
     override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 

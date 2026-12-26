@@ -27,8 +27,11 @@ public fun DataContainer(context: Context, scope: CoroutineScope): DataContainer
         planDatabase = Room
             .databaseBuilder<PlanDatabase>(app, app.getDatabasePath(PlanDatabase.FILE_NAME).path)
             .buildPlanDatabase(),
-        settingsStore = settingsStore(scope + Dispatchers.IO) {
+        settingsStore = preferencesStore(scope + Dispatchers.IO) {
             app.filesDir.resolve("settings.preferences_pb").toOkioPath()
+        },
+        positionStore = preferencesStore(scope + Dispatchers.IO) {
+            app.filesDir.resolve("position.preferences_pb").toOkioPath()
         },
         fetchSchedule = { etag -> feed.fetch(etag) },
         scope = scope,

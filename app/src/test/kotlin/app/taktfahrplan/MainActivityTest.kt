@@ -15,7 +15,7 @@ class MainActivityTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun mainActivity_launch_showsSchedule() {
-        composeRule.onNode(hasText("Schedule") and isHeading()).assertIsDisplayed()
+    fun mainActivity_launch_showsNow() {
+        composeRule.onNode(hasText("Now") and isHeading()).assertIsDisplayed()
     }
 }

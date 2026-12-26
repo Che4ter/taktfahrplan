@@ -77,6 +77,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.ShortlistKey
@@ -125,11 +126,11 @@ class AppNavigationTest {
     private var data = FakeDataContainer(FakeScheduleRepository(sessions, mapOf(fork.id to fork), clock), clock)
 
     @Test
-    fun navigation_launch_startsWithSchedule() {
-        showApp()
+    fun navigation_launch_startsWithNow() {
+        composeRule.setContent { App() }
 
-        assertScreen("Schedule")
-        tab("Schedule").assertIsSelected()
+        assertScreen("Now")
+        tab("Now").assertIsSelected()
         assertFalse(hasBack())
     }
 
@@ -151,6 +152,7 @@ class AppNavigationTest {
     fun navigation_processDeath_restoresEveryBackStack() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { App() }
+        tab("Schedule").performClick()
         open(from = ScheduleKey, to = event)
         tab("My day").performClick()
         open(from = PlanKey, to = ShortlistKey(CongressDay.Day2))
@@ -475,6 +477,7 @@ class AppNavigationTest {
     }
 
     private fun searchOnMonday() {
+        tab("Schedule").performClick()
         waitFor(block("Yoga #1"))
         composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
         composeRule.onNodeWithContentDescription("Search").performClick()
@@ -509,6 +512,7 @@ class AppNavigationTest {
             )
         }
         activity.get().setContent(content = content)
+        composeRule.runOnIdle { navigator.select(TopLevelDestination.Schedule) }
         open(from = ScheduleKey, to = event)
         composeRule.onNodeWithText("Schedule $event").assertIsDisplayed()
         composeRule.runOnIdle { navigator.select(TopLevelDestination.Plan) }
@@ -552,8 +556,8 @@ class AppNavigationTest {
 
     @Test
     fun navigation_sameEventInTwoDestinations_closesOnlyOne() {
-        showApp()
-        open(from = ScheduleKey, to = event)
+        composeRule.setContent { App() }
+        open(from = NowKey, to = event)
         tab("My day").performClick()
         open(from = PlanKey, to = event)
 
@@ -614,16 +618,16 @@ class AppNavigationTest {
     @Test
     @Config(qualifiers = "w600dp-h960dp-320dpi")
     fun navigation_mediumWidthBackFromOtherDestination_returnsToStart() {
-        showApp()
-        open(from = ScheduleKey, to = event)
+        composeRule.setContent { App() }
+        open(from = NowKey, to = event)
         tab("My day").performClick()
         assertScreen("My day")
         screen("Event").assertDoesNotExist()
 
         back()
 
-        tab("Schedule").assertIsSelected()
-        assertScreen("Schedule")
+        tab("Now").assertIsSelected()
+        assertScreen("Now")
         assertScreen("Event")
     }
 
@@ -631,6 +635,7 @@ class AppNavigationTest {
     @Config(qualifiers = "w600dp-h960dp-320dpi")
     fun navigation_twoPanes_applySideInsetsOnlyAtTheOuterEdges() {
         composeRule.setContent { WithSideInsets { App() } }
+        tab("Schedule").performClick()
         val edge = 300.dp
         open(from = ScheduleKey, to = event)
 
@@ -644,6 +649,7 @@ class AppNavigationTest {
     @Test
     fun navigation_onePane_appliesSideInsetsAtBothEdges() {
         composeRule.setContent { WithSideInsets { App() } }
+        tab("Schedule").performClick()
         val edge = 411.dp
         assertInset(SIDE_INSET, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
 
@@ -666,6 +672,7 @@ class AppNavigationTest {
                 onBack = {},
             )
         }
+        composeRule.runOnIdle { navigator.select(TopLevelDestination.Schedule) }
         composeRule.onNodeWithText("Schedule 0").performClick()
 
         composeRule.runOnIdle { navigator.select(TopLevelDestination.Plan) }
@@ -707,7 +714,11 @@ class AppNavigationTest {
         capture()
     }
 
-    private fun showApp() = composeRule.setContent { App() }
+    /** Shows the schedule, which most of these tests are about. */
+    private fun showApp() {
+        composeRule.setContent { App() }
+        composeRule.runOnIdle { navigator.select(TopLevelDestination.Schedule) }
+    }
 
     @Composable
     private fun App() {

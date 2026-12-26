@@ -52,7 +52,8 @@ class DataContainerTest {
         StoredDataContainer(
             scheduleDatabase = scheduleDatabase(folder.root.resolve("schedule.db")),
             planDatabase = planDatabase(folder.root.resolve("plan.db")),
-            settingsStore = settingsStore(scope) { folder.root.resolve("settings.preferences_pb").toOkioPath() },
+            settingsStore = preferencesStore(scope) { folder.root.resolve("settings.preferences_pb").toOkioPath() },
+            positionStore = preferencesStore(scope) { folder.root.resolve("position.preferences_pb").toOkioPath() },
             fetchSchedule = ScheduleFeed(client, server.url("/"))::fetch,
             scope = scope,
             clock = FakeClock(),
@@ -66,6 +67,7 @@ class DataContainerTest {
         assertSame(container.scheduleRepository, container.scheduleRepository)
         assertSame(container.planRepository, container.planRepository)
         assertSame(container.settingsRepository, container.settingsRepository)
+        assertSame(container.positionRepository, container.positionRepository)
         assertSame(container.scheduleSync, container.scheduleSync)
         assertSame(container.walkingTimes, container.walkingTimes)
         job.cancelAndJoin()
