@@ -28,7 +28,8 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | `:app` | Android | Application, einzige Activity, `NavDisplay`, App-Container, WorkerFactory | alle |
 | `:core:model` | KMP (android, jvm) | Typen und reine Logik (Kongresstag, Filter, Kalender-Layout, Konflikte, Lücken, Laufweg) | nichts |
 | `:core:data` | KMP (android, jvm) | Repositories, Feed, Room 3, DataStore. Interna `internal`. | model |
-| `:core:designsystem` | Android | Theme, Farbrollen, Icons, Bausteine. Kennt keine Fachtypen. | nichts |
+| `:core:designsystem` | Android | Theme, Farbrollen, Icons, Bausteine, Liste und Detail nebeneinander. Kennt keine Fachtypen. | `navigation3-ui`, kein Modul |
+| `:core:navigation` | KMP (android, jvm) | Navigation-Keys aller Screens, damit Features einander öffnen können, ohne voneinander abzuhängen | model |
 | `:core:ui` | Android | geteilte Event-Zeile, Farbe und Icon pro Art und Track, Formatierung von Zeit und Ort | designsystem, model |
 | `:core:notifications` | Android | Alarme, Live Update, Kanäle | model, data |
 | `:core:positioning` | Android | WLAN-Scan, RTT, c3nav-Client. Liefert Messungen an `PositionRepository` in `:core:data`. | model, data |
@@ -60,6 +61,7 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim
 ## Regeln aus dem Mockup
 
 - **Kongresstag:** 06:00 bis 06:00, Zeitzone Europe/Berlin, 27. bis 30.12.2026.
+- **Uhrzeiten:** immer im 24-Stunden-Format und in Berliner Zeit, unabhängig von der Einstellung des Geräts.
 - **Art eines Events, erste passende Regel:** Hauptprogramm (`meta.kind=official` und Track gesetzt oder Raum access, distribute, fork, inspect, modify). Tour (`meta.assembly=hackertours`). Self-organized (`meta.kind=sos`). Workshop (`type=WORKSHOP`). Sonst Community.
 - **Kalender:** Hauptbühnen einzeln. Hallen mit mehr als 2 Spuren klappen auf eine Spalte zusammen, sobald der Tag mehr als 14 Spuren hat. Die Spalte zeigt pro Stunde die Anzahl Starts. Tippen öffnet die Liste oder klappt die Halle auf.
 - **Zoom:** drei Stufen, stufenlos mit Pinch. Übersicht, Titel und Speaker, Detail mit Zeit.
