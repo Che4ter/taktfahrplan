@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.model
 
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -45,7 +46,8 @@ public fun buildTimeline(
     walking: WalkingTimes,
     now: Instant?,
 ): List<TimelineEntry> {
-    val blocks = overlapChains(items.filter { it.takesTime }.sortedWith(compareBy({ it.start }, { it.end })))
+    val ordered = items.sortedWith(itemOrder)
+    val blocks = overlapChains(ordered.filter { it.takesTime })
     val gapFiller = GapFiller(candidates, walking)
 
     val rows = mutableListOf<Pair<Instant, TimelineEntry>>()
@@ -58,13 +60,13 @@ public fun buildTimeline(
         }
         rows += next.start to (block.singleOrNull()?.let(TimelineEntry::Single) ?: TimelineEntry.Conflict(block))
     }
-    items.filter { it.isCancelled && !it.isForLater }.mapTo(rows) { it.start to TimelineEntry.Single(it) }
+    ordered.filter { it.isCancelled && !it.isForLater }.mapTo(rows) { it.start to TimelineEntry.Single(it) }
 
     // The sort is stable, so a walk stays right before its destination.
     return rows.sortedBy { (time, _) -> time }.map { (_, entry) -> entry }
 }
 
-/** Splits [items], sorted by start and then end, into transitive chains of overlaps. */
+/** Splits [items], sorted by [itemOrder], into transitive chains of overlaps. */
 private fun overlapChains(items: List<PlanItem>): List<List<PlanItem>> {
     val chains = mutableListOf<MutableList<PlanItem>>()
     var chainEnd = Instant.DISTANT_PAST
@@ -109,11 +111,20 @@ private class GapFiller(candidates: List<Session>, private val walking: WalkingT
         return TimelineEntry.Gap(from, until, fitting)
     }
 
-    private fun walkingTime(from: RoomId?, to: RoomId?) = (walking.minutes(from, to) ?: 0).minutes
+    private fun walkingTime(from: RoomId?, to: RoomId?): Duration =
+        if (from == to) Duration.ZERO else (walking.minutes(from, to) ?: 0).minutes
 }
 
 /** Order by start. The ID makes it independent of the order in which sessions arrive. */
 internal val sessionOrder: Comparator<Session> = compareBy({ it.start }, { it.end }, { it.id.value })
+
+/** Order by start and end. At equal times sessions come before own entries, each by ID, whatever the input order. */
+private val itemOrder: Comparator<PlanItem> = compareBy(
+    { it.start },
+    { it.end },
+    { (it as? PlanItem.Own)?.id },
+    { (it as? PlanItem.Picked)?.session?.id?.value },
+)
 
 internal val PlanItem.start: Instant
     get() = when (this) {
