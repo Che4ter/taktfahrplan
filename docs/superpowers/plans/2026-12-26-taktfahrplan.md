@@ -294,22 +294,22 @@ Flow: Vorsortieren (trace: shortlistViewModel_no_hidesRepeats; query-count: none
 - [ ] Fehlschlagen sehen, implementieren (Wischen und Knöpfe, eigene Einträge, Nachschau-Liste), Tests grün
 - [ ] Commit `feat(plan): my day and shortlist`
 
-### Task 12: Einstellungen, Sicherung und APK 0.3
+### Task 12: Einstellungen und APK 0.3
 
 Model tier: mid.
 Flow: Einstellen (trace: settingsViewModel_changeLanguage_isPersisted; query-count: none: ein Datensatz)
 
-**Files:** Create `feature/settings/.../{SettingsViewModel,SettingsUiState,SettingsRoute,SettingsScreen}.kt`, `core/data/.../PlanBackup.kt`, `app/src/main/res/xml/locales_config.xml`
+**Files:** Create `feature/settings/.../{SettingsViewModel,SettingsUiState,SettingsRoute,SettingsScreen}.kt`, `app/src/main/res/xml/locales_config.xml`
 
 **Interfaces:**
 - Consumes: `SettingsRepository`
-- Produces: `interface PlanBackup { suspend fun export(out: OutputStream); suspend fun import(input: InputStream): ImportResult }` in `:core:data`
+- Produces: `SettingsRoute`
 
 - [ ] Tests schreiben: `settingsViewModel_changeLanguage_isPersisted`, `strings_everyLocale_hasAllKeys` (Lint `MissingTranslation` als Fehler)
-- [ ] Tests schreiben: `backup_exportThenImport_restoresPlan`, `import_brokenFile_leavesPlanUntouched`, `import_newerVersion_isRejected`
-- [ ] Per-App-Sprache, Export und Import des Plans als Datei
+- [ ] Tests schreiben: `settingsViewModel_changeColorMode_isPersisted`, `settingsViewModel_remindersOff_isPersisted`
+- [ ] Per-App-Sprache
 - [ ] Run `./gradlew check :app:assembleRelease`, Expected `BUILD SUCCESSFUL`, `apksigner verify` ohne Fehler
-- [ ] APK 0.3 übergeben, Commit `feat(settings): language and backup`
+- [ ] APK 0.3 übergeben, Commit `feat(settings): language, colours and reminders`
 
 ---
 
@@ -348,6 +348,8 @@ Model tier: strongest, Nebenläufigkeit und Systemverhalten.
   - `notification_promotionDisabledByUser_isStandard`
   - `bootCompleted_reschedulesAlarms`
   - `skipAction_removesNotificationAndPick`
+  - `reminder_beforeShowing_refreshesSchedule`
+  - `reminder_refreshFailsOrHangs_showsOnTime`
 - [ ] Fehlschlagen sehen, implementieren mit `NotificationCompat.MetricStyle` und `setRequestPromotedOngoing`, Manifest-Einträge laut Spec, Berechtigung beim ersten «Dabei», Tests grün
 - [ ] Commit `feat(notifications): leave-now live update`
 
@@ -425,4 +427,4 @@ Model tier: strongest, Review über alles.
 
 ## Danach, eigene Pläne
 
-Suche mit on-device AI (ML Kit Embeddings, heute Alpha), Widget, Orte mit Karte und Navigation.
+Plan als Datei exportieren und importieren, Suche mit on-device AI (ML Kit Embeddings, heute Alpha), Widget, Orte mit Karte und Navigation.

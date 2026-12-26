@@ -53,7 +53,7 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | Aufzeichnungen | `https://api.media.ccc.de/public/conferences/40c3`, Join über Event-GUID (39C3: 179 von 180 passten) | `schedule.db` | letzter Stand |
 | Halle, Ebene, Koordinate und Laufzeiten pro Raum-GUID | aus dem c3nav-Wegenetz vorberechnet, weil die Hallen im Feed fehlen oder falsch sind (`inspect` steht dort in A4, ist aber in B4) | Resource in `:core:data` | immer da |
 
-Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Weil es keinen Account gibt, lässt sich der Plan als Datei exportieren und importieren.
+Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim Wechsel auf ein neues Gerät zieht der Plan über den Gerätetransfer von Android mit. Export und Import als Datei kommen nach 1.0.
 
 **Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
 
@@ -90,6 +90,7 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
   - Android 17: `MetricStyle` mit «Los in», «Raum», «Weg».
   - Android 16: Live Update mit Countdown. Android 14 und 15: normale Benachrichtigung.
   - Aktionen: «Bin unterwegs» und «Auslassen».
+  - Kurz vor der Erinnerung lädt die App das Programm neu, damit Zeit und Raum stimmen. Ohne Netz kommt die Erinnerung trotzdem pünktlich.
 - **Planänderung:** neue Zeit, neuer Raum, abgesagt. Eine Meldung pro Sync.
 - **Aufzeichnung da:** gebündelt, höchstens einmal am Tag, nur für die Nachschau-Liste.
 - Exakte Alarme über `USE_EXACT_ALARM` (Kalender-App). Im Manifest zudem `POST_PROMOTED_NOTIFICATIONS` für Live Updates und `RECEIVE_BOOT_COMPLETED` für den Neustart. Sind Live Updates abgeschaltet (`canPostPromotedNotifications`), kommt eine normale Benachrichtigung.
