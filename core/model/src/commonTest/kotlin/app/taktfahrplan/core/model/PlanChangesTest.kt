@@ -99,8 +99,13 @@ class PlanChangesTest {
     }
 
     @Test
-    fun planChanges_noLongerCancelled_isReinstated() {
-        assertEquals(listOf(PlanChange.Reinstated(id, "talk")), changes(talk.copy(cancelled = true), talk))
+    fun planChanges_reinstated_carriesCurrentTimeAndPlace() {
+        val back = session("talk", "17:00", "18:00", room = "two")
+
+        assertEquals(
+            listOf(PlanChange.Reinstated(id, "talk", at("17:00"), at("18:00"), place("two"))),
+            changes(talk.copy(cancelled = true), back),
+        )
     }
 
     @Test

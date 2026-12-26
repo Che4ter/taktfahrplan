@@ -37,8 +37,14 @@ public sealed interface PlanChange {
     /** Cancelled or gone from the schedule. */
     public data class Cancelled(override val id: SessionId, override val title: String) : PlanChange
 
-    /** No longer cancelled. */
-    public data class Reinstated(override val id: SessionId, override val title: String) : PlanChange
+    /** No longer cancelled. Time and place are the current ones, which may differ from the earlier ones. */
+    public data class Reinstated(
+        override val id: SessionId,
+        override val title: String,
+        val start: Instant,
+        val end: Instant,
+        val place: SessionPlace,
+    ) : PlanChange
 }
 
 /**
@@ -60,7 +66,7 @@ private fun changeOf(old: Session, new: Session?, title: String): PlanChange? {
     if (new == null || new.cancelled) {
         return if (old.cancelled) null else PlanChange.Cancelled(id, title)
     }
-    if (old.cancelled) return PlanChange.Reinstated(id, title)
+    if (old.cancelled) return PlanChange.Reinstated(id, title, new.start, new.end, new.place)
 
     val place = placeChange(old, new)
     return when {

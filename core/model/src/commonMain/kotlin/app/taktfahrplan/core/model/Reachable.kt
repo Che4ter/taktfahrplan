@@ -31,7 +31,8 @@ public data class ReachableSessions(
  *
  * @param sessions the whole schedule, so that the current times and rooms of the Going picks are known
  * @param from where the visitor is, or `null` if unknown
- * @param freeFor how long the visitor has time; the next own entry or Going pick can shorten it for upcoming sessions
+ * @param freeFor how long the visitor has time; upcoming sessions may overrun it a little, but never the time to leave
+ * for the next own entry or Going pick, which limits running sessions too
  * @param kinds the kinds to keep, or empty for all
  */
 public fun reachable(
@@ -46,16 +47,16 @@ public fun reachable(
     val candidates = sessions
         .filter { it.isOpenTo(plan) && (kinds.isEmpty() || it.kind in kinds) }
         .map { ReachableSession(it, walking.minutes(from, it.roomId)?.minutes) }
-    val freeTime = FreeTime(sessions, now, freeFor, plan, walking)
+    val commitments = Commitments(sessions, now, plan, walking)
 
     val startingSoon = candidates
         .filter { candidate ->
             val start = candidate.session.start
-            val free = freeTime.after(candidate.session.roomId)
+            val leaveAt = commitments.leaveAt(candidate.session.roomId)
             start > now &&
                 now + candidate.walkOrZero <= start &&
-                start - now <= minOf(free, startingWithin) &&
-                candidate.session.end <= now + free + allowedOverrun
+                start - now <= minOf(freeFor, leaveAt - now, startingWithin) &&
+                candidate.session.end <= minOf(now + freeFor + allowedOverrun, leaveAt)
         }
         .sortedWith(compareBy<ReachableSession> { it.score(now, plan) }.thenBy(sessionStartThenId) { it.session })
         .distinctBy { it.session.repeatKey }
@@ -63,8 +64,8 @@ public fun reachable(
     val stillWorthJoining = candidates
         .filter { candidate ->
             val session = candidate.session
-            session.start <= now && session.end > now &&
-                session.end - (now + candidate.walkOrZero) >= worthJoining
+            val until = minOf(session.end, commitments.leaveAt(session.roomId))
+            session.start <= now && until - (now + candidate.walkOrZero) >= worthJoining
         }
         .sortedWith(
             compareBy<ReachableSession> { it.walkOrZero }
@@ -94,17 +95,15 @@ private fun ReachableSession.score(now: Instant, plan: Plan): Duration {
     return score
 }
 
-/** How long the visitor is free before the next own entry or the way to the next Going pick. */
-private class FreeTime(
+/** The own entries and Going picks to come, which the visitor has to leave for. */
+private class Commitments(
     sessions: List<Session>,
-    private val now: Instant,
-    freeFor: Duration,
+    now: Instant,
     plan: Plan,
     private val walking: WalkingTimes,
 ) {
-    /** The end of the free time, not counting Going picks. */
-    private val until: Instant =
-        plan.own.map { it.start }.filter { it > now }.fold(now + freeFor, ::minOf)
+    private val nextOwnStart: Instant =
+        plan.own.map { it.start }.filter { it > now }.minOrNull() ?: Instant.DISTANT_FUTURE
 
     /** Start and room of the Going picks to come, with the current values of those the schedule still lists. */
     private val nextPicks: List<Pair<Instant, RoomId?>> = run {
@@ -121,9 +120,9 @@ private class FreeTime(
         }.filter { (start, _) -> start > now }
     }
 
-    /** The free time of a visitor who goes to [room] first. */
-    fun after(room: RoomId?): Duration =
-        nextPicks.fold(until) { earliest, (start, pickRoom) ->
+    /** When a visitor in [room] has to leave for the next commitment, far in the future without one. */
+    fun leaveAt(room: RoomId?): Instant =
+        nextPicks.fold(nextOwnStart) { earliest, (start, pickRoom) ->
             minOf(earliest, start - (walking.minutes(room, pickRoom) ?: 0).minutes)
-        } - now
+        }
 }

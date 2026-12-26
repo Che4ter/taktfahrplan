@@ -153,8 +153,8 @@ class ReachableTest {
 
     @Test
     fun reachable_nextOwnEntry_limitsFreeTime() {
-        val fits = session("fits", "15:10", "15:55")
-        val long = session("long", "15:10", "15:56")
+        val fits = session("fits", "15:10", "15:40")
+        val long = session("long", "15:10", "15:41")
         val after = session("after", "15:41", "15:45")
         val plan = plan(own = listOf(own(1, "15:40", "17:00")))
 
@@ -172,10 +172,61 @@ class ReachableTest {
     fun reachable_nextGoingPick_limitsFreeTime() {
         val next = session("next", "16:00", "17:00", room = "far")
         // Leaving for the pick takes 20 minutes from near, so the free time ends at 15:40.
-        val fits = session("fits", "15:10", "15:55", room = "near")
-        val long = session("long", "15:10", "15:56", room = "near")
+        val fits = session("fits", "15:10", "15:40", room = "near")
+        val long = session("long", "15:10", "15:41", room = "near")
 
         assertEquals(listOf("fits"), soon(next, fits, long, plan = plan(next to PickState.Going)))
+    }
+
+    @Test
+    fun reachable_overrunIntoGoingPick_isExcluded() {
+        // The free time ends at 16:00, but the pick has to be left for at 16:10.
+        val next = session("next", "16:30", "17:00", room = "far")
+        val fits = session("fits", "15:10", "16:10", room = "near")
+        val over = session("over", "15:10", "16:11", room = "near")
+
+        assertEquals(listOf("fits"), soon(next, fits, over, freeFor = 1.hours, plan = plan(next to PickState.Going)))
+    }
+
+    @Test
+    fun reachable_overrunIntoOwnEntry_isExcluded() {
+        val fits = session("fits", "15:10", "16:10")
+        val over = session("over", "15:10", "16:11")
+        val plan = plan(own = listOf(own(1, "16:10", "17:00")))
+
+        assertEquals(listOf("fits"), soon(fits, over, freeFor = 1.hours, plan = plan))
+    }
+
+    @Test
+    fun reachable_joinBeforeNextPick_needsTwentyMinutes() {
+        // Arriving at 15:05, and the way to the pick takes 20 minutes.
+        val talk = session("talk", "14:00", "17:00", room = "near")
+        fun joinable(pickStart: String): List<String> {
+            val next = session("next", pickStart, "18:00", room = "far")
+            return result(listOf(talk, next), plan = plan(next to PickState.Going)).stillWorthJoining.ids()
+        }
+
+        assertEquals(listOf("talk"), joinable("15:45"))
+        assertEquals(emptyList(), joinable("15:44"))
+    }
+
+    @Test
+    fun reachable_joinBeforeOwnEntry_needsTwentyMinutes() {
+        val talk = session("talk", "14:00", "17:00", room = "near")
+        fun joinable(entryStart: String): List<String> {
+            val plan = plan(own = listOf(own(1, entryStart, "18:00")))
+            return result(listOf(talk), plan = plan).stillWorthJoining.ids()
+        }
+
+        assertEquals(listOf("talk"), joinable("15:25"))
+        assertEquals(emptyList(), joinable("15:24"))
+    }
+
+    @Test
+    fun reachable_shortFreeTime_doesNotLimitJoining() {
+        val talk = session("talk", "14:00", "17:00", room = "near")
+
+        assertEquals(listOf("talk"), result(listOf(talk), freeFor = 1.minutes).stillWorthJoining.ids())
     }
 
     @Test
