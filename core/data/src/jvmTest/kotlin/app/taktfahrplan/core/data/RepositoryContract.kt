@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
@@ -165,6 +166,28 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun sync_neverLoadedAndNothingServed_fails() = runTest {
+        val subject = newInstallation()
+
+        assertTrue(subject.schedule.sync() is SyncResult.Failed)
+        assertNull(subject.schedule.syncState.first().lastSuccess)
+    }
+
+    @Test
+    fun sync_roomLeavesWithPlannedSession_keepsItsName() = runTest {
+        val subject = newInstallation()
+        val lounge = fork.copy(id = RoomId("lounge"), name = "Lounge")
+        subject.serve(listOf(a, b.copy(roomId = lounge.id)), rooms = listOf(fork, lounge))
+        subject.schedule.sync()
+        subject.plan.setPick(b.id, PickState.Going)
+
+        subject.load(a)
+
+        assertEquals(mapOf(fork.id to fork, lounge.id to lounge), subject.schedule.rooms.first())
+        assertEquals("Lounge", subject.plan.plan.first().picks[b.id]?.place)
+    }
+
+    @Test
     fun sync_secondCallWhileRunning_getsSameResult() = runTest {
         val subject = newInstallation()
         subject.serve(listOf(a), duration = 5.seconds)
@@ -192,7 +215,6 @@ abstract class RepositoryContract {
         // The waiting call has no result to share, so it asks the server itself.
         assertEquals(SyncResult.Updated, second.await())
         assertEquals(2, subject.requests)
-
 
         val third = launch { subject.schedule.sync() }
         runCurrent()

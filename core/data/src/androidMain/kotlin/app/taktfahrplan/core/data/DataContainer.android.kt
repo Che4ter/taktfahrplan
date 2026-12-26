@@ -10,6 +10,8 @@ import app.taktfahrplan.core.data.network.ScheduleFeed
 import app.taktfahrplan.core.data.network.feedClient
 import app.taktfahrplan.core.data.network.scheduleFeedUrl
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.plus
 import okio.Path.Companion.toOkioPath
 import kotlin.time.Clock
 
@@ -25,7 +27,9 @@ public fun DataContainer(context: Context, scope: CoroutineScope): DataContainer
         planDatabase = Room
             .databaseBuilder<PlanDatabase>(app, app.getDatabasePath(PlanDatabase.FILE_NAME).path)
             .buildPlanDatabase(),
-        settingsStore = settingsStore(scope) { app.filesDir.resolve("settings.preferences_pb").toOkioPath() },
+        settingsStore = settingsStore(scope + Dispatchers.IO) {
+            app.filesDir.resolve("settings.preferences_pb").toOkioPath()
+        },
         fetchSchedule = { etag -> feed.fetch(etag) },
         scope = scope,
         clock = Clock.System,

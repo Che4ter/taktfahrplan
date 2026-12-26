@@ -6,6 +6,7 @@ import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -42,7 +43,7 @@ class DatabaseFileTest {
             ScheduleRows(listOf(session("a").toEntity(position = 0)), emptyList()),
             ScheduleStateEntity(etag = null, lastSuccess = noon),
         )
-        val plan = LocalPlanRepository(openPlan(file), schedule)
+        val plan = LocalPlanRepository(openPlan(file), schedule, Mutex())
         plan.setPick(session("a").id, PickState.WatchLater)
         plan.dismiss("lego")
         plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours))
@@ -54,7 +55,7 @@ class DatabaseFileTest {
         val file = folder.root.resolve("plan.db")
         val written = writePlan(file)
 
-        val reopened = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao())
+        val reopened = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
 
         assertEquals(1, written.plan.picks.size)
         assertEquals(written, reopened.snapshot())

@@ -4,11 +4,13 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.sqlite.throwSQLiteException
 import app.cash.turbine.test
+import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.RebuildingSQLiteDriver
 import app.taktfahrplan.core.data.db.ScheduleDao
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
+import app.taktfahrplan.core.data.db.SessionCopy
 import app.taktfahrplan.core.data.network.FeedResult
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -49,6 +52,7 @@ class StorageFailureTest {
 
     private val databases = TestDatabases()
     private val clock = FakeClock()
+    private val copying = Mutex()
     private val a = session("a")
     private val b = session("b")
     private var answer: FeedResult = fresh(listOf(a, b))
@@ -67,6 +71,7 @@ class StorageFailureTest {
         fetch = { answer },
         scheduleDao = dao,
         planDao = plan.dao(),
+        copying = copying,
         scope = scope,
         clock = clock,
         mapping = StandardTestDispatcher(testScheduler),
@@ -87,6 +92,12 @@ class StorageFailureTest {
         override suspend fun read(): ScheduleRows = failIf(readsFail).let { dao.read() }
 
         override suspend fun state(): ScheduleStateEntity? = failIf(readsFail).let { dao.state() }
+
+        override suspend fun copiesOf(ids: List<String>): List<SessionCopy> =
+            failIf(readsFail).let { dao.copiesOf(ids) }
+
+        override suspend fun titlesOf(repeatKeys: List<String>): List<DismissedEntity> =
+            failIf(readsFail).let { dao.titlesOf(repeatKeys) }
 
         override suspend fun setLastSuccess(lastSuccess: Instant) =
             failIf(writesFail).let { dao.setLastSuccess(lastSuccess) }
@@ -179,6 +190,47 @@ class StorageFailureTest {
     }
 
     @Test
+    fun planChanges_scheduleUnreadable_useTheKnownCopy() = runTest {
+        val dao = failingDao()
+        val planDatabase = with(databases) { planDatabase() }
+        repository(dao, planDatabase).sync()
+        val plan = LocalPlanRepository(planDatabase, dao, copying)
+        plan.setPick(a.id, PickState.Going)
+        val before = plan.snapshot()
+        dao.readsFail = true
+
+        plan.setPick(a.id, PickState.Maybe)
+        assertEquals(mapOf(a.id to PickState.Maybe), plan.plan.first().picks.mapValues { it.value.state })
+        assertEquals(a.start, plan.plan.first().picks[a.id]?.start)
+
+        plan.setPick(a.id, null)
+        plan.dismiss("lego")
+        assertEquals(setOf("lego"), plan.plan.first().dismissed)
+        plan.restore(before)
+        assertEquals(before.plan, plan.plan.first())
+
+        // Nothing knows the time of a new pick, so it must not vanish in silence.
+        assertFailsWith<StorageException> { plan.setPick(b.id, PickState.Going) }
+        assertEquals(before.plan, plan.plan.first())
+    }
+
+    @Test
+    fun restore_titleUnknownBefore_isFilledIn() = runTest {
+        val dao = failingDao()
+        val planDatabase = with(databases) { planDatabase() }
+        repository(dao, planDatabase).sync()
+        val plan = LocalPlanRepository(planDatabase, dao, copying)
+        dao.readsFail = true
+        plan.dismiss(a.repeatKey)
+        assertEquals(listOf(DismissedEntity(a.repeatKey, title = null)), planDatabase.dao().dismissed())
+        dao.readsFail = false
+
+        plan.restore(plan.snapshot())
+
+        assertEquals(listOf(DismissedEntity(a.repeatKey, a.title)), planDatabase.dao().dismissed())
+    }
+
+    @Test
     fun scheduleCache_corruptedFile_isRebuilt() = runTest {
         val damages = mapOf<String, (File) -> Unit>(
             "no database" to { it.writeText("This is not a database. ".repeat(1000)) },
@@ -255,7 +307,7 @@ class StorageFailureTest {
         val planDatabase = with(databases) { planDatabase(planFile) }
         val scheduleDao = with(databases) { scheduleDatabase() }.dao()
         val schedule = repository(scheduleDao, planDatabase)
-        val plan = LocalPlanRepository(planDatabase, scheduleDao)
+        val plan = LocalPlanRepository(planDatabase, scheduleDao, copying)
 
         assertEquals(SyncResult.Updated, schedule.sync())
         assertEquals(listOf(a, b), schedule.sessions.first())

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "eea1347ac859077dc9790e0092dd381e",
+    "identityHash": "1ea8b7518f5cb181b0a781107db5a83d",
     "entities": [
       {
         "tableName": "pick",
@@ -89,13 +89,18 @@
       },
       {
         "tableName": "dismissed",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`repeatKey` TEXT NOT NULL, PRIMARY KEY(`repeatKey`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`repeatKey` TEXT NOT NULL, `title` TEXT, PRIMARY KEY(`repeatKey`))",
         "fields": [
           {
             "fieldPath": "repeatKey",
             "columnName": "repeatKey",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -108,7 +113,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'eea1347ac859077dc9790e0092dd381e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1ea8b7518f5cb181b0a781107db5a83d')"
     ]
   }
 }

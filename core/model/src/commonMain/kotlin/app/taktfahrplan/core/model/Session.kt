@@ -7,10 +7,10 @@ import kotlin.time.Instant
 @JvmInline
 public value class SessionId(public val value: String)
 
-/** Who puts a session on. */
+/** Who puts a session on. The database stores the names, so renaming one needs a new version of it. */
 public enum class SessionKind { MainStage, Workshop, SelfOrganized, Community, Tour }
 
-/** The topic tracks of the schedule. */
+/** The topic tracks of the schedule. The database stores the names, so renaming one needs a new version of it. */
 public enum class Track { Security, Hardware, Science, Society, Community, Art, Entertainment }
 
 /** One event of the schedule. */

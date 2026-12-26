@@ -40,7 +40,12 @@ internal data class OwnItemEntity(
 )
 
 @Entity(tableName = "dismissed")
-internal data class DismissedEntity(@PrimaryKey val repeatKey: String)
+internal data class DismissedEntity(
+    /** Follows the rules of `repeatKeyOf`, so changing them needs a migration. */
+    @PrimaryKey val repeatKey: String,
+    /** The title of one of the sessions, to make the key again in such a migration. `null` if it was not known. */
+    val title: String?,
+)
 
 /** The content of all tables at one moment. */
 internal class PlanRows(
@@ -69,8 +74,9 @@ internal interface PlanDao {
     @Upsert
     suspend fun upsertPick(pick: PickEntity)
 
+    /** Returns how many of [ids] are picked. */
     @Query("UPDATE pick SET state = :state WHERE id IN (:ids)")
-    suspend fun setStates(ids: List<String>, state: PickState)
+    suspend fun setStates(ids: List<String>, state: PickState): Int
 
     /** Leaves the state alone, and does not bring back a pick that was removed in the meantime. */
     @Update(entity = PickEntity::class)

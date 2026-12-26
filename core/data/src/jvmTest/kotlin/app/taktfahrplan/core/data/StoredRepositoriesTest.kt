@@ -1,27 +1,32 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDao
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
+import app.taktfahrplan.core.data.db.SessionCopy
 import app.taktfahrplan.core.data.network.FeedError
 import app.taktfahrplan.core.data.network.FeedResult
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Room
-import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -31,6 +36,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
 /** The repositories on real databases, with a made-up feed. */
+@OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
 class StoredRepositoriesTest : RepositoryContract() {
     private val databases = TestDatabases()
 
@@ -53,6 +59,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         var answer: FeedResult = FeedResult.Failed(FeedError.Offline)
         var answerAfter = Duration.ZERO
         val sentEtags = mutableListOf<String?>()
+        private val copying = Mutex()
 
         override val schedule = OfflineFirstScheduleRepository(
             fetch = { etag ->
@@ -62,11 +69,12 @@ class StoredRepositoriesTest : RepositoryContract() {
             },
             scheduleDao = scheduleDao,
             planDao = planDatabase.dao(),
+            copying = copying,
             scope = scope.backgroundScope,
             clock = clock,
             mapping = StandardTestDispatcher(scope.testScheduler),
         )
-        override val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao())
+        override val plan = LocalPlanRepository(planDatabase, scheduleDao, copying)
         override val requests get() = sentEtags.size
 
         override fun serve(sessions: List<Session>, rooms: List<Room>, duration: Duration) {
@@ -137,20 +145,6 @@ class StoredRepositoriesTest : RepositoryContract() {
     }
 
     @Test
-    fun sync_roomLeavesWithPlannedSession_keepsItsName() = runTest {
-        val stored = stored()
-        val elsewhere = b.copy(roomId = RoomId("lounge"))
-        val lounge = fork.copy(id = RoomId("lounge"), name = "Lounge")
-        stored.sync(fresh(listOf(a, elsewhere), rooms = listOf(fork, lounge)))
-        stored.plan.setPick(b.id, PickState.Going)
-
-        stored.sync(fresh(listOf(a), rooms = listOf(fork)))
-
-        assertEquals("Lounge", stored.schedule.rooms.first()[lounge.id]?.name)
-        assertEquals("Lounge", stored.plan.plan.first().picks[b.id]?.place)
-    }
-
-    @Test
     fun sync_etag_isStoredOnlyWithItsSchedule() = runTest {
         val stored = stored()
         stored.sync(FeedResult.Failed(FeedError.Offline))
@@ -183,6 +177,106 @@ class StoredRepositoriesTest : RepositoryContract() {
         assertTrue(syncing.isCancelled)
         assertEquals(SyncResult.Unchanged, stored.sync(FeedResult.NotModified))
         assertEquals(listOf(a, b), stored.schedule.sessions.first())
+    }
+
+    private val movedB = b.copy(start = b.start + 2.hours, end = b.end + 2.hours, roomId = null, locationText = "Foyer")
+    private val plannedMovedB =
+        PlannedSession(b.id, PickState.Going, movedB.title, movedB.start, movedB.end, movedB.locationText)
+
+    /** Hands out session copies only once [released], as if the reader was slow. */
+    private class SlowCopies(private val dao: ScheduleDao) : ScheduleDao by dao {
+        var released = CompletableDeferred(Unit)
+
+        override suspend fun copiesOf(ids: List<String>): List<SessionCopy> {
+            val release = released
+            return dao.copiesOf(ids).also { release.await() }
+        }
+    }
+
+    /** Runs [change] so that it has read the old schedule when the one with [movedB] is stored. */
+    private fun changeDuringSync(change: suspend (PlanRepository, PlanSnapshot) -> Unit) = runTest {
+        val database = with(databases) { scheduleDatabase() }
+        val dao = SlowCopies(database.dao())
+        val stored = Stored(this, database, with(databases) { planDatabase() }, dao)
+        stored.sync(fresh(listOf(a, b)))
+        stored.plan.setPick(b.id, PickState.Going)
+        val before = stored.plan.snapshot()
+        stored.plan.setPick(b.id, null)
+        stored.answer = fresh(listOf(a, movedB))
+
+        dao.released = CompletableDeferred()
+        val changing = launch { change(stored.plan, before) }
+        runCurrent()
+        val blocked = dao.released
+        dao.released = CompletableDeferred(Unit)
+        val syncing = launch { stored.schedule.sync() }
+        runCurrent()
+        blocked.complete(Unit)
+        changing.join()
+        syncing.join()
+
+        assertEquals(mapOf(b.id to plannedMovedB), stored.plan.plan.first().picks)
+    }
+
+    @Test
+    fun setPick_duringSync_getsNewTimeAndPlace() = changeDuringSync { plan, _ -> plan.setPick(b.id, PickState.Going) }
+
+    @Test
+    fun restore_duringSync_getsNewTimeAndPlace() = changeDuringSync { plan, before -> plan.restore(before) }
+
+    @Test
+    fun sync_cancelledOnceStored_updatesPlan() = runTest {
+        val database = with(databases) { scheduleDatabase() }
+        var syncing: Job? = null
+        val cancelling = object : ScheduleDao by database.dao() {
+            override suspend fun replace(rows: ScheduleRows, state: ScheduleStateEntity) {
+                database.dao().replace(rows, state)
+                syncing?.cancel()
+            }
+        }
+        val stored = Stored(this, database, with(databases) { planDatabase() }, cancelling)
+        stored.sync(fresh(listOf(a, b)))
+        stored.plan.setPick(b.id, PickState.Going)
+        stored.answer = fresh(listOf(a, movedB))
+
+        syncing = launch { stored.schedule.sync() }
+        syncing.join()
+
+        assertEquals(mapOf(b.id to plannedMovedB), stored.plan.plan.first().picks)
+    }
+
+    @Test
+    fun syncState_storedSuccessIsLater_showsIt() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a, b)))
+        clock.advanceBy(1.hours)
+        stored.scheduleDatabase.dao().setLastSuccess(clock.now())
+
+        assertEquals(clock.now(), stored.schedule.syncState.first().lastSuccess)
+    }
+
+    @Test
+    fun dismiss_title_isStoredAndRestored() = runTest {
+        val stored = stored()
+        val lego = session("lego-1", title = "Lego #1")
+        stored.sync(fresh(listOf(a, lego)))
+        val dao = stored.planDatabase.dao()
+
+        stored.plan.dismiss(lego.repeatKey)
+        stored.plan.dismiss("unknown")
+        val dismissed = setOf(DismissedEntity(lego.repeatKey, "Lego #1"), DismissedEntity("unknown", title = null))
+        assertEquals(dismissed, dao.dismissed().toSet())
+
+        val before = stored.plan.snapshot()
+        stored.plan.undismiss(lego.repeatKey)
+        stored.plan.restore(before)
+        assertEquals(dismissed, dao.dismissed().toSet())
+
+        // The schedule no longer has the session, but the plan still knows its title.
+        stored.sync(fresh(listOf(a)))
+        stored.scheduleDatabase.dao().deleteSessions()
+        stored.plan.restore(before)
+        assertEquals(dismissed, dao.dismissed().toSet())
     }
 
     @Test

@@ -20,7 +20,7 @@ public interface PlanRepository {
      * Plans the session with this [id], or removes it from the plan if [state] is `null`.
      * An ID that is neither in the schedule nor in the plan has no effect.
      *
-     * @throws StorageException if the plan cannot be read or stored
+     * @throws StorageException if the plan cannot be read or stored, or the schedule for a session that is new in it
      */
     public suspend fun setPick(id: SessionId, state: PickState?)
 

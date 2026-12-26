@@ -94,6 +94,10 @@ internal interface ScheduleDao {
     )
     suspend fun copiesOf(ids: List<String>): List<SessionCopy>
 
+    /** The titles of all sessions with one of [repeatKeys], in feed order. */
+    @Query("SELECT repeatKey, title FROM session WHERE repeatKey IN (:repeatKeys) ORDER BY position")
+    suspend fun titlesOf(repeatKeys: List<String>): List<DismissedEntity>
+
     @Query("UPDATE schedule_state SET lastSuccess = :lastSuccess")
     suspend fun setLastSuccess(lastSuccess: Instant)
 

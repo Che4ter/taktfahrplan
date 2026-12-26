@@ -73,7 +73,7 @@ public class FakeScheduleRepository(
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
 
-    /** Makes this the schedule that the next [sync] loads. */
+    /** Makes this the schedule that the next [sync] loads. Without any schedule at all, [sync] fails. */
     public fun serve(sessions: List<Session>, rooms: Map<RoomId, Room> = _rooms.value) {
         served = sessions to rooms
     }
@@ -105,16 +105,20 @@ public class FakeScheduleRepository(
 
     private fun load(): SyncResult {
         syncError?.let { return SyncResult.Failed(it) }
-        val (sessions, rooms) = served ?: return SyncResult.Unchanged
+        val (sessions, rooms) = served ?: return withoutNews()
         if (sessions.size * 2 < known.value.count { !it.cancelled }) return SyncResult.Failed(SyncError.Format)
 
         served = null
         val ids = sessions.mapTo(HashSet()) { it.id }
         known.update { old -> sessions + old.filter { it.id !in ids }.map { it.copy(cancelled = true) } }
-        _rooms.value = rooms
+        val stillUsed = known.value.filter { it.cancelled }.mapNotNullTo(HashSet()) { it.roomId }
+        _rooms.update { old -> rooms + old.filterKeys { it in stillUsed && it !in rooms } }
         plan.update { it.copy(picks = it.picks.mapValues { (id, pick) -> plannedSession(id, pick.state) ?: pick }) }
         return SyncResult.Updated
     }
+
+    private fun withoutNews(): SyncResult =
+        if (_syncState.value.lastSuccess == null) SyncResult.Failed(SyncError.Server) else SyncResult.Unchanged
 
     /** What the plan remembers of a session, or `null` if the schedule never had it. */
     internal fun plannedSession(id: SessionId, state: PickState): PlannedSession? =

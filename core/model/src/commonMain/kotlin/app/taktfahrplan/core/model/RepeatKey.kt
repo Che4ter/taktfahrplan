@@ -8,6 +8,8 @@ private val separators = Regex("""[^\p{L}\p{N}]+""")
 /**
  * The key that repetitions of a session share: the title without day markers, numbering and punctuation.
  * Main stage sessions never repeat, and neither do sessions of whose title nothing remains: their key is [id].
+ *
+ * The plan stores the keys of dismissed sessions, so changing these rules needs a migration there.
  */
 public fun repeatKeyOf(id: SessionId, kind: SessionKind, title: String): String {
     if (kind == SessionKind.MainStage) return id.value
