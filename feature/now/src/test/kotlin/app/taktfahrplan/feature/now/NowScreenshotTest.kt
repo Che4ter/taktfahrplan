@@ -56,6 +56,13 @@ class NowScreenshotTest {
 
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_startsNow() = capture { Now(content("27T14:20", planOf(talks[0]))) }
+
+    @Test
+    fun nowScreen_justStarted() = capture { Now(content("27T14:24", planOf(talks[0]))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_overlap() {
         val overlapping = sessions.first { it.id != talks[0].id && it.start > talks[0].start && it.start < talks[0].end }
         capture { Now(content("27T14:12", planOf(talks[0], overlapping))) }

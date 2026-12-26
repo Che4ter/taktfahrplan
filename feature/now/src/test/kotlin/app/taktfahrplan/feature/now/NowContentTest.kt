@@ -76,6 +76,18 @@ class NowContentTest {
     }
 
     @Test
+    fun next_toLeaveForBeforeTheDayEnds_belongsToIt() {
+        val early = session("early", "28T06:05", "28T07:00", fork)
+        val content = contentAt("28T05:55", listOf(early), planOf(early))
+
+        assertEquals(early.id, content.next?.id)
+        assertEquals(Departure.LeaveNow, content.next?.departure)
+        assertNull(content.later)
+        // Without a walk it is a matter of the next day.
+        assertNull(contentAt("28T05:55", listOf(early), planOf(early), room = null).next)
+    }
+
+    @Test
     fun next_nothingLeftToday_isWhatComesLater() {
         val content = contentAt("28T02:00", listOf(talk, tomorrow), planOf(talk, tomorrow))
 

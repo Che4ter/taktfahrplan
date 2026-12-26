@@ -54,7 +54,8 @@ internal fun contentOf(
     val endOfDay = endOfDay(now)
     val room = schedule.rooms[whereabouts.room]
     val planned = nextUp(schedule.sessions, now, room?.id, plan, walking)
-    val next = planned?.takeIf { it.item.start < endOfDay }
+    // Early in the morning it can be time to leave for the next day while this one is not over yet.
+    val next = planned?.takeIf { it.leaveAt < endOfDay }
 
     return NowUiState.Content(
         now = now,
