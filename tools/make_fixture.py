@@ -77,7 +77,8 @@ def kind_of(event):
 
 def plain_languages(codes):
     """The code without its region, such as `de` for `de-DE`, and each language once."""
-    return list(dict.fromkeys(code.split("-")[0].lower() for code in codes))
+    plain = (code.split("-")[0].strip().lower() for code in codes)
+    return list(dict.fromkeys(code for code in plain if code))
 
 
 def interpretation_of(event):
@@ -88,7 +89,7 @@ def interpretation_of(event):
 def session_of(event, recorded_rooms):
     room = (event.get("room") or {}).get("guid")
     location = (event.get("location") or {}).get("name") or ""
-    languages = plain_languages(event["languages"])
+    languages = plain_languages(event.get("languages") or [])
     abstract_language = "de" if languages and languages[0] == "de" else "en"
     abstract = event["abstract"] if event["abstract"].strip() else None
     return {

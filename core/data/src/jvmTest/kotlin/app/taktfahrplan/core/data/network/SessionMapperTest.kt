@@ -274,6 +274,14 @@ class SessionMapperTest {
     }
 
     @Test
+    fun languages_withoutACode_areLeftOut() {
+        val session = sessionWith(""""languages": ["", " ", "-DE", " en "], "interpretations": ["", "de"]""")
+
+        assertEquals(listOf("en"), session.languages)
+        assertEquals(listOf("de"), session.interpretation)
+    }
+
+    @Test
     fun interpretation_linksAndField_areMergedOnce() {
         val session = sessionWith(
             """"interpretations": ["en"]""",

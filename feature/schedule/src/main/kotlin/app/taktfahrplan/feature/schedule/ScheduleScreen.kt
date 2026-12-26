@@ -174,21 +174,25 @@ internal fun ScheduleScreen(
 private fun rememberListState(state: ScheduleUiState.Content): LazyListState {
     val days = CongressDay.entries.map { rememberLazyListState() }
     val search = rememberLazyListState()
-    val shown = remember { ShownFilter(state.chosenFilter) }
+    val shown = remember { Shown(state.choice) }
     SideEffect {
-        val chosen = state.chosenFilter
-        if (shown.filter.copy(query = "") != chosen.copy(query = "")) days.forEach { it.requestScrollToItem(0) }
-        if (shown.filter != chosen && state.searching) search.requestScrollToItem(state.indexOfDay(state.day))
-        shown.filter = chosen
+        val choice = state.choice
+        if (shown.choice.withoutQuery() != choice.withoutQuery()) days.forEach { it.requestScrollToItem(0) }
+        if (shown.choice != choice && state.searching) search.requestScrollToItem(state.indexOfDay(state.day))
+        shown.choice = choice
     }
     return if (state.searching) search else days[state.day.ordinal]
 }
 
-/** The filter without what the time alone changes. */
-private val ScheduleUiState.Content.chosenFilter: ScheduleFilter
-    get() = if (followsNow) filter.with(StartWindow.Any) else filter
+/** What the visitor chose, so without the start window that moves with the time. */
+private data class FilterChoice(val filter: ScheduleFilter, val followsNow: Boolean) {
+    fun withoutQuery() = copy(filter = filter.copy(query = ""))
+}
 
-private class ShownFilter(var filter: ScheduleFilter)
+private val ScheduleUiState.Content.choice: FilterChoice
+    get() = FilterChoice(if (followsNow) filter.with(StartWindow.Any) else filter, followsNow)
+
+private class Shown(var choice: FilterChoice)
 
 @Composable
 private fun rememberDayInView(state: ScheduleUiState.Content, listState: LazyListState): DayInView {

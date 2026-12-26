@@ -99,7 +99,8 @@ private fun EventDto.interpretationLanguages(): List<String> {
 }
 
 /** `de` for `de-DE`, so that a language has only one code. */
-private fun List<String>.plainLanguages(): List<String> = map { it.substringBefore('-').lowercase() }.distinct()
+private fun List<String>.plainLanguages(): List<String> =
+    map { it.substringBefore('-').trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
 
 /** The feed does not say which language the abstract is in. The first language of the event is the best guess. */
 private fun EventDto.abstractInItsLanguage(): LocalizedText {

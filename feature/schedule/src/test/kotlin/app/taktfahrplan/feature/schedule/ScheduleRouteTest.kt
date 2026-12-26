@@ -241,11 +241,41 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun nextTwoHours_onAndReset_startsAtTheTop() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        list().performScrollToIndex(60)
+
+        inFilterSheet("Next 2 h")
+        assertEquals(0f, scrollPosition())
+
+        list().performScrollToIndex(20)
+        inFilterSheet("Reset")
+        assertEquals(0f, scrollPosition())
+    }
+
+    @Test
+    fun nextTwoHours_whileSearching_startsAtTheSelectedDay() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("a")
+        val start = scrollPosition()
+        list().performScrollToIndex(60)
+
+        inFilterSheet("Next 2 h")
+
+        assertEquals(start, scrollPosition())
+    }
+
+    private fun inFilterSheet(button: String) {
+        composeRule.onNode(hasContentDescription("Filter", substring = true)).performClick()
+        composeRule.onNodeWithText(button).performClick()
+        composeRule.onNode(hasText("Show ", substring = true) and !hasText("earlier", substring = true)).performClick()
+    }
+
+    @Test
     fun nextTwoHours_nextMinute_leavesTheListWhereItIs() {
         show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
-        composeRule.onNodeWithContentDescription("Filter").performClick()
-        composeRule.onNodeWithText("Next 2 h").performClick()
-        composeRule.onNode(hasText("Show ", substring = true)).performClick()
+        inFilterSheet("Next 2 h")
         list().performScrollToIndex(20)
 
         clock.advanceBy(1.minutes)
