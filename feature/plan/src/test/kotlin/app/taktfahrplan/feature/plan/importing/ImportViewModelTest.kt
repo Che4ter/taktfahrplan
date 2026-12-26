@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.plan.importing
 
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.data.PlanImport
+import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
@@ -14,6 +15,8 @@ import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -158,6 +161,20 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun uiState_firstStartWithSuccessBeforeTheSessions_staysLoading() = runTest {
+        val loaded = MutableStateFlow(emptyList<Session>())
+        val late = object : ScheduleRepository by schedule {
+            override val sessions: Flow<List<Session>> = loaded
+        }
+        val viewModel = open(schedule = late)
+        assertEquals(ImportUiState.Loading, viewModel.uiState.value)
+
+        loaded.value = listOf(lego, yoga, talk)
+        runCurrent()
+        assertEquals(3, viewModel.content.rows.size)
+    }
+
+    @Test
     fun choice_processDeath_isRestored() = runTest {
         val saved = SavedStateHandle()
         val before = open(saved = saved)
@@ -179,6 +196,7 @@ class ImportViewModelTest {
     private fun TestScope.open(
         shared: SharedSessions = this@ImportViewModelTest.shared,
         saved: SavedStateHandle = SavedStateHandle(),
+        schedule: ScheduleRepository = this@ImportViewModelTest.schedule,
     ): ImportViewModel {
         val viewModel = ImportViewModel(shared, schedule, plan, planImport, saved, dispatcher)
         backgroundScope.launch { viewModel.uiState.collect {} }
