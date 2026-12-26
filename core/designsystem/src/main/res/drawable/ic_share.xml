@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "share", weight 500. Copyright Google LLC, Apache License 2.0. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M681,888q-53,0-90-37q-37-37-37-90q0-6 2-26l-273-159q-16,15-38,23q-21,9-46,9q-53,0-90-38q-37-37-37-90q0-53 37-90q37-38 90-38q25,0 46,9q22,8 39,23l272-158q-2-7-2-13q0-6 0-14q0-53 37-90q37-37 90-37q53,0 90,37q37,37 37,90q0,53-37,91q-37,37-90,37q-25,0-47-9q-22-9-39-24l-271,157q2,8 3,14q0,7 0,15q0,8 0,15q-1,7-3,14l271,158q17-16 39-25q22-9 47-9q53,0 90,38q37,37 37,90q0,53-37,90q-37,37-90,37zM681,800q16,0 28-12q11-11 11-27q0-17-11-28q-12-11-28-11q-17,0-28,11q-11,11-11,28q0,16 11,27q11,12 28,12zM199,519q17,0 28-11q12-11 12-28q0-17-12-28q-11-11-28-11q-16,0-27,11q-12,11-12,28q0,17 12,28q11,11 27,11zM708,227q12-11 12-28q0-16-12-27q-11-12-27-12q-17,0-28,12q-11,11-11,28q0,16 11,27q12,11 28,11q16,0 27-11z" />
+</vector>

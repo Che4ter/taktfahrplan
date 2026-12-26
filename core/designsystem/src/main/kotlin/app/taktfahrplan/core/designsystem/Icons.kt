@@ -12,6 +12,7 @@ public object TaktfahrplanIcons {
     @DrawableRes public val CalendarFilled: Int = R.drawable.ic_calendar_month_filled
     @DrawableRes public val Cancelled: Int = R.drawable.ic_event_busy
     @DrawableRes public val Diversity: Int = R.drawable.ic_diversity_3
+    @DrawableRes public val ExpandMore: Int = R.drawable.ic_expand_more
     @DrawableRes public val Flag: Int = R.drawable.ic_tour
     @DrawableRes public val Forum: Int = R.drawable.ic_forum
     @DrawableRes public val Groups: Int = R.drawable.ic_groups
@@ -19,14 +20,20 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Memory: Int = R.drawable.ic_memory
     @DrawableRes public val Mic: Int = R.drawable.ic_mic
     @DrawableRes public val NotRecorded: Int = R.drawable.ic_videocam_off
+    @DrawableRes public val OpenInNew: Int = R.drawable.ic_open_in_new
     @DrawableRes public val Palette: Int = R.drawable.ic_palette
+    @DrawableRes public val Place: Int = R.drawable.ic_location_on
     @DrawableRes public val Play: Int = R.drawable.ic_play_circle
+    @DrawableRes public val Recording: Int = R.drawable.ic_videocam
     @DrawableRes public val Repeat: Int = R.drawable.ic_event_repeat
+    @DrawableRes public val Schedule: Int = R.drawable.ic_schedule
     @DrawableRes public val Science: Int = R.drawable.ic_science
     @DrawableRes public val Settings: Int = R.drawable.ic_settings
+    @DrawableRes public val Share: Int = R.drawable.ic_share
     @DrawableRes public val Star: Int = R.drawable.ic_star
     @DrawableRes public val StarFilled: Int = R.drawable.ic_star_filled
     @DrawableRes public val StarHalf: Int = R.drawable.ic_star_half
     @DrawableRes public val Theater: Int = R.drawable.ic_theater_comedy
     @DrawableRes public val Tools: Int = R.drawable.ic_construction
+    @DrawableRes public val Translate: Int = R.drawable.ic_translate
 }

@@ -40,4 +40,10 @@
     <string name="pick_watch_later">Watch later</string>
     <string name="pick_none">Not planned</string>
     <string name="open_settings">Settings</string>
+    <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
+    <string name="pick_changed_going">Added to your plan</string>
+    <string name="pick_changed_maybe">Marked as maybe</string>
+    <string name="pick_changed_watch_later">Saved to watch later</string>
+    <string name="pick_changed_none">Removed from your plan</string>
+    <string name="undo">Undo</string>
 </resources>

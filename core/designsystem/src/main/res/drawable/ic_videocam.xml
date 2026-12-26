@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "videocam", weight 500. Copyright Google LLC, Apache License 2.0. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M163,808q-38,0-65-26q-26-27-26-65v-474q0-38 26-65q27-26 65-26h474q38,0 65,26q26,27 26,65v177l121-121q12-11 25-6q14,6 14,22v330q0,16-14,22q-13,5-25-6l-121-121v177q0,38-26,65q-27,26-65,26h-474zM163,717h474v-474h-474v474z" />
+</vector>

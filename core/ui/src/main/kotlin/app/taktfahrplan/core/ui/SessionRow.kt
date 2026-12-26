@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.ui
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -205,15 +206,18 @@ private fun PickButton(title: String, pick: PickState?, onClick: () -> Unit, mod
     }
 }
 
+/** The icon of a [pick], or of a session that is not in the plan. */
 @DrawableRes
-private fun pickIcon(pick: PickState?) = when (pick) {
+public fun pickIcon(pick: PickState?): Int = when (pick) {
     PickState.Going -> TaktfahrplanIcons.StarFilled
     PickState.Maybe -> TaktfahrplanIcons.StarHalf
     PickState.WatchLater -> TaktfahrplanIcons.Play
     null -> TaktfahrplanIcons.Star
 }
 
-private fun pickName(pick: PickState?) = when (pick) {
+/** The name of a [pick], or that a session is not in the plan. */
+@StringRes
+public fun pickName(pick: PickState?): Int = when (pick) {
     PickState.Going -> R.string.pick_going
     PickState.Maybe -> R.string.pick_maybe
     PickState.WatchLater -> R.string.pick_watch_later

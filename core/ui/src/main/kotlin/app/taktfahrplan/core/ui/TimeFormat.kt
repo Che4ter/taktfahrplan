@@ -8,8 +8,10 @@ import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
+internal val berlin: ZoneId = ZoneId.of("Europe/Berlin")
+
 // Always 24 hours, whatever the phone says, like every sign and schedule at the venue.
-private val berlinTime = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/Berlin"))
+private val berlinTime = DateTimeFormatter.ofPattern("HH:mm").withZone(berlin)
 
 /** The time of day in Berlin, such as `14:20`. */
 public fun formatTime(instant: Instant): String = berlinTime.format(instant.toJavaInstant())

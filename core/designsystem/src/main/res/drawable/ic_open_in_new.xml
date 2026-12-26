@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "open_in_new", weight 500. Copyright Google LLC, Apache License 2.0. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:autoMirrored="true">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M203,848q-38,0-65-26q-26-27-26-65v-554q0-38 26-65q27-26 65-26h231q20,0 33,13q13,13 13,32q0,20-13,33q-13,13-33,13h-231v554h554v-231q0-20 13-33q13-13 33-13q19,0 32,13q13,13 13,33v231q0,38-26,65q-27,26-65,26h-554zM757,266l-330,330q-13,13-32,13q-19,0-31-13q-13-12-13-32q0-19 13-31l330-330h-88q-20,0-33-13q-13-13-13-33q0-19 13-32q13-13 33-13h197q19,0 32,13q13,13 13,32v197q0,20-13,33q-13,13-32,13q-20,0-33-13q-13-13-13-33v-88z" />
+</vector>
