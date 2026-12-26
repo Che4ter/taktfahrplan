@@ -247,11 +247,55 @@ class ReachableTest {
     }
 
     @Test
-    fun reachable_goingPickMissingInSchedule_limitsWithItsPlannedTime() {
+    fun reachable_goingPickMissingInSchedule_doesNotLimit() {
         val gone = session("gone", "15:20", "16:00")
         val talk = session("talk", "15:10", "16:00")
+        val running = session("running", "14:00", "16:00")
 
-        assertEquals(emptyList(), soon(talk, plan = plan(gone to PickState.Going)))
+        val result = result(listOf(talk, running), plan = plan(gone to PickState.Going))
+
+        assertEquals(listOf("talk"), result.startingSoon.ids())
+        assertEquals(listOf("running"), result.stillWorthJoining.ids())
+    }
+
+    @Test
+    fun reachable_goingPickInNewRoom_usesCurrentRoom() {
+        val planned = session("next", "16:00", "17:00", room = "near")
+        val moved = session("next", "16:00", "17:00", room = "far")
+        // From near the way to the new room takes 20 minutes.
+        val fits = session("fits", "15:10", "15:40", room = "near")
+        val over = session("over", "15:10", "15:41", room = "near")
+
+        assertEquals(listOf("fits"), soon(moved, fits, over, plan = plan(planned to PickState.Going)))
+    }
+
+    @Test
+    fun reachable_maybeAndWatchLaterPicks_doNotLimit() {
+        val maybe = session("maybe", "15:20", "16:00")
+        val later = session("later", "15:20", "16:00")
+        val talk = session("talk", "15:10", "16:00")
+        val plan = plan(maybe to PickState.Maybe, later to PickState.WatchLater)
+
+        assertEquals(listOf("maybe", "talk", "later"), soon(talk, maybe, later, plan = plan))
+    }
+
+    @Test
+    fun reachable_watchLaterPick_isOffered() {
+        val talk = session("talk", "15:10", "16:00")
+
+        assertEquals(listOf("talk"), soon(talk, plan = plan(talk to PickState.WatchLater)))
+    }
+
+    @Test
+    fun reachable_severalCommitments_earliestLeaveWins() {
+        // From near the later pick has to be left for first, at 15:40.
+        val close = session("close", "15:50", "17:00", room = "near")
+        val distant = session("distant", "16:00", "17:00", room = "far")
+        val fits = session("fits", "15:10", "15:40", room = "near")
+        val over = session("over", "15:10", "15:41", room = "near")
+        val plan = plan(close to PickState.Going, distant to PickState.Going, own = listOf(own(1, "16:30", "17:00")))
+
+        assertEquals(listOf("fits"), soon(close, distant, fits, over, plan = plan))
     }
 
     @Test

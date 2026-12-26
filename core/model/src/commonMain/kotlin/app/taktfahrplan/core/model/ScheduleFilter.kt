@@ -40,7 +40,8 @@ public val ScheduleFilter.activeCount: Int
 
 /**
  * The sessions that pass [filter], in the same order. Picked sessions are never hidden by [plan] itself.
- * Call it on the unfiltered schedule: [ScheduleFilter.onlyFittingPlan] reads the current times of the picks from it.
+ * Call it on the whole schedule: [ScheduleFilter.onlyFittingPlan] reads the current times of the picks from it, and a
+ * pick it no longer lists blocks nothing.
  */
 public fun List<Session>.filteredBy(filter: ScheduleFilter, plan: Plan, rooms: Map<RoomId, Room>): List<Session> {
     val words = filter.query.folded().split(whitespace).filter { it.isNotEmpty() }
@@ -96,20 +97,9 @@ private fun startWindow(from: LocalTime?, until: LocalTime?): (Instant) -> Boole
 }
 
 /** When [plan] is busy. A pick counts with the time of its listed session, so moves and cancellations apply. */
-private fun List<Session>.takenTimes(plan: Plan): List<Pair<Instant, Instant>> {
-    val going = plan.picks.values.filter { it.state == PickState.Going }
-    val goingIds = going.mapTo(HashSet()) { it.id }
-    val listed = filter { it.id in goingIds }.associateBy { it.id }
-    val pickTimes = going.mapNotNull { pick ->
-        val session = listed[pick.id]
-        when {
-            session == null -> pick.start to pick.end
-            session.cancelled -> null
-            else -> session.start to session.end
-        }
-    }
-    return pickTimes + plan.own.map { it.start to it.end }
-}
+private fun List<Session>.takenTimes(plan: Plan): List<Pair<Instant, Instant>> =
+    filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }.map { it.start to it.end } +
+        plan.own.map { it.start to it.end }
 
 /** The folded texts of one session, valid as long as the session and its room name stay equal. */
 private class SearchText(val session: Session, val roomName: String?, val text: String)

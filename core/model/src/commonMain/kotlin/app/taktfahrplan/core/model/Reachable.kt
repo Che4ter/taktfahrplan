@@ -29,7 +29,8 @@ public data class ReachableSessions(
  *
  * Cancelled sessions, Going picks and dismissed sessions that are not picked are left out.
  *
- * @param sessions the whole schedule, so that the current times and rooms of the Going picks are known
+ * @param sessions the whole schedule: the current times and rooms of the Going picks are read from it, and a pick it no
+ * longer lists does not limit
  * @param from where the visitor is, or `null` if unknown
  * @param freeFor how long the visitor has time; upcoming sessions may overrun it a little, but never the time to leave
  * for the next own entry or Going pick, which limits running sessions too
@@ -55,7 +56,7 @@ public fun reachable(
             val leaveAt = commitments.leaveAt(candidate.session.roomId)
             start > now &&
                 now + candidate.walkOrZero <= start &&
-                start - now <= minOf(freeFor, leaveAt - now, startingWithin) &&
+                start - now <= minOf(freeFor, startingWithin) &&
                 candidate.session.end <= minOf(now + freeFor + allowedOverrun, leaveAt)
         }
         .sortedWith(compareBy<ReachableSession> { it.score(now, plan) }.thenBy(sessionStartThenId) { it.session })
@@ -105,24 +106,12 @@ private class Commitments(
     private val nextOwnStart: Instant =
         plan.own.map { it.start }.filter { it > now }.minOrNull() ?: Instant.DISTANT_FUTURE
 
-    /** Start and room of the Going picks to come, with the current values of those the schedule still lists. */
-    private val nextPicks: List<Pair<Instant, RoomId?>> = run {
-        val going = plan.picks.values.filter { it.state == PickState.Going }
-        val goingIds = going.mapTo(HashSet()) { it.id }
-        val listed = sessions.filter { it.id in goingIds }.associateBy { it.id }
-        going.mapNotNull { pick ->
-            val session = listed[pick.id]
-            when {
-                session == null -> pick.start to null
-                session.cancelled -> null
-                else -> session.start to session.roomId
-            }
-        }.filter { (start, _) -> start > now }
-    }
+    private val nextPicks: List<Session> =
+        sessions.filter { !it.cancelled && it.start > now && plan.picks[it.id]?.state == PickState.Going }
 
     /** When a visitor in [room] has to leave for the next commitment, far in the future without one. */
     fun leaveAt(room: RoomId?): Instant =
-        nextPicks.fold(nextOwnStart) { earliest, (start, pickRoom) ->
-            minOf(earliest, start - (walking.minutes(room, pickRoom) ?: 0).minutes)
+        nextPicks.fold(nextOwnStart) { earliest, pick ->
+            minOf(earliest, pick.start - (walking.minutes(room, pick.roomId) ?: 0).minutes)
         }
 }

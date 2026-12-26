@@ -242,11 +242,11 @@ class ScheduleFilterTest {
     }
 
     @Test
-    fun filter_fittingPlanPickOutsideList_usesPlanTime() {
+    fun filter_fittingPlanPickOutsideList_doesNotBlock() {
         val sessions = listOf(session("same-time"), session("later", start = "13:00"))
         val plan = plan(pick("gone", PickState.Going, "12:00"))
 
-        assertIds(listOf("later"), sessions, ScheduleFilter(onlyFittingPlan = true), plan)
+        assertIds(listOf("same-time", "later"), sessions, ScheduleFilter(onlyFittingPlan = true), plan)
     }
 
     private val searchable = listOf(
