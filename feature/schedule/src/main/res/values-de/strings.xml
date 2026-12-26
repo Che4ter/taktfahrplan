@@ -86,9 +86,9 @@
     <!-- Two times such as 12:00 and 18:00 -->
     <string name="starts_between">Beginnt zwischen %1$s und %2$s</string>
     <string name="starts_any_time">Beginnt irgendwann am Tag</string>
-    <!-- Read out for the two handles of the slider, with a time -->
-    <string name="earliest_start">Frühester Beginn %1$s</string>
-    <string name="latest_start">Spätester Beginn %1$s</string>
+    <!-- Read out for the two handles of the slider, followed by a time -->
+    <string name="earliest_start">Frühester Beginn</string>
+    <string name="latest_start">Spätester Beginn</string>
     <string name="next_two_hours">Nächste 2 h</string>
     <string name="afternoon">Nachmittag</string>
     <string name="evening">Abend</string>
@@ -96,7 +96,7 @@
     <string name="fits_plan">Passt in meinen Plan</string>
     <string name="fits_plan_hint">Blendet aus, was mit fixen Einträgen kollidiert</string>
     <string name="not_recorded">Nur ohne Aufzeichnung</string>
-    <string name="not_recorded_hint">Alles, was du später nicht nachschauen kannst</string>
+    <string name="not_recorded_hint">Was du im Hauptprogramm später nicht nachschauen kannst</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Aussortierte anzeigen (%1$d)</string>
     <string name="kind">Art</string>

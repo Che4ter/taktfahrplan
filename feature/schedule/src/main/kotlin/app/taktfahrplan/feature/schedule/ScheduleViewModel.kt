@@ -90,14 +90,16 @@ class ScheduleViewModel(
     /** Shows [day]. Another day clears the start window, which was meant for the day before. */
     internal fun selectDay(day: CongressDay) = change {
         val shownDay = it.day ?: nearestCongressDay(clock.now())
-        it.copy(day = day, filter = if (day == shownDay) it.filter else it.filter.with(StartWindow.Any))
+        if (day == shownDay) it.copy(day = day) else it.copy(day = day).withoutStartWindow()
     }
 
-    /** Shows today without anything that could hide the running sessions. Does nothing outside the congress. */
+    /** Follows the date again, without anything that could hide the running sessions. Does nothing outside the congress. */
     internal fun showNow() {
-        val today = congressDayOf(clock.now()) ?: return
-        change { it.copy(day = today, filter = it.filter.with(StartWindow.Any).copy(query = "")) }
+        if (congressDayOf(clock.now()) == null) return
+        change { it.withoutStartWindow().run { copy(day = null, filter = filter.copy(query = "")) } }
     }
+
+    private fun ScheduleInput.withoutStartWindow() = copy(filter = filter.with(StartWindow.Any), followsNow = false)
 
     internal fun search(query: String) = change { it.copy(filter = it.filter.copy(query = query)) }
 
@@ -107,9 +109,11 @@ class ScheduleViewModel(
     internal fun toggleTrack(track: Track) =
         change { it.copy(filter = it.filter.copy(tracks = it.filter.tracks.toggled(track))) }
 
-    /** Takes everything from [filter] except the query. */
-    internal fun setFilter(filter: ScheduleFilter) =
-        change { it.copy(filter = filter.copy(query = it.filter.query)) }
+    /** Takes everything from [filter] except the query. With [followsNow] the start window is always the next two hours. */
+    internal fun setFilter(filter: ScheduleFilter, followsNow: Boolean = false) = change {
+        val window = if (followsNow) StartWindow.Any else filter.startWindow
+        it.copy(filter = filter.with(window).copy(query = it.filter.query), followsNow = followsNow)
+    }
 
     internal fun resetFilter() = setFilter(ScheduleFilter())
 

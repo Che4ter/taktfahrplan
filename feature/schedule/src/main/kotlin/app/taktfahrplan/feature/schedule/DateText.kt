@@ -18,10 +18,11 @@ import kotlin.time.toJavaInstant
 private val berlin = ZoneId.of("Europe/Berlin")
 
 /** The weekday, such as `Sun`. */
-internal fun CongressDay.weekday(locale: Locale): String = start.weekday(locale)
+internal fun Instant.weekday(locale: Locale): String =
+    inBerlin().dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, locale)
 
 /** The day of the month, such as `27`. */
-internal fun CongressDay.dayOfMonth(): String = start.inBerlin().dayOfMonth.toString()
+internal fun Instant.dayOfMonth(): String = inBerlin().dayOfMonth.toString()
 
 /** The whole date for screen readers, such as `Sunday, December 27`. */
 internal fun CongressDay.spokenDate(locale: Locale): String =
@@ -36,7 +37,5 @@ internal fun weekdayTimeText(instant: Instant): String =
 @Composable
 @ReadOnlyComposable
 internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
-
-private fun Instant.weekday(locale: Locale) = inBerlin().dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, locale)
 
 private fun Instant.inBerlin(): ZonedDateTime = toJavaInstant().atZone(berlin)

@@ -1,8 +1,9 @@
 package app.taktfahrplan.feature.schedule
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -35,16 +37,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -61,7 +68,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun FilterSheet(
     state: ScheduleUiState.Content,
-    onSetFilter: (ScheduleFilter) -> Unit,
+    onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -79,15 +86,16 @@ internal fun FilterSheet(
 @Composable
 internal fun FilterSheetContent(
     state: ScheduleUiState.Content,
-    onSetFilter: (ScheduleFilter) -> Unit,
+    onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
     onShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Nothing else changes the filter while the sheet is open, and the list follows a moment later.
     var filter by remember { mutableStateOf(state.filter) }
+    var followsNow by remember { mutableStateOf(state.followsNow) }
     val change = { new: ScheduleFilter ->
         filter = new
-        onSetFilter(new)
+        onSetFilter(new, followsNow)
     }
 
     Column(modifier) {
@@ -99,7 +107,15 @@ internal fun FilterSheetContent(
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            StartWindowFilter(filter.startWindow, state.nextTwoHours, onChange = { change(filter.with(it)) })
+            StartWindowFilter(
+                window = if (followsNow) state.nextTwoHours ?: StartWindow.Any else filter.startWindow,
+                nextTwoHours = state.nextTwoHours,
+                followsNow = followsNow,
+                onChange = { window, isNextTwoHours ->
+                    followsNow = isNextTwoHours
+                    change(filter.with(window))
+                },
+            )
             SwitchRow(
                 title = stringResource(R.string.fits_plan),
                 hint = stringResource(R.string.fits_plan_hint),
@@ -156,7 +172,10 @@ internal fun FilterSheetContent(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             FilledTonalButton(
-                onClick = { change(ScheduleFilter(query = filter.query)) },
+                onClick = {
+                    followsNow = false
+                    change(ScheduleFilter(query = filter.query))
+                },
                 modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.medium,
             ) { Text(stringResource(R.string.reset), textAlign = TextAlign.Center) }
@@ -173,7 +192,12 @@ internal fun FilterSheetContent(
 private val languages = listOf("de" to R.string.language_de, "en" to R.string.language_en)
 
 @Composable
-private fun StartWindowFilter(window: StartWindow, nextTwoHours: StartWindow?, onChange: (StartWindow) -> Unit) {
+private fun StartWindowFilter(
+    window: StartWindow,
+    nextTwoHours: StartWindow?,
+    followsNow: Boolean,
+    onChange: (window: StartWindow, isNextTwoHours: Boolean) -> Unit,
+) {
     val hours = window.toHours()
     Text(
         text = if (window == StartWindow.Any) {
@@ -184,16 +208,22 @@ private fun StartWindowFilter(window: StartWindow, nextTwoHours: StartWindow?, o
         modifier = Modifier.padding(top = 16.dp),
         style = MaterialTheme.typography.titleSmall,
     )
-    StartWindowSlider(hours, onChange = { onChange(startWindowOf(it)) })
+    StartWindowSlider(hours, onChange = { onChange(startWindowOf(it), false) })
     Chips {
-        listOfNotNull(
-            nextTwoHours?.let { R.string.next_two_hours to it },
+        if (nextTwoHours != null) {
+            ChoiceChip(
+                label = stringResource(R.string.next_two_hours),
+                selected = followsNow,
+                onClick = { onChange(if (followsNow) StartWindow.Any else nextTwoHours, !followsNow) },
+            )
+        }
+        listOf(
             R.string.afternoon to StartWindow.Afternoon,
             R.string.evening to StartWindow.Evening,
             R.string.night to StartWindow.Night,
         ).forEach { (name, preset) ->
             val selected = window == preset
-            ChoiceChip(stringResource(name), selected, onClick = { onChange(if (selected) StartWindow.Any else preset) })
+            ChoiceChip(stringResource(name), selected, onClick = { onChange(if (selected) StartWindow.Any else preset, false) })
         }
     }
 }
@@ -206,37 +236,73 @@ private fun StartWindowSlider(
     val slider = rememberRangeSliderState(
         startValue = hours.start,
         endValue = hours.endInclusive,
-        steps = ((DayHours.endInclusive - DayHours.start) / HOURS_PER_STEP).roundToInt() - 1,
+        steps = stepsIn(DayHours),
         trackRange = DayHours,
     )
-    val earliest = stringResource(R.string.earliest_start, timeText(hours.start))
-    val latest = stringResource(R.string.latest_start, timeText(hours.endInclusive))
-    val startInteractions = remember { MutableInteractionSource() }
-    val endInteractions = remember { MutableInteractionSource() }
     // For the presets, which can lie between two steps.
     LaunchedEffect(hours) { slider.show(hours) }
-    RangeSlider(
-        state = slider,
-        onValueChange = { range ->
-            val snapped = range.snapped()
-            // An empty window would mean no window at all.
-            if (snapped.endInclusive > snapped.start && snapped != hours.snapped()) {
-                slider.show(snapped)
-                onChange(snapped)
-            }
-        },
-        startThumbInteractionSource = startInteractions,
-        endThumbInteractionSource = endInteractions,
-        startThumb = {
-            SliderDefaults.Thumb(startInteractions, Modifier.semantics { contentDescription = earliest })
-        },
-        endThumb = {
-            SliderDefaults.Thumb(endInteractions, Modifier.semantics { contentDescription = latest })
-        },
-        colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
-    )
+    val set = { range: ClosedFloatingPointRange<Float> ->
+        val snapped = range.snapped()
+        // An empty window would mean no window at all.
+        if (snapped.endInclusive > snapped.start && snapped != hours.snapped()) {
+            slider.show(snapped)
+            onChange(snapped)
+        }
+    }
+    Box {
+        RangeSlider(
+            state = slider,
+            onValueChange = set,
+            // Its handles would tell screen readers the time as a number such as 25.5.
+            modifier = Modifier.clearAndSetSemantics {},
+            colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+        )
+        HandleSemantics(
+            name = stringResource(R.string.earliest_start),
+            hours = hours.start,
+            range = DayHours.start..hours.endInclusive - HOURS_PER_STEP,
+            onChange = { set(it..hours.endInclusive) },
+        )
+        HandleSemantics(
+            name = stringResource(R.string.latest_start),
+            hours = hours.endInclusive,
+            range = (hours.start + HOURS_PER_STEP).coerceIn(DayHours)..DayHours.endInclusive,
+            onChange = { set(hours.start..it) },
+        )
+    }
     HourLabels()
 }
+
+/** What a screen reader finds at the place of a slider handle. It draws nothing and leaves touches to the slider. */
+@Composable
+private fun BoxScope.HandleSemantics(
+    name: String,
+    hours: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    val place = (hours - DayHours.start) / (DayHours.endInclusive - DayHours.start)
+    Box(
+        Modifier
+            .align(BiasAlignment(horizontalBias = 2 * place - 1, verticalBias = 0f))
+            .size(48.dp)
+            .semantics {
+                contentDescription = name
+                stateDescription = timeText(hours)
+                progressBarRangeInfo = ProgressBarRangeInfo(hours.coerceIn(range), range, steps = stepsIn(range))
+                setProgress { target ->
+                    val new = target.coerceIn(range).snapped()
+                    val changes = new != hours.snapped()
+                    if (changes) onChange(new)
+                    changes
+                }
+            },
+    )
+}
+
+/** The stops between the two ends of [range]. */
+private fun stepsIn(range: ClosedFloatingPointRange<Float>) =
+    (((range.endInclusive - range.start) / HOURS_PER_STEP).roundToInt() - 1).coerceAtLeast(0)
 
 /** Every sixth hour, below its place on the slider. The handles tell screen readers their time themselves. */
 @Composable

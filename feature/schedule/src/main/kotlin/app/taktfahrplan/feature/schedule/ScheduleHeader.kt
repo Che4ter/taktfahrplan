@@ -225,12 +225,12 @@ private fun DayTab(day: CongressDay, hits: Int?, selected: Boolean, onClick: () 
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val weekday = day.weekday(locale)
+            val weekday = day.start.weekday(locale)
             if (hitsText == null) {
                 Text(weekday, style = MaterialTheme.typography.labelSmall)
-                Text(day.dayOfMonth(), style = MaterialTheme.typography.titleMedium)
+                Text(day.start.dayOfMonth(), style = MaterialTheme.typography.titleMedium)
             } else {
-                ShrinkingText("$weekday ${day.dayOfMonth()}")
+                ShrinkingText("$weekday ${day.start.dayOfMonth()}")
                 ShrinkingText(hitsText)
             }
         }

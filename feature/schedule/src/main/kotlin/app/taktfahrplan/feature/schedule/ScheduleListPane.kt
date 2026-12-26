@@ -167,9 +167,10 @@ private fun GroupHeader(group: SessionGroup, showDay: Boolean) {
                 .semantics(mergeDescendants = true) { heading() },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (showDay) {
+            if (showDay && group.start != null) {
                 Text(
-                    text = group.day.weekday(currentLocale()) + " " + group.day.dayOfMonth(),
+                    // Not the congress day, which goes on until the next morning.
+                    text = group.start.weekday(currentLocale()) + " " + group.start.dayOfMonth(),
                     modifier = Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.titleMedium,
                 )

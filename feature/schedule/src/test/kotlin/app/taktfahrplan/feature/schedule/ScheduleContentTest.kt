@@ -113,6 +113,23 @@ class ScheduleContentTest {
     }
 
     @Test
+    fun today_runningSinceTheNightBefore_isRunning() {
+        val sessions = listOf(
+            session("night", "27T23:00", end = "28T09:00"),
+            session("over", "27T23:00", end = "28T06:30"),
+            session("next", "28T10:00"),
+        )
+
+        val today = content(sessions, now = "28T07:00")
+        assertEquals(listOf(listOf("night"), listOf("next")), today.ids)
+        assertEquals(2, today.counts.hits)
+        assertNull(today.earlier)
+
+        val dayBefore = content(sessions, now = "28T07:00", input = ScheduleInput(CongressDay.Day1))
+        assertEquals(listOf(listOf("night", "over")), dayBefore.ids)
+    }
+
+    @Test
     fun today_earlierShown_comesBeforeRunning() {
         val sessions = listOf(session("next", "27T15:00"), session("over", "27T10:00"), session("now", "27T14:00"))
 

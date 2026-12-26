@@ -22,6 +22,8 @@ internal data class ScheduleInput(
     /** `null` follows the date. */
     val day: CongressDay? = null,
     val filter: ScheduleFilter = ScheduleFilter(),
+    /** Whether [filter] gets the next two hours as its start window for as long as the current day is shown. */
+    val followsNow: Boolean = false,
     val expandedGroups: Set<String> = emptySet(),
     val showEarlier: Boolean = false,
 )
@@ -53,11 +55,17 @@ internal fun contentOf(
     now: Instant,
     input: ScheduleInput,
 ): ScheduleUiState.Content {
-    val filter = input.filter
-    val searching = filter.query.isNotBlank()
     val today = congressDayOf(now)
     val day = input.day ?: nearestCongressDay(now)
-    fun List<Session>.listed() = if (searching) this else filter { nearestCongressDay(it.start) == day }
+    val nextTwoHours = if (day == today) nextTwoHours(now, day) else null
+    val filter = if (input.followsNow && nextTwoHours != null) input.filter.with(nextTwoHours) else input.filter
+    val searching = filter.query.isNotBlank()
+    // What still runs belongs to today, even if it started before the day did.
+    fun List<Session>.listed() = if (searching) {
+        this
+    } else {
+        filter { nearestCongressDay(it.start) == day || day == today && it.isRunning(now) }
+    }
 
     val anyTopic = filter.copy(kinds = emptySet(), tracks = emptySet())
     val hitsOfAnyTopic = schedule.sessions.filteredBy(anyTopic, plan, schedule.rooms)
@@ -83,12 +91,15 @@ internal fun contentOf(
             dismissed = schedule.sessions.listed().count { it.repeatKey in plan.dismissed && it.id !in plan.picks },
         ),
         filter = filter,
-        nextTwoHours = if (day == today) nextTwoHours(now, day) else null,
+        nextTwoHours = nextTwoHours,
+        followsNow = input.followsNow && nextTwoHours != null,
         halls = schedule.halls,
         colorMode = colorMode,
         sync = oldScheduleOf(sync, now),
     )
 }
+
+private fun Session.isRunning(now: Instant) = !cancelled && start <= now && now < end
 
 private fun oldScheduleOf(sync: SyncState, now: Instant): OldSchedule? {
     val error = sync.error ?: return null
@@ -117,8 +128,7 @@ private class Grouping(
 
     fun around(now: Instant, day: CongressDay, sessions: List<Session>): Parts {
         val (upcoming, started) = sessions.partition { it.start > now }
-        // What was cancelled is not running.
-        val (running, past) = started.partition { it.end > now && !it.cancelled }
+        val (running, past) = started.partition { it.isRunning(now) }
         return Parts(
             past = byStart(past),
             running = running.takeIf { it.isNotEmpty() }?.let { group(RUNNING, day, start = null, it) },

@@ -43,6 +43,7 @@ private class SavedInput(
     val query: String,
     val expandedGroups: Set<String>,
     val showEarlier: Boolean,
+    val followsNow: Boolean,
 ) {
     constructor(input: ScheduleInput) : this(
         day = input.day,
@@ -58,6 +59,7 @@ private class SavedInput(
         query = input.filter.query,
         expandedGroups = input.expandedGroups,
         showEarlier = input.showEarlier,
+        followsNow = input.followsNow,
     )
 
     fun toInput() = ScheduleInput(
@@ -76,5 +78,6 @@ private class SavedInput(
         ),
         expandedGroups = expandedGroups,
         showEarlier = showEarlier,
+        followsNow = followsNow,
     )
 }

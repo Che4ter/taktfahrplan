@@ -86,9 +86,9 @@
     <!-- Two times such as 12:00 and 18:00 -->
     <string name="starts_between">Starts between %1$s and %2$s</string>
     <string name="starts_any_time">Starts at any time</string>
-    <!-- Read out for the two handles of the slider, with a time -->
-    <string name="earliest_start">Earliest start %1$s</string>
-    <string name="latest_start">Latest start %1$s</string>
+    <!-- Read out for the two handles of the slider, followed by a time -->
+    <string name="earliest_start">Earliest start</string>
+    <string name="latest_start">Latest start</string>
     <string name="next_two_hours">Next 2 h</string>
     <string name="afternoon">Afternoon</string>
     <string name="evening">Evening</string>
@@ -96,7 +96,7 @@
     <string name="fits_plan">Fits my plan</string>
     <string name="fits_plan_hint">Hides what overlaps with fixed entries</string>
     <string name="not_recorded">Only without recording</string>
-    <string name="not_recorded_hint">Everything you cannot watch later</string>
+    <string name="not_recorded_hint">Main stage talks you cannot watch later</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Show dismissed (%1$d)</string>
     <string name="kind">Kind</string>

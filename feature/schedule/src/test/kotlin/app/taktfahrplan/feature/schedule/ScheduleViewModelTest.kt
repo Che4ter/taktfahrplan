@@ -134,6 +134,18 @@ class ScheduleViewModelTest {
     }
 
     @Test
+    fun showNow_nextMorning_showsTheNewDay() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("29T05:59"))
+        screen.act { selectDay(CongressDay.Day4) }
+        screen.act { showNow() }
+        assertEquals(CongressDay.Day2, screen.content.day)
+
+        screen.clock.advanceBy(1.minutes)
+        advanceTimeBy(61.seconds)
+        assertEquals(CongressDay.Day3, screen.content.day)
+    }
+
+    @Test
     fun showNow_outsideTheCongress_isNotOffered() = runTest(dispatcher) {
         val screen = Screen(this, clockAt("26T12:00"))
 
@@ -351,6 +363,22 @@ class ScheduleViewModelTest {
         val last = Screen(this, clock, schedule, savedState = restored.afterProcessDeath())
         assertEquals(CongressDay.Day4, last.content.day)
         assertEquals("d4", last.content.filter.query)
+    }
+
+    @Test
+    fun savedState_nextTwoHours_keepFollowingTheTime() = runTest(dispatcher) {
+        val clock = clockAt("28T13:00")
+        val handle = SavedStateHandle()
+        Screen(this, clock, savedState = handle).act { setFilter(ScheduleFilter(), followsNow = true) }
+        clock.advanceBy(10.minutes)
+
+        val restored = Screen(this, clock, savedState = handle.afterProcessDeath())
+        assertTrue(restored.content.followsNow)
+        assertEquals(StartWindow(LocalTime(13, 10), LocalTime(15, 10)), restored.content.filter.startWindow)
+
+        restored.act { selectDay(CongressDay.Day4) }
+        restored.act { selectDay(CongressDay.Day2) }
+        assertEquals(ScheduleFilter(), restored.content.filter)
     }
 
     /** What is left of the saved state after the system wrote it down and read it again. */

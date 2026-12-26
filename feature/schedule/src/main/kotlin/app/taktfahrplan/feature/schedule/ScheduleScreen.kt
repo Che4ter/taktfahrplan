@@ -30,10 +30,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -64,7 +68,7 @@ internal fun ScheduleScreen(
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
-    onSetFilter: (ScheduleFilter) -> Unit,
+    onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
     onResetFilter: () -> Unit,
     onExpandGroup: (String) -> Unit,
     onToggleEarlier: () -> Unit,
@@ -85,7 +89,8 @@ internal fun ScheduleScreen(
         }
 
         is ScheduleUiState.Content -> {
-            val listState = rememberListStates(uiState)
+            val listState = rememberListState(uiState)
+            val dayInView = rememberDayInView(uiState, listState)
             val scope = rememberCoroutineScope()
             val snackbar = remember { SnackbarHostState() }
             val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(listState)
@@ -98,7 +103,6 @@ internal fun ScheduleScreen(
             }
 
             BackHandler(enabled = searchOpen, onBack = closeSearch)
-            StartOfListAfterFilterChange(uiState, listState)
             PlanMessages(uiState.message, snackbar, onUndo, onMessageShown)
             LaunchedEffect(nowRequested, uiState) {
                 // The list for today may arrive later than the tap.
@@ -114,7 +118,7 @@ internal fun ScheduleScreen(
                 topBar = {
                     ScheduleHeader(
                         state = uiState,
-                        selectedDay = shownDay(uiState, listState),
+                        selectedDay = dayInView.day,
                         searchOpen = searchOpen,
                         collapse = scrollBehavior.state,
                         onOpenSearch = { searchOpen = true },
@@ -123,6 +127,7 @@ internal fun ScheduleScreen(
                         onOpenSettings = onOpenSettings,
                         onSelectDay = { day ->
                             onSelectDay(day)
+                            dayInView.onTap(day)
                             scrollBehavior.state.heightOffset = 0f
                             if (uiState.searching) scope.launch { listState.scrollToItem(uiState.indexOfDay(day)) }
                         },
@@ -149,6 +154,7 @@ internal fun ScheduleScreen(
                         onTogglePick = onTogglePick,
                         onSetPick = onSetPick,
                         onResetFilter = onResetFilter,
+                        modifier = Modifier.nestedScroll(dayInView),
                     )
                 }
             }
@@ -160,41 +166,57 @@ internal fun ScheduleScreen(
     }
 }
 
-/** Each day keeps its scroll position, and so does the search. */
+/**
+ * Each day keeps its scroll position, also during a search. When the filter changes, all lists start from the top, else
+ * they would stay at the session they showed before. The results of a search start at the selected day.
+ */
 @Composable
-private fun rememberListStates(state: ScheduleUiState.Content): LazyListState {
+private fun rememberListState(state: ScheduleUiState.Content): LazyListState {
     val days = CongressDay.entries.map { rememberLazyListState() }
     val search = rememberLazyListState()
+    val shown = remember { ShownFilter(state.chosenFilter) }
+    SideEffect {
+        val chosen = state.chosenFilter
+        if (shown.filter.copy(query = "") != chosen.copy(query = "")) days.forEach { it.requestScrollToItem(0) }
+        if (shown.filter != chosen && state.searching) search.requestScrollToItem(state.indexOfDay(state.day))
+        shown.filter = chosen
+    }
     return if (state.searching) search else days[state.day.ordinal]
 }
 
-/** The day of the selected tab. In the results of a search it follows the list. */
+/** The filter without what the time alone changes. */
+private val ScheduleUiState.Content.chosenFilter: ScheduleFilter
+    get() = if (followsNow) filter.with(StartWindow.Any) else filter
+
+private class ShownFilter(var filter: ScheduleFilter)
+
 @Composable
-private fun shownDay(state: ScheduleUiState.Content, listState: LazyListState): CongressDay {
-    val day by remember(state, listState) {
-        derivedStateOf {
-            state.takeIf { it.searching }?.groupAt(listState.firstVisibleItemIndex)?.day ?: state.day
-        }
-    }
-    return day
+private fun rememberDayInView(state: ScheduleUiState.Content, listState: LazyListState): DayInView {
+    val currentState by rememberUpdatedState(state)
+    return remember(listState, state.filter.query) { DayInView({ currentState }, listState) }
 }
 
 /**
- * Starts the list from the top when the filter changes, else it would stay at the session it showed before.
- * The results of a search start at the selected day.
+ * The day of the selected tab. In the results of a search it follows the list, but few hits may not reach the top.
+ * Then the tab that was tapped counts until the visitor scrolls.
  */
-@Composable
-private fun StartOfListAfterFilterChange(state: ScheduleUiState.Content, listState: LazyListState) {
-    val shown = remember { ShownFilter(state.filter) }
-    SideEffect {
-        if (shown.filter != state.filter) {
-            shown.filter = state.filter
-            listState.requestScrollToItem(if (state.searching) state.indexOfDay(state.day) else 0)
-        }
+private class DayInView(state: () -> ScheduleUiState.Content, listState: LazyListState) : NestedScrollConnection {
+    private var tapped by mutableStateOf<CongressDay?>(null)
+
+    val day: CongressDay by derivedStateOf {
+        val content = state()
+        if (content.searching) tapped ?: content.groupAt(listState.firstVisibleItemIndex)?.day ?: content.day else content.day
+    }
+
+    fun onTap(day: CongressDay) {
+        tapped = day
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (consumed.y != 0f) tapped = null
+        return Offset.Zero
     }
 }
-
-private class ShownFilter(var filter: ScheduleFilter)
 
 @Composable
 private fun PlanMessages(

@@ -155,7 +155,7 @@ class ScheduleScreenshotTest {
             onToggleKind = {},
             onToggleTrack = {},
             onSetColorMode = {},
-            onSetFilter = {},
+            onSetFilter = { _, _ -> },
             onResetFilter = {},
             onExpandGroup = {},
             onToggleEarlier = {},
@@ -181,7 +181,7 @@ class ScheduleScreenshotTest {
     @Composable
     private fun Sheet() {
         val filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop)).with(StartWindow.Evening)
-        Surface { FilterSheetContent(content(ScheduleInput(filter = filter)), onSetFilter = {}, onShow = {}) }
+        Surface { FilterSheetContent(content(ScheduleInput(filter = filter)), onSetFilter = { _, _ -> }, onShow = {}) }
     }
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check

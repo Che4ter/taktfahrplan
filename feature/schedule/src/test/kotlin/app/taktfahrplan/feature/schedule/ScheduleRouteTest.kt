@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.schedule
 
+import android.os.Looper
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -47,7 +50,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.minutes
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -176,6 +182,98 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun search_afterMidnight_headerHasTheDateOfTheStart() {
+        show(FakeScheduleRepository(sessions + session("night", "28T01:30", title = "Night tale"), rooms, clock))
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("night")
+
+        composeRule.onNode(hasText("01:30") and hasText("Mon 28")).assertIsDisplayed()
+        // The night still belongs to the congress day before.
+        composeRule.onNodeWithContentDescription("Sunday, December 27, 1 hit").assertIsSelected()
+    }
+
+    @Test
+    fun search_closed_leavesTheDayWhereItWas() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        list().performScrollToIndex(60)
+        val position = scrollPosition()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("hack")
+        composeRule.runOnIdle { pressBack() }
+
+        assertTrue(position > 0)
+        assertEquals(position, scrollPosition())
+    }
+
+    @Test
+    fun search_fewHits_showsTheTappedDayAsSelected() {
+        show()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("talk")
+
+        composeRule.onNodeWithContentDescription("Monday, December 28, 1 hit").performClick()
+
+        composeRule.onNodeWithContentDescription("Monday, December 28, 1 hit").assertIsSelected()
+    }
+
+    @Test
+    fun search_scrolledAfterTapOnDay_selectsTheDayInView() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("a")
+        composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).performClick()
+
+        list().performTouchInput { swipeDown() }
+
+        composeRule.onNode(hasContentDescription("Monday, December 28", substring = true)).assertIsSelected()
+    }
+
+    @Test
+    fun filterChange_otherDay_startsAtTheTopToo() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        list().performScrollToIndex(60)
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+
+        composeRule.onNode(hasContentDescription("Main stage, ", substring = true)).performClick()
+        composeRule.onNodeWithContentDescription("Sunday, December 27").performClick()
+
+        assertEquals(0f, scrollPosition())
+    }
+
+    @Test
+    fun nextTwoHours_nextMinute_leavesTheListWhereItIs() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithText("Next 2 h").performClick()
+        composeRule.onNode(hasText("Show ", substring = true)).performClick()
+        list().performScrollToIndex(20)
+
+        clock.advanceBy(1.minutes)
+        shadowOf(Looper.getMainLooper()).idleFor(61, TimeUnit.SECONDS)
+
+        assertTrue(scrollPosition() > 0)
+    }
+
+    private fun scrollPosition(): Float = list().fetchSemanticsNode().config[VerticalScrollAxisRange].value()
+
+    @Test
+    fun filterSheet_nextTwoHours_movesWithTheTime() {
+        show()
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithText("Next 2 h").performClick()
+        composeRule.onNodeWithText("Starts between 14:05 and 16:05").assertIsDisplayed()
+
+        clock.advanceBy(1.minutes)
+        shadowOf(Looper.getMainLooper()).idleFor(61, TimeUnit.SECONDS)
+
+        composeRule.onNodeWithText("Next 2 h").assertIsSelected()
+        composeRule.onNodeWithText("Starts between 14:06 and 16:06").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Next 2 h").performClick()
+        composeRule.onNodeWithText("Starts at any time").assertIsDisplayed()
+    }
+
+    @Test
     fun filterSheet_everyChange_updatesTheNumber() {
         show()
         composeRule.onNodeWithContentDescription("Filter").performClick()
@@ -195,14 +293,14 @@ class ScheduleRouteTest {
         show()
         composeRule.onNodeWithContentDescription("Filter").performClick()
 
-        composeRule.onNodeWithContentDescription("Earliest start 06:00", substring = true)
+        composeRule.onNode(hasContentDescription("Earliest start") and hasStateDescription("06:00"))
             .performSemanticsAction(SemanticsActions.SetProgress) { check(it(17.4f)) }
         composeRule.onNodeWithText("Starts between 17:30 and 06:00").assertIsDisplayed()
         composeRule.onNodeWithText("Show 1 event").assertIsDisplayed()
 
         composeRule.onNodeWithText("Evening").performClick()
         composeRule.onNodeWithText("Starts between 18:00 and 22:00").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Latest start 22:00", substring = true).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("Latest start") and hasStateDescription("22:00")).assertIsDisplayed()
 
         composeRule.onNodeWithText("Reset").performClick()
         composeRule.onNodeWithText("Starts at any time").assertIsDisplayed()
