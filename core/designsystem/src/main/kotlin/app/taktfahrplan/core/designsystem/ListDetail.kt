@@ -89,9 +89,10 @@ private fun PaneInsets(pane: Pane?, content: @Composable () -> Unit) {
     Box(Modifier.consumeWindowInsets(consumed), propagateMinConstraints = true) { content() }
 }
 
+/** Whether a [listPane] and its [detailPane] are both on screen. To be read within one of them. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class) // reason: Material has no stable list-detail scene yet
 @Composable
-private fun showsTwoPanes(): Boolean {
+public fun showsTwoPanes(): Boolean {
     val panes = LocalListDetailSceneScope.current?.scaffoldTransitionScope?.scaffoldStateTransition?.targetState
         ?: return false
     return panes[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded &&

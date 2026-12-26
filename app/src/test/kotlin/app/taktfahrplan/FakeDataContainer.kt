@@ -1,0 +1,22 @@
+package app.taktfahrplan
+
+import app.taktfahrplan.core.data.DataContainer
+import app.taktfahrplan.core.data.ScheduleSync
+import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.FakeSettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+
+/** The data layer in memory. */
+class FakeDataContainer(
+    override val scheduleRepository: FakeScheduleRepository = FakeScheduleRepository(),
+    clock: FakeClock = FakeClock(),
+) : DataContainer {
+    override val planRepository = FakePlanRepository(scheduleRepository)
+    override val settingsRepository = FakeSettingsRepository()
+    override val scheduleSync = ScheduleSync(scheduleRepository, CoroutineScope(Dispatchers.Unconfined), clock)
+    override val walkingTimes = WalkingTimes(emptyMap())
+}

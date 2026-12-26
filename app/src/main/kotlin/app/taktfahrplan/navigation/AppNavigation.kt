@@ -39,6 +39,7 @@ import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.designsystem.detailPane
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
@@ -52,7 +53,7 @@ import app.taktfahrplan.core.navigation.TaktfahrplanKey
 
 /** The frame of the app: the top level destinations around the screen the [navigator] points to. */
 @Composable
-internal fun AppNavigation(navigator: Navigator = rememberNavigator()) {
+internal fun AppNavigation(container: AppContainer, navigator: Navigator = rememberNavigator()) {
     val suiteType = navigationSuiteType()
     NavigationSuiteScaffold(
         navigationItems = {
@@ -72,7 +73,7 @@ internal fun AppNavigation(navigator: Navigator = rememberNavigator()) {
             ),
         ),
     ) {
-        Screens(navigator)
+        Screens(container, navigator)
     }
 }
 
@@ -141,8 +142,11 @@ private fun Modifier.itemBackground(shape: Shape, color: Color) = drawBehind {
 }
 
 @Composable
-private fun Screens(navigator: Navigator) {
-    val screens = entryProvider<NavKey> { placeholderEntries(navigator::navigate, navigator::goBack) }
+private fun Screens(container: AppContainer, navigator: Navigator) {
+    val screens = entryProvider<NavKey> {
+        featureEntries(container, navigator::navigate, navigator::goBack)
+        placeholderEntries(navigator::navigate, navigator::goBack)
+    }
     val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
         fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())
     val predictivePop = defaultPredictivePopTransitionSpec<NavKey>()

@@ -4,21 +4,28 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -31,21 +38,32 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import app.taktfahrplan.AppContainer
+import app.taktfahrplan.FakeDataContainer
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.fork
+import app.taktfahrplan.session
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,6 +84,13 @@ class AppNavigationTest {
     private lateinit var pressBack: () -> Unit
 
     private val event = EventKey(SessionId("6a1f"))
+    private val sessions = listOf(
+        session("6a1f", title = "Event"),
+        session("yoga1", "27T16:00", "27T17:00", title = "Yoga #1"),
+        session("yoga2", "28T10:00", "28T11:00", title = "Yoga #2"),
+    )
+    private val clock = FakeClock()
+    private val data = FakeDataContainer(FakeScheduleRepository(sessions, mapOf(fork.id to fork), clock), clock)
 
     @Test
     fun navigation_launch_startsWithSchedule() {
@@ -103,6 +128,72 @@ class AppNavigationTest {
         assertScreen("Shortlist")
         tab("Schedule").performClick()
         assertScreen("Event")
+    }
+
+    @Test
+    fun navigation_repeatPickedFromMyDay_isInTheList() {
+        plan("yoga1", PickState.Maybe)
+        showApp()
+        tab("My day").performClick()
+        waitFor(hasText("Yoga #1"))
+        composeRule.onNodeWithText("Yoga #2").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Yoga #1").performClick()
+        assertScreen("Yoga #1")
+        composeRule.onNodeWithText("Mon 10:00").performClick()
+        assertScreen("Yoga #2")
+        composeRule.onNodeWithText("Going").performClick()
+        waitFor(hasText("Going") and isOn())
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertScreen("Yoga #1")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertScreen("My day")
+        waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Maybe"))
+        waitFor(hasContentDescription("Plan “Yoga #2”") and hasStateDescription("Going"))
+    }
+
+    @Test
+    fun navigation_processDeathOnEvent_showsTheSameEvent() {
+        plan("yoga1", PickState.Going)
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            // A new process has no view models left, only what was saved.
+            val owner = remember { NewViewModelStore() }
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { App() }
+        }
+        tab("My day").performClick()
+        waitFor(hasText("Yoga #1"))
+        composeRule.onNodeWithText("Yoga #1").performClick()
+        assertScreen("Yoga #1")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertScreen("Yoga #1")
+        composeRule.onNodeWithText("Going").assertIsOn()
+        back()
+        assertScreen("My day")
+    }
+
+    @Test
+    fun navigation_onePane_eventHasABackArrow() {
+        showApp()
+        open(from = ScheduleKey, to = event)
+        assertScreen("Event")
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertScreen("Schedule")
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h960dp-320dpi")
+    fun navigation_twoPanes_eventHasNoBackArrow() {
+        showApp()
+        open(from = ScheduleKey, to = event)
+        assertScreen("Event")
+
+        composeRule.onNodeWithContentDescription("Back").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Share").assertIsDisplayed()
     }
 
     @Test
@@ -191,7 +282,9 @@ class AppNavigationTest {
 
         assertInset(SIDE_INSET, screen("Schedule").getBoundsInRoot().left - BAR_TITLE_START)
         assertInset(0.dp, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
-        assertInset(0.dp, composeRule.onNodeWithContentDescription("Back").getBoundsInRoot().left - edge)
+        assertScreen("Event")
+        assertInset(0.dp, screen("Event").getBoundsInRoot().left - BAR_TITLE_START - edge)
+        assertInset(SIDE_INSET, 600.dp - composeRule.onNodeWithContentDescription("Share").getBoundsInRoot().right)
     }
 
     @Test
@@ -201,6 +294,7 @@ class AppNavigationTest {
         assertInset(SIDE_INSET, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
 
         open(from = ScheduleKey, to = event)
+        assertScreen("Event")
         assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Back").getBoundsInRoot().left)
     }
 
@@ -267,7 +361,7 @@ class AppNavigationTest {
         hasBack = dispatcher::hasEnabledCallbacks
         pressBack = dispatcher::onBackPressed
         navigator = rememberNavigator()
-        TaktfahrplanTheme { AppNavigation(navigator) }
+        TaktfahrplanTheme { AppNavigation(AppContainer(data, clock), navigator) }
     }
 
     @Composable
@@ -294,9 +388,16 @@ class AppNavigationTest {
 
     private fun screen(title: String) = composeRule.onNode(hasText(title) and isHeading())
 
+    /** Screens read their data in the background, so their title can take a moment. */
     private fun assertScreen(title: String) {
+        waitFor(hasText(title) and isHeading())
         screen(title).assertIsDisplayed()
     }
+
+    private fun waitFor(matcher: SemanticsMatcher) =
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun plan(id: String, state: PickState) = runBlocking { data.planRepository.setPick(SessionId(id), state) }
 
     private fun assertLabelFits(label: String) {
         val layouts = mutableListOf<TextLayoutResult>()
@@ -314,6 +415,10 @@ class AppNavigationTest {
             RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
         )
     }
+}
+
+private class NewViewModelStore : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
 }
 
 private val SIDE_INSET = 48.dp

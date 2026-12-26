@@ -10,11 +10,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-class TaktfahrplanApplication : Application() {
+class TaktfahrplanApplication : Application(), AppContainerOwner {
     /** For work that no screen owns. It ends with the process. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val container: AppContainer by lazy { AppContainer(DataContainer(this, applicationScope)) }
+    override val container: AppContainer by lazy { AppContainer(DataContainer(this, applicationScope)) }
 
     override fun onCreate() {
         super.onCreate()

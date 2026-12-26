@@ -20,7 +20,7 @@ public fun DataContainer(context: Context, scope: CoroutineScope): DataContainer
     val app = context.applicationContext
     // The HTTP client is slow to build, and the application starts on the main thread.
     val feed by lazy { ScheduleFeed(feedClient(app.versionName()), scheduleFeedUrl) }
-    return DataContainer(
+    return StoredDataContainer(
         scheduleDatabase = Room
             .databaseBuilder<ScheduleDatabase>(app, app.getDatabasePath(ScheduleDatabase.FILE_NAME).path)
             .buildScheduleDatabase(),

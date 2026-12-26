@@ -1,0 +1,54 @@
+package app.taktfahrplan.navigation
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import app.taktfahrplan.AppContainer
+import app.taktfahrplan.core.designsystem.showsTwoPanes
+import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.PlanKey
+import app.taktfahrplan.core.navigation.SettingsKey
+import app.taktfahrplan.core.navigation.TaktfahrplanKey
+import app.taktfahrplan.feature.event.EventRoute
+import app.taktfahrplan.feature.event.EventViewModel
+import app.taktfahrplan.feature.plan.PlanRoute
+import app.taktfahrplan.feature.plan.PlanViewModel
+
+/** The screens of the features. They take what they need from the [container], and nothing below them knows it. */
+internal fun EntryProviderScope<NavKey>.featureEntries(
+    container: AppContainer,
+    onNavigate: (from: TaktfahrplanKey, to: TaktfahrplanKey) -> Unit,
+    onBack: () -> Unit,
+) {
+    val data = container.data
+    entry<PlanKey> { key ->
+        PlanRoute(
+            viewModel = viewModel<PlanViewModel>(
+                factory = PlanViewModel.factory(
+                    scheduleRepository = data.scheduleRepository,
+                    planRepository = data.planRepository,
+                    settingsRepository = data.settingsRepository,
+                    clock = container.clock,
+                ),
+            ),
+            onOpenSession = { onNavigate(key, EventKey(it)) },
+            onOpenSettings = { onNavigate(key, SettingsKey) },
+        )
+    }
+    entry<EventKey> { key ->
+        EventRoute(
+            viewModel = viewModel<EventViewModel>(
+                factory = EventViewModel.factory(
+                    sessionId = key.sessionId,
+                    scheduleRepository = data.scheduleRepository,
+                    planRepository = data.planRepository,
+                    settingsRepository = data.settingsRepository,
+                    clock = container.clock,
+                ),
+            ),
+            onOpenSession = { onNavigate(key, EventKey(it)) },
+            // Beside its list there is nothing to go back to.
+            onBack = if (showsTwoPanes()) null else onBack,
+        )
+    }
+}

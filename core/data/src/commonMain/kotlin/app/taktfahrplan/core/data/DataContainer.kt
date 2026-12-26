@@ -10,19 +10,30 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Clock
 
-/** Builds the data layer. The app holds one instance, because the databases and repositories must exist only once. */
-public class DataContainer internal constructor(
+/** What the data layer offers. The app holds one instance, because the databases and repositories must exist only once. */
+public interface DataContainer {
+    public val scheduleRepository: ScheduleRepository
+    public val planRepository: PlanRepository
+    public val settingsRepository: SettingsRepository
+    public val scheduleSync: ScheduleSync
+
+    /** The first access reads a file. */
+    public val walkingTimes: WalkingTimes
+}
+
+/** Builds the data layer on databases and files. */
+internal class StoredDataContainer(
     scheduleDatabase: ScheduleDatabase,
     planDatabase: PlanDatabase,
     settingsStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
     scope: CoroutineScope,
     clock: Clock,
-) {
+) : DataContainer {
     /** Held while session data is copied from the schedule to the plan. */
     private val copying = Mutex()
 
-    public val scheduleRepository: ScheduleRepository = OfflineFirstScheduleRepository(
+    override val scheduleRepository: ScheduleRepository = OfflineFirstScheduleRepository(
         fetch = fetchSchedule,
         scheduleDao = scheduleDatabase.dao(),
         planDao = planDatabase.dao(),
@@ -31,13 +42,12 @@ public class DataContainer internal constructor(
         clock = clock,
     )
 
-    public val planRepository: PlanRepository = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
+    override val planRepository: PlanRepository = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
 
-    public val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
+    override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
 
-    public val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
+    override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 
-    /** The first access reads a file. */
-    public val walkingTimes: WalkingTimes
+    override val walkingTimes: WalkingTimes
         get() = RoomPlaces.bundled.walkingTimes
 }

@@ -22,9 +22,7 @@ import androidx.navigation3.runtime.NavKey
 import app.taktfahrplan.R
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
-import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.NowKey
-import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
 import app.taktfahrplan.core.navigation.ShortlistKey
@@ -38,8 +36,6 @@ internal fun EntryProviderScope<NavKey>.placeholderEntries(
 ) {
     entry<NowKey> { TopLevelPlaceholder(R.string.now, onSettings = { onNavigate(it, SettingsKey) }) }
     entry<ScheduleKey> { TopLevelPlaceholder(R.string.schedule, onSettings = { onNavigate(it, SettingsKey) }) }
-    entry<PlanKey> { TopLevelPlaceholder(R.string.my_day, onSettings = { onNavigate(it, SettingsKey) }) }
-    entry<EventKey> { InnerPlaceholder(R.string.event, onBack) }
     entry<ShortlistKey> { InnerPlaceholder(R.string.shortlist, onBack) }
     entry<SettingsKey> { InnerPlaceholder(R.string.settings, onBack) }
 }

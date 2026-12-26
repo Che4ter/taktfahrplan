@@ -9,7 +9,6 @@
     <string name="my_day">Mein Tag</string>
 
     <!-- Titles of screens. The shortlist is where visitors go through a day and keep or drop each session. -->
-    <string name="event">Event</string>
     <string name="shortlist">Vorsortieren</string>
     <string name="settings">Einstellungen</string>
     <string name="back">Zurück</string>

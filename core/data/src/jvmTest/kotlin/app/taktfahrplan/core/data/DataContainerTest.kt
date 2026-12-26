@@ -49,7 +49,7 @@ class DataContainerTest {
 
     private fun TestScope.container(): DataContainer = with(databases) {
         val scope = CoroutineScope(Dispatchers.Default + job)
-        DataContainer(
+        StoredDataContainer(
             scheduleDatabase = scheduleDatabase(folder.root.resolve("schedule.db")),
             planDatabase = planDatabase(folder.root.resolve("plan.db")),
             settingsStore = settingsStore(scope) { folder.root.resolve("settings.preferences_pb").toOkioPath() },

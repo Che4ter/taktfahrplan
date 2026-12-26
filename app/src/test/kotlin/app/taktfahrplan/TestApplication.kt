@@ -1,6 +1,9 @@
 package app.taktfahrplan
 
 import android.app.Application
+import app.taktfahrplan.core.testing.FakeClock
 
-/** Stands in for [TaktfahrplanApplication], which will open native libraries that the host lacks. */
-class TestApplication : Application()
+/** Stands in for [TaktfahrplanApplication], which opens native libraries that the host lacks. */
+class TestApplication : Application(), AppContainerOwner {
+    override val container = AppContainer(FakeDataContainer(), FakeClock())
+}
