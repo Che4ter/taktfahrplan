@@ -147,7 +147,7 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
     val screens = entryProvider<NavKey> {
         featureEntries(container, navigator::navigate, navigator::goBack)
         importEntries(container, navigator::goBack, navigator::finishImport)
-        placeholderEntries(navigator::navigate, navigator::goBack)
+        placeholderEntries(navigator::navigate)
     }
     val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
         fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())

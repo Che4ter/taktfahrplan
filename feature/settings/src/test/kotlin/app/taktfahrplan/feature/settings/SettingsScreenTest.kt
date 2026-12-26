@@ -1,0 +1,160 @@
+package app.taktfahrplan.feature.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.ColorMode
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.checkRoboAccessibility
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class SettingsScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val content = SettingsUiState.Content(AppLanguage.System, ColorMode.Kind)
+
+    @Test
+    fun settingsScreen_light() = capture()
+
+    @Test
+    @Config(qualifiers = "+de-night")
+    fun settingsScreen_germanDark() = capture()
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h1900dp-420dpi", fontScale = 2f)
+    fun settingsScreen_germanFontScale200() = capture()
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp-240dpi")
+    fun settingsScreen_expanded() = capture()
+
+    @Test
+    fun settingsScreen_choices_areRadioButtonsOfAtLeast48dp() {
+        show(content.copy(language = AppLanguage.German, colorMode = ColorMode.Track))
+
+        listOf("Same as the system", "English", "By kind").forEach {
+            choice(it).assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+        }
+        listOf("Deutsch", "By track").forEach { choice(it).assertIsSelected().assertHeightIsAtLeast(48.dp) }
+    }
+
+    @Test
+    fun settingsScreen_tap_choosesLanguageAndColors() {
+        val languages = mutableListOf<AppLanguage>()
+        val colorModes = mutableListOf<ColorMode>()
+        show(content, onChooseLanguage = languages::add, onSetColorMode = colorModes::add)
+
+        choice("Deutsch").performClick()
+        choice("English").performClick()
+        choice("Same as the system").performClick()
+        choice("By track").performScrollTo().performClick()
+
+        assertEquals(listOf(AppLanguage.German, AppLanguage.English, AppLanguage.System), languages)
+        assertEquals(listOf(ColorMode.Track), colorModes)
+    }
+
+    @Test
+    fun settingsScreen_about_namesVersionAndSaysItIsUnofficial() {
+        show(content)
+
+        composeRule.onNodeWithText("Taktfahrplan, version 1.2.3").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Unofficial app for 40C3, not made by the CCC.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreen_saveFailed_saysSoAndReportsBack() {
+        var shown = 0
+        var uiState by mutableStateOf(content)
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                SettingsScreen(uiState, "1.2.3", {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
+            }
+        }
+        composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
+
+        uiState = content.copy(saveFailed = true)
+        composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(10_000)
+
+        assertEquals(1, shown)
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp-240dpi")
+    fun settingsScreen_wideWindow_keepsLinesReadable() {
+        show(content)
+
+        composeRule.onNodeWithText("No account", substring = true).assertWidthIsAtMost(560.dp)
+        choice("By kind").assertWidthIsAtMost(560.dp)
+    }
+
+    @Test
+    fun settingsScreen_back_goesBack() {
+        var back = 0
+        show(content, onBack = { back++ })
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(1, back)
+    }
+
+    private fun SemanticsNodeInteraction.assertWidthIsAtMost(width: Dp) = apply {
+        val bounds = getUnclippedBoundsInRoot()
+        assertTrue("Wider than $width: ${bounds.right - bounds.left}", bounds.right - bounds.left <= width)
+    }
+
+    private fun choice(text: String) = composeRule.onNodeWithText(text)
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
+    private fun capture() {
+        show(content)
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+        composeRule.onRoot().checkRoboAccessibility(
+            RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
+        )
+    }
+
+    private fun show(
+        uiState: SettingsUiState,
+        onChooseLanguage: (AppLanguage) -> Unit = {},
+        onSetColorMode: (ColorMode) -> Unit = {},
+        onBack: () -> Unit = {},
+    ) = composeRule.setContent {
+        TaktfahrplanTheme {
+            SettingsScreen(uiState, "1.2.3", onChooseLanguage, onSetColorMode, onSaveFailedShown = {}, onBack)
+        }
+    }
+}

@@ -1,0 +1,112 @@
+package app.taktfahrplan.feature.settings
+
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Settings
+import app.taktfahrplan.core.testing.FakeSettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class) // reason: a main dispatcher for the view model
+class SettingsViewModelTest {
+    private val repository = FakeSettingsRepository()
+    private val system = FakeLanguageSettings()
+
+    @Before
+    fun setMainDispatcher() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun resetMainDispatcher() = Dispatchers.resetMain()
+
+    @Test
+    fun settingsViewModel_beforeTheFirstData_isLoading() {
+        assertEquals(SettingsUiState.Loading, viewModel().uiState.value)
+    }
+
+    @Test
+    fun settingsViewModel_changeLanguage_isPersisted() = runTest {
+        val viewModel = collected()
+
+        viewModel.chooseLanguage(AppLanguage.German)
+
+        assertEquals(listOf(AppLanguage.German), system.chosen)
+        assertEquals(AppLanguage.German, viewModel.content.language)
+    }
+
+    @Test
+    fun settingsViewModel_systemKeepsItsLanguage_showsWhatTheSystemReports() = runTest {
+        val refusing = FakeLanguageSettings(AppLanguage.English, refusing = true)
+        val viewModel = collected(refusing)
+
+        viewModel.chooseLanguage(AppLanguage.German)
+
+        assertEquals(AppLanguage.English, viewModel.content.language)
+    }
+
+    @Test
+    fun settingsViewModel_languageChangedOutside_isShownAfterRefresh() = runTest {
+        val viewModel = collected()
+        assertEquals(AppLanguage.System, viewModel.content.language)
+
+        system.language = AppLanguage.English
+        viewModel.refreshLanguage()
+
+        assertEquals(AppLanguage.English, viewModel.content.language)
+        assertEquals(emptyList<AppLanguage>(), system.chosen)
+    }
+
+    @Test
+    fun settingsViewModel_changeColorMode_isPersisted() = runTest {
+        val viewModel = collected()
+
+        viewModel.setColorMode(ColorMode.Track)
+
+        assertEquals(ColorMode.Track, repository.settings.first().colorMode)
+        assertEquals(ColorMode.Track, viewModel.content.colorMode)
+    }
+
+    @Test
+    fun settingsViewModel_colorModeChangedElsewhere_isShown() = runTest {
+        val viewModel = collected()
+
+        repository.update { it.copy(colorMode = ColorMode.Track) }
+
+        assertEquals(ColorMode.Track, viewModel.content.colorMode)
+    }
+
+    @Test
+    fun settingsViewModel_failedWrite_keepsTheChoiceAndSaysSoOnce() = runTest {
+        val viewModel = collected()
+        repository.failing = true
+
+        viewModel.setColorMode(ColorMode.Track)
+
+        assertEquals(SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, saveFailed = true), viewModel.content)
+        assertEquals(Settings(), repository.settings.first())
+
+        viewModel.onSaveFailedShown()
+
+        assertEquals(false, viewModel.content.saveFailed)
+    }
+
+    private fun viewModel(languages: LanguageSettings = system) = SettingsViewModel(repository, languages)
+
+    private fun TestScope.collected(languages: LanguageSettings = system): SettingsViewModel {
+        val viewModel = viewModel(languages)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        return viewModel
+    }
+
+    private val SettingsViewModel.content
+        get() = uiState.value as SettingsUiState.Content
+}

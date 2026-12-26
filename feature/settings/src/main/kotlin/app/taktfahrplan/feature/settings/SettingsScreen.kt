@@ -1,0 +1,199 @@
+package app.taktfahrplan.feature.settings
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.dropUnlessResumed
+import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
+import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.ui.inLanguage
+import app.taktfahrplan.core.ui.R as UiR
+
+/** Keeps lines at a length that reads well in a wide window. */
+private val MaxContentWidth = 560.dp
+
+@Composable
+internal fun SettingsScreen(
+    uiState: SettingsUiState,
+    version: String,
+    onChooseLanguage: (AppLanguage) -> Unit,
+    onSetColorMode: (ColorMode) -> Unit,
+    onSaveFailedShown: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val content = uiState as? SettingsUiState.Content
+    val snackbars = remember { SnackbarHostState() }
+    if (content?.saveFailed == true) {
+        val message = stringResource(UiR.string.pick_not_saved)
+        val currentOnShown by rememberUpdatedState(onSaveFailedShown)
+        LaunchedEffect(snackbars, message) {
+            snackbars.showSnackbar(message)
+            currentOnShown()
+        }
+    }
+    // Up here, so that the position outlives the moment without content after a restart.
+    val scrollState = rememberScrollState()
+    Scaffold(
+        modifier = modifier,
+        topBar = { TaktfahrplanTopAppBar(stringResource(R.string.settings_title), navigationIcon = { BackButton(onBack) }) },
+        snackbarHost = { SnackbarHost(snackbars) },
+    ) { padding ->
+        if (content != null) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(scrollState)
+                    // Without this the column keeps the width of the window.
+                    .wrapContentWidth(Alignment.Start)
+                    .widthIn(max = MaxContentWidth)
+                    .padding(bottom = 16.dp),
+            ) {
+                LanguageSection(content.language, onChooseLanguage)
+                ColorSection(content.colorMode, onSetColorMode)
+                DataSection()
+                AboutSection(version)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = dropUnlessResumed(block = onBack), shape = MaterialTheme.shapes.medium) {
+        Icon(painterResource(TaktfahrplanIcons.ArrowBack), stringResource(R.string.settings_back))
+    }
+}
+
+@Composable
+private fun LanguageSection(selected: AppLanguage, onChoose: (AppLanguage) -> Unit) {
+    Section(R.string.settings_language) {
+        Column(Modifier.selectableGroup()) {
+            AppLanguage.entries.forEach { language ->
+                val name = stringResource(nameOf(language))
+                // A screen reader pronounces the name of a language in that language.
+                val text = if (language == AppLanguage.System) {
+                    AnnotatedString(name)
+                } else {
+                    AnnotatedString(name).inLanguage(language.tag)
+                }
+                Choice(text, selected = language == selected, onClick = { onChoose(language) })
+            }
+        }
+    }
+}
+
+@StringRes
+private fun nameOf(language: AppLanguage): Int = when (language) {
+    AppLanguage.System -> R.string.settings_language_system
+    AppLanguage.German -> R.string.settings_language_german
+    AppLanguage.English -> R.string.settings_language_english
+}
+
+@Composable
+private fun ColorSection(selected: ColorMode, onChoose: (ColorMode) -> Unit) {
+    Section(R.string.settings_colors) {
+        Column(Modifier.selectableGroup()) {
+            ColorMode.entries.forEach { mode ->
+                val name = when (mode) {
+                    ColorMode.Kind -> R.string.settings_colors_kind
+                    ColorMode.Track -> R.string.settings_colors_track
+                }
+                Choice(AnnotatedString(stringResource(name)), selected = mode == selected, onClick = { onChoose(mode) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataSection() {
+    Section(R.string.settings_data) {
+        Paragraphs(
+            stringResource(R.string.settings_data_private),
+            stringResource(R.string.settings_data_transfer),
+        )
+    }
+}
+
+@Composable
+private fun AboutSection(version: String) {
+    Section(R.string.settings_about) {
+        Paragraphs(
+            stringResource(R.string.settings_version, version),
+            stringResource(R.string.settings_unofficial),
+            stringResource(R.string.settings_sources),
+        )
+    }
+}
+
+@Composable
+private fun Paragraphs(vararg texts: String) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        texts.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    }
+}
+
+@Composable
+private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
+    Column {
+        Text(
+            text = stringResource(title),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        content()
+    }
+}
+
+/** One of several options. The whole row is the target, so the button itself takes no clicks. */
+@Composable
+private fun Choice(text: AnnotatedString, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}

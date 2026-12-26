@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":feature:event"))
     implementation(project(":feature:plan"))
     implementation(project(":feature:schedule"))
+    implementation(project(":feature:settings"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.compose.material3.navigation.suite)

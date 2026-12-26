@@ -1,0 +1,83 @@
+package app.taktfahrplan
+
+import android.app.LocaleManager
+import androidx.compose.ui.test.SemanticsMatcher
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import org.robolectric.android.controller.ActivityController
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class SettingsNavigationTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val application = ApplicationProvider.getApplicationContext<TestApplication>()
+
+    @Test
+    fun settings_fromTheGear_changesTheColoursOfTheSchedule() {
+        launch()
+        waitFor(hasStateDescription("Kind"))
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        waitFor(hasText("By track"))
+        composeRule.onNodeWithText("By track").performScrollTo().performClick()
+        composeRule.onNodeWithText("By track").assertIsSelected()
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        composeRule.onNode(hasText("Schedule") and isHeading()).assertIsDisplayed()
+        waitFor(hasStateDescription("Track"))
+    }
+
+    @Test
+    fun settings_languageChange_recreatesTheActivityAndStaysOnTheScreen() {
+        val activity = launch()
+        val first = activity.get()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        waitFor(hasText("Deutsch"))
+        composeRule.onNodeWithText("Deutsch").performClick()
+        val chosen = application.getSystemService(LocaleManager::class.java).applicationLocales
+        assertEquals("de", chosen.toLanguageTags())
+
+        // Robolectric keeps the language but leaves it to the test to apply it, as the system would.
+        RuntimeEnvironment.setQualifiers("+de")
+        activity.configurationChange().visible()
+        composeRule.waitForIdle()
+
+        assertEquals(true, first.isDestroyed)
+        composeRule.onNode(hasText("Einstellungen") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithText("Deutsch").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        composeRule.onNode(hasText("Programm") and isHeading()).assertIsDisplayed()
+    }
+
+    private fun launch(): ActivityController<MainActivity> {
+        val clock = FakeClock()
+        val schedule = FakeScheduleRepository(listOf(session("6a1f")), mapOf(fork.id to fork), clock)
+        application.container = AppContainer(FakeDataContainer(schedule, clock), clock)
+        return Robolectric.buildActivity(MainActivity::class.java).setup()
+    }
+
+    /** Screens read their data in the background. */
+    private fun waitFor(matcher: SemanticsMatcher) =
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+}

@@ -2,6 +2,7 @@ package app.taktfahrplan.navigation
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -21,6 +22,9 @@ import app.taktfahrplan.feature.plan.shortlist.ShortlistRoute
 import app.taktfahrplan.feature.plan.shortlist.ShortlistViewModel
 import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
+import app.taktfahrplan.feature.settings.SettingsRoute
+import app.taktfahrplan.feature.settings.SettingsViewModel
+import app.taktfahrplan.feature.settings.SystemLanguageSettings
 
 /** The screens of the features. They take what they need from the [container], and nothing below them knows it. */
 internal fun EntryProviderScope<NavKey>.featureEntries(
@@ -91,6 +95,15 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             onOpenSession = { onNavigate(key, EventKey(it)) },
             // Beside its list there is nothing to go back to.
             onBack = if (showsTwoPanes()) null else onBack,
+        )
+    }
+    entry<SettingsKey> {
+        val context = LocalContext.current.applicationContext
+        SettingsRoute(
+            viewModel = viewModel<SettingsViewModel>(
+                factory = SettingsViewModel.factory(data.settingsRepository, SystemLanguageSettings(context)),
+            ),
+            onBack = onBack,
         )
     }
 }

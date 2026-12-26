@@ -1,0 +1,53 @@
+package app.taktfahrplan.feature.settings
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.testing.FakeSettingsRepository
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SettingsRouteTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val system = FakeLanguageSettings()
+
+    @Test
+    fun settingsRoute_tap_asksTheSystemForTheLanguage() {
+        showRoute()
+
+        composeRule.onNodeWithText("Deutsch").performClick()
+
+        composeRule.onNodeWithText("Deutsch").assertIsSelected()
+        assertEquals(listOf(AppLanguage.German), system.chosen)
+    }
+
+    @Test
+    fun settingsRoute_returnAfterChangeInSystemSettings_showsTheNewLanguage() {
+        showRoute()
+        composeRule.onNodeWithText("Same as the system").assertIsSelected()
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        system.language = AppLanguage.English
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        composeRule.onNodeWithText("English").assertIsSelected()
+    }
+
+    private fun showRoute() {
+        val factory = SettingsViewModel.factory(FakeSettingsRepository(), system)
+        val viewModel = ViewModelProvider.create(ViewModelStore(), factory)[SettingsViewModel::class]
+        composeRule.setContent { TaktfahrplanTheme { SettingsRoute(viewModel, onBack = {}) } }
+    }
+}

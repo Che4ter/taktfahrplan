@@ -11,8 +11,5 @@
     <string name="schedule">Schedule</string>
     <string name="my_day">My day</string>
 
-    <!-- Titles of screens -->
-    <string name="settings">Settings</string>
-    <string name="back">Back</string>
     <string name="no_event_selected">Choose an event from the list.</string>
 </resources>
