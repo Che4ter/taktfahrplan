@@ -70,11 +70,13 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.SettingsButton
+import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.trackName
+import app.taktfahrplan.core.ui.weekdayText
 import kotlin.math.roundToInt
 
 /** Title or search, days and filter chips. Only the days stay when [collapse] says that the list is scrolled. */
@@ -205,8 +207,7 @@ private fun DayTabs(state: ScheduleUiState.Content, selectedDay: CongressDay, on
 /** The selected day is a filled tile, as rows and chips are. */
 @Composable
 private fun DayTab(day: CongressDay, hits: Int?, selected: Boolean, onClick: () -> Unit) {
-    val locale = currentLocale()
-    val date = remember(day, locale) { day.spokenDate(locale) }
+    val date = dayText(day.start)
     val hitsText = hits?.let { pluralStringResource(R.plurals.day_hits, it, it) }
     val description = if (hitsText == null) date else stringResource(R.string.day_with_hits, date, hitsText)
     Tab(
@@ -225,7 +226,7 @@ private fun DayTab(day: CongressDay, hits: Int?, selected: Boolean, onClick: () 
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val weekday = day.start.weekday(locale)
+            val weekday = weekdayText(day.start)
             if (hitsText == null) {
                 Text(weekday, style = MaterialTheme.typography.labelSmall)
                 Text(day.start.dayOfMonth(), style = MaterialTheme.typography.titleMedium)

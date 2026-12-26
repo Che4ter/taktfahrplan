@@ -7,12 +7,15 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
-import app.taktfahrplan.core.data.PlanSnapshot
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
@@ -23,7 +26,6 @@ import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,21 +33,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
-private const val MILLIS_PER_MINUTE = 60_000L
 
 /** The schedule as a list. [dispatcher] is where the list is filtered and grouped. */
 class ScheduleViewModel(
@@ -58,16 +55,14 @@ class ScheduleViewModel(
 ) : ViewModel() {
     private val input = MutableStateFlow(savedStateHandle.restoreInput())
     private val refreshing = MutableStateFlow(false)
-    private val lastChange = MutableStateFlow<PlanEdit?>(null)
-    private val oneChangeAtATime = Mutex()
-    private var changeCount = 0L
+    private val picks = PickEditor(planRepository)
 
     private val shown: Flow<ScheduleUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Schedule),
         planRepository.plan,
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         scheduleRepository.syncState,
-        combine(input, everyMinute(), ::Pair),
+        combine(input, clock.everyMinute(), ::Pair),
     ) { schedule, plan, colorMode, sync, (input, now) -> Sources(schedule, plan, colorMode, sync, now, input) }
         // While one state is built, only the latest sources wait.
         .conflate()
@@ -75,13 +70,9 @@ class ScheduleViewModel(
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<ScheduleUiState> =
-        combine(shown, refreshing, lastChange, planRepository.plan) { state, refreshing, change, plan ->
+        combine(shown, refreshing, picks.lastChange) { state, refreshing, lastChange ->
             when (state) {
-                is ScheduleUiState.Content -> state.copy(
-                    refreshing = refreshing,
-                    // Undo brings back the whole plan, so it is over once the plan changed elsewhere.
-                    message = change?.takeIf { it.after == plan }?.message,
-                )
+                is ScheduleUiState.Content -> state.copy(refreshing = refreshing, lastChange = lastChange)
                 is ScheduleUiState.Offline -> state.copy(retrying = refreshing || state.retrying)
                 ScheduleUiState.Loading -> state
             }
@@ -122,7 +113,13 @@ class ScheduleViewModel(
     internal fun toggleEarlier() = change { it.copy(showEarlier = !it.showEarlier) }
 
     internal fun setColorMode(mode: ColorMode) {
-        viewModelScope.launch { settingsRepository.update { it.copy(colorMode = mode) } }
+        viewModelScope.launch {
+            try {
+                settingsRepository.update { it.copy(colorMode = mode) }
+            } catch (_: StorageException) {
+                // The switch and the colours stay as they are, which shows it.
+            }
+        }
     }
 
     /** Loads the current schedule. */
@@ -138,50 +135,30 @@ class ScheduleViewModel(
     }
 
     /** Plans the session, or removes it from the plan whatever its pick was. */
-    internal fun togglePick(id: SessionId) =
-        changePick(id) { plan -> if (id in plan.picks) null else PickState.Going }
+    internal fun togglePick(id: SessionId) {
+        viewModelScope.launch { if (pickOf(id) == null) picks.toggle(id, PickState.Going) else picks.remove(id) }
+    }
 
-    internal fun setPick(id: SessionId, pick: PickState?) = changePick(id) { pick }
-
-    private fun changePick(id: SessionId, pickOf: (Plan) -> PickState?) {
+    /** Plans the session as [pick], or removes it from the plan if that is `null`. */
+    internal fun setPick(id: SessionId, pick: PickState?) {
         viewModelScope.launch {
-            oneChangeAtATime.withLock {
-                val before = planRepository.snapshot()
-                val pick = pickOf(before.plan)
-                planRepository.setPick(id, pick)
-                val after = planRepository.snapshot().plan
-                if (after == before.plan) return@withLock
-                lastChange.value = PlanEdit(PlanMessage(++changeCount, pick), before, after)
+            when (pick) {
+                null -> picks.remove(id)
+                pickOf(id) -> Unit
+                else -> picks.toggle(id, pick)
             }
         }
     }
 
-    /** Takes back the change that [message] is about. */
-    internal fun undo(message: PlanMessage) {
-        viewModelScope.launch {
-            oneChangeAtATime.withLock {
-                val change = lastChange.value?.takeIf { it.message == message } ?: return@withLock
-                lastChange.value = null
-                if (change.after == planRepository.snapshot().plan) planRepository.restore(change.before)
-            }
-        }
+    private suspend fun pickOf(id: SessionId): PickState? = planRepository.plan.first().picks[id]?.state
+
+    internal fun undo() {
+        viewModelScope.launch { picks.undo() }
     }
 
-    /** The visitor has seen [message], so it does not come back. */
-    internal fun messageShown(message: PlanMessage) = lastChange.update { if (it?.message == message) null else it }
+    internal fun onChangeShown(change: PickChange) = picks.forget(change)
 
     private fun change(edit: (ScheduleInput) -> ScheduleInput) = savedStateHandle.save(input.updateAndGet(edit))
-
-    /** Now and at the start of each minute, as long as someone collects it. */
-    private fun everyMinute(): Flow<Instant> = flow {
-        while (true) {
-            val now = clock.now()
-            emit(now)
-            delay((MILLIS_PER_MINUTE - now.toEpochMilliseconds() % MILLIS_PER_MINUTE).milliseconds)
-        }
-    }
-
-    private class PlanEdit(val message: PlanMessage, val before: PlanSnapshot, val after: Plan)
 
     companion object {
         /** Builds the ViewModel with the saved state of its navigation entry. */

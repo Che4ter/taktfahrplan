@@ -43,6 +43,7 @@ import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.untilText
+import app.taktfahrplan.core.ui.weekdayText
 
 private enum class ItemType { Earlier, Header, Session, More, Empty }
 
@@ -170,7 +171,7 @@ private fun GroupHeader(group: SessionGroup, showDay: Boolean) {
             if (showDay && group.start != null) {
                 Text(
                     // Not the congress day, which goes on until the next morning.
-                    text = group.start.weekday(currentLocale()) + " " + group.start.dayOfMonth(),
+                    text = weekdayText(group.start) + " " + group.start.dayOfMonth(),
                     modifier = Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.titleMedium,
                 )

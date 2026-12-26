@@ -76,13 +76,6 @@
     <string name="nothing_planned">An diesem Tag läuft nichts.</string>
     <string name="reset_filters">Filter zurücksetzen</string>
 
-    <!-- Messages after a change of the visitor's plan, with an undo button -->
-    <string name="planned_going">In deinen Plan aufgenommen</string>
-    <string name="planned_maybe">Als «Vielleicht» vorgemerkt</string>
-    <string name="planned_watch_later">Zum Nachschauen vorgemerkt</string>
-    <string name="planned_removed">Aus deinem Plan entfernt</string>
-    <string name="undo">Rückgängig</string>
-
     <!-- Two times such as 12:00 and 18:00 -->
     <string name="starts_between">Beginnt zwischen %1$s und %2$s</string>
     <string name="starts_any_time">Beginnt irgendwann am Tag</string>

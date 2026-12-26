@@ -3,6 +3,7 @@ package app.taktfahrplan.feature.schedule
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.ScheduleFilter
@@ -40,7 +41,7 @@ internal sealed interface ScheduleUiState {
         /** Set if the last update failed. */
         val sync: OldSchedule?,
         val refreshing: Boolean = false,
-        val message: PlanMessage? = null,
+        val lastChange: PickChange? = null,
     ) : ScheduleUiState {
         val searching: Boolean
             get() = filter.query.isNotBlank()
@@ -99,6 +100,3 @@ internal data class OldSchedule(
     val isToday: Boolean,
     val error: SyncError,
 )
-
-/** A change of the plan that can be undone. */
-internal data class PlanMessage(val number: Long, val pick: PickState?)

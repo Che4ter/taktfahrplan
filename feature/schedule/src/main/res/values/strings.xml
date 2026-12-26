@@ -76,13 +76,6 @@
     <string name="nothing_planned">Nothing is on this day.</string>
     <string name="reset_filters">Reset filters</string>
 
-    <!-- Messages after a change of the visitor's plan, with an undo button -->
-    <string name="planned_going">Added to your plan</string>
-    <string name="planned_maybe">Noted as maybe</string>
-    <string name="planned_watch_later">Noted to watch later</string>
-    <string name="planned_removed">Removed from your plan</string>
-    <string name="undo">Undo</string>
-
     <!-- Two times such as 12:00 and 18:00 -->
     <string name="starts_between">Starts between %1$s and %2$s</string>
     <string name="starts_any_time">Starts at any time</string>

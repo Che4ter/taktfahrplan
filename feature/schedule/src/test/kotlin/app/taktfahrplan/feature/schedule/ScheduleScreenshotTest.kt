@@ -162,7 +162,7 @@ class ScheduleScreenshotTest {
             onTogglePick = {},
             onSetPick = { _, _ -> },
             onUndo = {},
-            onMessageShown = {},
+            onChangeShown = {},
         )
     }
 

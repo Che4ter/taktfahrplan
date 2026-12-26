@@ -124,6 +124,17 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun star_storageFails_saysSo() {
+        val plan = FakePlanRepository(schedule).apply { failing = true }
+        show(plan = plan)
+
+        composeRule.onNodeWithContentDescription("Plan “Running talk”").performClick()
+
+        composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
+        assertEquals(null, pickOf(plan, "running"))
+    }
+
+    @Test
     fun longPress_maybe_isPlanned() {
         val plan = FakePlanRepository(schedule)
         show(plan = plan)
@@ -132,7 +143,7 @@ class ScheduleRouteTest {
         composeRule.onNodeWithText("Maybe").performClick()
 
         assertEquals(PickState.Maybe, pickOf(plan, "running"))
-        composeRule.onNodeWithText("Noted as maybe").assertIsDisplayed()
+        composeRule.onNodeWithText("Marked as maybe").assertIsDisplayed()
         assertTrue(opened.isEmpty())
     }
 

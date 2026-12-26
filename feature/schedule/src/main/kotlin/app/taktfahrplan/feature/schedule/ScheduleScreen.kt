@@ -15,10 +15,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -47,12 +43,14 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.SettingsButton
 import kotlinx.coroutines.launch
 
@@ -74,8 +72,8 @@ internal fun ScheduleScreen(
     onToggleEarlier: () -> Unit,
     onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onUndo: (PlanMessage) -> Unit,
-    onMessageShown: (PlanMessage) -> Unit,
+    onUndo: () -> Unit,
+    onChangeShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
@@ -92,7 +90,6 @@ internal fun ScheduleScreen(
             val listState = rememberListState(uiState)
             val dayInView = rememberDayInView(uiState, listState)
             val scope = rememberCoroutineScope()
-            val snackbar = remember { SnackbarHostState() }
             val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(listState)
             var searchOpen by rememberSaveable { mutableStateOf(uiState.searching) }
             var filterOpen by rememberSaveable { mutableStateOf(false) }
@@ -103,7 +100,6 @@ internal fun ScheduleScreen(
             }
 
             BackHandler(enabled = searchOpen, onBack = closeSearch)
-            PlanMessages(uiState.message, snackbar, onUndo, onMessageShown)
             LaunchedEffect(nowRequested, uiState) {
                 // The list for today may arrive later than the tap.
                 val isThere = uiState.day == uiState.today && !uiState.searching && uiState.filter.startWindow == StartWindow.Any
@@ -142,7 +138,7 @@ internal fun ScheduleScreen(
                         onSetColorMode = onSetColorMode,
                     )
                 },
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { PickSnackbarHost(uiState.lastChange, onUndo, onChangeShown) },
             ) { padding ->
                 PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize().padding(padding)) {
                     ScheduleListPane(
@@ -220,33 +216,6 @@ private class DayInView(state: () -> ScheduleUiState.Content, listState: LazyLis
         if (consumed.y != 0f) tapped = null
         return Offset.Zero
     }
-}
-
-@Composable
-private fun PlanMessages(
-    message: PlanMessage?,
-    snackbar: SnackbarHostState,
-    onUndo: (PlanMessage) -> Unit,
-    onMessageShown: (PlanMessage) -> Unit,
-) {
-    if (message == null) return
-    val text = stringResource(messageText(message.pick))
-    val undo = stringResource(R.string.undo)
-    // A newer message or a plan that changed elsewhere ends this effect and the snackbar with it.
-    LaunchedEffect(message) {
-        when (snackbar.showSnackbar(text, undo, duration = SnackbarDuration.Long)) {
-            SnackbarResult.ActionPerformed -> onUndo(message)
-            SnackbarResult.Dismissed -> onMessageShown(message)
-        }
-    }
-}
-
-@StringRes
-private fun messageText(pick: PickState?) = when (pick) {
-    PickState.Going -> R.string.planned_going
-    PickState.Maybe -> R.string.planned_maybe
-    PickState.WatchLater -> R.string.planned_watch_later
-    null -> R.string.planned_removed
 }
 
 @Composable

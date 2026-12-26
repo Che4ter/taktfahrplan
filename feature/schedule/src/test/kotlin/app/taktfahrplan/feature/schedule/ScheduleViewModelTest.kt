@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
@@ -190,6 +191,16 @@ class ScheduleViewModelTest {
     }
 
     @Test
+    fun setColorMode_storageFails_keepsTheMode() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.settings.failing = true
+
+        screen.act { setColorMode(ColorMode.Track) }
+
+        assertEquals(ColorMode.Kind, screen.content.colorMode)
+    }
+
+    @Test
     fun scheduleViewModel_pickInList_updatesPlan() = runTest(dispatcher) {
         val screen = Screen(this)
         val id = SessionId("d2")
@@ -198,7 +209,7 @@ class ScheduleViewModelTest {
 
         assertEquals(PickState.Going, screen.plan.plan.first().picks[id]?.state)
         assertEquals(PickState.Going, screen.content.listGroups.first().rows.single().pick)
-        assertEquals(PickState.Going, screen.content.message?.pick)
+        assertEquals(PickState.Going, (screen.content.lastChange as PickChange.Saved).state)
     }
 
     @Test
@@ -210,44 +221,31 @@ class ScheduleViewModelTest {
         screen.act { togglePick(id) }
 
         assertTrue(screen.plan.plan.first().picks.isEmpty())
-        assertNotNull(screen.content.message)
-        assertNull(screen.content.message?.pick)
+        assertNull((screen.content.lastChange as PickChange.Saved).state)
     }
 
     @Test
-    fun undo_lastChange_restoresThePlan() = runTest(dispatcher) {
+    fun setPick_twice_keepsThePick() = runTest(dispatcher) {
         val screen = Screen(this)
         val id = SessionId("d2")
-        screen.act { setPick(id, PickState.Maybe) }
-        screen.act { togglePick(id) }
-
-        screen.act { undo(checkNotNull(screen.content.message)) }
-
+        screen.act {
+            setPick(id, PickState.Maybe)
+            setPick(id, PickState.Maybe)
+        }
         assertEquals(PickState.Maybe, screen.plan.plan.first().picks[id]?.state)
-        assertNull(screen.content.message)
+
+        screen.act { setPick(id, null) }
+        assertTrue(screen.plan.plan.first().picks.isEmpty())
     }
 
     @Test
-    fun undo_planChangedElsewhere_isOver() = runTest(dispatcher) {
-        val screen = Screen(this)
-        screen.act { togglePick(SessionId("d2")) }
-        val message = checkNotNull(screen.content.message)
-
-        screen.plan.setPick(SessionId("d1"), PickState.Going)
-        screen.act { undo(message) }
-
-        assertNull(screen.content.message)
-        assertEquals(setOf(SessionId("d1"), SessionId("d2")), screen.plan.plan.first().picks.keys)
-    }
-
-    @Test
-    fun messageShown_lastMessage_isGone() = runTest(dispatcher) {
+    fun onChangeShown_lastChange_isGone() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.act { togglePick(SessionId("d2")) }
 
-        screen.act { messageShown(checkNotNull(screen.content.message)) }
+        screen.act { onChangeShown(checkNotNull(screen.content.lastChange)) }
 
-        assertNull(screen.content.message)
+        assertNull(screen.content.lastChange)
         assertEquals(1, screen.plan.plan.first().picks.size)
     }
 
