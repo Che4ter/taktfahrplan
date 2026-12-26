@@ -46,3 +46,7 @@ Ohne diese Datei bricht nur `assembleRelease` ab.
 
 - [Design](docs/superpowers/specs/2026-12-26-taktfahrplan-design.md)
 - [Hinweise für die Arbeit am Code](AGENTS.md)
+
+## Gestaltung
+
+Das Icon ist eine eigene Zeichnung mit den Farben des [Styleguides zum 40C3](https://events.ccc.de/congress/2026/infos/styleguide/), der unter CC0 steht.

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Palette of the 40C3 style guide (CC0). -->
 <resources>
-    <color name="ic_launcher_background">#0F130E</color>
-    <color name="ic_launcher_foreground">#FFBC40</color>
+    <color name="ic_launcher_background">#031202</color>
+    <color name="ic_launcher_calendar">#75B54B</color>
+    <color name="ic_launcher_clock">#DFEED5</color>
+    <color name="ic_launcher_own_session">#FAB93E</color>
 </resources>
