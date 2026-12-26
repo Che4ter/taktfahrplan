@@ -11,8 +11,10 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Calendar: Int = R.drawable.ic_calendar_month
     @DrawableRes public val CalendarFilled: Int = R.drawable.ic_calendar_month_filled
     @DrawableRes public val Cancelled: Int = R.drawable.ic_event_busy
+    @DrawableRes public val Close: Int = R.drawable.ic_close
     @DrawableRes public val Diversity: Int = R.drawable.ic_diversity_3
     @DrawableRes public val ExpandMore: Int = R.drawable.ic_expand_more
+    @DrawableRes public val Filter: Int = R.drawable.ic_tune
     @DrawableRes public val Flag: Int = R.drawable.ic_tour
     @DrawableRes public val Forum: Int = R.drawable.ic_forum
     @DrawableRes public val Groups: Int = R.drawable.ic_groups
@@ -28,6 +30,7 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Repeat: Int = R.drawable.ic_event_repeat
     @DrawableRes public val Schedule: Int = R.drawable.ic_schedule
     @DrawableRes public val Science: Int = R.drawable.ic_science
+    @DrawableRes public val Search: Int = R.drawable.ic_search
     @DrawableRes public val Settings: Int = R.drawable.ic_settings
     @DrawableRes public val Share: Int = R.drawable.ic_share
     @DrawableRes public val Star: Int = R.drawable.ic_star

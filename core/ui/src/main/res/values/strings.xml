@@ -29,6 +29,7 @@
     <string name="hall_foyer_east">East foyer</string>
     <string name="hall_entrance">Entrance</string>
     <string name="place_not_set">Location not set</string>
+    <string name="language_not_set">Language not set</string>
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Show details</string>
     <string name="session_cancelled">Cancelled</string>
@@ -39,6 +40,7 @@
     <string name="pick_maybe">Maybe</string>
     <string name="pick_watch_later">Watch later</string>
     <string name="pick_none">Not planned</string>
+    <string name="pick_remove">Remove from plan</string>
     <string name="open_settings">Settings</string>
     <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
     <string name="pick_changed_going">Added to your plan</string>

@@ -6,6 +6,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
@@ -22,14 +27,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +62,7 @@ public data class SessionRowState(
     val speakers: String?,
     val timeText: String,
     val placeText: String,
-    /** Language codes, such as `de`. */
+    /** Language codes, such as `de`. Without any, the row says that the language is not known. */
     val languages: List<String>,
     val kind: SessionKind,
     val track: Track?,
@@ -62,16 +76,31 @@ public data class SessionRowState(
     val cancelled: Boolean,
 )
 
-/** One session in a list. The row opens it, the button at the end puts it into the plan. */
+/**
+ * One session in a list. The row opens it, the button at the end puts it into the plan.
+ * With [onSetPick] a long press offers the other states of the plan, and screen readers get them as actions of the row.
+ */
 @Composable
 public fun SessionRow(
     state: SessionRowState,
     onClick: () -> Unit,
     onPick: () -> Unit,
     modifier: Modifier = Modifier,
+    onSetPick: ((PickState?) -> Unit)? = null,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val longPress = if (onSetPick == null) {
+        Modifier
+    } else {
+        Modifier.onLongPress {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            menuOpen = true
+        }
+    }
+    val pickActions = if (onSetPick == null) emptyList() else pickActions(state.pick, onSetPick)
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(longPress),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -84,17 +113,62 @@ public fun SessionRow(
                         role = Role.Button,
                         onClick = onClick,
                     )
+                    .semantics { customActions = pickActions }
                     .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CategoryTile(state)
                 SessionTexts(state, Modifier.weight(1f))
             }
-            PickButton(
-                title = state.title,
-                pick = state.pick,
-                onClick = onPick,
-                modifier = Modifier.padding(top = 10.dp, end = 10.dp),
+            Box(Modifier.padding(top = 10.dp, end = 10.dp)) {
+                PickButton(title = state.title, pick = state.pick, onClick = onPick)
+                if (onSetPick != null) {
+                    PickMenu(menuOpen, state.pick, onSetPick, onDismiss = { menuOpen = false })
+                }
+            }
+        }
+    }
+}
+
+/** Also reacts to a press on a child that is clickable itself, which then gets no click. */
+private fun Modifier.onLongPress(action: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
+        action()
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
+/** What a session with this [pick] can change to, with `null` for leaving the plan. */
+private fun otherPicks(pick: PickState?): List<PickState?> = PickState.entries.plus(null).filter { it != pick }
+
+@StringRes
+private fun pickAction(pick: PickState?) = if (pick == null) R.string.pick_remove else pickName(pick)
+
+@Composable
+private fun pickActions(pick: PickState?, onSetPick: (PickState?) -> Unit): List<CustomAccessibilityAction> =
+    otherPicks(pick).map { other ->
+        CustomAccessibilityAction(stringResource(pickAction(other))) {
+            onSetPick(other)
+            true
+        }
+    }
+
+@Composable
+private fun PickMenu(expanded: Boolean, pick: PickState?, onSetPick: (PickState?) -> Unit, onDismiss: () -> Unit) {
+    DropdownMenu(expanded, onDismissRequest = onDismiss) {
+        otherPicks(pick).forEach { other ->
+            DropdownMenuItem(
+                text = { Text(stringResource(pickAction(other))) },
+                onClick = {
+                    onDismiss()
+                    onSetPick(other)
+                },
+                leadingIcon = { Icon(painterResource(pickIcon(other)), contentDescription = null) },
             )
         }
     }
@@ -144,7 +218,7 @@ private fun SessionTexts(state: SessionRowState, modifier: Modifier = Modifier) 
 @Composable
 private fun CategoryDetail(state: SessionRowState) {
     val track = state.track?.takeIf { state.colorMode == ColorMode.Track }
-    val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { null }
+    val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
     val notRecorded = state.notRecorded && state.kind == SessionKind.MainStage
     Detail(
         text = listOfNotNull(
