@@ -17,16 +17,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -42,6 +46,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,6 +76,8 @@ import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.fork
 import app.taktfahrplan.session
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -185,6 +193,29 @@ class AppNavigationTest {
         tab("My day").performClick()
         assertScreen("My day")
         waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Going"))
+    }
+
+    @Test
+    fun navigation_backToAScrolledList_isWhereItWas() {
+        showCongress()
+        waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
+        val list = composeRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
+        list.performTouchInput { swipeUp() }
+        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        val position = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+        open(from = ScheduleKey, to = EventKey(congressSessions()[0].id))
+        assertScreen(congressSessions()[0].title)
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
+        assertTrue(position > 0)
+        assertEquals(position, list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value())
+    }
+
+    private fun showCongress() {
+        data = FakeDataContainer(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock)
+        showApp()
     }
 
     @Test
@@ -593,5 +624,6 @@ private class NewViewModelStore : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
 }
 
+private val hasStarAction = hasContentDescription("Plan “", substring = true)
 private val SIDE_INSET = 48.dp
 private val BAR_TITLE_START = 16.dp

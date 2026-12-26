@@ -141,7 +141,8 @@ internal fun ScheduleHeader(
 /** Slides the content behind its upper edge. */
 private fun Modifier.collapsing(state: TopAppBarState): Modifier = clipToBounds().layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
-    val height = (placeable.height * (1 - state.collapsedFraction)).roundToInt()
+    // While its limit is not yet known, a restored state can be collapsed by more than there is.
+    val height = (placeable.height * (1 - state.collapsedFraction).coerceAtLeast(0f)).roundToInt()
     layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
 }
 

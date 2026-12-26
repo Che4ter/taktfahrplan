@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -103,6 +105,21 @@ class ScheduleRouteTest {
         composeRule.onNodeWithText(last.title).assertIsDisplayed()
         composeRule.onNodeWithText(last.title).performClick()
         assertEquals(listOf(last.id), opened)
+    }
+
+    @Test
+    fun list_restoredWhileScrolled_staysWhereItWas() {
+        val restoration = StateRestorationTester(composeRule)
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock), setContent = restoration::setContent)
+        list().performTouchInput { swipeUp() }
+        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        val position = scrollPosition()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertTrue(position > 0)
+        assertEquals(position, scrollPosition())
+        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
     }
 
     private fun lastOfDay(sessions: List<Session>) = sessions
