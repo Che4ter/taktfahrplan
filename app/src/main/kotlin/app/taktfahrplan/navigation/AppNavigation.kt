@@ -44,6 +44,7 @@ import app.taktfahrplan.core.designsystem.detailPane
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
@@ -145,6 +146,7 @@ private fun Modifier.itemBackground(shape: Shape, color: Color) = drawBehind {
 private fun Screens(container: AppContainer, navigator: Navigator) {
     val screens = entryProvider<NavKey> {
         featureEntries(container, navigator::navigate, navigator::goBack)
+        importEntries(container, navigator::goBack, navigator::finishImport)
         placeholderEntries(navigator::navigate, navigator::goBack)
     }
     val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
@@ -177,6 +179,7 @@ internal fun NavEntry<NavKey>.placedIn(destination: TopLevelDestination, key: Na
 private fun paneOf(key: NavKey, destination: TopLevelDestination): Map<String, Any> = when (key as TaktfahrplanKey) {
     NowKey, ScheduleKey, PlanKey, is ShortlistKey -> listPane(destination) { NoEventSelected() }
     is EventKey -> detailPane(destination)
+    is ImportKey -> emptyMap()
     SettingsKey -> emptyMap()
 }
 

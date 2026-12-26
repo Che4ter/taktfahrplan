@@ -3,6 +3,9 @@
     <!-- The product name, the same in every language. -->
     <string name="app_name">Taktfahrplan</string>
 
+    <!-- Name of the app in the share sheet of other apps, for saved sessions of the Fahrplan app -->
+    <string name="import_shared">Import into Taktfahrplan</string>
+
     <!-- Top level destinations, short enough for the navigation bar -->
     <string name="now">Now</string>
     <string name="schedule">Schedule</string>

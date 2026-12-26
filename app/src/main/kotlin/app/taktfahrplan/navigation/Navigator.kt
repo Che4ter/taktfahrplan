@@ -17,6 +17,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.savedstate.serialization.SavedStateConfiguration
 import app.taktfahrplan.core.designsystem.rememberPaneInsetsDecorator
 import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.core.navigation.navigationSerializersModule
 
@@ -76,6 +77,18 @@ internal class Navigator(
         }
         stack.add(to)
     }
+
+    /** Opens [key] on top of the plan, in the place of an earlier import that is still open. */
+    fun openImport(key: ImportKey) {
+        with(stackOf(TopLevelDestination.Plan)) {
+            removeAll { it is ImportKey }
+            add(key)
+        }
+        selected = TopLevelDestination.Plan
+    }
+
+    /** Returns to the root of the plan, whatever was open there before the import. */
+    fun finishImport() = stackOf(TopLevelDestination.Plan).keepFirst(1)
 
     /** Closes the current screen. From the root of a destination it returns to the start. */
     fun goBack() {

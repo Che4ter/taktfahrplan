@@ -3,6 +3,7 @@ package app.taktfahrplan.core.data
 import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.OwnItemEntity
 import app.taktfahrplan.core.data.db.PickEntity
+import app.taktfahrplan.core.data.db.PlanDao
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.PlanRows
 import app.taktfahrplan.core.data.db.ScheduleDao
@@ -73,6 +74,12 @@ internal class LocalPlanRepository(
     override suspend fun saveOwn(item: PlanItem.Own) = storage { dao.upsertOwnItem(item.toEntity()) }
 
     override suspend fun deleteOwn(id: Long) = storage { dao.deleteOwnItem(id) }
+
+    override suspend fun addPicks(ids: Set<SessionId>, state: PickState): Set<SessionId> = write {
+        val picks = scheduleDao.copiesOf(ids.map { it.value }).map { it.toPick(state) }
+        val rowIds = dao.insertNewPicks(picks)
+        picks.zip(rowIds).filter { (_, rowId) -> rowId != PlanDao.NOT_INSERTED }.mapTo(HashSet()) { (pick) -> SessionId(pick.id) }
+    }
 
     override suspend fun snapshot(): PlanSnapshot = storage { PlanSnapshot(dao.read().toPlan()) }
 

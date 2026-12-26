@@ -77,6 +77,10 @@ internal interface PlanDao {
     @Upsert
     suspend fun upsertPick(pick: PickEntity)
 
+    /** In one transaction. Returns the row ID of each pick, or [NOT_INSERTED] if the session is already picked. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertNewPicks(picks: List<PickEntity>): List<Long>
+
     /** Returns how many of [ids] are picked. */
     @Query("UPDATE pick SET state = :state WHERE id IN (:ids)")
     suspend fun setStates(ids: List<String>, state: PickState): Int
@@ -133,6 +137,10 @@ internal interface PlanDao {
 
     @Insert
     suspend fun insertAllDismissed(dismissed: List<DismissedEntity>)
+
+    companion object {
+        const val NOT_INSERTED = -1L
+    }
 }
 
 /** What the visitor entered. It exists nowhere else, so every new version needs a migration. */

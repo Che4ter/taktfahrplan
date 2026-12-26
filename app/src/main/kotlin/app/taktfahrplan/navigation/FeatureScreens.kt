@@ -56,6 +56,8 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             onOpenShortlist = { onNavigate(key, ShortlistKey(it)) },
             onOpenSettings = { onNavigate(key, SettingsKey) },
         )
+        // Lies above the plan, because the entry stacks what it contains.
+        ImportedPicksMessage(container)
     }
     entry<ShortlistKey> { key ->
         ShortlistRoute(

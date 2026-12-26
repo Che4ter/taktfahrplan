@@ -254,6 +254,22 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun addPicks_someAlreadyPlanned_addsOnlyTheOthers() = runTest {
+        val subject = loaded(a, b, c)
+        subject.plan.setPick(a.id, PickState.Going)
+
+        val added = subject.plan.addPicks(setOf(a.id, b.id, c.id, SessionId("unknown")), PickState.Maybe)
+
+        assertEquals(setOf(b.id, c.id), added)
+        assertEquals(
+            mapOf(a.id to a.planned(PickState.Going), b.id to b.planned(PickState.Maybe), c.id to c.planned(PickState.Maybe)),
+            subject.plan.plan.first().picks,
+        )
+        assertEquals(emptySet(), subject.plan.addPicks(setOf(b.id), PickState.Going))
+        assertEquals(emptySet(), subject.plan.addPicks(emptySet(), PickState.Going))
+    }
+
+    @Test
     fun dismiss_repeatedSession_hidesAllRepeatsExceptPicked() = runTest {
         val repeats = listOf(1, 2, 3).map { session("lego-$it", title = "Lego #$it", start = noon + it.hours) }
         val subject = loaded(a, *repeats.toTypedArray())

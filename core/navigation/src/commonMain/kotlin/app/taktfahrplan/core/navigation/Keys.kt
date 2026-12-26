@@ -50,6 +50,7 @@ public val navigationSerializersModule: SerializersModule = SerializersModule {
         subclass(ScheduleKey::class)
         subclass(PlanKey::class)
         subclass(EventKey::class)
+        subclass(ImportKey::class)
         subclass(ShortlistKey::class)
         subclass(SettingsKey::class)
     }

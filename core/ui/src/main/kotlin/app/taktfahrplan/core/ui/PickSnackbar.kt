@@ -54,7 +54,8 @@ public fun PickSnackbarHost(
     SnackbarHost(hostState, modifier)
 }
 
-private fun Context.isRestarting(): Boolean = generateSequence(this) { (it as? ContextWrapper)?.baseContext }
+/** Whether the activity goes only to come back at once, for example after the phone was turned. */
+public fun Context.isRestarting(): Boolean = generateSequence(this) { (it as? ContextWrapper)?.baseContext }
     .filterIsInstance<Activity>().firstOrNull()?.isChangingConfigurations == true
 
 @StringRes

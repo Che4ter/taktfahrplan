@@ -3,6 +3,8 @@ package app.taktfahrplan.core.navigation
 import androidx.navigation3.runtime.NavKey
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SharedSession
+import app.taktfahrplan.core.model.SharedSessions
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -18,6 +20,17 @@ class KeysTest {
             ScheduleKey,
             PlanKey,
             EventKey(SessionId("6a1f")),
+            ImportKey(
+                SharedSessions(
+                    listOf(
+                        SharedSession("lego", SessionId("6a1f"), "Lego"),
+                        SharedSession(slug = null, id = null, title = "Shift"),
+                        SharedSession("yoga", id = null, title = null),
+                    ),
+                    omitted = 3,
+                ),
+            ),
+            ImportKey(SharedSessions.None),
             ShortlistKey(CongressDay.Day2),
             SettingsKey,
         )

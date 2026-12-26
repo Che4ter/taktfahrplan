@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data
 
+import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.sqlite.throwSQLiteException
@@ -212,6 +213,29 @@ class StorageFailureTest {
         // Nothing knows the time of a new pick, so it must not vanish in silence.
         assertFailsWith<StorageException> { plan.setPick(b.id, PickState.Going) }
         assertEquals(before.plan, plan.plan.first())
+    }
+
+    @Test
+    fun addPicks_oneFails_plansNone() = runTest {
+        val dao = failingDao()
+        val planDatabase = with(databases) { planDatabase() }
+        repository(dao, planDatabase).sync()
+        val plan = LocalPlanRepository(planDatabase, dao, copying)
+        val both = setOf(a.id, b.id)
+
+        dao.readsFail = true
+        assertFailsWith<StorageException> { plan.addPicks(both, PickState.Maybe) }
+        dao.readsFail = false
+
+        planDatabase.useWriterConnection { connection ->
+            connection.usePrepared(
+                "CREATE TEMP TRIGGER full BEFORE INSERT ON pick WHEN (SELECT COUNT(*) FROM pick) = 1 " +
+                    "BEGIN SELECT RAISE(ABORT, 'full'); END",
+            ) { it.step() }
+        }
+        assertFailsWith<StorageException> { plan.addPicks(both, PickState.Maybe) }
+
+        assertEquals(emptyMap(), plan.snapshot().plan.picks)
     }
 
     @Test

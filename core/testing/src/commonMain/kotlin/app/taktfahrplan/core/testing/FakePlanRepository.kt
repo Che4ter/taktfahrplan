@@ -69,6 +69,13 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
         state.update { plan -> plan.copy(own = plan.own.filter { it.id != id }) }
     }
 
+    override suspend fun addPicks(ids: Set<SessionId>, state: PickState): Set<SessionId> {
+        failIfAsked()
+        val new = (ids - this.state.value.picks.keys).mapNotNull { schedule.plannedSession(it, state) }.associateBy { it.id }
+        this.state.update { it.copy(picks = it.picks + new) }
+        return new.keys
+    }
+
     override suspend fun snapshot(): PlanSnapshot {
         failIfAsked()
         return PlanSnapshot(state.value)

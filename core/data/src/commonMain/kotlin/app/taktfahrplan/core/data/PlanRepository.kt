@@ -60,6 +60,15 @@ public interface PlanRepository {
     public suspend fun deleteOwn(id: Long)
 
     /**
+     * Plans those of the sessions with these [ids] that are in the schedule and not in the plan yet, all of them or
+     * none. What is already planned keeps its state.
+     *
+     * @return the IDs of the sessions that are new in the plan
+     * @throws StorageException if the schedule cannot be read or the plan cannot be stored
+     */
+    public suspend fun addPicks(ids: Set<SessionId>, state: PickState): Set<SessionId>
+
+    /**
      * The whole plan as it is now, for [restore].
      *
      * @throws StorageException if the plan cannot be read or stored
