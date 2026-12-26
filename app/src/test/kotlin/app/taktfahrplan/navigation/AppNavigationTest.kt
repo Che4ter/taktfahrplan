@@ -195,6 +195,7 @@ class AppNavigationTest {
         waitFor(hasContentDescription("Shortlist, 2 open events"))
         composeRule.onNodeWithContentDescription("Shortlist, 2 open events").performClick()
         assertScreen("Shortlist")
+        waitFor(hasText("Workshop"))
         composeRule.onNodeWithText("Workshop").performClick()
         waitFor(hasText("Event"))
         composeRule.onNodeWithText("Going").performClick()
@@ -215,6 +216,7 @@ class AppNavigationTest {
         open(from = PlanKey, to = event)
         open(from = PlanKey, to = ShortlistKey(CongressDay.Day1))
         assertScreen("Shortlist")
+        waitFor(hasText("Workshop"))
         composeRule.onNodeWithText("Workshop").performClick()
         waitFor(hasText("Event") and hasClickAction())
         composeRule.onNodeWithText("Event").performClick()
@@ -412,6 +414,8 @@ class AppNavigationTest {
         waitFor(tile)
         composeRule.onNode(tile).performClick()
         assertScreen("Shortlist")
+        // The title is there before the content.
+        waitFor(hasText("Main stage") and isSelected())
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Security"))
         composeRule.onNodeWithText("Security").performClick()
         waitFor(hasText("Security") and isSelected())
@@ -426,11 +430,13 @@ class AppNavigationTest {
         assertScreen(title)
         composeRule.onNodeWithContentDescription("Back").performClick()
         assertScreen("Shortlist")
+        waitFor(card)
         composeRule.onNode(card).assertIsDisplayed()
         assertEquals(position, text.scrollPosition())
 
         rotate(activity)
         assertScreen("Shortlist")
+        waitFor(card)
         composeRule.onNode(card).assertIsDisplayed()
         composeRule.onNodeWithText("Going").assertIsDisplayed()
     }
