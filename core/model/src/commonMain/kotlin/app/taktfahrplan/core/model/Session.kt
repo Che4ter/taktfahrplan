@@ -1,0 +1,53 @@
+package app.taktfahrplan.core.model
+
+import kotlin.jvm.JvmInline
+import kotlin.time.Instant
+
+/** The event GUID of the schedule feed. */
+@JvmInline
+public value class SessionId(public val value: String)
+
+/** Who puts a session on. */
+public enum class SessionKind { MainStage, Workshop, SelfOrganized, Community, Tour }
+
+/** The topic tracks of the schedule. */
+public enum class Track { Security, Hardware, Science, Society, Community, Art, Entertainment }
+
+/** One event of the schedule. */
+public data class Session(
+    val id: SessionId,
+    val title: String,
+    /** Display names in feed order. */
+    val speakers: List<String>,
+    val start: Instant,
+    val end: Instant,
+    val roomId: RoomId?,
+    /** Where it happens, as free text from the feed. */
+    val locationText: String?,
+    val kind: SessionKind,
+    val track: Track?,
+    /** Languages it is held in. */
+    val languages: List<String>,
+    /** Languages it is interpreted into. */
+    val interpretation: List<String>,
+    val abstract: LocalizedText,
+    val description: LocalizedText,
+    val recordingPlanned: Boolean,
+    val hubUrl: String,
+    /** Equal for sessions that repeat each other, see [repeatKeyOf]. */
+    val repeatKey: String,
+    val cancelled: Boolean,
+)
+
+/** A text in German, English or both. */
+public data class LocalizedText(val de: String?, val en: String?) {
+    /**
+     * The text for the BCP 47 [language]: German for German, otherwise English, and the other one if that is missing.
+     * Blank text counts as missing.
+     */
+    public fun resolve(language: String): String? {
+        val german = language.substringBefore('-').equals("de", ignoreCase = true)
+        val preferred = if (german) listOf(de, en) else listOf(en, de)
+        return preferred.firstOrNull { !it.isNullOrBlank() }
+    }
+}
