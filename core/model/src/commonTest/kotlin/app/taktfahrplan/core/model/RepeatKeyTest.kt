@@ -31,6 +31,7 @@ class RepeatKeyTest {
     @Test
     fun repeatKey_wordEndingInTag_isNotADayMarker() {
         assertEquals("vortag 1 rückblick", keyOf("Vortag 1 Rückblick"))
+        assertEquals("spaßtag", keyOf("Spaßtag 1"))
     }
 
     @Test

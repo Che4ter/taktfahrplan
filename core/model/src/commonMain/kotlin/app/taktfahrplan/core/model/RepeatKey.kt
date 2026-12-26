@@ -1,6 +1,6 @@
 package app.taktfahrplan.core.model
 
-private val dayMarker = Regex("""\(?\b(day|tag)\s*-?\s*\d\b\)?""")
+private val dayMarker = Regex("""\(?(?<![\p{L}\p{N}])(day|tag)\s*-?\s*\d\b\)?""")
 private val numberSign = Regex("""#\d+""")
 private val trailingNumber = Regex("""\s\d+\s*$""")
 private val separators = Regex("""[^\p{L}\p{N}]+""")
