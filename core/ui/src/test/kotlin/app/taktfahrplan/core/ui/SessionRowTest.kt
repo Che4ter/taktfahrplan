@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
@@ -134,6 +136,16 @@ class SessionRowTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         assertEquals(1 to 1, opened to picked)
+    }
+
+    @Test
+    fun sessionRow_lead_isReadBeforeTheTime() {
+        composeRule.setContent {
+            TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}, lead = { Text("Leave in 6 min") }) }
+        }
+
+        val texts = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertEquals(listOf(talk.title, talk.speakers, "Leave in 6 min"), texts.take(3))
     }
 
     @Test

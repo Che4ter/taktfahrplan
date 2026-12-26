@@ -119,7 +119,7 @@ private class GapFiller(candidates: List<Session>, private val walking: WalkingT
 internal val sessionOrder: Comparator<Session> = compareBy({ it.start }, { it.end }, { it.id.value })
 
 /** Order by start and end. At equal times sessions come before own entries, each by ID, whatever the input order. */
-private val itemOrder: Comparator<PlanItem> = compareBy(
+internal val itemOrder: Comparator<PlanItem> = compareBy(
     { it.start },
     { it.end },
     { (it as? PlanItem.Own)?.id },

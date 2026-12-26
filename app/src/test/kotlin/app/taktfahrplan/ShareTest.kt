@@ -72,7 +72,7 @@ class ShareTest {
     @Test
     fun share_appOpen_opensTheImportInIt() {
         val activity = launch(Intent(Intent.ACTION_MAIN))
-        waitForScreen("Schedule")
+        waitForScreen("Now")
 
         activity.newIntent(share("lego"))
         waitFor("1 talk found")
@@ -98,6 +98,18 @@ class ShareTest {
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil(5_000) { picks() == before }
         composeRule.onNodeWithText("2 talks imported").assertDoesNotExist()
+    }
+
+    @Test
+    fun share_backFromMyDayAfterImport_showsNow() {
+        val activity = launch(share("lego"))
+        waitFor("Import 1")
+        composeRule.onNodeWithText("Import 1").performClick()
+        waitForScreen("My day")
+
+        activity.get().onBackPressedDispatcher.onBackPressed()
+
+        waitForScreen("Now")
     }
 
     @Test
@@ -145,7 +157,7 @@ class ShareTest {
     @Test
     fun share_shortlistOpen_goesBackToItOrOnToMyDay() {
         val activity = launch(Intent(Intent.ACTION_MAIN))
-        waitForScreen("Schedule")
+        waitForScreen("Now")
         composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
         waitFor(hasText("Shortlist") and hasClickAction())
         composeRule.onNode(hasText("Shortlist") and hasClickAction()).performClick()
@@ -195,7 +207,7 @@ class ShareTest {
     @Test
     fun share_recreatedBeforeItWasShown_isNotLost() {
         val activity = launch(Intent(Intent.ACTION_MAIN))
-        waitForScreen("Schedule")
+        waitForScreen("Now")
 
         // Without a frame in between, as if the phone had been turned in the other app.
         withoutAFrame { activity.newIntent(share("lego")).recreate() }
@@ -224,7 +236,7 @@ class ShareTest {
     fun share_startedAgainFromRecents_doesNotImportAgain() {
         launch(share("lego").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
 
-        waitForScreen("Schedule")
+        waitForScreen("Now")
         composeRule.onNodeWithText("1 talk found").assertDoesNotExist()
     }
 
@@ -279,14 +291,15 @@ class ShareTest {
     fun launcher_foreignExtras_changeNothing() {
         launch(Intent(Intent.ACTION_MAIN).putExtras(foreignExtras()).throughParcel())
 
+        waitForScreen("Now")
+        composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
         waitFor(legoInTheSchedule)
-        waitForScreen("Schedule")
     }
 
     @Test
     fun share_foreignExtrasWhileOpen_changeNothing() {
         val activity = launch(Intent(Intent.ACTION_MAIN))
-        waitForScreen("Schedule")
+        waitForScreen("Now")
 
         activity.newIntent(share("lego", "yoga").putExtras(foreignExtras()).throughParcel())
         waitFor("Import 2")

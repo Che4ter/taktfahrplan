@@ -8,13 +8,13 @@ import app.taktfahrplan.core.data.network.FeedResult
 import app.taktfahrplan.core.model.WalkingTimes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
-import kotlin.time.Clock
 
 /** What the data layer offers. The app holds one instance, because the databases and repositories must exist only once. */
 public interface DataContainer {
     public val scheduleRepository: ScheduleRepository
     public val planRepository: PlanRepository
     public val settingsRepository: SettingsRepository
+    public val positionRepository: PositionRepository
     public val scheduleSync: ScheduleSync
 
     /** The first access reads a file. */
@@ -26,9 +26,10 @@ internal class StoredDataContainer(
     scheduleDatabase: ScheduleDatabase,
     planDatabase: PlanDatabase,
     settingsStore: DataStore<Preferences>,
+    positionStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
     scope: CoroutineScope,
-    clock: Clock,
+    clock: ScreenClock,
 ) : DataContainer {
     /** Held while session data is copied from the schedule to the plan. */
     private val copying = Mutex()
@@ -45,6 +46,8 @@ internal class StoredDataContainer(
     override val planRepository: PlanRepository = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
+
+    override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
 
     override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 

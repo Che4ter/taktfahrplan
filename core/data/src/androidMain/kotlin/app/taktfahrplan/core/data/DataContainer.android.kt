@@ -13,10 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
 import okio.Path.Companion.toOkioPath
-import kotlin.time.Clock
 
-/** The data layer of the app that [context] belongs to. [scope] has to live as long as the process. */
-public fun DataContainer(context: Context, scope: CoroutineScope): DataContainer {
+/** The data layer of the app that [context] belongs to. [scope] has to live as long as the process, and [clock] is that of the screens. */
+public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenClock): DataContainer {
     val app = context.applicationContext
     // The HTTP client is slow to build, and the application starts on the main thread.
     val feed by lazy { ScheduleFeed(feedClient(app.versionName()), scheduleFeedUrl) }
@@ -27,12 +26,15 @@ public fun DataContainer(context: Context, scope: CoroutineScope): DataContainer
         planDatabase = Room
             .databaseBuilder<PlanDatabase>(app, app.getDatabasePath(PlanDatabase.FILE_NAME).path)
             .buildPlanDatabase(),
-        settingsStore = settingsStore(scope + Dispatchers.IO) {
+        settingsStore = preferencesStore(scope + Dispatchers.IO) {
             app.filesDir.resolve("settings.preferences_pb").toOkioPath()
+        },
+        positionStore = preferencesStore(scope + Dispatchers.IO) {
+            app.filesDir.resolve("position.preferences_pb").toOkioPath()
         },
         fetchSchedule = { etag -> feed.fetch(etag) },
         scope = scope,
-        clock = Clock.System,
+        clock = clock,
     )
 }
 

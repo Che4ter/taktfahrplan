@@ -7,6 +7,7 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import org.robolectric.android.controller.ActivityController
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -36,6 +37,7 @@ class SettingsNavigationTest {
     @Test
     fun settings_fromTheGear_changesTheColoursOfTheSchedule() {
         launch()
+        composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
         waitFor(hasStateDescription("Kind"))
         composeRule.onNodeWithContentDescription("Settings").performClick()
         waitFor(hasText("By track"))
@@ -67,7 +69,7 @@ class SettingsNavigationTest {
         composeRule.onNode(hasText("Einstellungen") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("Deutsch").assertIsSelected()
         composeRule.onNodeWithContentDescription("Zurück").performClick()
-        composeRule.onNode(hasText("Programm") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(hasText("Jetzt") and isHeading()).assertIsDisplayed()
     }
 
     private fun launch(): ActivityController<MainActivity> {

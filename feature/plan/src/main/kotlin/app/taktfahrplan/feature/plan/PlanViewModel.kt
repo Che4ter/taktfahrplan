@@ -10,8 +10,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
-import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** The visitor's plan for one day, with its conflicts, walks and gaps. */
@@ -47,7 +46,7 @@ class PlanViewModel(
     settingsRepository: SettingsRepository,
     /** Reads a file the first time, so it is only called in the background. */
     private val walkingTimes: () -> WalkingTimes,
-    clock: Clock,
+    clock: ScreenClock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val editor = PickEditor(planRepository)
@@ -119,7 +118,7 @@ class PlanViewModel(
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
             walkingTimes: () -> WalkingTimes,
-            clock: Clock,
+            clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 PlanViewModel(

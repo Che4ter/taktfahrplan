@@ -10,9 +10,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
-import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -26,7 +26,6 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.nearestCongressDay
-import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +49,7 @@ class ScheduleViewModel(
     private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     private val settingsRepository: SettingsRepository,
-    private val clock: Clock,
+    private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -164,7 +163,7 @@ class ScheduleViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
-            clock: Clock,
+            clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ScheduleViewModel(

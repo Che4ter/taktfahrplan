@@ -37,6 +37,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        // The lifecycle of the process is no help here, because it also waits with a timer before it stops.
+        (application as AppContainerOwner).container.clock.onAppVisible()
+        super.onStart()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // The activity keeps its first intent, so nothing else sees the extras of this one.

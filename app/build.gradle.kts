@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":core:navigation"))
     implementation(project(":core:ui"))
     implementation(project(":feature:event"))
+    implementation(project(":feature:now"))
     implementation(project(":feature:plan"))
     implementation(project(":feature:schedule"))
     implementation(project(":feature:settings"))

@@ -24,7 +24,7 @@ class DataStoreSettingsRepositoryTest {
     private val file by lazy { folder.root.resolve("settings.preferences_pb") }
 
     private fun TestScope.store(job: Job = Job(backgroundScope.coroutineContext[Job])) =
-        settingsStore(CoroutineScope(StandardTestDispatcher(testScheduler) + job)) { file.toOkioPath() }
+        preferencesStore(CoroutineScope(StandardTestDispatcher(testScheduler) + job)) { file.toOkioPath() }
 
     @Test
     fun settings_update_isStored() = runTest {

@@ -55,6 +55,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control of virtual time has no stable API
 @RunWith(RobolectricTestRunner::class) // For the real Bundle behind the saved state.
@@ -85,7 +86,7 @@ class ScheduleViewModelTest {
     ) {
         val settings = FakeSettingsRepository()
         val viewModel = ScheduleViewModel(schedule, plan, settings, clock, savedState, dispatcher)
-        private val collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
+        private var collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
 
         init {
             scope.runCurrent()
@@ -106,6 +107,16 @@ class ScheduleViewModelTest {
         }
 
         fun hide() = collection.cancel()
+
+        /** The screen off and on again after [duration], most of which the phone slept through with all its timers. */
+        fun sleep(duration: Duration) {
+            hide()
+            scope.advanceTimeBy(2.seconds)
+            clock.advanceBy(duration)
+            clock.onAppVisible()
+            collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
+            scope.runCurrent()
+        }
     }
 
     @Test
@@ -338,6 +349,18 @@ class ScheduleViewModelTest {
         screen.clock.advanceBy(60.minutes)
         advanceTimeBy(120.seconds)
         assertNull(screen.content.earlier)
+    }
+
+    @Test
+    fun clock_phoneSlept_isReadAgainAtOnce() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("28T13:50"))
+        assertNotNull(screen.content.listGroups.first().start)
+
+        screen.sleep(50.minutes)
+        assertNull(screen.content.listGroups.first().start)
+
+        screen.sleep((-50).minutes)
+        assertNotNull(screen.content.listGroups.first().start)
     }
 
     /** A new entry must not shift those that an older version of the app saved. */
