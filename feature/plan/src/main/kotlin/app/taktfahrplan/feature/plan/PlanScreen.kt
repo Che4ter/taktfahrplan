@@ -69,8 +69,9 @@ internal fun PlanScreen(
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    otherMessages: @Composable (hostState: SnackbarHostState, isCovered: Boolean) -> Unit = { _, _ -> },
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
     val content = uiState as? PlanUiState.Content
     // Up here, so that the positions outlive the moment without content after a restart.
     val listStates = CongressDay.entries.associateWith { day -> key(day) { rememberLazyListState() } }
@@ -107,6 +108,7 @@ internal fun PlanScreen(
 
     if (content == null) return
     val gap = content.rows.firstNotNullOfOrNull { row -> (row as? PlanRow.Gap)?.takeIf { it.key == openGap } }
+    otherMessages(snackbarHostState, gap != null || openOwnEntry != null)
     if (gap != null) {
         GapSheet(
             gap = gap,
