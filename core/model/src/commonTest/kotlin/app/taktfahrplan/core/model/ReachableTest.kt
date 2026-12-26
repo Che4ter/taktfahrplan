@@ -1,0 +1,251 @@
+package app.taktfahrplan.core.model
+
+import app.taktfahrplan.core.model.PlanFixtures.at
+import app.taktfahrplan.core.model.PlanFixtures.own
+import app.taktfahrplan.core.model.PlanFixtures.session
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+
+class ReachableTest {
+    private val now = at("15:00")
+
+    private val walking = WalkingTimes(
+        mapOf(
+            RoomId("here") to mapOf(RoomId("near") to 5, RoomId("mid") to 10, RoomId("far") to 30),
+            RoomId("near") to mapOf(RoomId("far") to 20),
+        ),
+    )
+
+    @Test
+    fun reachable_tooFarAway_isExcluded() {
+        val far = session("far", "15:20", "16:00", room = "far")
+        val justInTime = session("justInTime", "15:30", "16:00", room = "far")
+
+        assertEquals(listOf("justInTime"), soon(far, justInTime))
+    }
+
+    @Test
+    fun reachable_walk_isReportedPerSession() {
+        val near = session("near", "15:20", "16:00", room = "near")
+        val unknown = session("unknown", "15:30", "16:00", room = "nowhere")
+
+        assertEquals(
+            listOf(ReachableSession(near, 5.minutes), ReachableSession(unknown, null)),
+            result(listOf(near, unknown)).startingSoon,
+        )
+    }
+
+    @Test
+    fun reachable_unknownWalk_isIncluded() {
+        val talk = session("talk", "15:05", "16:00", room = "far")
+
+        assertEquals(listOf(ReachableSession(talk, null)), result(listOf(talk), from = null).startingSoon)
+    }
+
+    @Test
+    fun reachable_startingNowOrEarlier_isNotStartingSoon() {
+        assertEquals(emptyList(), soon(session("a", "15:00", "15:10"), session("b", "14:59", "15:10")))
+    }
+
+    @Test
+    fun reachable_startAfterFreeTimeOrNinetyMinutes_isExcluded() {
+        val atLimit = session("atLimit", "16:30", "17:00")
+        val late = session("late", "16:31", "17:00")
+
+        assertEquals(listOf("atLimit"), soon(atLimit, late, freeFor = 5.hours))
+        assertEquals(emptyList(), soon(atLimit, freeFor = 1.hours))
+    }
+
+    @Test
+    fun reachable_endingWellAfterFreeTime_isExcluded() {
+        val fits = session("fits", "15:10", "16:15")
+        val long = session("long", "15:10", "16:16")
+
+        assertEquals(listOf("fits"), soon(fits, long, freeFor = 1.hours))
+    }
+
+    @Test
+    fun reachable_order_isStartPlusWalkThenStartThenId() {
+        val walked = session("walked", "15:20", "16:00", room = "mid")
+        val later = session("later", "15:30", "16:00", room = "here")
+        val b = session("b", "15:25", "16:00", room = "here")
+        val a = session("a", "15:25", "16:00", room = "here")
+
+        assertEquals(listOf("a", "b", "walked", "later"), soon(later, b, walked, a))
+    }
+
+    @Test
+    fun reachable_unrecorded_ranksFirst() {
+        val recorded = session("recorded", "15:20", "16:00")
+        val unrecorded = session("unrecorded", "15:29", "16:00", recorded = false)
+
+        assertEquals(listOf("unrecorded", "recorded"), soon(recorded, unrecorded))
+    }
+
+    @Test
+    fun reachable_unrecordedOffTheMainStages_getsNoBonus() {
+        val first = session("first", "15:20", "16:00")
+        val workshop = session("workshop", "15:29", "16:00", recorded = false).copy(kind = SessionKind.Workshop)
+
+        assertEquals(listOf("first", "workshop"), soon(first, workshop))
+    }
+
+    @Test
+    fun reachable_maybe_ranksFirst() {
+        val sooner = session("sooner", "15:10", "16:00")
+        val maybe = session("maybe", "15:49", "16:30")
+
+        assertEquals(listOf("maybe", "sooner"), soon(sooner, maybe, plan = plan(maybe to PickState.Maybe)))
+    }
+
+    @Test
+    fun reachable_repeats_keepsBest() {
+        val first = session("first", "15:10", "16:00", room = "far").copy(repeatKey = "yoga")
+        val second = session("second", "15:30", "16:00", room = "far").copy(repeatKey = "yoga")
+        val third = session("third", "15:40", "16:00", room = "far").copy(repeatKey = "yoga")
+
+        assertEquals(listOf("second"), soon(third, second, first))
+    }
+
+    @Test
+    fun reachable_cancelledOrDismissed_isExcluded() {
+        val cancelled = session("cancelled", "15:10", "16:00", cancelled = true)
+        val dismissed = session("dismissed", "15:10", "16:00")
+        val running = session("running", "14:50", "16:00")
+        val plan = plan(dismissed = setOf("dismissed", "running"))
+
+        val result = result(listOf(cancelled, dismissed, running), plan = plan)
+
+        assertEquals(ReachableSessions(emptyList(), emptyList()), result)
+    }
+
+    @Test
+    fun reachable_dismissedButPicked_isIncluded() {
+        val talk = session("talk", "15:10", "16:00")
+        val plan = plan(talk to PickState.Maybe, dismissed = setOf("talk"))
+
+        assertEquals(listOf("talk"), soon(talk, plan = plan))
+    }
+
+    @Test
+    fun reachable_goingPick_isExcluded() {
+        val soon = session("soon", "15:10", "16:00")
+        val running = session("running", "14:50", "16:00")
+        val plan = plan(soon to PickState.Going, running to PickState.Going)
+
+        assertEquals(ReachableSessions(emptyList(), emptyList()), result(listOf(soon, running), plan = plan))
+    }
+
+    @Test
+    fun reachable_otherKinds_areExcluded() {
+        val talk = session("talk", "15:10", "16:00")
+        val tour = session("tour", "15:10", "16:00").copy(kind = SessionKind.Tour)
+        val running = session("running", "14:50", "16:00")
+
+        val result = result(listOf(talk, tour, running), kinds = setOf(SessionKind.Tour))
+
+        assertEquals(listOf("tour"), result.startingSoon.ids())
+        assertEquals(emptyList(), result.stillWorthJoining)
+    }
+
+    @Test
+    fun reachable_nextOwnEntry_limitsFreeTime() {
+        val fits = session("fits", "15:10", "15:55")
+        val long = session("long", "15:10", "15:56")
+        val after = session("after", "15:41", "15:45")
+        val plan = plan(own = listOf(own(1, "15:40", "17:00")))
+
+        assertEquals(listOf("fits"), soon(fits, long, after, plan = plan))
+    }
+
+    @Test
+    fun reachable_runningOwnEntry_doesNotLimit() {
+        val talk = session("talk", "15:10", "16:00")
+
+        assertEquals(listOf("talk"), soon(talk, plan = plan(own = listOf(own(1, "14:00", "15:30")))))
+    }
+
+    @Test
+    fun reachable_nextGoingPick_limitsFreeTime() {
+        val next = session("next", "16:00", "17:00", room = "far")
+        // Leaving for the pick takes 20 minutes from near, so the free time ends at 15:40.
+        val fits = session("fits", "15:10", "15:55", room = "near")
+        val long = session("long", "15:10", "15:56", room = "near")
+
+        assertEquals(listOf("fits"), soon(next, fits, long, plan = plan(next to PickState.Going)))
+    }
+
+    @Test
+    fun reachable_movedGoingPick_limitsWithItsCurrentTime() {
+        val planned = session("next", "15:20", "16:00")
+        val moved = session("next", "17:00", "18:00")
+        val talk = session("talk", "15:10", "16:00")
+
+        assertEquals(listOf("talk"), soon(moved, talk, plan = plan(planned to PickState.Going)))
+    }
+
+    @Test
+    fun reachable_cancelledGoingPick_doesNotLimit() {
+        val cancelled = session("next", "15:20", "16:00", cancelled = true)
+        val talk = session("talk", "15:10", "16:00")
+
+        assertEquals(listOf("talk"), soon(cancelled, talk, plan = plan(cancelled to PickState.Going)))
+    }
+
+    @Test
+    fun reachable_goingPickMissingInSchedule_limitsWithItsPlannedTime() {
+        val gone = session("gone", "15:20", "16:00")
+        val talk = session("talk", "15:10", "16:00")
+
+        assertEquals(emptyList(), soon(talk, plan = plan(gone to PickState.Going)))
+    }
+
+    @Test
+    fun reachable_runningAlmostOver_isExcluded() {
+        val enough = session("enough", "14:00", "15:25", room = "near")
+        val over = session("over", "14:00", "15:24", room = "near")
+        val ended = session("ended", "14:00", "15:00")
+
+        assertEquals(listOf("enough"), result(listOf(enough, over, ended)).stillWorthJoining.ids())
+    }
+
+    @Test
+    fun reachable_running_isSortedByWalkThenLaterStartThenId() {
+        val far = session("far", "14:59", "17:00", room = "mid")
+        val old = session("old", "14:00", "17:00", room = "near")
+        val b = session("b", "14:30", "17:00", room = "near")
+        val a = session("a", "14:30", "17:00", room = "near")
+        val startingNow = session("now", "15:00", "17:00", room = "here")
+
+        val result = result(listOf(far, old, b, a, startingNow))
+
+        assertEquals(listOf("now", "a", "b", "old", "far"), result.stillWorthJoining.ids())
+        assertEquals(emptyList(), result.startingSoon)
+    }
+
+    private fun result(
+        sessions: List<Session>,
+        from: RoomId? = RoomId("here"),
+        freeFor: Duration = 3.hours,
+        plan: Plan = plan(),
+        kinds: Set<SessionKind> = emptySet(),
+    ): ReachableSessions = reachable(sessions, now, from, freeFor, plan, walking, kinds)
+
+    private fun soon(vararg sessions: Session, freeFor: Duration = 3.hours, plan: Plan = plan()): List<String> =
+        result(sessions.toList(), freeFor = freeFor, plan = plan).startingSoon.ids()
+
+    private fun List<ReachableSession>.ids(): List<String> = map { it.session.id.value }
+
+    private fun plan(
+        vararg picks: Pair<Session, PickState>,
+        own: List<PlanItem.Own> = emptyList(),
+        dismissed: Set<String> = emptySet(),
+    ): Plan = Plan(
+        picks = picks.associate { (session, state) -> session.id to PlanFixtures.planned(session, state) },
+        own = own,
+        dismissed = dismissed,
+    )
+}

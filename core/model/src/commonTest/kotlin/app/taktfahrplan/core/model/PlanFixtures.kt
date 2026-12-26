@@ -48,5 +48,8 @@ internal object PlanFixtures {
 
     fun own(id: Long, start: String, end: String): PlanItem.Own = PlanItem.Own(id, "own $id", at(start), at(end))
 
+    fun planned(session: Session, state: PickState = PickState.Going): PlannedSession =
+        PlannedSession(session.id, state, session.title, session.start, session.end, session.locationText)
+
     fun ids(vararg ids: String): Set<SessionId> = ids.map(::SessionId).toSet()
 }
