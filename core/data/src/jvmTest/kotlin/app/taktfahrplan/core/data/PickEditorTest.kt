@@ -342,6 +342,21 @@ class PickEditorTest {
     }
 
     @Test
+    fun forget_undoFailed_keepsTheStepToRetry() = runTest {
+        editor.dismiss("yoga")
+        val dismissed = assertNotNull(editor.lastChange.first())
+        repository.isFailing = true
+        editor.undo()
+        // The screen lets go of the old message once it shows the failure.
+        editor.forget(dismissed)
+
+        assertTrue(assertIs<PickChange.Failed>(editor.lastChange.first()).canUndo)
+        repository.isFailing = false
+        assertTrue(editor.undo())
+        assertEquals(emptySet(), repository.plan.first().dismissed)
+    }
+
+    @Test
     fun toggle_cancelled_isNoFailure() = runTest {
         repository.isHanging = true
         val change = launch { editor.toggle(talk, PickState.Going) }

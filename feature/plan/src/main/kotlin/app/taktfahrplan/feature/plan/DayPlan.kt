@@ -154,13 +154,22 @@ internal data class ShortlistItem(val session: Session, val isOpen: Boolean)
 
 /**
  * What can still be attended on [day], ordered by start and each title once. It is decided if the visitor dismissed it
- * or picked one of its repetitions, on whatever day.
+ * or picked one of its repetitions, on whatever day. The session with the ID [shown] stands for its repetitions, all others
+ * are represented by the first one.
  */
-internal fun shortlistOf(day: CongressDay, sessions: List<Session>, plan: Plan, now: Instant): List<ShortlistItem> {
+internal fun shortlistOf(
+    day: CongressDay,
+    sessions: List<Session>,
+    plan: Plan,
+    now: Instant,
+    shown: SessionId? = null,
+): List<ShortlistItem> {
     val available = sessions.filter { !it.cancelled }
     val picked = available.filter { it.id in plan.picks }.mapTo(HashSet()) { it.repeatKey }
-    return available
-        .filter { it.start > now && nearestCongressDay(it.start) == day }
+    val ahead = available.filter { it.start > now && nearestCongressDay(it.start) == day }
+    val shownKey = ahead.find { it.id == shown }?.repeatKey
+    return ahead
+        .filter { it.repeatKey != shownKey || it.id == shown }
         .sortedWith(bySchedule)
         .distinctBy { it.repeatKey }
         .map { ShortlistItem(it, isOpen = it.repeatKey !in plan.dismissed && it.repeatKey !in picked) }

@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -74,9 +75,10 @@ class ShortlistViewModel(
         ),
         combine(savedState.getStateFlow(TOPIC, Topic.Start.id), savedState.getStateFlow<String?>(CARD, null), ::positionOf),
         clock.everyMinute(),
-        ::contentOf,
-    )
+    ) { schedule, plan, edit, position, now -> position to contentOf(schedule, plan, edit, position, now) }
         .flowOn(dispatcher)
+        .onEach { (position, content) -> keepCard(position, content.card) }
+        .map { (_, content) -> content }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShortlistUiState.Loading)
 
     private fun contentOf(
@@ -85,9 +87,9 @@ class ShortlistViewModel(
         edit: EditState,
         position: Position,
         now: Instant,
-    ): ShortlistUiState {
+    ): ShortlistUiState.Content {
         val (sessions, rooms) = schedule
-        val shortlist = shortlistOf(day, sessions, plan, now)
+        val shortlist = shortlistOf(day, sessions, plan, now, shown = position.card)
         val ofTopic = shortlist.filter { it.session in position.topic }
         val open = ofTopic.filter { it.isOpen }.map { it.session }
         val card = open.find { it.id == position.card } ?: open.firstOrNull()
@@ -154,6 +156,16 @@ class ShortlistViewModel(
     }
 
     fun onFailureShown(failure: PickChange.Failed) = editor.forget(failure)
+
+    /**
+     * Remembers the [card] that is on screen, so that an update of the schedule does not put another one in its place.
+     * It was derived for [position], and if the visitor has moved on since, it is out of date.
+     */
+    private fun keepCard(position: Position, card: ShortlistCard?) {
+        if (card != null && position == positionOf(savedState[TOPIC] ?: Topic.Start.id, savedState[CARD])) {
+            savedState[CARD] = card.session.id.value
+        }
+    }
 
     private fun show(position: Position) {
         savedState[TOPIC] = position.topic.id

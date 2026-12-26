@@ -7,7 +7,9 @@ import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -74,6 +76,9 @@ class DatabaseFileTest {
 
         val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
 
+        val talk = PlannedSession(SessionId("talk"), PickState.Going, "Lessons learned", noon, noon + 1.hours, "fork")
+        val yoga = PlannedSession(SessionId("yoga"), PickState.WatchLater, "Yoga", noon + 2.hours, noon + 3.hours, place = null)
+        assertEquals(mapOf(talk.id to talk, yoga.id to yoga), plan.snapshot().plan.picks)
         val shift = PlanItem.Own(7, "Shift", noon, noon + 1.hours, roomId = null)
         assertEquals(listOf(shift), plan.snapshot().plan.own)
         assertEquals(setOf("lego"), plan.snapshot().plan.dismissed)
@@ -81,7 +86,7 @@ class DatabaseFileTest {
         assertEquals(RoomId("fork"), plan.snapshot().plan.own.single().roomId)
     }
 
-    /** As the first release created it, with one own entry and one dismissed title. */
+    /** As the first release created it, with two picks, one own entry and one dismissed title. */
     private fun createFirstPlanDatabase(file: File) = BundledSQLiteDriver().open(file.path).use { database ->
         val schema = Json.parseToJsonElement(File("schemas/${PlanDatabase::class.qualifiedName}/1.json").readText())
             .jsonObject.getValue("database").jsonObject
@@ -90,7 +95,9 @@ class DatabaseFileTest {
             database.execSQL(entity.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
         }
         schema.getValue("setupQueries").jsonArray.forEach { database.execSQL(it.jsonPrimitive.content) }
-        val (start, end) = listOf(noon, noon + 1.hours).map { it.toEpochMilliseconds() }
+        val (start, end, laterStart, laterEnd) = (0..3).map { (noon + it.hours).toEpochMilliseconds() }
+        database.execSQL("INSERT INTO pick VALUES ('talk', 'Going', 'Lessons learned', $start, $end, 'fork')")
+        database.execSQL("INSERT INTO pick VALUES ('yoga', 'WatchLater', 'Yoga', $laterStart, $laterEnd, NULL)")
         database.execSQL("INSERT INTO own_item VALUES (7, 'Shift', $start, $end)")
         database.execSQL("INSERT INTO dismissed VALUES ('lego', NULL)")
         database.execSQL("PRAGMA user_version = 1")

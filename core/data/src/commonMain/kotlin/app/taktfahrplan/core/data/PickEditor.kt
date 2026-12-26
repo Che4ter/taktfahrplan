@@ -126,9 +126,13 @@ public class PickEditor(private val repository: PlanRepository) {
         true
     }
 
-    /** Stops reporting [change]. If it was stored, this also gives up the chance to undo it. */
+    /**
+     * Stops reporting [change]. If it was stored, this also gives up the chance to undo it. Only after [undo] has failed
+     * its step stays, as long as [lastChange] offers to try again.
+     */
     public fun forget(change: PickChange): Unit = history.update { history ->
-        History(history.steps.filter { it.change != change }, history.last.takeIf { it != change })
+        val toRetry = history.steps.lastOrNull().takeIf { (history.last as? PickChange.Failed)?.canUndo == true }
+        History(history.steps.filter { it.change != change || it === toRetry }, history.last.takeIf { it != change })
     }
 
     private data class History(val steps: List<Step> = emptyList(), val last: PickChange? = null)

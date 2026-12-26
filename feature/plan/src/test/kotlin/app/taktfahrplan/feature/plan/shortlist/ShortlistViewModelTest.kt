@@ -8,6 +8,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -33,6 +35,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class ShortlistViewModelTest {
@@ -41,6 +45,7 @@ class ShortlistViewModelTest {
     private val savedState = SavedStateHandle()
     private val workshops = Topic.OfKind(SessionKind.Workshop)
 
+    private val opening = session("opening", "27T12:30", "27T13:00", SessionKind.MainStage)
     private val keynote = session("keynote", "27T13:00", "27T14:00", SessionKind.MainStage).copy(track = Track.Society)
     private val exploit = session("exploit", "27T14:00", "27T15:00", SessionKind.MainStage).copy(track = Track.Security)
     private val yoga1 = session("yoga1", "27T14:00", "27T15:00", title = "Yoga")
@@ -236,6 +241,77 @@ class ShortlistViewModelTest {
         assertEquals("lego", restored.cardId)
     }
 
+    @Test
+    fun card_syncBringsAnEarlierSession_stays() = runTest {
+        given()
+        val viewModel = open()
+        assertEquals("keynote", viewModel.content.cardId)
+
+        sync(opening, keynote, exploit)
+        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals(3, viewModel.content.openCount)
+
+        viewModel.vote(keynote.id, Vote.Going)
+        runCurrent()
+        assertEquals("opening", viewModel.content.cardId)
+    }
+
+    @Test
+    fun card_syncMovesItBehindOthers_stays() = runTest {
+        given()
+        val viewModel = open()
+
+        sync(exploit, lego, keynote.copy(start = berlin("27T20:00"), end = berlin("27T21:00")))
+
+        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals(berlin("27T20:00"), viewModel.content.card?.session?.start)
+    }
+
+    @Test
+    fun card_syncBringsAnEarlierRepeat_stays() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.selectTopic(workshops)
+        runCurrent()
+        assertEquals("yoga1", viewModel.content.cardId)
+
+        sync(session("yoga0", "27T12:30", "27T13:30", title = "Yoga"), yoga1, yoga2, lego)
+
+        assertEquals("yoga1", viewModel.content.cardId)
+        assertEquals(2, viewModel.content.openCount)
+    }
+
+    @Test
+    fun card_processDeathThenSync_stays() = runTest {
+        given()
+        open()
+        val saved = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) })
+        sync(opening, keynote, exploit)
+
+        assertEquals("keynote", open(saved).content.cardId)
+    }
+
+    @Test
+    fun card_cancelledOrStarted_makesRoomForTheNext() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        assertEquals("opening", viewModel.content.cardId)
+
+        sync(keynote, exploit)
+        assertEquals("keynote", viewModel.content.cardId)
+
+        clock.advanceBy(1.hours)
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertEquals("exploit", viewModel.content.cardId)
+    }
+
+    private suspend fun TestScope.sync(vararg sessions: Session) {
+        schedule.serve(sessions.toList())
+        assertEquals(SyncResult.Updated, schedule.sync())
+        runCurrent()
+    }
+
     private fun failureOf(viewModel: ShortlistViewModel) = checkNotNull(viewModel.content.failure)
 
     private fun given(vararg sessions: Session = arrayOf(keynote, exploit, yoga1, yoga2, yoga3, lego)) {
@@ -245,11 +321,11 @@ class ShortlistViewModelTest {
 
     private suspend fun states() = plan.plan.first().picks.mapValues { it.value.state }
 
-    private fun viewModel() =
+    private fun viewModel(savedState: SavedStateHandle = this.savedState) =
         ShortlistViewModel(CongressDay.Day1, savedState, schedule, plan, FakeSettingsRepository(), clock, dispatcher)
 
-    private fun TestScope.open(): ShortlistViewModel {
-        val viewModel = viewModel()
+    private fun TestScope.open(savedState: SavedStateHandle = this@ShortlistViewModelTest.savedState): ShortlistViewModel {
+        val viewModel = viewModel(savedState)
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel
