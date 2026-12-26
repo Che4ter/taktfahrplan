@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.feature.schedule.ToolbarClearance
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -26,9 +27,11 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     private val growth = 1 + (density.fontScale.coerceAtLeast(1f) - 1) * 0.5f
 
     val hallRow = with(density) { maxOf(24.dp.toPx(), lineHeight + 6.dp.toPx()) }
-    val roomRow = with(density) { lineHeight * 2 + 4.dp.toPx() }
+    val roomRow = with(density) { lineHeight + 6.dp.toPx() }
     val gap = with(density) { 1.5f.dp.toPx() }
-    val endPadding = with(density) { 12.dp.toPx() }
+
+    /** The last hour ends above the toolbar. */
+    val endPadding = with(density) { ToolbarClearance.toPx() }
 
     /** Up to [narrow] a block is a coloured bar, from [wide] on it can be a card with text. */
     private val narrow = with(density) { 44.dp.toPx() }

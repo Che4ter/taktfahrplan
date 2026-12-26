@@ -2,19 +2,20 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
-import app.taktfahrplan.feature.schedule.ScheduleView
 import app.taktfahrplan.feature.schedule.at
 import app.taktfahrplan.feature.schedule.contentOf
 import app.taktfahrplan.feature.schedule.fork
@@ -34,8 +35,12 @@ class CalendarDayTest {
     /** Enough rooms for a folded hall. */
     private val crowd = b1Rooms.map { session("in ${it.id.value}", "27T14:00", end = "27T15:30", room = it) }
 
-    private fun contentOf(sessions: List<Session>, plan: Plan = planOf(), input: ScheduleInput = ScheduleInput()) =
-        contentOf(Schedule(sessions, rooms), plan, ColorMode.Kind, SyncState(now, running = false, error = null), now, input)
+    private fun contentOf(
+        sessions: List<Session>,
+        plan: Plan = planOf(),
+        input: ScheduleInput = ScheduleInput(),
+        settings: Settings = Settings(),
+    ) = contentOf(Schedule(sessions, rooms), plan, settings, SyncState(now, running = false, error = null), now, input)
 
     private fun dayOf(sessions: List<Session>, plan: Plan = planOf(), input: ScheduleInput = ScheduleInput()) =
         checkNotNull(contentOf(sessions, plan, input).calendar)
@@ -90,6 +95,20 @@ class CalendarDayTest {
     }
 
     @Test
+    fun hour_foldedHall_knowsItsMostFrequentTrack() {
+        fun hourWith(vararg tracks: Track?): HourItem {
+            val sessions = b1Rooms.zip(tracks) { room, track -> session("in ${room.id.value}", "27T15:00", room = room, track = track) }
+            val hours = dayOf(crowd + sessions).items.filterIsInstance<HourItem>()
+            return hours.first { it.starting.size == tracks.size }
+        }
+
+        assertEquals(Track.Art, hourWith(Track.Art, Track.Science, Track.Art, null).mainTrack)
+        assertNull(hourWith(null, Track.Science, null).mainTrack)
+        // Equally frequent, thus the first in the order of tracks.
+        assertEquals(Track.Science, hourWith(null, Track.Art, Track.Science).mainTrack)
+    }
+
+    @Test
     fun picks_inAFoldedHall_stayOnTopSideBySide() {
         val plan = planOf(crowd[0] to PickState.Going, crowd[1] to PickState.Maybe, crowd[2] to PickState.WatchLater)
         val day = dayOf(crowd, plan)
@@ -133,7 +152,7 @@ class CalendarDayTest {
     @Test
     fun calendar_whileSearchingOrInTheList_isNotArranged() {
         assertNull(contentOf(crowd, input = ScheduleInput(filter = ScheduleFilter(query = "in"))).calendar)
-        assertNull(contentOf(crowd, input = ScheduleInput(view = ScheduleView.List)).calendar)
+        assertNull(contentOf(crowd, settings = Settings(scheduleView = ScheduleView.List)).calendar)
     }
 
     @Test

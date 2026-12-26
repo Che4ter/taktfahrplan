@@ -1,8 +1,6 @@
 package app.taktfahrplan
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
@@ -16,6 +14,6 @@ class MainActivityTest {
 
     @Test
     fun mainActivity_launch_showsNow() {
-        composeRule.onNode(hasText("Now") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Now")).assertIsDisplayed()
     }
 }

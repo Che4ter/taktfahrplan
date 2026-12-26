@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -396,7 +395,7 @@ class ShareTest {
 
     private fun picks() = runBlocking { data.planRepository.plan.first().picks }
 
-    private fun waitForScreen(title: String) = waitFor(hasText(title) and isHeading())
+    private fun waitForScreen(title: String) = waitFor(isScreen(title))
 
     private fun waitFor(text: String) = waitFor(hasText(text))
 

@@ -1,6 +1,9 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ExperimentalComposeRuntimeApi
 import androidx.compose.runtime.MutableState
@@ -12,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.tooling.CompositionObserver
 import androidx.compose.runtime.tooling.CompositionRegistrationObserver
 import androidx.compose.runtime.tooling.ObservableComposition
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,6 +58,7 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.ScheduleRow
+import app.taktfahrplan.feature.schedule.ScheduleToolbar
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -102,23 +107,37 @@ class CalendarPaneTest {
             }
             TaktfahrplanTheme {
                 CompositionLocalProvider(LocalHapticFeedback provides feedback) {
-                    CalendarPane(
-                        state = content.value,
-                        day = checkNotNull(content.value.calendar),
-                        zoomState = state.value,
-                        onOpenSession = { opened += it },
-                        onTogglePick = { toggled += it },
-                        onSetPick = { _, pick -> picked += pick },
-                        onToggleHall = { content.value = congressContent(ScheduleInput(unfolded = setOf(it))) },
-                        onResetFilter = {},
-                        modifier = Modifier.fillMaxSize().testTag(PANE),
-                    )
+                    Box {
+                        CalendarPane(
+                            state = content.value,
+                            day = checkNotNull(content.value.calendar),
+                            zoomState = state.value,
+                            onOpenSession = { opened += it },
+                            onTogglePick = { toggled += it },
+                            onSetPick = { _, pick -> picked += pick },
+                            onToggleHall = { content.value = congressContent(ScheduleInput(unfolded = setOf(it))) },
+                            onResetFilter = {},
+                            modifier = Modifier.fillMaxSize().testTag(PANE),
+                        )
+                        ScheduleToolbar(
+                            zoom = state.value,
+                            showsNow = true,
+                            activeFilters = 0,
+                            scrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(FloatingToolbarExitDirection.Bottom),
+                            onShowNow = {},
+                            onOpenFilter = {},
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
             }
         }
     }
 
     private fun touch(block: TouchInjectionScope.() -> Unit) = composeRule.onNodeWithTag(PANE).performTouchInput(block)
+
+    /** The strip with the whole day is above the calendar. */
+    private fun stripHeight() = composeRule.onNodeWithContentDescription("Time of day").fetchSemanticsNode().size.height
 
     /** A main stage session with its room in view that is long enough to be tapped. */
     private fun CalendarZoomState.someBlock(): SessionItem = checkNotNull(day).items.filterIsInstance<SessionItem>().first {
@@ -149,13 +168,14 @@ class CalendarPaneTest {
         val state = CalendarZoomState(zoom = 0f)
         show(state)
         val focus = Offset(700f, 900f)
-        val minute = state.minuteAt(focus.y)
+        val y = focus.y - stripHeight()
+        val minute = state.minuteAt(y)
 
         touch { click(focus) }
 
         composeRule.runOnIdle {
             assertEquals(1f, state.zoom, 0.01f)
-            assertEquals(minute, state.minuteAt(focus.y), 2f)
+            assertEquals(minute, state.minuteAt(y), 2f)
             assertTrue(opened.isEmpty())
         }
     }
@@ -283,13 +303,14 @@ class CalendarPaneTest {
         val state = CalendarZoomState()
         show(state, ScheduleInput(unfolded = setOf(hallB1)))
         val center = Offset(600f, 900f)
-        val minute = state.minuteAt(center.y)
+        val y = center.y - stripHeight()
+        val minute = state.minuteAt(y)
 
         touch { pinch(center - Offset(0f, 100f), center - Offset(0f, 300f), center + Offset(0f, 100f), center + Offset(0f, 300f), 400) }
 
         composeRule.runOnIdle {
             assertTrue(state.zoom > 1.8f)
-            assertEquals(minute, state.minuteAt(center.y), 2f)
+            assertEquals(minute, state.minuteAt(y), 2f)
         }
     }
 
@@ -384,7 +405,7 @@ class CalendarPaneTest {
 
         val counter = ScopeCounter()
         composeRule.runOnIdle { counter.start() }
-        repeat(20) { composeRule.runOnIdle { state.scrollBy(Offset(0f, 2f)) } }
+        repeat(20) { composeRule.runOnIdle { state.scrollBy(Offset(0f, if (it % 2 == 0) 2f else -2f)) } }
         assertEquals("while no block comes into view", 0, counter.entered.size)
 
         val seen = state.visibleItems.toMutableSet()

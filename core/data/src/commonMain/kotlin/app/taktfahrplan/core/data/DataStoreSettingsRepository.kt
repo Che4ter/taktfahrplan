@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -18,6 +19,7 @@ private val colorMode = stringPreferencesKey("color_mode")
 private val reminders = booleanPreferencesKey("reminders")
 private val positioning = booleanPreferencesKey("positioning")
 private val assistant = booleanPreferencesKey("assistant")
+private val scheduleView = stringPreferencesKey("schedule_view")
 
 /** Keeps the settings in a preferences file. What it lacks has the default value. */
 internal class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -40,6 +42,7 @@ private fun Preferences.toSettings(): Settings {
         reminders = this[reminders] ?: defaults.reminders,
         positioning = this[positioning] ?: defaults.positioning,
         assistant = this[assistant] ?: defaults.assistant,
+        scheduleView = ScheduleView.entries.find { it.name == this[scheduleView] } ?: defaults.scheduleView,
     )
 }
 
@@ -48,4 +51,5 @@ private fun MutablePreferences.set(settings: Settings) {
     this[reminders] = settings.reminders
     this[positioning] = settings.positioning
     this[assistant] = settings.assistant
+    this[scheduleView] = settings.scheduleView.name
 }

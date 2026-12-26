@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +31,7 @@ import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.isScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,7 +64,7 @@ class NowNavigationTest {
         ApplicationProvider.getApplicationContext<TestApplication>().container = container
         val activity = Robolectric.buildActivity(MainActivity::class.java)
         return (if (savedState == null) activity.setup() else activity.setup(savedState))
-            .also { waitFor(hasText("Now") and isHeading()) }
+            .also { waitFor(isScreen("Now")) }
     }
 
     @Test
@@ -79,7 +79,7 @@ class NowNavigationTest {
             .removeSurrounding("Plan “", "”")
 
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
-        waitFor(hasText(title) and isHeading())
+        waitFor(isScreen(title))
         composeRule.onNodeWithContentDescription("Back").performClick()
         waitFor(hasText("On now"))
         assertTrue(position > 0)
@@ -154,10 +154,10 @@ class NowNavigationTest {
         waitFor(hasText("Shortlist"))
 
         composeRule.onNodeWithText("Shortlist").performClick()
-        waitFor(hasText("Shortlist") and isHeading())
+        waitFor(isScreen("Shortlist"))
         composeRule.onNodeWithContentDescription("Close").performClick()
 
-        waitFor(hasText("Now") and isHeading())
+        waitFor(isScreen("Now"))
     }
 
     @Test
@@ -168,7 +168,7 @@ class NowNavigationTest {
 
         composeRule.onNode(hasText("Schedule") and hasClickAction() and !isSelectable()).performClick()
 
-        waitFor(hasText("Schedule") and isHeading())
+        waitFor(isScreen("Schedule"))
     }
 
     @Test
@@ -179,8 +179,8 @@ class NowNavigationTest {
 
         composeRule.onNodeWithText("CDC Assemblies Intro").performScrollTo().performClick()
 
-        waitFor(hasText("CDC Assemblies Intro") and isHeading())
-        composeRule.onNode(hasText("Now") and isHeading()).assertIsDisplayed()
+        waitFor(isScreen("CDC Assemblies Intro"))
+        composeRule.onNode(isScreen("Now")).assertIsDisplayed()
     }
 
     private fun list() = composeRule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))

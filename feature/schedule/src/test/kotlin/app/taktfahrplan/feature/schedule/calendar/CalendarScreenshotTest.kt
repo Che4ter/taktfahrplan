@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation3.runtime.NavEntry
@@ -29,6 +30,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
@@ -92,6 +94,35 @@ class CalendarScreenshotTest {
     @Config(qualifiers = DARK)
     fun calendar_details_dark() = capture(zoomSteps = 1) { Screen(content()) }
 
+    /** The stages on upper floors have the longest names. */
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun calendar_smallPhone_stagesOnUpperFloors() = capture(except = shortSession, before = ::scrollToTheLastStage) { Screen(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_smallPhone_fontScale200_stagesOnUpperFloors() = capture(before = ::scrollToTheLastStage) { Screen(content()) }
+
+    @Test
+    fun calendar_stagesOnUpperFloors() = capture(before = ::scrollToTheLastStage) { Screen(content()) }
+
+    private fun scrollToTheLastStage() {
+        composeRule.onNode(hasContentDescription("Main stages", substring = true) or hasContentDescription("Hauptbühnen", substring = true))
+            .onParent()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> check(scrollBy(1000f, 0f)) }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun calendar_smallPhone_overview() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_smallPhone_fontScale200_overview() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
+
+    @Test
+    fun calendar_byTrack_overview() = capture(zoomSteps = -1, except = smallBars) { Screen(content(colorMode = ColorMode.Track)) }
+
     @Test
     @Config(fontScale = 2f)
     fun calendar_fontScale200_light() = capture { Screen(content()) }
@@ -123,7 +154,7 @@ class CalendarScreenshotTest {
     }
 
     @Test
-    fun calendar_withoutARoom() = capture {
+    fun calendar_withoutARoom() = capture(except = shortSession) {
         var unfolded by remember { mutableStateOf(emptySet<CalendarGroup>()) }
         LaunchedEffect(Unit) { unfolded = setOf(CalendarGroup.NoRoom) }
         Screen(content(unfolded = unfolded))
@@ -196,7 +227,7 @@ class CalendarScreenshotTest {
             session("next", "27T15:30", "27T15:50", title = "Twenty minutes with a long title", room = access),
         )
         val sync = SyncState(now, running = false, error = null)
-        return contentOf(Schedule(sessions, rooms), planOf(later to PickState.WatchLater), ColorMode.Kind, sync, now, ScheduleInput())
+        return contentOf(Schedule(sessions, rooms), planOf(later to PickState.WatchLater), Settings(), sync, now, ScheduleInput())
             .copy(lastChange = PickChange.Saved(1, PickState.WatchLater))
     }
 
@@ -251,6 +282,7 @@ class CalendarScreenshotTest {
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
     private fun capture(
         zoomSteps: Int = 0,
+        before: () -> Unit = {},
         except: Class<out AccessibilityHierarchyCheck>? = null,
         content: @Composable () -> Unit,
     ) {
@@ -259,6 +291,7 @@ class CalendarScreenshotTest {
         composeRule.setContent { TaktfahrplanTheme { content() } }
         repeat(zoomSteps) { press("Zoom in", "Hineinzoomen") }
         repeat(-zoomSteps) { press("Zoom out", "Herauszoomen") }
+        before()
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
         composeRule.onRoot().checkRoboAccessibility(

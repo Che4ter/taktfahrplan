@@ -7,14 +7,15 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.HallGroup
 import app.taktfahrplan.core.model.HourCell
 import app.taktfahrplan.core.model.KindCount
-import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlacedSession
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.layoutCalendar
 import app.taktfahrplan.feature.schedule.ScheduleRow
+import app.taktfahrplan.feature.schedule.timedPicks
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.time.Duration
@@ -98,6 +99,11 @@ internal data class HourItem(
     /** Whether picks lie on top of it. */
     val isCovered: Boolean,
 ) : CalendarItem {
+    /** The most frequent track of [starting], or `null` if most of them have none. */
+    val mainTrack: Track? = starting.groupingBy { it.track }.eachCount().entries
+        .sortedWith(compareByDescending<Map.Entry<Track?, Int>> { it.value }.thenBy(nullsLast()) { it.key })
+        .firstOrNull()?.key
+
     override val key: String
         get() = "$group ${start.epochSeconds}"
 }
@@ -172,7 +178,7 @@ internal class CalendarBuilder(
     private fun Session.isOnAt(hour: HourCell) = !cancelled && start < hour.start && end > hour.start
 
     private fun picksOn(group: HallGroup.Collapsed): List<SessionItem> {
-        val picked = group.hours.flatMap { it.sessions }.filter { plan.picks[it.id]?.state in shownPicks }
+        val picked = group.hours.flatMap { it.sessions }.filter { plan.picks[it.id]?.state in timedPicks }
         val laneEnds = mutableListOf<Instant>()
         val lanes = picked.map { session ->
             val free = laneEnds.indexOfFirst { it <= session.start }
@@ -184,7 +190,7 @@ internal class CalendarBuilder(
     }
 
     private fun stripOf(shown: List<Session>, first: Int, last: Int): DayStrip {
-        val picks = plan.picks.values.filter { it.state in shownPicks }.map { it.start to it.end }
+        val picks = plan.picks.values.filter { it.state in timedPicks }.map { it.start to it.end }
         val own = plan.own.map { it.start to it.end }
         return DayStrip(
             layers = stripLayers(
@@ -200,9 +206,6 @@ internal class CalendarBuilder(
         )
     }
 }
-
-/** Yellow in the calendar. What is only noted to watch later takes no time of the day. */
-private val shownPicks = setOf(PickState.Going, PickState.Maybe)
 
 private fun Duration.inMinutes(): Float = toDouble(DurationUnit.MINUTES).toFloat()
 
