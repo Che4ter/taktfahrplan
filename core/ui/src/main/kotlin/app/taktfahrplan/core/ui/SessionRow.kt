@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -213,7 +214,7 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
             Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
         }
         lead?.invoke()
-        Detail(state.timeText + SEPARATOR + state.placeText)
+        Detail(withStrongPlace(state.timeText + SEPARATOR + state.placeText, state.placeText))
         CategoryDetail(state)
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }
@@ -238,6 +239,15 @@ private fun CategoryDetail(state: SessionRowState) {
 @Composable
 private fun Detail(
     text: String,
+    @DrawableRes icon: Int? = null,
+    iconDescription: String? = null,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    weight: FontWeight? = null,
+) = Detail(AnnotatedString(text), icon, iconDescription, color, weight)
+
+@Composable
+private fun Detail(
+    text: AnnotatedString,
     @DrawableRes icon: Int? = null,
     iconDescription: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,

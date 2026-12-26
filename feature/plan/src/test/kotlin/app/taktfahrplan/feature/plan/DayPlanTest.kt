@@ -31,7 +31,7 @@ class DayPlanTest {
         val rows = rowsOf(picked("a", "27T14:00", "27T15:00"), picked("b", "27T15:10", "27T16:00", lab.id))
 
         assertEquals(listOf("a", "walk to b", "b"), rows.map { it.key })
-        assertEquals(Walk(9, available = null, hall = Hall.B1, isOver = false, key = "walk to b"), rows[1])
+        assertEquals(Walk(9, available = null, to = lab, isOver = false, key = "walk to b"), rows[1])
     }
 
     @Test

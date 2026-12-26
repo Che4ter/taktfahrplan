@@ -369,13 +369,13 @@ class ScheduleViewModelTest {
         val handle = SavedStateHandle()
         Screen(this, savedState = handle).act {
             selectDay(CongressDay.Day4)
-            setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), halls = setOf(Hall.B7)))
+            setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), stages = setOf("fork"), halls = setOf(Hall.B7)))
             setView(ScheduleView.List)
             toggleHall(CalendarGroup.InHall(Hall.B1))
         }
 
         val saved = checkNotNull(handle.get<SavedState>("schedule")).read { contentDeepToString() }
-        listOf("Day4", "Tour", "Art", "B7", "viewName=List", "B1").forEach { assertTrue(saved, it in saved) }
+        listOf("Day4", "Tour", "Art", "fork", "B7", "viewName=List", "B1").forEach { assertTrue(saved, it in saved) }
     }
 
     @Test
@@ -383,7 +383,7 @@ class ScheduleViewModelTest {
         val handle = SavedStateHandle()
         Screen(this, savedState = handle).act {
             selectDay(CongressDay.Day4)
-            setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), halls = setOf(Hall.B7)))
+            setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), stages = setOf("fork"), halls = setOf(Hall.B7)))
             setView(ScheduleView.List)
             toggleHall(CalendarGroup.InHall(Hall.B1))
         }
@@ -392,6 +392,7 @@ class ScheduleViewModelTest {
             checkNotNull(getBundle("kindNames")).putString("1", "Parade")
             checkNotNull(getBundle("trackNames")).putString("0", "Cooking")
             checkNotNull(getBundle("hallNames")).putString("0", "C1")
+            checkNotNull(getBundle("stageNames")).putString("0", "adams")
             putString("viewName", "Map")
             checkNotNull(getBundle("unfoldedHallNames")).putString("0", "C1")
         }
@@ -403,6 +404,16 @@ class ScheduleViewModelTest {
         val input = handle.afterProcessDeath().restoreInput()
         assertEquals(ScheduleView.Calendar, input.view)
         assertEquals(emptySet<CalendarGroup>(), input.unfolded)
+    }
+
+    /** Versions before the stages could be chosen did not save any. */
+    @Test
+    fun savedState_withoutStages_keepsTheRest() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        Screen(this, savedState = handle).act { setFilter(ScheduleFilter(halls = setOf(Hall.A1))) }
+        checkNotNull(handle.get<Bundle>("schedule")).remove("stageNames")
+
+        assertEquals(ScheduleFilter(halls = setOf(Hall.A1)), handle.afterProcessDeath().restoreInput().filter)
     }
 
     @Test
@@ -432,6 +443,7 @@ class ScheduleViewModelTest {
             kinds = setOf(SessionKind.Workshop),
             tracks = setOf(Track.Art),
             languages = setOf("en"),
+            stages = setOf("fork"),
             halls = setOf(Hall.A2),
             startFrom = LocalTime(9, 30),
             startUntil = LocalTime(2, 0),

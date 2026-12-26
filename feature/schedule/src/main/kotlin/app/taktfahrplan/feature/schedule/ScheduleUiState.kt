@@ -36,7 +36,9 @@ internal sealed interface ScheduleUiState {
         val nextTwoHours: StartWindow?,
         /** Whether [nextTwoHours] is in [filter], which then changes with the time. */
         val followsNow: Boolean,
-        /** The halls to filter by. */
+        /** The main stages to filter by. */
+        val stages: List<Room>,
+        /** The halls to filter the other rooms by. */
         val halls: List<Hall>,
         val colorMode: ColorMode,
         /** Set if the last update failed. */

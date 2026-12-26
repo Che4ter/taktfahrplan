@@ -84,11 +84,11 @@ private class RowBuilder(
     private fun walkOf(walk: TimelineEntry.Walk, timeline: List<TimelineEntry>, index: Int): PlanRow.Walk {
         val from = timeline.take(index).flatMap { it.items }.filter { !it.isCancelled }.maxBy { it.end }
         val to = timeline[index + 1].items.first()
-        val hall = rooms[to.roomId]?.hall?.takeIf { it != Hall.Unknown && it != rooms[from.roomId]?.hall }
+        val room = rooms[to.roomId]?.takeIf { it.hall != Hall.Unknown && it.hall != rooms[from.roomId]?.hall }
         return PlanRow.Walk(
             minutes = walk.minutes,
             available = if (walk.tooShort) (to.start - from.end).inWholeMinutes.toInt() else null,
-            hall = hall,
+            to = room,
             isOver = to.start <= now,
             key = "walk to ${entryOf(to).key}",
         )

@@ -13,6 +13,8 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.filteredBy
+import app.taktfahrplan.core.model.isMainStage
+import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
@@ -40,7 +42,11 @@ internal enum class ScheduleView { Calendar, List }
 
 /** The whole schedule with what the list looks up in it. */
 internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
-    val halls: List<Hall> = rooms.values.map { it.hall }.distinct().filter { it != Hall.Unknown }.sorted()
+    val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
+
+    /** Where the other rooms are. */
+    val halls: List<Hall> =
+        rooms.values.filter { !it.isMainStage && it.hall != Hall.Unknown }.map { it.hall }.distinct().sorted()
 
     private val startsByRepeatKey: Map<String, List<Instant>> = sessions
         .filter { !it.cancelled }
@@ -102,6 +108,7 @@ internal fun contentOf(
         filter = filter,
         nextTwoHours = nextTwoHours,
         followsNow = input.followsNow && nextTwoHours != null,
+        stages = schedule.stages,
         halls = schedule.halls,
         colorMode = colorMode,
         sync = oldScheduleOf(sync, now),

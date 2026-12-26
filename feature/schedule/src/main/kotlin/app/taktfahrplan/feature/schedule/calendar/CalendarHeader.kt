@@ -35,8 +35,9 @@ import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.HallGroup
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.ui.hallName
+import app.taktfahrplan.core.ui.buildingText
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.feature.schedule.R
 import kotlin.math.max
@@ -96,9 +97,11 @@ private fun HallHeader(
         is HallGroup.Expanded -> group.rooms.count { it.roomId != null }
     }
     val roomsText = if (roomCount == 0) "" else pluralStringResource(R.plurals.calendar_rooms, roomCount, roomCount)
-    val hallNames = Hall.entries.mapNotNull { hall -> hallName(hall)?.let { hall to stringResource(it) } }.toMap()
-    val painter = remember(group, day.rooms, name, shortName, hallNames, roomsText, style) {
-        HeaderPainter(group, day, name, shortName, hallNames, roomsText, style)
+    // The main stages share a header, but not a building.
+    val stages = (group as? HallGroup.Expanded)?.rooms.orEmpty().takeIf { group.group == CalendarGroup.MainStages }.orEmpty()
+    val buildings = stages.mapNotNull { day.rooms[it.roomId] }.associate { it.id to buildingText(it) }
+    val painter = remember(group, day.rooms, name, shortName, buildings, roomsText, style) {
+        HeaderPainter(group, day, name, shortName, buildings, roomsText, style)
     }
     // Keeps the name of the hall in view. Constant for every hall that starts in view.
     val hidden by remember(index, state) { derivedStateOf { max(0f, state.scrollX - state.groupSpan(index).start) } }
@@ -135,7 +138,7 @@ private fun shortGroupName(group: CalendarGroup): String = when (group) {
     CalendarGroup.MainStages -> stringResource(R.string.calendar_main_stages_short)
     CalendarGroup.NoRoom -> "?"
     is CalendarGroup.InHall -> when (group.hall) {
-        Hall.A4Upper -> "A4+"
+        Hall.A4Upper -> "Conf"
         Hall.FoyerEast -> stringResource(R.string.calendar_foyer_short)
         Hall.Entrance -> stringResource(R.string.calendar_entrance_short)
         Hall.Unknown -> "+"
@@ -151,17 +154,14 @@ private class HeaderPainter(
     day: CalendarDay,
     private val name: String,
     shortName: String,
-    hallNames: Map<Hall, String>,
+    buildings: Map<RoomId, String?>,
     private val roomsText: String,
     private val style: CalendarStyle,
 ) {
     private val fullName = style.measure(name, style.title)
     private val shortNames = listOf(style.measure(shortName, style.title), style.measure(shortName, style.small))
     private val roomNames = (group as? HallGroup.Expanded)?.rooms.orEmpty().map { room ->
-        val inHall = day.rooms[room.roomId]
-        // The main stages share a header, but not a hall.
-        val hall = inHall?.hall?.takeIf { group.group == CalendarGroup.MainStages }?.let(hallNames::get)
-        listOfNotNull(inHall?.name, hall).joinToString("\n")
+        listOfNotNull(day.rooms[room.roomId]?.name, buildings[room.roomId]).joinToString("\n")
     }
     private val icon = when {
         !group.canFold -> null

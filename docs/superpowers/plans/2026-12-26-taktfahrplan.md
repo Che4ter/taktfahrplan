@@ -131,8 +131,8 @@ Model tier: strongest, Speichern und Zusammenführen.
 - Consumes: `ScheduleFeed` aus Task 3
 - Produces:
   - `interface ScheduleRepository { val sessions: Flow<List<Session>>; val rooms: Flow<Map<RoomId, Room>>; val syncState: Flow<SyncState>; fun session(id: SessionId): Flow<Session?>; suspend fun sync(): SyncResult }`
-  - `interface PlanRepository { val plan: Flow<Plan>; suspend fun setPick(id: SessionId, state: PickState?); suspend fun dismiss(repeatKey: String); suspend fun restore(snapshot: PlanSnapshot); suspend fun snapshot(): PlanSnapshot; suspend fun apply(suggestion: PlanSuggestion); suspend fun saveOwn(item: PlanItem.Own); suspend fun deleteOwn(id: Long) }`
-  - `data class PlanSnapshot(plan: Plan)`
+  - `interface PlanRepository { val plan: Flow<Plan>; suspend fun change(known: Collection<PlannedSession> = emptyList(), next: (PlanDecisions) -> PlanDecisions): PlanChange }`, eine Transaktion pro Änderung
+  - `data class PlanDecisions(picks: Map<SessionId, PickState>, own: List<PlanItem.Own>, dismissed: Set<String>)` und `data class PlanChange(before: Plan, after: Plan)`, aus dem `PlanRepository.undo(change)` die Änderung zurücknimmt
   - `class ScheduleSync(repository, scope, clock)` mit `fun start()`, einmal von der Application gestartet
   - `class DataContainer` gibt die Repositories, `WalkingTimes` und `ScheduleSync` heraus
   - `interface SettingsRepository { val settings: Flow<Settings>; suspend fun update(transform: (Settings) -> Settings) }`

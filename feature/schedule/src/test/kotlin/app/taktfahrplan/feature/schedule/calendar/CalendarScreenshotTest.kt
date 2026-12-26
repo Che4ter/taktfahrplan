@@ -113,7 +113,7 @@ class CalendarScreenshotTest {
 
     @Test
     fun calendar_filteredDay_sharesTheWidth() = capture {
-        Screen(content(ScheduleFilter(kinds = setOf(SessionKind.MainStage), halls = setOf(Hall.B7))))
+        Screen(content(ScheduleFilter(kinds = setOf(SessionKind.MainStage), stages = setOf("distribute", "fork"))))
     }
 
     /** More columns than have room for text. */

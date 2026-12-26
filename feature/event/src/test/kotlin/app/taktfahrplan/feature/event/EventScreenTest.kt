@@ -269,7 +269,7 @@ class EventScreenTest {
         val expected = """
             Celestial navigation with lots of math
             Sunday, December 27, 14:20 to 15:00
-            fork · Hall B7
+            fork · B7
             https://events.ccc.de/congress/2026/hub/event/celestial-navigation/
         """.trimIndent()
         assertEquals(listOf(expected), shared)

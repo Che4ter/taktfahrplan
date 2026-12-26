@@ -14,11 +14,13 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps the plan in its own database. [scheduleDao] is only read, to copy the data of picked and dismissed sessions.
@@ -43,17 +45,24 @@ internal class LocalPlanRepository(
         known: Collection<PlannedSession>,
         next: (PlanDecisions) -> PlanDecisions,
     ): PlanChange = copying.withLock {
-        storage {
-            database.withWriteTransaction {
-                val before = dao.read().toPlan()
-                val wanted = next(before.decisions())
-                if (wanted == before.decisions()) return@withWriteTransaction PlanChange(before, before)
-                storePicks(before, wanted.picks, known)
-                storeOwn(before.own, wanted.own)
-                storeDismissed(before.dismissed, wanted.dismissed)
-                PlanChange(before, dao.read().toPlan())
-            }
+        // Room tells the readers of the plan only after the commit. Cancelled in between, they would keep the old plan.
+        withContext(NonCancellable) {
+            storage { database.withWriteTransaction { changeInTransaction(known, next) } }
         }
+    }.getOrThrow()
+
+    /** A failure of [next] is a result, because everything thrown in here counts as a failure of the storage. */
+    private suspend fun changeInTransaction(
+        known: Collection<PlannedSession>,
+        next: (PlanDecisions) -> PlanDecisions,
+    ): Result<PlanChange> {
+        val before = dao.read().toPlan()
+        val wanted = runCatching { next(before.decisions()) }.getOrElse { return Result.failure(it) }
+        if (wanted == before.decisions()) return Result.success(PlanChange(before, before))
+        storePicks(before, wanted.picks, known)
+        storeOwn(before.own, wanted.own)
+        storeDismissed(before.dismissed, wanted.dismissed)
+        return Result.success(PlanChange(before, dao.read().toPlan()))
     }
 
     private suspend fun storePicks(before: Plan, wanted: Map<SessionId, PickState>, known: Collection<PlannedSession>) {

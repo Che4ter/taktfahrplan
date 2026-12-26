@@ -24,6 +24,7 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.setPick
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,6 +33,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -320,6 +323,43 @@ class StoredRepositoriesTest : RepositoryContract() {
         stored.scheduleDatabase.dao().setLastSuccess(clock.now())
 
         assertEquals(clock.now(), stored.schedule.syncState.first().lastSuccess)
+    }
+
+    /** Closing a screen can cancel its change at any step. Once stored it cannot be taken back, so everyone has to see it. */
+    @Test
+    fun change_cancelledAtAnyStep_showsWhatIsStored() = runTest {
+        val outcomes = (0..20).map { steps ->
+            val stored = stored()
+            stored.sync(fresh(listOf(a, b)))
+            val shown = stored.plan.plan.stateIn(backgroundScope)
+            val screen = SteppedDispatcher()
+            val change = launch(screen) { stored.plan.setPick(b.id, PickState.Going) }
+
+            repeat(steps) {
+                screen.runNext()
+                runCurrent()
+            }
+            change.cancel()
+            while (screen.runNext()) runCurrent()
+
+            val inDatabase = stored.planDatabase.dao().picks().map { SessionId(it.id) }.toSet()
+            assertEquals(inDatabase, shown.value.picks.keys, "cancelled after $steps steps")
+            inDatabase.size
+        }
+
+        assertEquals(setOf(0, 1), outcomes.toSet())
+    }
+
+    /** A main thread that is busy until the test lets it go on, one step at a time. */
+    private class SteppedDispatcher : CoroutineDispatcher() {
+        private val steps = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            steps += block
+        }
+
+        /** Returns `false` if there was nothing to do. */
+        fun runNext(): Boolean = steps.removeFirstOrNull()?.run() != null
     }
 
     @Test
