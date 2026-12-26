@@ -1,0 +1,32 @@
+package app.taktfahrplan.feature.event
+
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.Session
+import kotlin.time.Instant
+
+/** What [EventScreen] shows. */
+sealed interface EventUiState {
+    data object Loading : EventUiState
+
+    /** Neither the schedule nor the plan knows the session. */
+    data object NotFound : EventUiState
+
+    data class Content(
+        val session: Session,
+        val room: Room?,
+        /** `null` if the session is not in the plan. */
+        val pick: PickState?,
+        val colorMode: ColorMode,
+        /** What else the visitor has planned for that time, ordered by start. */
+        val overlaps: List<Overlap>,
+        /** When the session runs again, ordered by start. */
+        val repeats: List<Session>,
+        val lastChange: PickChange?,
+    ) : EventUiState
+}
+
+/** A planned session or an own entry at the same time. */
+data class Overlap(val title: String, val start: Instant, val end: Instant)

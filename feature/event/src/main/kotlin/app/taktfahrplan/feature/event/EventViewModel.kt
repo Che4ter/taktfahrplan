@@ -1,0 +1,122 @@
+package app.taktfahrplan.feature.event
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.PickEditor
+import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/** One session in detail, with what the plan says about it. */
+class EventViewModel(
+    private val sessionId: SessionId,
+    scheduleRepository: ScheduleRepository,
+    planRepository: PlanRepository,
+    settingsRepository: SettingsRepository,
+    private val clock: Clock,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+    private val picks = PickEditor(planRepository)
+
+    /** The session as last seen. It keeps the screen open when the session leaves the schedule or a cancelled one the plan. */
+    @Volatile
+    private var lastSeen: Session? = null
+
+    val uiState: StateFlow<EventUiState> = combine(
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleRepository.isFirstLoad(), ::Schedule),
+        planRepository.plan,
+        settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
+        picks.lastChange,
+        ::stateOf,
+    )
+        .flowOn(dispatcher)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventUiState.Loading)
+
+    private fun stateOf(schedule: Schedule, plan: Plan, colorMode: ColorMode, lastChange: PickChange?): EventUiState {
+        val session = schedule.sessions.find { it.id == sessionId }?.also { lastSeen = it }
+            ?: lastSeen?.copy(cancelled = true)
+            ?: return if (schedule.isFirstLoad) EventUiState.Loading else EventUiState.NotFound
+        return EventUiState.Content(
+            session = session,
+            room = schedule.rooms[session.roomId],
+            pick = plan.picks[session.id]?.state,
+            colorMode = colorMode,
+            overlaps = overlapsOf(session, schedule.sessions, plan),
+            repeats = repeatsOf(session, schedule.sessions, clock.now()),
+            lastChange = lastChange,
+        )
+    }
+
+    /** Plans the session as [state], or takes it out of the plan if it already is. */
+    fun togglePick(state: PickState) {
+        viewModelScope.launch { picks.toggle(sessionId, state) }
+    }
+
+    fun undo() {
+        viewModelScope.launch { picks.undo() }
+    }
+
+    fun onChangeShown(change: PickChange) = picks.forget(change)
+
+    private class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>, val isFirstLoad: Boolean)
+
+    companion object {
+        fun factory(
+            sessionId: SessionId,
+            scheduleRepository: ScheduleRepository,
+            planRepository: PlanRepository,
+            settingsRepository: SettingsRepository,
+            clock: Clock,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { EventViewModel(sessionId, scheduleRepository, planRepository, settingsRepository, clock) }
+        }
+    }
+}
+
+private const val MAX_REPEATS = 4
+
+/** Whether the very first schedule is on its way, so that nobody can say yet what is in it. */
+private fun ScheduleRepository.isFirstLoad(): Flow<Boolean> =
+    syncState.map { it.running && it.lastSuccess == null }.distinctUntilChanged()
+
+/** Picks count with the current times of their sessions, not with those the plan remembers. */
+private fun overlapsOf(session: Session, sessions: List<Session>, plan: Plan): List<Overlap> {
+    if (session.cancelled) return emptyList()
+    val picked = sessions.filter {
+        it.id != session.id && !it.cancelled &&
+            plan.picks[it.id]?.state.let { state -> state == PickState.Going || state == PickState.Maybe }
+    }
+    return (picked.map { Overlap(it.title, it.start, it.end) } + plan.own.map { Overlap(it.title, it.start, it.end) })
+        .filter { it.start < session.end && session.start < it.end }
+        .sortedWith(compareBy({ it.start }, { it.end }))
+}
+
+private fun repeatsOf(session: Session, sessions: List<Session>, now: Instant): List<Session> =
+    sessions
+        .filter { it.repeatKey == session.repeatKey && it.id != session.id && !it.cancelled && it.start > now }
+        .sortedBy { it.start }
+        .take(MAX_REPEATS)

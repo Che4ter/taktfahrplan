@@ -1,0 +1,296 @@
+package app.taktfahrplan.feature.event
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Track
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.checkRoboAccessibility
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h1100dp-420dpi")
+class EventScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val description = """
+        The development of the **marine regulator clock** helped answer the eternal question _where am I?_
+
+        # What you will learn
+        - how to use a sextant, even with clouds
+        - how to reduce sights by hand
+          - and with [a small program](https://example.org/sights)
+
+        Bring paper.
+    """.trimIndent()
+
+    private val talk = session("talk", "27T14:20", "27T15:00", SessionKind.MainStage, "Celestial navigation with lots of math").copy(
+        speakers = listOf("Trammell Hudson", "Ray"),
+        track = Track.Science,
+        interpretation = listOf("de"),
+        abstract = LocalizedText(de = null, en = "How do you know where you are without satellites?"),
+        description = LocalizedText(de = null, en = description),
+        recordingPlanned = true,
+        hubUrl = "https://events.ccc.de/congress/2026/hub/event/celestial-navigation/",
+    )
+
+    private val content = EventUiState.Content(
+        session = talk,
+        room = fork,
+        pick = PickState.Going,
+        colorMode = ColorMode.Kind,
+        overlaps = emptyList(),
+        repeats = emptyList(),
+        lastChange = null,
+    )
+
+    private val workshop = content.copy(
+        session = session("yoga", title = "Morning Yoga for people who sit all day").copy(
+            languages = listOf("de", "en"),
+            description = LocalizedText(de = "Bringt eine Matte mit.", en = null),
+        ),
+        pick = PickState.Maybe,
+        overlaps = listOf(
+            Overlap("Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
+            Overlap("Dinner", berlin("27T14:45"), berlin("27T15:30")),
+        ),
+        repeats = listOf("28T10:00", "29T10:00", "30T10:00").map { session("yoga$it", it, it) },
+    )
+
+    @Test
+    fun eventScreen_light() = capture(content)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun eventScreen_dark() = capture(content)
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h900dp-420dpi")
+    fun eventScreen_compact360() = capture(workshop)
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h2300dp-420dpi", fontScale = 2f)
+    fun eventScreen_fontScale200() = capture(workshop.copy(session = talk, pick = PickState.WatchLater))
+
+    @Test
+    @Config(qualifiers = "w800dp-h900dp-320dpi")
+    fun eventScreen_widePane() = capture(workshop, onBack = null)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun eventScreen_cancelled() = capture(content.copy(session = talk.copy(cancelled = true), colorMode = ColorMode.Track))
+
+    @Test
+    fun eventScreen_notFound() = capture(EventUiState.NotFound)
+
+    @Test
+    fun eventScreen_change_offersUndo() {
+        var undone = 0
+        show(content.copy(lastChange = PickChange(1, PickState.Going)), onUndo = { undone++ })
+
+        composeRule.onNodeWithText("Added to your plan").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, undone)
+    }
+
+    @Test
+    fun eventScreen_picks_areToggles() {
+        val picked = mutableListOf<PickState>()
+        show(content, onPick = picked::add)
+
+        composeRule.onNodeWithText("Going").assertIsOn().assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText("Maybe").assertIsOff().performClick()
+        composeRule.onNodeWithText("Watch later").assertIsOff().performClick()
+        assertEquals(listOf(PickState.Going, PickState.Maybe, PickState.WatchLater), picked)
+    }
+
+    @Test
+    fun uiState_notRecorded_hidesWatchLater() {
+        show(content.copy(session = talk.copy(recordingPlanned = false)))
+
+        composeRule.onNodeWithText("Watch later").assertDoesNotExist()
+        composeRule.onNodeWithText("Not recorded").assertIsDisplayed()
+        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_recordingPlanned_saysSo() {
+        show(content)
+
+        composeRule.onNodeWithText("Recording planned").assertIsDisplayed()
+    }
+
+    @Test
+    fun eventScreen_workshopWithoutRecording_saysNothing() {
+        show(workshop)
+
+        composeRule.onNodeWithText("Not recorded").assertDoesNotExist()
+        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_recordingNoLongerPlanned_keepsTheActivePick() {
+        show(content.copy(session = talk.copy(recordingPlanned = false), pick = PickState.WatchLater))
+
+        composeRule.onNodeWithText("Watch later").assertIsOn()
+    }
+
+    @Test
+    fun eventScreen_cancelledPick_canOnlyBeRemoved() {
+        show(content.copy(session = talk.copy(cancelled = true)))
+
+        composeRule.onNodeWithText("This event is cancelled").assertIsDisplayed()
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+        composeRule.onNodeWithText("Going").assertIsOn()
+    }
+
+    @Test
+    fun eventScreen_cancelledWithoutPick_offersNoActions() {
+        show(content.copy(session = talk.copy(cancelled = true), pick = null))
+
+        composeRule.onNodeWithText("Going").assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_repeat_opensIt() {
+        val opened = mutableListOf<SessionId>()
+        show(workshop, onOpenSession = opened::add)
+
+        composeRule.onNodeWithText("Tue 10:00").performScrollTo().performClick()
+        assertEquals(listOf(SessionId("yoga29T10:00")), opened)
+    }
+
+    @Test
+    fun eventScreen_withoutBack_showsNoArrow() {
+        show(content, onBack = null)
+
+        composeRule.onNodeWithContentDescription("Back").assertDoesNotExist()
+        composeRule.onNode(isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun eventScreen_share_namesWhatWhenAndWhere() {
+        val shared = mutableListOf<String>()
+        show(content, onShare = { _, text -> shared += text })
+        composeRule.onNodeWithContentDescription("Share").performClick()
+
+        val expected = """
+            Celestial navigation with lots of math
+            Sunday, December 27, 14:20 to 15:00
+            fork · Hall B7
+            https://events.ccc.de/congress/2026/hub/event/celestial-navigation/
+        """.trimIndent()
+        assertEquals(listOf(expected), shared)
+    }
+
+    @Test
+    fun eventScreen_knownOnlyFromThePlan_hasPlaceButNoLink() {
+        val shared = mutableListOf<String>()
+        val planned = talk.copy(roomId = null, locationText = "Hall 3, next to the stairs", hubUrl = "")
+        show(content.copy(session = planned, room = null), onShare = { _, text -> shared += text })
+
+        composeRule.onNodeWithText("Hall 3, next to the stairs").assertIsDisplayed()
+        composeRule.onNodeWithText("Open in the Hub").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Share").performClick()
+        val expected = """
+            Celestial navigation with lots of math
+            Sunday, December 27, 14:20 to 15:00
+            Hall 3, next to the stairs
+        """.trimIndent()
+        assertEquals(listOf(expected), shared)
+    }
+
+    @Test
+    fun eventScreen_otherLanguage_isMarkedForTheScreenReader() {
+        show(workshop)
+
+        val text = composeRule.onNodeWithText("Bringt eine Matte mit.").fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.Text)!!.single()
+        assertEquals(listOf("de"), text.spanStyles.mapNotNull { it.item.localeList?.single()?.language })
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp-420dpi")
+    fun eventScreen_restored_keepsTheScrollPosition() {
+        val restoration = StateRestorationTester(composeRule)
+        var uiState by mutableStateOf<EventUiState>(content)
+        restoration.setContent { Screen(uiState) }
+        composeRule.onNodeWithText("Open in the Hub").performScrollTo()
+        val before = scrollPosition()
+
+        uiState = EventUiState.Loading
+        restoration.emulateSavedInstanceStateRestore()
+        uiState = content
+        composeRule.waitForIdle()
+
+        assertEquals(before, scrollPosition(), 1f)
+    }
+
+    private fun scrollPosition() = composeRule.onNode(hasScrollAction()).fetchSemanticsNode()
+        .config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
+    private fun capture(uiState: EventUiState, onBack: (() -> Unit)? = {}) {
+        show(uiState, onBack = onBack)
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+        composeRule.onRoot().checkRoboAccessibility(
+            RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
+        )
+    }
+
+    private fun show(
+        uiState: EventUiState,
+        onPick: (PickState) -> Unit = {},
+        onUndo: () -> Unit = {},
+        onOpenSession: (SessionId) -> Unit = {},
+        onShare: (String, String) -> Unit = { _, _ -> },
+        onBack: (() -> Unit)? = {},
+    ) = composeRule.setContent { Screen(uiState, onPick, onUndo, onOpenSession, onShare, onBack) }
+
+    @Composable
+    private fun Screen(
+        uiState: EventUiState,
+        onPick: (PickState) -> Unit = {},
+        onUndo: () -> Unit = {},
+        onOpenSession: (SessionId) -> Unit = {},
+        onShare: (String, String) -> Unit = { _, _ -> },
+        onBack: (() -> Unit)? = {},
+    ) = TaktfahrplanTheme {
+        EventScreen(uiState, onPick, onUndo, onChangeShown = {}, onOpenSession, onShare, onBack)
+    }
+}
