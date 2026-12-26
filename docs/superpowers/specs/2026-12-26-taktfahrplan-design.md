@@ -77,11 +77,11 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim
 
 | Flow | Screen (new/existing) | Route, access scope | Actor, where checked | Reads from | Writes through, dedupe key | Updated by (topic, message) | Reference module, difference |
 |---|---|---|---|---|---|---|---|
-| Programm sichten | `ScheduleScreen` (new) | `ScheduleKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.setPick` (new), Session-ID | `sessions`- und `plan`-Flow | none |
-| Event ansehen | `EventScreen` (new) | `EventKey(sessionId)`, App | Besucher, keine Rollen | `ScheduleRepository.session` (new) | `PlanRepository.setPick` (new), Session-ID | `sessions`- und `plan`-Flow | none |
-| Vorsortieren | `ShortlistScreen` (new) | `ShortlistKey(day)`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.dismiss` (new), Wiederholungsschlüssel | `plan`-Flow | none |
-| Tag planen | `PlanScreen` (new) | `PlanKey`, App | Besucher, keine Rollen | `PlanRepository.plan` (new) | `PlanRepository.apply` (new), Session-IDs | `sessions`- und `plan`-Flow | none |
-| Spontan etwas finden | `NowScreen` (new) | `NowKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PositionRepository.position` (new) | `PlanRepository.setPick` (new), Session-ID | `position`-Flow und Minutentakt | none |
+| Programm sichten | `ScheduleScreen` (new) | `ScheduleKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.change` (new), Session-ID | `sessions`- und `plan`-Flow | none |
+| Event ansehen | `EventScreen` (new) | `EventKey(sessionId)`, App | Besucher, keine Rollen | `ScheduleRepository.session` (new) | `PlanRepository.change` (new), Session-ID | `sessions`- und `plan`-Flow | none |
+| Vorsortieren | `ShortlistScreen` (new) | `ShortlistKey(day)`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.change` (new), Wiederholungsschlüssel | `plan`-Flow | none |
+| Tag planen | `PlanScreen` (new) | `PlanKey`, App | Besucher, keine Rollen | `PlanRepository.plan` (new) | `PlanRepository.change` (new), Session-IDs | `sessions`- und `plan`-Flow | none |
+| Spontan etwas finden | `NowScreen` (new) | `NowKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PositionRepository.position` (new) | `PlanRepository.change` (new), Session-ID | `position`-Flow und Minutentakt | none |
 | Einstellen | `SettingsScreen` (new) | `SettingsKey`, App | Besucher, keine Rollen | `SettingsRepository.settings` (new) | `SettingsRepository.update` (new), Feldname | `settings`-Flow | none |
 
 Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen als Feld im Inhalt, weil der letzte Stand sichtbar bleibt. Einzig das Programm kennt zusätzlich `Offline`, für den ersten Start ohne Netz. Tag, Filter, Zoom und offene Hallen überleben Rotation und Prozess-Tod im `SavedStateHandle`.

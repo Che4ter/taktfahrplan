@@ -200,7 +200,7 @@ Flow: Event ansehen (trace: eventViewModel_setWatchLater_updatesPlan; query-coun
 **Files:** Create `feature/event/.../{EventViewModel,EventUiState,EventRoute,EventScreen}.kt`
 
 **Interfaces:**
-- Consumes: `ScheduleRepository.session`, `PlanRepository.setPick`
+- Consumes: `ScheduleRepository.session`, `PickEditor`
 - Produces: `EventRoute(viewModel, onOpenSession: (SessionId) -> Unit)`, ab Medium neben der Liste
 
 - [ ] Tests schreiben: `eventViewModel_setWatchLater_updatesPlan`, `uiState_notRecorded_hidesWatchLater`, `uiState_repeats_listsOnlyFuture`, `uiState_unknownId_showsNotFound`, Roborazzi hell, dunkel, 200%
