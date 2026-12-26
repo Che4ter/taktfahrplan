@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.schedule
 
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlannedSession
@@ -11,6 +12,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.testing.congressRooms
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -208,6 +210,15 @@ class ScheduleContentTest {
 
         assertEquals(1, content.counts.dismissed)
         assertEquals(listOf(listOf("kept")), content.ids)
+    }
+
+    @Test
+    fun places_areTheStagesInTheirOrderAndTheHallsOfTheOtherRooms() {
+        val schedule = Schedule(emptyList(), congressRooms())
+
+        assertEquals(listOf("access", "distribute", "fork", "inspect", "modify"), schedule.stages.map { it.name })
+        // The stages are all there is in A4 and B7.
+        assertEquals(listOf(Hall.A1, Hall.A4Upper, Hall.B1, Hall.B2, Hall.B3, Hall.B4, Hall.Entrance), schedule.halls)
     }
 
     @Test

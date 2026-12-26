@@ -27,17 +27,22 @@
     <!-- Read out for the tab of a day while searching: the date, then the text of day_hits -->
     <string name="day_with_hits">%1$s, %2$s</string>
     <!-- Halls of the venue -->
+    <!-- Buildings as the map of the venue calls them -->
     <string name="hall_a1">Hall A1</string>
     <string name="hall_a2">Hall A2</string>
     <string name="hall_a4">Hall A4</string>
-    <string name="hall_a4_upper">Hall A4 upper level</string>
+    <string name="hall_a4_upper">A4 Conference</string>
     <string name="hall_b1">Hall B1</string>
     <string name="hall_b2">Hall B2</string>
     <string name="hall_b3">Hall B3</string>
     <string name="hall_b4">Hall B4</string>
     <string name="hall_b7">Hall B7</string>
-    <string name="hall_foyer_east">East foyer</string>
-    <string name="hall_entrance">Entrance</string>
+    <string name="hall_foyer_east">Foyer East</string>
+    <string name="hall_entrance">Central Entrance</string>
+    <!-- Behind the name of a building, such as B4. The number is for the floors above the first one. -->
+    <string name="floor_ground">ground floor</string>
+    <string name="floor_upper">upper floor</string>
+    <string name="floor_number">level %1$d</string>
     <string name="place_not_set">Location not set</string>
     <string name="language_not_set">Language not set</string>
     <!-- Read out by the screen reader as the action of a row -->

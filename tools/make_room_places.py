@@ -78,8 +78,8 @@ def hall_of(room, location):
         text = f"{location.get('subtitle') or ''} {location['title']}"
         if match := re.search(r"Hall ([AB]\d)", text):
             return match.group(1)
-        if match := re.search(r"Corridor (B\d)/(B\d)", text):
-            return match.group(2)
+        if match := re.search(r"Corridor (?:Foyer East|B\d)/(B\d)", text):
+            return match.group(1)
         if "SoS P" in text or "SoS S" in text:
             return "A4Upper"
         if "Foyer East" in text:
