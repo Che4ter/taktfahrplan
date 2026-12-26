@@ -11,7 +11,14 @@ public sealed interface PlanItem {
     public data class Picked(val session: Session, val state: PickState) : PlanItem
 
     /** An appointment the visitor entered. */
-    public data class Own(val id: Long, val title: String, val start: Instant, val end: Instant) : PlanItem
+    public data class Own(
+        val id: Long,
+        val title: String,
+        val start: Instant,
+        val end: Instant,
+        /** Where it is, if the visitor chose a room. */
+        val roomId: RoomId? = null,
+    ) : PlanItem
 }
 
 /** A picked session as the plan remembers it, so that it survives leaving the schedule. */

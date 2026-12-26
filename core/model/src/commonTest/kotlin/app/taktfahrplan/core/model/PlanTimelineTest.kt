@@ -111,6 +111,20 @@ class PlanTimelineTest {
     }
 
     @Test
+    fun timeline_ownEntryWithRoom_hasWalks() {
+        val items = listOf(
+            going(session("a", "15:00", "16:00", room = "one")),
+            own(1, "16:05", "17:00", room = "side"),
+            going(session("b", "17:08", "18:00", room = "two")),
+        )
+
+        assertEquals(
+            listOf(Single(items[0]), Walk(5, tooShort = false), Single(items[1]), Walk(8, tooShort = false), Single(items[2])),
+            timeline(items),
+        )
+    }
+
+    @Test
     fun timeline_aroundConflict_walksFromLastEndToFirstStart() {
         val items = listOf(
             going(session("a", "15:00", "16:55", room = "one")),
@@ -126,13 +140,13 @@ class PlanTimelineTest {
     }
 
     @Test
-    fun timeline_gap_startsAtThirtyMinutes() {
+    fun timeline_gap_startsAtFortyMinutes() {
         val before = own(1, "15:00", "16:00")
-        val short = own(2, "16:29", "17:00")
-        val long = own(3, "17:30", "18:00")
+        val short = own(2, "16:39", "17:00")
+        val long = own(3, "17:40", "18:00")
 
         assertEquals(
-            listOf(Single(before), Single(short), Gap(at("17:00"), at("17:30"), emptyList()), Single(long)),
+            listOf(Single(before), Single(short), Gap(at("17:00"), at("17:40"), emptyList()), Single(long)),
             timeline(listOf(before, short, long)),
         )
     }
@@ -208,7 +222,7 @@ class PlanTimelineTest {
     fun timeline_gapMostlyOrFullyPast_isDropped() {
         val items = listOf(own(1, "15:00", "16:00"), own(2, "18:00", "19:00"))
 
-        assertEquals(items.map(::Single), timeline(items, now = "17:31"))
+        assertEquals(items.map(::Single), timeline(items, now = "17:21"))
         assertEquals(items.map(::Single), timeline(items, now = "20:00"))
     }
 
@@ -289,13 +303,13 @@ class PlanTimelineTest {
     }
 
     @Test
-    fun timeline_thirtyMinutesLeftAfterNow_isStillAGap() {
+    fun timeline_fortyMinutesLeftAfterNow_isStillAGap() {
         val items = listOf(own(1, "15:00", "16:00"), own(2, "18:00", "19:00"))
         val candidates = listOf(session("x", "17:30", "18:00"))
 
-        val gaps = timeline(items, candidates, now = "17:30").filterIsInstance<Gap>()
+        val gaps = timeline(items, candidates, now = "17:20").filterIsInstance<Gap>()
 
-        assertEquals(listOf(Gap(at("17:30"), at("18:00"), listOf(SessionId("x")))), gaps)
+        assertEquals(listOf(Gap(at("17:20"), at("18:00"), listOf(SessionId("x")))), gaps)
     }
 
     @Test

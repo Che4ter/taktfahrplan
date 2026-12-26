@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.ConstructedBy
 import androidx.room3.Dao
@@ -37,6 +38,8 @@ internal data class OwnItemEntity(
     val title: String,
     val startTime: Instant,
     val endTime: Instant,
+    /** `null` without a room, and for every entry from version 1. */
+    val roomId: String?,
 )
 
 @Entity(tableName = "dismissed")
@@ -133,7 +136,7 @@ internal interface PlanDao {
 }
 
 /** What the visitor entered. It exists nowhere else, so every new version needs a migration. */
-@Database(entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class], version = 1)
+@Database(entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(PlanDatabaseConstructor::class)
 internal abstract class PlanDatabase : RoomDatabase() {

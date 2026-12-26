@@ -12,6 +12,7 @@ import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.PlannedSession
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -110,7 +111,7 @@ internal class LocalPlanRepository(
 
 private fun PlanRows.toPlan() = Plan(
     picks = picks.associate { SessionId(it.id) to it.toPlannedSession() },
-    own = own.map { PlanItem.Own(it.id, it.title, it.startTime, it.endTime) },
+    own = own.map { PlanItem.Own(it.id, it.title, it.startTime, it.endTime, it.roomId?.let(::RoomId)) },
     dismissed = dismissed.map { it.repeatKey }.toSet(),
 )
 
@@ -120,4 +121,4 @@ private fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start
 
 private fun SessionCopy.toPick(state: PickState) = PickEntity(id, state, title, startTime, endTime, place)
 
-private fun PlanItem.Own.toEntity() = OwnItemEntity(id, title, start, end)
+private fun PlanItem.Own.toEntity() = OwnItemEntity(id, title, start, end, roomId?.value)

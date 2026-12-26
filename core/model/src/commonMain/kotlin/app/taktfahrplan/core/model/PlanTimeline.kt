@@ -4,7 +4,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private val shortestGap = 30.minutes
+private val shortestGap = 40.minutes
 
 /** One row in the timeline of a day. */
 public sealed interface TimelineEntry {
@@ -22,7 +22,7 @@ public sealed interface TimelineEntry {
         val tooShort: Boolean,
     ) : TimelineEntry
 
-    /** At least 30 minutes without a planned item. */
+    /** At least 40 minutes without a planned item. */
     public data class Gap(
         val from: Instant,
         val until: Instant,
@@ -126,13 +126,15 @@ private val itemOrder: Comparator<PlanItem> = compareBy(
     { (it as? PlanItem.Picked)?.session?.id?.value },
 )
 
-internal val PlanItem.start: Instant
+/** When this item begins. */
+public val PlanItem.start: Instant
     get() = when (this) {
         is PlanItem.Picked -> session.start
         is PlanItem.Own -> start
     }
 
-internal val PlanItem.end: Instant
+/** When this item is over. */
+public val PlanItem.end: Instant
     get() = when (this) {
         is PlanItem.Picked -> session.end
         is PlanItem.Own -> end
@@ -148,5 +150,9 @@ private val PlanItem.isCancelled: Boolean
 private val PlanItem.isForLater: Boolean
     get() = this is PlanItem.Picked && state == PickState.WatchLater
 
-private val PlanItem.roomId: RoomId?
-    get() = (this as? PlanItem.Picked)?.session?.roomId
+/** The room of this item, or `null` if it has none. */
+public val PlanItem.roomId: RoomId?
+    get() = when (this) {
+        is PlanItem.Picked -> session.roomId
+        is PlanItem.Own -> roomId
+    }

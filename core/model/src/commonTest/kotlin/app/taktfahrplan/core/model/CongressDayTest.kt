@@ -32,6 +32,18 @@ class CongressDayTest {
     }
 
     @Test
+    fun nearestDay_outsideCongress_isFirstOrLast() {
+        assertEquals(CongressDay.Day1, nearestCongressDay(Instant.parse("2026-12-26T21:00:00+01:00")))
+        assertEquals(CongressDay.Day4, nearestCongressDay(Instant.parse("2026-12-31T06:00:00+01:00")))
+    }
+
+    @Test
+    fun nearestDay_duringCongress_isTheDayItself() {
+        assertEquals(CongressDay.Day1, nearestCongressDay(Instant.parse("2026-12-28T01:30:00+01:00")))
+        assertEquals(CongressDay.Day3, nearestCongressDay(Instant.parse("2026-12-29T12:00:00+01:00")))
+    }
+
+    @Test
     fun bounds_everyDay_runFromSixToSixInBerlin() {
         val sixOClock = (27..31).map { Instant.parse("2026-12-${it}T06:00:00+01:00") }
 

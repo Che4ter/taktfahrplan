@@ -294,7 +294,7 @@ abstract class RepositoryContract {
         val subject = loaded(a, b, c)
         listOf(a, b, c).forEach { subject.plan.setPick(it.id, PickState.Going) }
         subject.plan.dismiss("lego")
-        subject.plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours))
+        subject.plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours, fork.id))
         val before = subject.plan.snapshot()
 
         subject.plan.apply(PlanSuggestion(keep = setOf(a.id), watchLater = setOf(b.id), drop = setOf(c.id)))

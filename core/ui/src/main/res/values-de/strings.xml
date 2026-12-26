@@ -48,6 +48,11 @@
     <string name="pick_changed_maybe">Als «Vielleicht» gemerkt</string>
     <string name="pick_changed_watch_later">Zum Nachschauen gemerkt</string>
     <string name="pick_changed_none">Aus dem Plan genommen</string>
+    <!-- The same for sessions that overlapped, a session the visitor does not want to see, and an entry of their own -->
+    <string name="plan_resolved">Konflikt gelöst</string>
+    <string name="plan_dismissed">Aussortiert</string>
+    <string name="plan_own_saved">Eintrag gespeichert</string>
+    <string name="plan_own_deleted">Eintrag gelöscht</string>
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">Konnte nicht gespeichert werden</string>
     <string name="undo">Rückgängig</string>

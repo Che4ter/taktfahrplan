@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanEdit
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +55,25 @@ class PickSnackbarTest {
 
         composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun pickSnackbar_otherEdits_areNamedAndCanBeUndone() {
+        val texts = mapOf(
+            PlanEdit.Resolved to "Conflict resolved",
+            PlanEdit.Dismissed to "Dropped",
+            PlanEdit.OwnSaved to "Entry saved",
+            PlanEdit.OwnDeleted to "Entry deleted",
+        )
+        var change by mutableStateOf<PickChange?>(null)
+        composeRule.setContent { Host(change) }
+
+        texts.entries.forEachIndexed { index, (edit, text) ->
+            change = PickChange.Edited(index + 1, edit)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(text).assertIsDisplayed()
+            composeRule.onNodeWithText("Undo").assertIsDisplayed()
+        }
     }
 
     @Test

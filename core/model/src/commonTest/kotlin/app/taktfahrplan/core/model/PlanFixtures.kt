@@ -46,7 +46,8 @@ internal object PlanFixtures {
 
     fun maybe(session: Session): PlanItem.Picked = PlanItem.Picked(session, PickState.Maybe)
 
-    fun own(id: Long, start: String, end: String): PlanItem.Own = PlanItem.Own(id, "own $id", at(start), at(end))
+    fun own(id: Long, start: String, end: String, room: String? = null): PlanItem.Own =
+        PlanItem.Own(id, "own $id", at(start), at(end), room?.let(::RoomId))
 
     fun planned(session: Session, state: PickState = PickState.Going): PlannedSession =
         PlannedSession(session.id, state, session.title, session.start, session.end, session.locationText)

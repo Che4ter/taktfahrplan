@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanEdit
 
 /**
  * Says what became of [change] and offers to undo it. It disappears by itself, as soon as [change] is `null`, or for
@@ -34,7 +35,7 @@ public fun PickSnackbarHost(
 ) {
     if (change != null) {
         val message = stringResource(messageOf(change))
-        val canUndo = change is PickChange.Saved || change is PickChange.Failed && change.canUndo
+        val canUndo = change !is PickChange.Failed || change.canUndo
         val undo = if (canUndo) stringResource(R.string.undo) else null
         val currentOnUndo by rememberUpdatedState(onUndo)
         val currentOnShown by rememberUpdatedState(onShown)
@@ -59,6 +60,12 @@ private fun Context.isRestarting(): Boolean = generateSequence(this) { (it as? C
 @StringRes
 private fun messageOf(change: PickChange): Int = when (change) {
     is PickChange.Failed -> R.string.pick_not_saved
+    is PickChange.Edited -> when (change.edit) {
+        PlanEdit.Resolved -> R.string.plan_resolved
+        PlanEdit.Dismissed -> R.string.plan_dismissed
+        PlanEdit.OwnSaved -> R.string.plan_own_saved
+        PlanEdit.OwnDeleted -> R.string.plan_own_deleted
+    }
     is PickChange.Saved -> when (change.state) {
         PickState.Going -> R.string.pick_changed_going
         PickState.Maybe -> R.string.pick_changed_maybe

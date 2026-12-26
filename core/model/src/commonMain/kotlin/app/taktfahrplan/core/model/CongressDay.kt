@@ -32,3 +32,7 @@ public enum class CongressDay(date: LocalDate) {
 /** The congress day [instant] falls on, or `null` outside the congress. */
 public fun congressDayOf(instant: Instant): CongressDay? =
     CongressDay.entries.firstOrNull { instant >= it.start && instant < it.end }
+
+/** The congress day of [instant]. What lies outside the congress belongs to its first or last day. */
+public fun nearestCongressDay(instant: Instant): CongressDay =
+    congressDayOf(instant) ?: if (instant < CongressDay.Day1.start) CongressDay.Day1 else CongressDay.entries.last()

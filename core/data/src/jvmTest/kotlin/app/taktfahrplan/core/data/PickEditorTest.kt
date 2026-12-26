@@ -2,6 +2,10 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanEdit
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanSuggestion
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -23,6 +27,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PickEditorTest {
@@ -133,14 +138,131 @@ class PickEditorTest {
     }
 
     @Test
-    fun undo_planChangedElsewhere_keepsThatChange() = runTest {
+    fun undo_planChangedElsewhere_takesBackOnlyTheOwnChange() = runTest {
         editor.toggle(talk, PickState.Going)
         repository.setPick(other, PickState.Going)
+        repository.dismiss("yoga")
 
-        assertNull(editor.lastChange.first())
-        editor.undo()
-        assertEquals(PickState.Going, stateOf(talk))
+        assertTrue(editor.undo())
+        assertNull(stateOf(talk))
         assertEquals(PickState.Going, stateOf(other))
+        assertEquals(setOf("yoga"), repository.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_sameSessionChangedElsewhere_keepsThatChange() = runTest {
+        editor.toggle(talk, PickState.Going)
+        repository.setPick(talk, PickState.Maybe)
+        editor.undo()
+
+        assertEquals(PickState.Maybe, stateOf(talk))
+    }
+
+    @Test
+    fun undo_severalChanges_goesBackOneByOne() = runTest {
+        assertFalse(editor.canUndo.first())
+        editor.set(talk, PickState.Going)
+        editor.dismiss("yoga")
+        editor.set(other, PickState.Maybe)
+
+        assertTrue(editor.undo())
+        assertNull(stateOf(other))
+        assertTrue(editor.undo())
+        assertEquals(emptySet(), repository.plan.first().dismissed)
+        assertEquals(PickState.Going, stateOf(talk))
+        assertTrue(editor.canUndo.first())
+        assertTrue(editor.undo())
+        assertNull(stateOf(talk))
+        assertFalse(editor.canUndo.first())
+        assertFalse(editor.undo())
+    }
+
+    @Test
+    fun undo_firstOfTwoFails_keepsTheWholeHistory() = runTest {
+        editor.set(talk, PickState.Going)
+        editor.set(other, PickState.Going)
+        repository.isFailing = true
+        assertFalse(editor.undo())
+        editor.forget(assertNotNull(editor.lastChange.first()))
+
+        repository.isFailing = false
+        assertTrue(editor.undo())
+        assertTrue(editor.undo())
+        assertEquals(emptyMap(), repository.plan.first().picks)
+    }
+
+    @Test
+    fun set_sameStateAgain_changesNothing() = runTest {
+        assertTrue(editor.set(talk, PickState.Going))
+        assertFalse(editor.set(talk, PickState.Going))
+
+        assertEquals(PickState.Going, stateOf(talk))
+        editor.undo()
+        assertNull(stateOf(talk))
+    }
+
+    @Test
+    fun dismiss_thenUndo_bringsItBack() = runTest {
+        assertTrue(editor.dismiss("yoga"))
+        assertEquals(PlanEdit.Dismissed, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        assertEquals(setOf("yoga"), repository.plan.first().dismissed)
+        assertFalse(editor.dismiss("yoga"))
+
+        editor.undo()
+        assertEquals(emptySet(), repository.plan.first().dismissed)
+    }
+
+    @Test
+    fun apply_thenUndo_bringsEveryPickBack() = runTest {
+        val third = congressSessions()[2].id
+        listOf(talk, other, third).forEach { repository.setPick(it, PickState.Maybe) }
+
+        editor.apply(PlanSuggestion(keep = setOf(talk), watchLater = setOf(other), drop = setOf(third)))
+        assertEquals(PlanEdit.Resolved, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        assertEquals(listOf(PickState.Maybe, PickState.WatchLater, null), listOf(talk, other, third).map { stateOf(it) })
+
+        editor.undo()
+        assertEquals(List(3) { PickState.Maybe }, listOf(talk, other, third).map { stateOf(it) })
+    }
+
+    @Test
+    fun ownEntry_savedChangedAndDeleted_canBeUndone() = runTest {
+        val dinner = PlanItem.Own(0, "Dinner", noon, noon + 1.hours, RoomId("fork"))
+        editor.saveOwn(dinner)
+        assertEquals(PlanEdit.OwnSaved, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        val saved = ownEntries().single()
+        assertEquals(dinner.copy(id = saved.id), saved)
+
+        editor.saveOwn(saved.copy(title = "Lunch"))
+        editor.deleteOwn(saved.id)
+        assertEquals(PlanEdit.OwnDeleted, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        assertEquals(emptyList(), ownEntries())
+
+        editor.undo()
+        assertEquals(listOf("Lunch"), ownEntries().map { it.title })
+        editor.undo()
+        assertEquals(listOf(saved), ownEntries())
+        editor.undo()
+        assertEquals(emptyList(), ownEntries())
+    }
+
+    @Test
+    fun everyEdit_storageFails_isReported() = runTest {
+        val suggestion = PlanSuggestion(keep = emptySet(), watchLater = emptySet(), drop = setOf(talk))
+        val edits = listOf<suspend () -> Boolean>(
+            { editor.set(talk, PickState.Going) },
+            { editor.dismiss("yoga") },
+            { editor.apply(suggestion) },
+            { editor.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours)) },
+            { editor.deleteOwn(1) },
+        )
+        repository.isFailing = true
+        edits.forEachIndexed { index, edit ->
+            assertFalse(edit())
+            val change = assertIs<PickChange.Failed>(editor.lastChange.first())
+            assertEquals(index + 1, change.number)
+            assertFalse(change.canUndo)
+        }
     }
 
     @Test
@@ -229,6 +351,8 @@ class PickEditorTest {
         assertTrue(change.isCancelled)
         assertNull(editor.lastChange.first())
     }
+
+    private suspend fun ownEntries(): List<PlanItem.Own> = repository.plan.first().own
 
     private suspend fun stateOf(id: SessionId): PickState? = repository.plan.first().picks[id]?.state
 }

@@ -2,13 +2,19 @@ package app.taktfahrplan.core.data
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.RoomId
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -62,6 +68,35 @@ class DatabaseFileTest {
     }
 
     @Test
+    fun planDatabase_firstVersion_keepsPlanAndGetsRooms() = runTest {
+        val file = folder.root.resolve("plan.db")
+        createFirstPlanDatabase(file)
+
+        val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
+
+        val shift = PlanItem.Own(7, "Shift", noon, noon + 1.hours, roomId = null)
+        assertEquals(listOf(shift), plan.snapshot().plan.own)
+        assertEquals(setOf("lego"), plan.snapshot().plan.dismissed)
+        plan.saveOwn(shift.copy(roomId = RoomId("fork")))
+        assertEquals(RoomId("fork"), plan.snapshot().plan.own.single().roomId)
+    }
+
+    /** As the first release created it, with one own entry and one dismissed title. */
+    private fun createFirstPlanDatabase(file: File) = BundledSQLiteDriver().open(file.path).use { database ->
+        val schema = Json.parseToJsonElement(File("schemas/${PlanDatabase::class.qualifiedName}/1.json").readText())
+            .jsonObject.getValue("database").jsonObject
+        schema.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->
+            val table = entity.getValue("tableName").jsonPrimitive.content
+            database.execSQL(entity.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
+        }
+        schema.getValue("setupQueries").jsonArray.forEach { database.execSQL(it.jsonPrimitive.content) }
+        val (start, end) = listOf(noon, noon + 1.hours).map { it.toEpochMilliseconds() }
+        database.execSQL("INSERT INTO own_item VALUES (7, 'Shift', $start, $end)")
+        database.execSQL("INSERT INTO dismissed VALUES ('lego', NULL)")
+        database.execSQL("PRAGMA user_version = 1")
+    }
+
+    @Test
     fun planDatabase_unknownVersion_isNotErased() = runTest {
         val file = folder.root.resolve("plan.db")
         writePlan(file)
@@ -70,7 +105,7 @@ class DatabaseFileTest {
         assertFailsWith<IllegalStateException> { openPlan(file).dao().read() }
 
         databases.close()
-        file.setSchemaVersion(1)
+        file.setSchemaVersion(2)
         assertEquals(1, openPlan(file).dao().read().picks.size)
     }
 
