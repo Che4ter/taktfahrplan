@@ -10,9 +10,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,6 +54,34 @@ class PickEditorTest {
 
         assertNull(stateOf(talk))
         assertNull(assertIs<PickChange.Saved>(editor.lastChange.first()).state)
+    }
+
+    @Test
+    fun toggle_withoutState_removesAnyPick() = runTest {
+        editor.toggle(talk)
+        assertEquals(PickState.Going, stateOf(talk))
+
+        editor.set(talk, PickState.WatchLater)
+        editor.toggle(talk)
+        assertNull(stateOf(talk))
+    }
+
+    @Test
+    fun toggle_twoOverlappingCalls_seeEachOther() = runTest {
+        editor.set(talk, PickState.WatchLater)
+
+        List(2) { launch { editor.toggle(talk) } }.joinAll()
+
+        assertEquals(PickState.Going, stateOf(talk))
+    }
+
+    @Test
+    fun set_twoOverlappingCalls_keepThePick() = runTest {
+        List(2) { launch { editor.set(talk, PickState.Maybe) } }.joinAll()
+        assertEquals(PickState.Maybe, stateOf(talk))
+
+        editor.set(talk, null)
+        assertNull(stateOf(talk))
     }
 
     @Test
@@ -207,6 +237,8 @@ private class FailingPlanRepository(private val delegate: PlanRepository) : Plan
     private suspend fun <T> act(block: suspend () -> T): T {
         if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
         if (isHanging) awaitCancellation()
+        // A real device takes its time, so other calls get in between.
+        yield()
         return block()
     }
 }

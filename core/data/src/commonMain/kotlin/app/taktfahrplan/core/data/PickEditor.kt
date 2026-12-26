@@ -29,6 +29,13 @@ public class PickEditor(private val repository: PlanRepository) {
         last?.change?.takeIf { last.undo == null || last.undo.after == plan }
     }.distinctUntilChanged()
 
+    /** Plans the session with this [id] as [state], or removes it from the plan if that is `null`. */
+    public suspend fun set(id: SessionId, state: PickState?): Unit = change(id) { state }
+
+    /** Plans the session with this [id], or removes it from the plan whatever its state is. */
+    public suspend fun toggle(id: SessionId): Unit =
+        change(id) { current -> PickState.Going.takeIf { current == null } }
+
     /** Plans the session with this [id] as [state], or removes it from the plan if it already is. */
     public suspend fun toggle(id: SessionId, state: PickState): Unit =
         change(id) { current -> state.takeIf { it != current } }

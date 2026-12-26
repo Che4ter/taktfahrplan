@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -47,7 +46,7 @@ private const val STOP_TIMEOUT_MILLIS = 5_000L
 /** The schedule as a list. [dispatcher] is where the list is filtered and grouped. */
 class ScheduleViewModel(
     private val scheduleRepository: ScheduleRepository,
-    private val planRepository: PlanRepository,
+    planRepository: PlanRepository,
     private val settingsRepository: SettingsRepository,
     private val clock: Clock,
     private val savedStateHandle: SavedStateHandle,
@@ -136,21 +135,13 @@ class ScheduleViewModel(
 
     /** Plans the session, or removes it from the plan whatever its pick was. */
     internal fun togglePick(id: SessionId) {
-        viewModelScope.launch { if (pickOf(id) == null) picks.toggle(id, PickState.Going) else picks.remove(id) }
+        viewModelScope.launch { picks.toggle(id) }
     }
 
     /** Plans the session as [pick], or removes it from the plan if that is `null`. */
     internal fun setPick(id: SessionId, pick: PickState?) {
-        viewModelScope.launch {
-            when (pick) {
-                null -> picks.remove(id)
-                pickOf(id) -> Unit
-                else -> picks.toggle(id, pick)
-            }
-        }
+        viewModelScope.launch { picks.set(id, pick) }
     }
-
-    private suspend fun pickOf(id: SessionId): PickState? = planRepository.plan.first().picks[id]?.state
 
     internal fun undo() {
         viewModelScope.launch { picks.undo() }
