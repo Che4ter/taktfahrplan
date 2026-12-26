@@ -23,6 +23,8 @@
     </plurals>
     <!-- Button that jumps to the sessions running at this moment -->
     <string name="now">Jetzt</string>
+    <!-- Read out for the same button, which would otherwise sound like the Now tab of the app -->
+    <string name="now_description">Jetzt, zu den laufenden Events</string>
     <!-- Switch for what the colours stand for, followed by its state Kind or Track -->
     <string name="color_by">Farben nach Art oder Track</string>
     <string name="color_by_kind">Art</string>
@@ -68,7 +70,7 @@
     <string name="first_start_offline">Keine Verbindung</string>
     <string name="first_start_server">Der Server antwortet nicht</string>
     <string name="first_start_format">Das Programm ist nicht lesbar</string>
-    <string name="first_start_storage">Das Programm liess sich nicht auf dem Gerät speichern</string>
+    <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
     <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
     <string name="retry">Nochmals versuchen</string>
     <string name="nothing_filtered">Mit diesen Filtern gibt es nichts.</string>

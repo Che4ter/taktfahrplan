@@ -23,7 +23,6 @@ import app.taktfahrplan.R
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.navigation.NowKey
-import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
 import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
@@ -35,7 +34,6 @@ internal fun EntryProviderScope<NavKey>.placeholderEntries(
     onBack: () -> Unit,
 ) {
     entry<NowKey> { TopLevelPlaceholder(R.string.now, onSettings = { onNavigate(it, SettingsKey) }) }
-    entry<ScheduleKey> { TopLevelPlaceholder(R.string.schedule, onSettings = { onNavigate(it, SettingsKey) }) }
     entry<ShortlistKey> { InnerPlaceholder(R.string.shortlist, onBack) }
     entry<SettingsKey> { InnerPlaceholder(R.string.settings, onBack) }
 }

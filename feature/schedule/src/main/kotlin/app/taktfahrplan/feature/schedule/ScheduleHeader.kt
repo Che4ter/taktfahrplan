@@ -262,9 +262,11 @@ private fun ChipRow(
         item(key = "filter") { FilterButton(state.filter.activeCount, onOpenFilter) }
         if (state.today != null) {
             item(key = "now") {
+                val description = stringResource(R.string.now_description)
                 AssistChip(
                     onClick = onShowNow,
                     label = { Text(stringResource(R.string.now)) },
+                    modifier = Modifier.semantics { contentDescription = description },
                     leadingIcon = { ChipIcon(TaktfahrplanIcons.Schedule) },
                     colors = AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.surfaceContainer),
                     border = null,

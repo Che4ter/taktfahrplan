@@ -20,12 +20,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -90,7 +92,7 @@ class AppNavigationTest {
         session("yoga2", "28T10:00", "28T11:00", title = "Yoga #2"),
     )
     private val clock = FakeClock()
-    private val data = FakeDataContainer(FakeScheduleRepository(sessions, mapOf(fork.id to fork), clock), clock)
+    private var data = FakeDataContainer(FakeScheduleRepository(sessions, mapOf(fork.id to fork), clock), clock)
 
     @Test
     fun navigation_launch_startsWithSchedule() {
@@ -151,6 +153,55 @@ class AppNavigationTest {
         assertScreen("My day")
         waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Maybe"))
         waitFor(hasContentDescription("Plan “Yoga #2”") and hasStateDescription("Going"))
+    }
+
+    @Test
+    fun navigation_pickOnEventFromTheList_isInTheListAndInMyDay() {
+        showApp()
+        waitFor(hasText("Yoga #1"))
+        composeRule.onNodeWithText("Yoga #1").performClick()
+        waitFor(hasText("Going"))
+        composeRule.onNodeWithText("Going").performClick()
+        waitFor(hasText("Going") and isOn())
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertScreen("Schedule")
+        waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Going"))
+
+        tab("My day").performClick()
+        assertScreen("My day")
+        waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Going"))
+    }
+
+    @Test
+    fun navigation_firstStart_loadsAndShowsTheSchedule() {
+        val schedule = FakeScheduleRepository(clock = clock)
+        schedule.serve(sessions, mapOf(fork.id to fork))
+        data = FakeDataContainer(schedule, clock)
+        showApp()
+        assertScreen("Schedule")
+        composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+
+        data.scheduleSync.start()
+
+        waitFor(hasText("Yoga #1"))
+        composeRule.onNodeWithContentDescription("Loading the schedule").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h960dp-320dpi")
+    fun navigation_mediumWidth_eventsOpenBesideTheList() {
+        showApp()
+        waitFor(hasText("Yoga #1"))
+        composeRule.onNodeWithText("Yoga #1").performClick()
+        assertScreen("Yoga #1")
+
+        composeRule.onNodeWithText("Event").performClick()
+
+        assertScreen("Event")
+        assertScreen("Schedule")
+        screen("Yoga #1").assertDoesNotExist()
+        assertEquals(listOf(ScheduleKey, event), navigator.backStack)
     }
 
     @Test
@@ -401,7 +452,7 @@ class AppNavigationTest {
 
     private fun assertLabelFits(label: String) {
         val layouts = mutableListOf<TextLayoutResult>()
-        composeRule.onNode(hasText(label) and !isHeading(), useUnmergedTree = true)
+        composeRule.onNode(hasText(label) and hasAnyAncestor(isSelectable()), useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { check(it(layouts)) }
         assertFalse("$label is cut off", layouts.single().hasVisualOverflow)
         assertEquals(label.length, layouts.single().getLineEnd(0, visibleEnd = true))
@@ -409,6 +460,8 @@ class AppNavigationTest {
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
     private fun capture() {
+        // The list, which is in every picture, comes from the background.
+        waitFor(hasText("Yoga #1"))
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
         composeRule.onRoot().checkRoboAccessibility(

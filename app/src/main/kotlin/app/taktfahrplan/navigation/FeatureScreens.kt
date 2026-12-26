@@ -7,12 +7,15 @@ import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.designsystem.showsTwoPanes
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.PlanKey
+import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.feature.event.EventRoute
 import app.taktfahrplan.feature.event.EventViewModel
 import app.taktfahrplan.feature.plan.PlanRoute
 import app.taktfahrplan.feature.plan.PlanViewModel
+import app.taktfahrplan.feature.schedule.ScheduleRoute
+import app.taktfahrplan.feature.schedule.ScheduleViewModel
 
 /** The screens of the features. They take what they need from the [container], and nothing below them knows it. */
 internal fun EntryProviderScope<NavKey>.featureEntries(
@@ -21,6 +24,20 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
     onBack: () -> Unit,
 ) {
     val data = container.data
+    entry<ScheduleKey> { key ->
+        ScheduleRoute(
+            viewModel = viewModel<ScheduleViewModel>(
+                factory = ScheduleViewModel.factory(
+                    scheduleRepository = data.scheduleRepository,
+                    planRepository = data.planRepository,
+                    settingsRepository = data.settingsRepository,
+                    clock = container.clock,
+                ),
+            ),
+            onOpenSession = { onNavigate(key, EventKey(it)) },
+            onOpenSettings = { onNavigate(key, SettingsKey) },
+        )
+    }
     entry<PlanKey> { key ->
         PlanRoute(
             viewModel = viewModel<PlanViewModel>(
