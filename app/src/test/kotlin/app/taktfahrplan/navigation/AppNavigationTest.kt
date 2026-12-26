@@ -612,6 +612,29 @@ class AppNavigationTest {
     }
 
     @Test
+    @Config(qualifiers = "w1000dp-h700dp-240dpi")
+    fun navigation_expandedShortlistClosed_closesTheEventBesideIt() {
+        showApp()
+        // One day has cards, the other one ends at once with the button back to the plan.
+        mapOf(
+            CongressDay.Day1 to hasContentDescription("Close"),
+            CongressDay.Day3 to hasText("To My day"),
+        ).forEach { (day, button) ->
+            open(from = ScheduleKey, to = PlanKey)
+            open(from = PlanKey, to = ShortlistKey(day))
+            open(from = ShortlistKey(day), to = event)
+            assertScreen("Shortlist")
+            assertScreen("Event")
+            waitFor(button)
+
+            composeRule.onNode(button).performClick()
+
+            assertScreen("My day")
+            assertEquals(listOf(PlanKey), navigator.backStack)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w600dp-h960dp-320dpi")
     fun navigation_mediumWidthBackFromOtherDestination_returnsToStart() {
         showApp()

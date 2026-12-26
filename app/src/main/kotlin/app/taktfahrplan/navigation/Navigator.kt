@@ -97,6 +97,16 @@ internal class Navigator(
     }
 
     /**
+     * Closes the screen of [key] and everything above it, such as the event beside a list.
+     * Does nothing if it is no longer open, for example after a second tap while the screen is leaving.
+     */
+    fun close(key: TaktfahrplanKey) {
+        val stack = stackOf(selected)
+        val index = stack.indexOf(key)
+        if (index > 0) stack.keepFirst(index)
+    }
+
+    /**
      * The entries on screen or behind it. Those of the start come first, so that back leaves the app from there.
      * All stacks keep their state, also those that are not in the list.
      */
