@@ -7,7 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +27,7 @@ class SettingsViewModel(
 
     val uiState: StateFlow<SettingsUiState> =
         combine(language, settingsRepository.settings, saveFailed) { language, settings, saveFailed ->
-            SettingsUiState.Content(language, settings.colorMode, saveFailed)
+            SettingsUiState.Content(language, settings.colorMode, settings.appearance, saveFailed)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
     fun chooseLanguage(language: AppLanguage) {
@@ -38,10 +40,14 @@ class SettingsViewModel(
         language.value = languageSettings.current()
     }
 
-    fun setColorMode(mode: ColorMode) {
+    fun setColorMode(mode: ColorMode) = update { it.copy(colorMode = mode) }
+
+    fun setAppearance(appearance: Appearance) = update { it.copy(appearance = appearance) }
+
+    private fun update(transform: (Settings) -> Settings) {
         viewModelScope.launch {
             try {
-                settingsRepository.update { it.copy(colorMode = mode) }
+                settingsRepository.update(transform)
             } catch (_: StorageException) {
                 saveFailed.value = true
             }

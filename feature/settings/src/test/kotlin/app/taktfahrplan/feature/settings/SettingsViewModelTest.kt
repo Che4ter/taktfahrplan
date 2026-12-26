@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.settings
 
+import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -85,13 +86,35 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun settingsViewModel_changeAppearance_isPersisted() = runTest {
+        val viewModel = collected()
+        assertEquals(Appearance.System, viewModel.content.appearance)
+
+        viewModel.setAppearance(Appearance.Dark)
+
+        assertEquals(Appearance.Dark, repository.settings.first().appearance)
+        assertEquals(Appearance.Dark, viewModel.content.appearance)
+    }
+
+    @Test
+    fun settingsViewModel_appearanceNotSaved_keepsTheOldOneAndSaysSo() = runTest {
+        val viewModel = collected()
+        repository.failing = true
+
+        viewModel.setAppearance(Appearance.Light)
+
+        assertEquals(Appearance.System, viewModel.content.appearance)
+        assertEquals(true, viewModel.content.saveFailed)
+    }
+
+    @Test
     fun settingsViewModel_failedWrite_keepsTheChoiceAndSaysSoOnce() = runTest {
         val viewModel = collected()
         repository.failing = true
 
         viewModel.setColorMode(ColorMode.Track)
 
-        assertEquals(SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, saveFailed = true), viewModel.content)
+        assertEquals(SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, Appearance.System, saveFailed = true), viewModel.content)
         assertEquals(Settings(), repository.settings.first())
 
         viewModel.onSaveFailedShown()
