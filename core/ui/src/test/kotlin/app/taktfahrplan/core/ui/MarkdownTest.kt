@@ -164,6 +164,27 @@ class MarkdownTest {
         assertEquals("", markdown(" \n\r\n\t").text)
     }
 
+    @Test(timeout = 3_000)
+    fun markdown_manyBrokenAddresses_isFast() {
+        listOf("http:///", "http://.", "http://a", "http://a@", "http://a)", "http://a*", "[a](http://a@b ", "[](")
+            .forEach { markdown(it.repeat(LONG / it.length)) }
+    }
+
+    @Test
+    fun markdown_overlongAddress_staysText() {
+        val text = "http://example.org/" + "a".repeat(5_000)
+
+        assertEquals(AnnotatedString(text), markdown(text))
+    }
+
+    @Test
+    fun markdown_addressWithUserName_staysText() {
+        val text = "See http://example.org@example.com/a now"
+
+        assertEquals(AnnotatedString(text), markdown(text))
+        assertEquals(emptyList<Pair<String, String>>(), markdown("[here](https://example.org@example.com)").links())
+    }
+
     @Test(timeout = 20_000)
     fun markdown_veryLongHostileText_isFast() {
         listOf("*", "_", "[", "(", "[a](", "[a](b", "**a ", "*a_b ", "a* ", "- ", "  - x\n", "#", "# ", "\\", "\n", " ", "http://", "http://a(", "1. ")
@@ -174,8 +195,8 @@ class MarkdownTest {
 
     @Test
     fun isWebUrl_onlyHttpAndHttps_areAccepted() {
-        listOf("https://example.org", "HTTP://example.org/a?b#c").forEach { assertTrue(it, isWebUrl(it)) }
-        listOf("", "https://", "https:///x", "ftp://a", "javascript:https://a", " https://a", "https://a b", "https://a\n").forEach {
+        listOf("https://example.org", "HTTP://example.org/a?b#c", "https://example.org/@name").forEach { assertTrue(it, isWebUrl(it)) }
+        listOf("", "https://", "https:///x", "ftp://a", "javascript:https://a", " https://a", "https://a b", "https://a\n", "https://a@b", "https://a:b@c/d", "https://a/\u202Eb", "https://a\u2066b").forEach {
             assertTrue(it, !isWebUrl(it))
         }
     }

@@ -42,11 +42,16 @@ public fun markdown(text: String): AnnotatedString = buildAnnotatedString {
     }
 }
 
-/** Whether [url] is a complete `http` or `https` address, the only kind a text of the schedule may open. */
+/**
+ * Whether [url] is a complete `http` or `https` address, the only kind a text of the schedule may open.
+ * Addresses that can pretend to lead somewhere else, with a user name or invisible characters, are not.
+ */
 public fun isWebUrl(url: String): Boolean {
     val host = webSchemes.firstOrNull { url.startsWith(it, ignoreCase = true) }?.length ?: return false
     return host < url.length && (url[host].isLetterOrDigit() || url[host] == '[') &&
-        url.none { it.isWhitespace() || it.isISOControl() }
+        '@' !in url.substring(host).substringBefore('/') &&
+        // Formatting characters are the invisible ones, among them those that turn the direction of the text.
+        url.none { it.isWhitespace() || it.isISOControl() || it.category == CharCategory.FORMAT }
 }
 
 /** Marks the whole text as written in the BCP 47 [language], so that a screen reader pronounces it right. */
@@ -251,13 +256,21 @@ private class InlineParser(private val text: String, private val links: Boolean)
     private fun readAddress(): Boolean {
         val scheme = webSchemes.firstOrNull { text.startsWith(it, position, ignoreCase = true) } ?: return false
         if (position > 0 && text[position - 1].isLetterOrDigit()) return false
-        var end = position + scheme.length
-        while (end < text.length && !text[end].isWhitespace() && text[end] !in "<>[]\"") end++
+        val host = position + scheme.length
+        if (text.getOrNull(host)?.isLetterOrDigit() != true) return false
+        val limit = minOf(position + MAX_URL_LENGTH, text.length)
+        var end = host
+        while (end < limit && !text[end].isWhitespace() && text[end] !in "<>[]\"") end++
+        val isTooLong = end == limit && limit < text.length
         end = endOfAddress(position, end)
         val address = text.substring(position, end)
-        if (!isWebUrl(address)) return false
-        flush()
-        tokens += Token.Linked(AnnotatedString(address), address)
+        if (!isTooLong && isWebUrl(address)) {
+            flush()
+            tokens += Token.Linked(AnnotatedString(address), address)
+        } else {
+            // Read as a whole all the same, because part of a rejected address is not an address either.
+            plain.append(address)
+        }
         position = end
         return true
     }
