@@ -1,6 +1,6 @@
 [versions]
 # The app. versionName and versionCode both come from here, see AndroidAppConventionPlugin.
-taktfahrplan = "0.0.1"
+taktfahrplan = "0.0.2"
 
 # Compose 1.13 compiles only against the minor release 37.1 or later. targetSdk stays the major release.
 compileSdk = "37"
