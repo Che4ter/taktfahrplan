@@ -66,6 +66,7 @@ import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.feature.plan.R
+import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun ImportScreen(
@@ -286,8 +287,7 @@ private fun SharedTexts(row: ImportRow, modifier: Modifier = Modifier) {
         Text(
             text = stringResource(
                 R.string.import_when_and_where,
-                weekdayText(row.start),
-                timeRangeText(row.start, row.end),
+                stringResource(UiR.string.weekday_time, weekdayText(row.start), timeRangeText(row.start, row.end)),
                 placeText(row.room, row.locationText),
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -322,7 +322,7 @@ private fun ConfirmBar(content: ImportUiState.Content, onImport: () -> Unit) {
 @Composable
 private fun FailureSnackbar(hasFailed: Boolean, onShown: () -> Unit) {
     val hostState = remember { SnackbarHostState() }
-    val message = stringResource(R.string.import_not_saved)
+    val message = stringResource(UiR.string.pick_not_saved)
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(hasFailed) {
         if (hasFailed) {

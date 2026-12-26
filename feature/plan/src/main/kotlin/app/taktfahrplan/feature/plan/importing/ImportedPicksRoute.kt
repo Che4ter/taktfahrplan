@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.taktfahrplan.core.data.ImportedPicks
 import app.taktfahrplan.core.ui.isRestarting
 import app.taktfahrplan.feature.plan.R
+import app.taktfahrplan.core.ui.R as UiR
 
 /**
  * Says how many sessions were imported and offers to undo it. It shows nothing itself but sends its message to the
@@ -35,11 +36,11 @@ internal fun ImportedPicksSnackbar(
 ) {
     if (lastImport != null) {
         val message = if (lastImport.undoFailed) {
-            stringResource(R.string.import_not_saved)
+            stringResource(UiR.string.pick_not_saved)
         } else {
             pluralStringResource(R.plurals.import_done, lastImport.count, lastImport.count)
         }
-        val undo = stringResource(R.string.import_undo)
+        val undo = stringResource(UiR.string.undo)
         val currentOnUndo by rememberUpdatedState(onUndo)
         val currentOnShown by rememberUpdatedState(onShown)
         LaunchedEffect(lastImport) {

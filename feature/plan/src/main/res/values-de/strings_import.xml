@@ -8,8 +8,8 @@
     </plurals>
     <!-- Label above the choice between Going, Maybe and Watch later -->
     <string name="import_as">Übernehmen als</string>
-    <!-- The arguments are a weekday such as Sun, a time range such as 14:20 to 15:00 and a place. -->
-    <string name="import_when_and_where">%1$s %2$s · %3$s</string>
+    <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
+    <string name="import_when_and_where">%1$s · %2$s</string>
     <!-- The argument is how it is planned, such as Going. -->
     <string name="import_already_planned">Schon im Plan: %1$s</string>
     <!-- Button that puts the selected talks into the plan -->
@@ -37,11 +37,9 @@
     <string name="import_format">Das Programm ist nicht lesbar</string>
     <string name="import_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
     <string name="import_retry">Nochmals versuchen</string>
-    <string name="import_not_saved">Konnte nicht gespeichert werden</string>
     <!-- Shown for a few seconds after the import, with a button to undo it -->
     <plurals name="import_done">
         <item quantity="one">%d Talk übernommen</item>
         <item quantity="other">%d Talks übernommen</item>
     </plurals>
-    <string name="import_undo">Rückgängig</string>
 </resources>
