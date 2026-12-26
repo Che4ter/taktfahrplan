@@ -75,16 +75,21 @@ def kind_of(event):
     return "Workshop" if event["type"] == "WORKSHOP" else "Community"
 
 
+def plain_languages(codes):
+    """The code without its region, such as `de` for `de-DE`, and each language once."""
+    return list(dict.fromkeys(code.split("-")[0].lower() for code in codes))
+
+
 def interpretation_of(event):
     linked = [language for link in interpretation_links(event) for language in link.get("languages") or []]
-    return list(dict.fromkeys((event.get("interpretations") or []) + linked))
+    return plain_languages((event.get("interpretations") or []) + linked)
 
 
 def session_of(event, recorded_rooms):
     room = (event.get("room") or {}).get("guid")
     location = (event.get("location") or {}).get("name") or ""
-    languages = event["languages"]
-    abstract_language = "de" if languages and languages[0].split("-")[0] == "de" else "en"
+    languages = plain_languages(event["languages"])
+    abstract_language = "de" if languages and languages[0] == "de" else "en"
     abstract = event["abstract"] if event["abstract"].strip() else None
     return {
         "id": event["guid"],

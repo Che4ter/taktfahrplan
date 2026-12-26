@@ -73,7 +73,7 @@ private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<Stri
         locationText = location?.name?.takeUnless { it.isBlank() || placeholder.matches(it.trim()) },
         kind = kind,
         track = track,
-        languages = languages.orEmpty(),
+        languages = languages.orEmpty().plainLanguages(),
         interpretation = interpretationLanguages(),
         abstract = abstractInItsLanguage(),
         description = LocalizedText(de = description?.de, en = description?.en),
@@ -95,12 +95,15 @@ private fun EventDto.kind(track: Track?, room: Room?): SessionKind = when {
 
 private fun EventDto.interpretationLanguages(): List<String> {
     val linked = links.orEmpty().filter { it.type == "INTERPRETATION" }.flatMap { it.languages.orEmpty() }
-    return (interpretations.orEmpty() + linked).distinct()
+    return (interpretations.orEmpty() + linked).plainLanguages()
 }
+
+/** `de` for `de-DE`, so that a language has only one code. */
+private fun List<String>.plainLanguages(): List<String> = map { it.substringBefore('-').lowercase() }.distinct()
 
 /** The feed does not say which language the abstract is in. The first language of the event is the best guess. */
 private fun EventDto.abstractInItsLanguage(): LocalizedText {
     val text = abstract?.ifBlank { null }
-    val german = languages?.firstOrNull()?.substringBefore('-') == "de"
+    val german = languages.orEmpty().plainLanguages().firstOrNull() == "de"
     return if (german) LocalizedText(de = text, en = null) else LocalizedText(de = null, en = text)
 }

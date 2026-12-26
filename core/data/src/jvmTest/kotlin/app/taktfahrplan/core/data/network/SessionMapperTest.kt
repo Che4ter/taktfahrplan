@@ -264,6 +264,16 @@ class SessionMapperTest {
     }
 
     @Test
+    fun languages_regionAndCase_areLeftOut() {
+        val session = sessionWith(
+            """"languages": ["de-DE", "EN", "de", "nl-NL"], "interpretations": ["en-GB", "en"]""",
+        )
+
+        assertEquals(listOf("de", "en", "nl"), session.languages)
+        assertEquals(listOf("en"), session.interpretation)
+    }
+
+    @Test
     fun interpretation_linksAndField_areMergedOnce() {
         val session = sessionWith(
             """"interpretations": ["en"]""",
