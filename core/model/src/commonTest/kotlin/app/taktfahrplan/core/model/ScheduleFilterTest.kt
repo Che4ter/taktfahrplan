@@ -1,0 +1,338 @@
+package app.taktfahrplan.core.model
+
+import kotlinx.datetime.LocalTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+class ScheduleFilterTest {
+    private val saal = Room(RoomId("saal"), "Saal Zuse", Hall.A1, null)
+    private val rooms = mapOf(saal.id to saal)
+    private val noPlan = Plan(picks = emptyMap(), own = emptyList(), dismissed = emptySet())
+
+    @Test
+    fun filter_defaults_onlyHideDismissed() {
+        val sessions = listOf(
+            session("b", start = "14:00", cancelled = true),
+            session("turned-down"),
+            session("a", start = "12:00", roomId = null, languages = emptyList()),
+        )
+
+        assertIds(listOf("b", "a"), sessions, ScheduleFilter(), noPlan.copy(dismissed = setOf("turned-down")))
+    }
+
+    @Test
+    fun filter_showDismissed_keepsDismissed() {
+        val sessions = listOf(session("turned-down"))
+
+        assertIds(
+            listOf("turned-down"),
+            sessions,
+            ScheduleFilter(showDismissed = true),
+            noPlan.copy(dismissed = setOf("turned-down")),
+        )
+    }
+
+    @Test
+    fun filter_pickedSession_staysThoughDismissed() {
+        val sessions = listOf(session("turned-down"))
+        val plan = plan(pick("turned-down", PickState.Maybe), dismissed = setOf("turned-down"))
+
+        assertIds(listOf("turned-down"), sessions, ScheduleFilter(), plan)
+    }
+
+    @Test
+    fun filter_query_ignoresDismissed() {
+        val sessions = listOf(session("turned-down", title = "Lockpicking"))
+        val plan = noPlan.copy(dismissed = setOf("turned-down"))
+
+        assertIds(listOf("turned-down"), sessions, ScheduleFilter(query = "lock"), plan)
+        assertIds(emptyList(), sessions, ScheduleFilter(query = "   "), plan)
+    }
+
+    private val topics = listOf(
+        session("security-talk", kind = SessionKind.MainStage, track = Track.Security),
+        session("art-talk", kind = SessionKind.MainStage, track = Track.Art),
+        session("workshop", kind = SessionKind.Workshop),
+        session("security-meetup", kind = SessionKind.Community, track = Track.Security),
+        session("tour", kind = SessionKind.Tour),
+    )
+
+    @Test
+    fun filter_trackAndKind_combineAsUnion() {
+        val filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop), tracks = setOf(Track.Security))
+
+        assertIds(listOf("security-talk", "workshop", "security-meetup"), topics, filter)
+    }
+
+    @Test
+    fun filter_trackWithMainStage_narrowsToTrack() {
+        val filter = ScheduleFilter(kinds = setOf(SessionKind.MainStage), tracks = setOf(Track.Security))
+
+        assertIds(listOf("security-talk", "security-meetup"), topics, filter)
+    }
+
+    @Test
+    fun filter_kindOnly_keepsThatKind() {
+        assertIds(listOf("security-talk", "art-talk"), topics, ScheduleFilter(kinds = setOf(SessionKind.MainStage)))
+    }
+
+    @Test
+    fun filter_groups_narrowEachOther() {
+        val sessions = listOf(
+            session("both", kind = SessionKind.Workshop, languages = listOf("de")),
+            session("kind-only", kind = SessionKind.Workshop, languages = listOf("en")),
+            session("language-only", kind = SessionKind.Tour, languages = listOf("de")),
+        )
+        val filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop), languages = setOf("de"))
+
+        assertIds(listOf("both"), sessions, filter)
+    }
+
+    @Test
+    fun filter_language_keepsSessionsWithoutLanguage() {
+        val sessions = listOf(
+            session("german", languages = listOf("de")),
+            session("english", languages = listOf("en")),
+            session("both", languages = listOf("en", "de")),
+            session("unknown", languages = emptyList()),
+        )
+
+        assertIds(listOf("german", "both", "unknown"), sessions, ScheduleFilter(languages = setOf("de")))
+    }
+
+    @Test
+    fun filter_hall_usesHallOfRoom() {
+        val sessions = listOf(session("in-a1"), session("nowhere", roomId = null))
+
+        assertIds(listOf("in-a1"), sessions, ScheduleFilter(halls = setOf(Hall.A1)))
+    }
+
+    @Test
+    fun filter_noRoom_countsAsUnknownHall() {
+        val sessions = listOf(
+            session("in-a1"),
+            session("nowhere", roomId = null),
+            session("unlisted-room", roomId = RoomId("gone")),
+        )
+
+        assertIds(listOf("nowhere", "unlisted-room"), sessions, ScheduleFilter(halls = setOf(Hall.Unknown)))
+    }
+
+    private val clock = listOf("06:00", "01:30", "02:00", "12:00", "21:59", "22:00", "23:30")
+        .map { session(it, start = it) }
+
+    @Test
+    fun filter_window_includesFromAndExcludesUntil() {
+        assertIds(listOf("12:00", "21:59"), clock, window("12:00", "22:00"))
+    }
+
+    @Test
+    fun filter_windowAcrossMidnight_keepsNightSessions() {
+        assertIds(listOf("01:30", "22:00", "23:30"), clock, window("22:00", "02:00"))
+    }
+
+    @Test
+    fun filter_windowWithEqualSides_isOff() {
+        assertIds(clock.map { it.id.value }, clock, window("12:00", "12:00"))
+    }
+
+    @Test
+    fun filter_openWindowFromEvening_includesNight() {
+        assertIds(listOf("01:30", "02:00", "22:00", "23:30"), clock, window("22:00", null))
+    }
+
+    @Test
+    fun filter_openWindowUntil_startsAtSixInTheMorning() {
+        assertIds(listOf("06:00", "12:00", "21:59"), clock, window(null, "22:00"))
+        assertIds(listOf("06:00", "01:30", "12:00", "21:59", "22:00", "23:30"), clock, window(null, "02:00"))
+    }
+
+    @Test
+    fun filter_openWindowAtDayStart_keepsWholeDay() {
+        val all = clock.map { it.id.value }
+
+        assertIds(all, clock, window("06:00", null))
+        assertIds(all, clock, window(null, "06:00"))
+    }
+
+    @Test
+    fun filter_withoutRecording_keepsOnlyUnrecordedMainStage() {
+        val sessions = listOf(
+            session("recorded", kind = SessionKind.MainStage, recordingPlanned = true),
+            session("unrecorded", kind = SessionKind.MainStage, recordingPlanned = false),
+            session("workshop", kind = SessionKind.Workshop, recordingPlanned = false),
+        )
+
+        assertIds(listOf("unrecorded"), sessions, ScheduleFilter(onlyWithoutRecording = true))
+    }
+
+    @Test
+    fun filter_fittingPlan_hidesOnlyOverlapsWithGoing() {
+        val sessions = listOf(
+            session("going", start = "12:00"),
+            session("clashes-going", start = "12:30"),
+            session("touches-before", start = "11:00"),
+            session("touches-after", start = "13:00"),
+            session("maybe", start = "15:00"),
+            session("clashes-maybe", start = "15:30"),
+            session("watch-later", start = "17:00"),
+            session("clashes-watch-later", start = "17:30"),
+            session("clashes-own", start = "19:30"),
+        )
+        val own = PlanItem.Own(1, "Dinner", instant("19:00"), instant("20:00"))
+        val plan = plan(
+            pick("going", PickState.Going, "12:00"),
+            pick("maybe", PickState.Maybe, "15:00"),
+            pick("watch-later", PickState.WatchLater, "17:00"),
+        ).copy(own = listOf(own))
+
+        assertIds(
+            listOf("going", "touches-before", "touches-after", "maybe", "clashes-maybe", "watch-later", "clashes-watch-later"),
+            sessions,
+            ScheduleFilter(onlyFittingPlan = true),
+            plan,
+        )
+    }
+
+    @Test
+    fun filter_fittingPlan_keepsPicksThatOverlapGoing() {
+        val sessions = listOf(session("going"), session("also-going"), session("maybe"))
+        val plan = plan(
+            pick("going", PickState.Going),
+            pick("also-going", PickState.Going),
+            pick("maybe", PickState.Maybe),
+        )
+
+        assertIds(listOf("going", "also-going", "maybe"), sessions, ScheduleFilter(onlyFittingPlan = true), plan)
+    }
+
+    private val searchable = listOf(
+        session("title", title = "Löten für Anfänger"),
+        session("speaker", speakers = listOf("Ada", "Zoë Faßbender")),
+        session("abstract-de", abstract = LocalizedText("Funkwellen", null)),
+        session("abstract-en", abstract = LocalizedText(null, "radio waves")),
+        session("description-de", description = LocalizedText("Schlösser öffnen", null)),
+        session("description-en", description = LocalizedText(null, "picking locks")),
+        session("room", title = "Plain"),
+        session("location", roomId = null, locationText = "Assembly Chaos West"),
+    )
+
+    @Test
+    fun filter_query_searchesEveryText() {
+        assertIds(listOf("speaker"), searchable, ScheduleFilter(query = "faßbender"))
+        assertIds(listOf("abstract-de"), searchable, ScheduleFilter(query = "funkwellen"))
+        assertIds(listOf("abstract-en"), searchable, ScheduleFilter(query = "radio"))
+        assertIds(listOf("description-de"), searchable, ScheduleFilter(query = "schlösser"))
+        assertIds(listOf("description-en"), searchable, ScheduleFilter(query = "picking"))
+        assertIds(listOf("location"), searchable, ScheduleFilter(query = "chaos west"))
+        assertIds(searchable.map { it.id.value } - "location", searchable, ScheduleFilter(query = "zuse"))
+    }
+
+    @Test
+    fun filter_query_requiresEveryWord() {
+        assertIds(listOf("title"), searchable, ScheduleFilter(query = "  anfänger \t LÖT "))
+        assertIds(emptyList(), searchable, ScheduleFilter(query = "löten funkwellen"))
+    }
+
+    @Test
+    fun filter_query_ignoresDiacritics() {
+        assertIds(listOf("title"), searchable, ScheduleFilter(query = "loten"))
+        assertIds(listOf("speaker"), searchable, ScheduleFilter(query = "ZOE"))
+        // Decomposed input: an o followed by a combining diaeresis.
+        assertIds(listOf("title"), searchable, ScheduleFilter(query = "lo\u0308ten"))
+    }
+
+    @Test
+    fun activeCount_defaults_isZero() {
+        assertEquals(0, ScheduleFilter().activeCount)
+    }
+
+    @Test
+    fun activeCount_queryOnly_isZero() {
+        assertEquals(0, ScheduleFilter(query = "loten").activeCount)
+    }
+
+    @Test
+    fun activeCount_everyGroup_countsOnce() {
+        val filter = ScheduleFilter(
+            kinds = setOf(SessionKind.Workshop, SessionKind.Tour),
+            tracks = setOf(Track.Art),
+            languages = setOf("de", "en"),
+            halls = setOf(Hall.A1, Hall.B1),
+            startFrom = LocalTime(12, 0),
+            startUntil = LocalTime(14, 0),
+            onlyWithoutRecording = true,
+            onlyFittingPlan = true,
+            showDismissed = true,
+        )
+
+        assertEquals(7, filter.activeCount)
+    }
+
+    @Test
+    fun activeCount_windowWithEqualSides_isZero() {
+        assertEquals(0, window("12:00", "12:00").activeCount)
+        assertEquals(1, window(null, "12:00").activeCount)
+    }
+
+    private fun assertIds(
+        expected: List<String>,
+        sessions: List<Session>,
+        filter: ScheduleFilter,
+        plan: Plan = noPlan,
+    ) {
+        assertEquals(expected, sessions.filteredBy(filter, plan, rooms).map { it.id.value })
+    }
+
+    private fun window(from: String?, until: String?) =
+        ScheduleFilter(startFrom = from?.let(LocalTime::parse), startUntil = until?.let(LocalTime::parse))
+
+    /** A time on the first congress day; times before 06:00 are in the following night. */
+    private fun instant(time: String): Instant {
+        val date = if (time < "06:00") "2026-12-28" else "2026-12-27"
+        return Instant.parse("${date}T$time:00+01:00")
+    }
+
+    private fun plan(vararg picks: PlannedSession, dismissed: Set<String> = emptySet()) =
+        Plan(picks = picks.associateBy { it.id }, own = emptyList(), dismissed = dismissed)
+
+    /** One hour long, as [session] makes them. */
+    private fun pick(id: String, state: PickState, start: String = "12:00") =
+        PlannedSession(SessionId(id), state, id, instant(start), instant(start) + 60.minutes, null)
+
+    private fun session(
+        id: String,
+        title: String = id,
+        start: String = "12:00",
+        speakers: List<String> = emptyList(),
+        roomId: RoomId? = saal.id,
+        locationText: String? = null,
+        kind: SessionKind = SessionKind.Community,
+        track: Track? = null,
+        languages: List<String> = listOf("en"),
+        abstract: LocalizedText = LocalizedText(null, null),
+        description: LocalizedText = LocalizedText(null, null),
+        recordingPlanned: Boolean = false,
+        cancelled: Boolean = false,
+    ) = Session(
+        id = SessionId(id),
+        title = title,
+        speakers = speakers,
+        start = instant(start),
+        end = instant(start) + 60.minutes,
+        roomId = roomId,
+        locationText = locationText,
+        kind = kind,
+        track = track,
+        languages = languages,
+        interpretation = emptyList(),
+        abstract = abstract,
+        description = description,
+        recordingPlanned = recordingPlanned,
+        hubUrl = "",
+        repeatKey = id,
+        cancelled = cancelled,
+    )
+}
