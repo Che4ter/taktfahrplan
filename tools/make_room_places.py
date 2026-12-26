@@ -34,7 +34,7 @@ KNOWN_LOCATIONS = {
     "Workshop Room 1 + 2": 2368,
     "Workshop Room 1": 2368,
     "Workshop Room 2": 2368,
-    # c3nav knows one Lounge. The floors and the Synth Space have no location of their own.
+    # c3nav knows one Lounge. The point of Chill Floor, Synth Space and Open Source Floor is assumed to be the Lounge's.
     "c3lounge": "c3lounge",
     "Chill Floor": "c3lounge",
     "Synth Space": "c3lounge",

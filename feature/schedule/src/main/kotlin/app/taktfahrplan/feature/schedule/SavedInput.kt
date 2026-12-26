@@ -28,13 +28,13 @@ internal fun SavedStateHandle.restoreInput(): ScheduleInput {
     }
 }
 
+/** Enums are saved by name, because saved state would hold their position, which a new entry shifts. */
 @Serializable
 private class SavedInput(
-    val day: CongressDay?,
-    val kinds: Set<SessionKind>,
-    val tracks: Set<Track>,
+    val dayName: String?,
+    val kindNames: Set<String>,
+    val trackNames: Set<String>,
     val languages: Set<String>,
-    /** By name, unlike the enums above: saved state holds their position, which a new hall shifts. */
     val hallNames: Set<String>,
     val startFrom: LocalTime?,
     val startUntil: LocalTime?,
@@ -47,11 +47,11 @@ private class SavedInput(
     val followsNow: Boolean,
 ) {
     constructor(input: ScheduleInput) : this(
-        day = input.day,
-        kinds = input.filter.kinds,
-        tracks = input.filter.tracks,
+        dayName = input.day?.name,
+        kindNames = input.filter.kinds.names(),
+        trackNames = input.filter.tracks.names(),
         languages = input.filter.languages,
-        hallNames = input.filter.halls.mapTo(HashSet()) { it.name },
+        hallNames = input.filter.halls.names(),
         startFrom = input.filter.startFrom,
         startUntil = input.filter.startUntil,
         onlyWithoutRecording = input.filter.onlyWithoutRecording,
@@ -64,12 +64,12 @@ private class SavedInput(
     )
 
     fun toInput() = ScheduleInput(
-        day = day,
+        day = CongressDay.entries.find { it.name == dayName },
         filter = ScheduleFilter(
-            kinds = kinds,
-            tracks = tracks,
+            kinds = SessionKind.entries.named(kindNames),
+            tracks = Track.entries.named(trackNames),
             languages = languages,
-            halls = Hall.entries.filterTo(HashSet()) { it.name in hallNames },
+            halls = Hall.entries.named(hallNames),
             startFrom = startFrom,
             startUntil = startUntil,
             onlyWithoutRecording = onlyWithoutRecording,
@@ -82,3 +82,8 @@ private class SavedInput(
         followsNow = followsNow,
     )
 }
+
+private fun Set<Enum<*>>.names(): Set<String> = mapTo(HashSet()) { it.name }
+
+/** Leaves out names that this version of the app does not know. */
+private fun <E : Enum<E>> List<E>.named(names: Set<String>): Set<E> = filterTo(HashSet()) { it.name in names }

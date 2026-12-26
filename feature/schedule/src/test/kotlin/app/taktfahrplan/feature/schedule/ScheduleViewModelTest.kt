@@ -5,11 +5,14 @@ import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
+import androidx.savedstate.serialization.encodeToSavedState
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
@@ -31,6 +34,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -48,6 +52,7 @@ import kotlin.time.Duration.Companion.seconds
 class ScheduleViewModelTest {
     private val dispatcher = StandardTestDispatcher()
 
+    private val lounge = Room(RoomId("lounge"), "c3lounge", Hall.A2, point = null)
     private val sessions = listOf(
         session("d1", "27T14:00"),
         session("d2", "28T14:00", kind = SessionKind.MainStage, track = Track.Security),
@@ -325,24 +330,59 @@ class ScheduleViewModelTest {
         assertNull(screen.content.earlier)
     }
 
-    /** A new hall must not shift the halls that an older version of the app saved. */
+    /** A new entry must not shift those that an older version of the app saved. */
     @Test
-    fun savedState_halls_areSavedByName() = runTest(dispatcher) {
-        val clock = clockAt("27T14:30")
+    fun savedState_enums_areSavedByName() = runTest(dispatcher) {
         val handle = SavedStateHandle()
-        val screen = Screen(this, clock, FakeScheduleRepository(sessions, rooms, clock), savedState = handle)
-
-        screen.act { setFilter(ScheduleFilter(halls = setOf(Hall.B7))) }
+        Screen(this, savedState = handle).act {
+            selectDay(CongressDay.Day4)
+            setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), halls = setOf(Hall.B7)))
+        }
 
         val saved = checkNotNull(handle.get<SavedState>("schedule")).read { contentDeepToString() }
-        assertTrue(saved, "B7" in saved)
+        listOf("Day4", "Tour", "Art", "B7").forEach { assertTrue(saved, it in saved) }
+    }
+
+    @Test
+    fun savedState_unknownNames_areIgnored() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        Screen(this, savedState = handle).act {
+            selectDay(CongressDay.Day4)
+            setFilter(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art), halls = setOf(Hall.B7)))
+        }
+        checkNotNull(handle.get<Bundle>("schedule")).apply {
+            putString("dayName", "Day5")
+            checkNotNull(getBundle("kindNames")).putString("1", "Parade")
+            checkNotNull(getBundle("trackNames")).putString("0", "Cooking")
+            checkNotNull(getBundle("hallNames")).putString("0", "C1")
+        }
+
+        val restored = Screen(this, savedState = handle.afterProcessDeath())
+
+        assertEquals(CongressDay.Day2, restored.content.day)
+        assertEquals(ScheduleFilter(kinds = setOf(SessionKind.Tour)), restored.content.filter)
+    }
+
+    @Test
+    fun savedState_fromVersion002_startsWithDefaults() = runTest(dispatcher) {
+        val old = SavedInput002(day = CongressDay.Day4, kinds = setOf(SessionKind.Tour), halls = setOf(Hall.B7))
+        val handle = SavedStateHandle(mapOf("schedule" to encodeToSavedState(SavedInput002.serializer(), old)))
+
+        val screen = Screen(this, savedState = handle.afterProcessDeath())
+
+        assertEquals(CongressDay.Day2, screen.content.day)
+        assertEquals(ScheduleFilter(), screen.content.filter)
     }
 
     @Test
     fun savedState_afterProcessDeath_restoresDayAndFilter() = runTest(dispatcher) {
         val clock = clockAt("27T14:30")
-        val large = List(9) { session("big$it", "27T16:00", title = "Big") }
-        val schedule = FakeScheduleRepository(sessions + large + session("over", "27T10:00"), rooms, clock)
+        val large = List(9) { session("big$it", "27T16:00", title = "Big", room = lounge) }
+        val schedule = FakeScheduleRepository(
+            sessions + large + session("over", "27T10:00", room = lounge),
+            rooms + (lounge.id to lounge),
+            clock,
+        )
         val handle = SavedStateHandle()
         val before = Screen(this, clock, schedule, savedState = handle)
         val group = before.content.listGroups.single { it.hiddenCount > 0 }.id
@@ -350,7 +390,7 @@ class ScheduleViewModelTest {
             kinds = setOf(SessionKind.Workshop),
             tracks = setOf(Track.Art),
             languages = setOf("en"),
-            halls = setOf(Hall.Unknown),
+            halls = setOf(Hall.A2),
             startFrom = LocalTime(9, 30),
             startUntil = LocalTime(2, 0),
             onlyFittingPlan = true,
@@ -413,3 +453,22 @@ class ScheduleViewModelTest {
         assertEquals(ScheduleFilter(), screen.content.filter)
     }
 }
+
+/** What version 0.0.2 saved, with the positions of the enums. */
+@Serializable
+private class SavedInput002(
+    val day: CongressDay?,
+    val kinds: Set<SessionKind>,
+    val tracks: Set<Track> = setOf(Track.Art),
+    val languages: Set<String> = setOf("en"),
+    val halls: Set<Hall>,
+    val startFrom: LocalTime? = LocalTime(12, 0),
+    val startUntil: LocalTime? = null,
+    val onlyWithoutRecording: Boolean = true,
+    val onlyFittingPlan: Boolean = false,
+    val showDismissed: Boolean = false,
+    val query: String = "talk",
+    val expandedGroups: Set<String> = emptySet(),
+    val showEarlier: Boolean = true,
+    val followsNow: Boolean = false,
+)
