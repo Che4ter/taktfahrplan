@@ -36,6 +36,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
+import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 import app.taktfahrplan.core.designsystem.detailPane
@@ -144,11 +145,15 @@ private fun Screens(navigator: Navigator) {
     val screens = entryProvider<NavKey> { placeholderEntries(navigator::navigate, navigator::goBack) }
     val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
         fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())
+    val predictivePop = defaultPredictivePopTransitionSpec<NavKey>()
     NavDisplay(
         entries = navigator.entries { destination, key -> screens(key).placedIn(destination, key) },
         sceneStrategies = listOf(rememberListDetailStrategy()),
         transitionSpec = switchOr(switchFade, defaultTransitionSpec()),
         popTransitionSpec = switchOr(switchFade, defaultPopTransitionSpec()),
+        predictivePopTransitionSpec = { edge ->
+            switchOr(switchFade) { predictivePop(edge) }()
+        },
         onBack = navigator::goBack,
     )
 }

@@ -15,6 +15,8 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.savedstate.serialization.SavedStateConfiguration
+import app.taktfahrplan.core.designsystem.rememberPaneInsetsDecorator
+import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.core.navigation.navigationSerializersModule
 
@@ -47,7 +49,8 @@ internal class Navigator(
     }
 
     /**
-     * Opens [to] on top of [from], in place of whatever [from] had opened before.
+     * Opens [to], or returns to it if it is already open. An event takes the place of the events that [from] had
+     * opened before, everything else goes on top and leaves them open.
      * Does nothing if [from] is no longer open, for example after a second tap while the screen is leaving.
      */
     fun navigate(from: TaktfahrplanKey, to: TaktfahrplanKey) {
@@ -60,12 +63,14 @@ internal class Navigator(
         val source = stack.indexOf(from)
         if (source < 0) return
         val alreadyOpen = stack.indexOf(to)
-        if (alreadyOpen in 0..source) {
+        if (alreadyOpen >= 0) {
             stack.keepFirst(alreadyOpen + 1)
-        } else {
-            stack.keepFirst(source + 1)
-            stack.add(to)
+            return
         }
+        if (to is EventKey) {
+            while (stack.lastIndex > source && stack.last() is EventKey) stack.removeAt(stack.lastIndex)
+        }
+        stack.add(to)
     }
 
     /** Closes the current screen. From the root of a destination it returns to the start. */
@@ -86,6 +91,7 @@ internal class Navigator(
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator(),
+                    rememberPaneInsetsDecorator(),
                 ),
                 entryProvider = { key -> entryOf(destination, key) },
             )

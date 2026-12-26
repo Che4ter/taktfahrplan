@@ -29,7 +29,7 @@ internal val lightColors = TaktfahrplanColors(
     onPlan = Brown,
     onPlanVariant = Color(0xFF5C3B00),
     planOutline = Color(0xFFB87A00),
-    now = Color(0xFFC03A1B),
+    now = Color(0xFFB6371A),
     onNow = Color(0xFFFFFFFF),
     categories = lightCategories,
 )

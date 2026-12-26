@@ -29,6 +29,16 @@ class NavigatorTest {
     }
 
     @Test
+    fun navigate_fromListToSettings_keepsTheOpenEvent() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.navigate(from = ScheduleKey, to = SettingsKey)
+        // A second tap on the gear while the screen changes.
+        navigator.navigate(from = ScheduleKey, to = SettingsKey)
+
+        assertEquals(listOf(ScheduleKey, eventA, SettingsKey), navigator.backStack)
+    }
+
+    @Test
     fun navigate_fromEventToEvent_keepsBoth() {
         navigator.navigate(from = ScheduleKey, to = eventA)
         navigator.navigate(from = eventA, to = eventB)

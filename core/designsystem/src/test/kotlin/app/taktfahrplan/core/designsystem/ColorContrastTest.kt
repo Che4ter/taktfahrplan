@@ -34,6 +34,7 @@ class ColorContrastTest {
             assertContrast("$mode plan variant", colors.onPlanVariant, colors.plan, TEXT)
             assertContrast("$mode now", colors.onNow, colors.now, TEXT)
             assertContrast("$mode now on row", colors.now, scheme.surfaceContainer, TEXT)
+            assertContrast("$mode now on high container", colors.now, scheme.surfaceContainerHigh, TEXT)
             assertContrast("$mode plan outline on row", colors.planOutline, scheme.surfaceContainer, GRAPHICS)
         }
     }
@@ -56,6 +57,7 @@ class ColorContrastTest {
             Triple("error", onError, error),
             Triple("errorContainer", onErrorContainer, errorContainer),
             Triple("error on row", error, surfaceContainer),
+            Triple("error on high container", error, surfaceContainerHigh),
             Triple("primaryFixed", onPrimaryFixed, primaryFixed),
             Triple("secondaryFixed", onSecondaryFixed, secondaryFixed),
             Triple("tertiaryFixed", onTertiaryFixed, tertiaryFixed),

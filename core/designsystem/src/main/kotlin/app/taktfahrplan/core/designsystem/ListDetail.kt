@@ -1,14 +1,25 @@
 package app.taktfahrplan.core.designsystem
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.scene.SceneStrategy
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 
@@ -44,8 +55,45 @@ public fun <T : Any> rememberListDetailStrategy(): SceneStrategy<T> {
 /** Metadata of an entry that lists things. Entries with the same [sceneKey] belong together. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class) // reason: Material has no stable list-detail scene yet
 public fun listPane(sceneKey: Any, detailPlaceholder: @Composable () -> Unit): Map<String, Any> =
-    ListDetailSceneStrategy.listPane(sceneKey) { detailPlaceholder() }
+    ListDetailSceneStrategy.listPane(sceneKey) { PaneInsets(Pane.Detail, detailPlaceholder) } + (PANE to Pane.List)
 
 /** Metadata of an entry that shows one thing from the [listPane] with the same [sceneKey]. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class) // reason: Material has no stable list-detail scene yet
-public fun detailPane(sceneKey: Any): Map<String, Any> = ListDetailSceneStrategy.detailPane(sceneKey)
+public fun detailPane(sceneKey: Any): Map<String, Any> =
+    ListDetailSceneStrategy.detailPane(sceneKey) + (PANE to Pane.Detail)
+
+/**
+ * Keeps the insets of the window's sides away from the edge where two panes meet.
+ * Material leaves all insets to the panes, so without this each pane would also pad its inner edge.
+ */
+@Composable
+public fun <T : Any> rememberPaneInsetsDecorator(): NavEntryDecorator<T> = remember {
+    NavEntryDecorator { entry -> PaneInsets(entry.metadata[PANE] as Pane?) { entry.Content() } }
+}
+
+private const val PANE = "app.taktfahrplan.pane"
+
+private enum class Pane(val innerSide: WindowInsetsSides) {
+    List(WindowInsetsSides.End),
+    Detail(WindowInsetsSides.Start),
+}
+
+@Composable
+private fun PaneInsets(pane: Pane?, content: @Composable () -> Unit) {
+    val consumed = if (pane != null && showsTwoPanes()) {
+        WindowInsets.safeDrawing.only(pane.innerSide)
+    } else {
+        WindowInsets()
+    }
+    // The box is always there, so that the content keeps its state when the window changes its width.
+    Box(Modifier.consumeWindowInsets(consumed), propagateMinConstraints = true) { content() }
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class) // reason: Material has no stable list-detail scene yet
+@Composable
+private fun showsTwoPanes(): Boolean {
+    val panes = LocalListDetailSceneScope.current?.scaffoldTransitionScope?.scaffoldStateTransition?.targetState
+        ?: return false
+    return panes[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded &&
+        panes[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
+}
