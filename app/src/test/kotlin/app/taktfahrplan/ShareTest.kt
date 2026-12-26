@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.testing.FakeClock
@@ -113,6 +116,29 @@ class ShareTest {
         composeRule.mainClock.advanceTimeBy(11_000)
         composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
         composeRule.onNodeWithText("2 talks imported").assertDoesNotExist()
+    }
+
+    @Test
+    fun share_sheetOpenOnMyDay_showsTheMessageOnceItIsClosed() {
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
+        waitFor("Add your own entry")
+        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Title").performTextInput("Shift")
+
+        activity.newIntent(share("lego"))
+        waitFor("Import 1")
+        composeRule.onNodeWithText("Import 1").performClick()
+        waitFor("Shift")
+        composeRule.mainClock.advanceTimeBy(11_000)
+        composeRule.onNodeWithText("1 talk imported").assertDoesNotExist()
+        composeRule.onNodeWithText("Shift").assertExists()
+
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+            .performSemanticsAction(SemanticsActions.Dismiss)
+        waitFor("1 talk imported")
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitUntil(5_000) { picks().isEmpty() }
     }
 
     @Test

@@ -1,7 +1,5 @@
 package app.taktfahrplan.navigation
 
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
@@ -49,7 +47,6 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
         )
     }
     entry<PlanKey> { key ->
-        val snackbarHostState = remember { SnackbarHostState() }
         PlanRoute(
             viewModel = viewModel<PlanViewModel>(
                 factory = PlanViewModel.factory(
@@ -63,9 +60,8 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             onOpenSession = { onNavigate(key, EventKey(it)) },
             onOpenShortlist = { onNavigate(key, ShortlistKey(it)) },
             onOpenSettings = { onNavigate(key, SettingsKey) },
-            snackbarHostState = snackbarHostState,
+            otherMessages = { hostState, isCovered -> ImportedPicksMessage(container, hostState, isCovered) },
         )
-        ImportedPicksMessage(container, snackbarHostState)
     }
     entry<ShortlistKey> { key ->
         ShortlistRoute(
