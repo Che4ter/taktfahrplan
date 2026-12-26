@@ -2,10 +2,15 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -90,6 +95,27 @@ class PlanImportTest {
         assertEquals(all, repository.plan.first().picks.keys)
 
         repository.failing = false
+        planImport.undo()
+        assertEquals(emptyMap(), repository.plan.first().picks)
+    }
+
+    @Test
+    fun add_cancelledOnceStored_canStillBeUndone() = runTest {
+        val stored = CompletableDeferred<Unit>()
+        val slow = object : PlanRepository by repository {
+            override suspend fun addPicks(ids: Set<SessionId>, state: PickState): Set<SessionId> {
+                val added = repository.addPicks(ids, state)
+                stored.complete(Unit)
+                yield()
+                return added
+            }
+        }
+        val planImport = PlanImport(slow)
+        val leaving = launch { planImport.add(all, PickState.Maybe) }
+        stored.await()
+        leaving.cancelAndJoin()
+
+        assertEquals(3, planImport.lastImport.first()?.count)
         planImport.undo()
         assertEquals(emptyMap(), repository.plan.first().picks)
     }

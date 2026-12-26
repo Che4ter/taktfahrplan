@@ -4,6 +4,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.SessionId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Plans many sessions at once and can take that back. One screen imports and another one offers to undo it, so both
@@ -27,11 +29,16 @@ public class PlanImport(private val repository: PlanRepository) {
     }.distinctUntilChanged()
 
     /**
-     * Plans the sessions with these [ids] that are not in the plan yet as [state].
+     * Plans the sessions with these [ids] that are not in the plan yet as [state]. Once it has begun it also finishes
+     * if the caller is cancelled, so that there are no imported sessions without a way to undo it.
      *
      * @throws StorageException if none of them could be planned
      */
     public suspend fun add(ids: Set<SessionId>, state: PickState): Unit = oneAtATime.withLock {
+        withContext(NonCancellable) { store(ids, state) }
+    }
+
+    private suspend fun store(ids: Set<SessionId>, state: PickState) {
         val added = repository.addPicks(ids, state)
         last.value = null
         if (added.isEmpty()) return

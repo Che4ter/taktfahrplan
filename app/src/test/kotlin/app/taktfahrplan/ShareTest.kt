@@ -1,8 +1,11 @@
 package app.taktfahrplan
 
+import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.os.Parcel
+import android.os.Parcelable
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
@@ -21,6 +24,8 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -163,6 +168,136 @@ class ShareTest {
         waitForScreen("My day")
     }
 
+    @Test
+    fun share_unreadableExtra_opensTheImport() {
+        launch(share("lego").putExtra("other", Unreadable()).throughParcel())
+
+        waitFor("1 talk found")
+    }
+
+    @Test
+    fun share_unreadableText_explainsHowToShare() {
+        listOf<Intent.() -> Unit>(
+            { putExtra(Intent.EXTRA_TEXT, Unreadable()) },
+            { putExtra(Intent.EXTRA_TEXT, 7) },
+            {},
+        ).forEach { putText ->
+            val activity = launch(Intent(Intent.ACTION_SEND).setType("text/plain").apply(putText).throughParcel())
+            waitFor(hasText("Share as text", substring = true))
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun share_extraNamedDeselected_changesNothing() = checkImportWith(Bundle().apply { putInt("deselected", 1) })
+
+    @Test
+    fun share_extraNamedState_changesNothing() = checkImportWith(Bundle().apply { putString("state", "Going") })
+
+    @Test
+    fun share_extraNamedSchedule_changesNothing() = checkImportWith(Bundle().apply { putInt("schedule", 1) })
+
+    private fun checkImportWith(extras: Bundle) {
+        launch(share("lego", "yoga").putExtras(extras).throughParcel())
+
+        waitFor("Import 2")
+        composeRule.onNodeWithText("Maybe").assertIsSelected()
+        composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
+        waitFor("The lego")
+    }
+
+    @Test
+    fun launcher_foreignExtras_changeNothing() {
+        launch(Intent(Intent.ACTION_MAIN).putExtras(foreignExtras()).throughParcel())
+
+        waitFor("The lego")
+        waitForScreen("Schedule")
+    }
+
+    @Test
+    fun share_foreignExtrasWhileOpen_changeNothing() {
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        waitForScreen("Schedule")
+
+        activity.newIntent(share("lego", "yoga").putExtras(foreignExtras()).throughParcel())
+        waitFor("Import 2")
+        composeRule.onNodeWithText("Maybe").assertIsSelected()
+        assertNull(activity.get().intent.extras)
+    }
+
+    @Test
+    fun share_largeJson_isNotInTheSavedState() {
+        val json = largeExport()
+        assertTrue(json.length > 200_000)
+        val intent = { Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, json) }
+        val shared = { intent().apply { clipData = ClipData.newPlainText(null, json) }.throughParcel() }
+
+        val first = launch(shared())
+        waitFor("Import 3")
+        val saved = first.saveAndDestroy()
+        assertTrue("${saved.sizeInParcel()} bytes", saved.sizeInParcel() < 60_000)
+
+        // The system still has the whole intent and hands it over again.
+        val second = launch(shared(), saved)
+        waitFor("Import 3")
+        assertNull(second.get().intent.extras)
+        assertNull(second.get().intent.clipData)
+        val savedAgain = second.saveAndDestroy()
+        assertTrue("${savedAgain.sizeInParcel()} bytes", savedAgain.sizeInParcel() < 60_000)
+    }
+
+    @Test
+    fun share_processDeathBeforeAnythingWasSaved_opensTheImportAgain() {
+        launch(share("lego")).pause().stop().destroy()
+
+        launch(share("lego"))
+
+        waitFor("1 talk found")
+    }
+
+    /** Names that the ViewModels save under, with values of other types or meanings. */
+    private fun foreignExtras() = Bundle().apply {
+        putInt("deselected", 1)
+        putString("state", "Going")
+        putInt("schedule", 1)
+        putParcelable("other", Unreadable())
+    }
+
+    /** Three known sessions among many, each with a long description. */
+    private fun largeExport(): String {
+        val slugs = sessions.map { it.id.value } + List(97) { "unknown-$it" }
+        return slugs.joinToString(",", prefix = """{"lectures":[""", postfix = "]}") {
+            """{"lecture_id":"id-$it","title":"Title of $it","url":"https://events.ccc.de/congress/2026/hub/event/$it/",""" +
+                """"description":"${"Long text. ".repeat(300)}"}"""
+        }
+    }
+
+    private fun ActivityController<MainActivity>.saveAndDestroy(): Bundle {
+        composeRule.waitForIdle()
+        return Bundle().also { pause().stop().saveInstanceState(it).destroy() }
+    }
+
+    private fun Bundle.sizeInParcel(): Int = inParcel { it.writeBundle(this); it.dataSize() }
+
+    /** As it arrives from another process, where nothing in it was read yet. */
+    private fun Intent.throughParcel(): Intent {
+        val bytes = inParcel { it.writeParcelable(this, 0); it.marshall() }
+        return inParcel {
+            it.unmarshall(bytes, 0, bytes.size)
+            it.setDataPosition(0)
+            checkNotNull(it.readParcelable(Intent::class.java.classLoader, Intent::class.java))
+        }
+    }
+
+    private fun <T> inParcel(use: (Parcel) -> T): T {
+        val parcel = Parcel.obtain()
+        return try {
+            use(parcel)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
     private fun share(vararg slugs: String): Intent {
         val text = slugs.joinToString("\n\n---\n\n") {
             "Title of $it\nSunday, December 27, 2026, 11:00 AM GMT+01:00, fork\n\nhttps://events.ccc.de/congress/2026/hub/event/$it/"
@@ -190,4 +325,12 @@ class ShareTest {
         block()
         main.idle()
     }
+}
+
+/** Can be written but not read, like a class that only the other app has. */
+@Suppress("ParcelCreator") // reason: the missing creator is what makes it unreadable
+private class Unreadable : Parcelable {
+    override fun writeToParcel(dest: Parcel, flags: Int) = Unit
+
+    override fun describeContents() = 0
 }

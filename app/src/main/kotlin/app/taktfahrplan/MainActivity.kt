@@ -16,9 +16,13 @@ class MainActivity : ComponentActivity() {
     private val shareInbox: ShareInbox by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val sharedText = if (intent.isNewFor(savedInstanceState)) intent.sharedText() else null
+        // Every ViewModel gets the extras of this intent as its first saved state. Any app can start this activity,
+        // and the system brings the original intent back each time, so this comes before anything else.
+        intent = intent.withoutContent()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (intent.isNewFor(savedInstanceState)) shareInbox.receive(intent)
+        if (sharedText != null) shareInbox.receive(sharedText)
         val container = (application as AppContainerOwner).container
         setContent {
             val navigator = rememberNavigator()
@@ -35,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        shareInbox.receive(intent)
+        // The activity keeps its first intent, so nothing else sees the extras of this one.
+        intent.sharedText()?.let(shareInbox::receive)
     }
 }
