@@ -12,7 +12,7 @@ Spec review: fix-spec (2026-12-26, Befunde eingearbeitet, siehe «Review» am Sc
 | Thema | Entscheid |
 |---|---|
 | Name, applicationId | «Taktfahrplan», `app.taktfahrplan`. Kein offizielles CCC-Branding. |
-| SDK | minSdk 34 (Android 14), compileSdk und targetSdk 37 (Android 17) |
+| SDK | minSdk 34 (Android 14), targetSdk 37 (Android 17), compileSdk 37.1 (verlangt von Compose 1.13) |
 | UI | Compose, Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme.expressive()`), Navigation 3 |
 | Account | keiner, kein Tracking, kein eigener Server |
 | Sprachen | `values` Englisch (Default), `values-de` Hochdeutsch mit ss und «». Umschaltbar in der App. |

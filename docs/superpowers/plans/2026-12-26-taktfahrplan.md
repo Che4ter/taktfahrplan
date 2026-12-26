@@ -16,7 +16,7 @@
 
 ## Global Constraints
 
-- minSdk 34, compileSdk 37, targetSdk 37, JDK 21, applicationId `app.taktfahrplan`
+- minSdk 34, compileSdk 37.1, targetSdk 37, JDK 21, applicationId `app.taktfahrplan`
 - Regeln: `agent-buenzli` für Android, vor dem ersten Edit eines Bereichs laden. Bei unklaren APIs zuerst `android docs search`.
 - Versionen nur in `gradle/libs.versions.toml`, alle am 26.12. auf Google Maven und Maven Central als stabil geprüft. Keine Alpha- oder RC-Versionen.
 - `allWarningsAsErrors`, Lint `warningsAsErrors`, `explicitApi()` in `:core:*`
