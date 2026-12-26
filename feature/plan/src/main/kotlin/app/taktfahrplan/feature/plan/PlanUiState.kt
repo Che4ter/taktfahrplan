@@ -1,8 +1,12 @@
 package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import kotlin.time.Instant
@@ -12,21 +16,98 @@ sealed interface PlanUiState {
     data object Loading : PlanUiState
 
     data class Content(
-        /** The days with something to attend, in order. */
-        val days: List<PlanDay>,
-        /** What to watch as a recording, ordered by start. */
+        val day: CongressDay,
+        /** How many sessions of the day the visitor has not decided about, without repetitions. */
+        val openCount: Int,
+        /** How many overlaps are still ahead. */
+        val conflictCount: Int,
+        /** The timeline of [day], ordered by time. */
+        val rows: List<PlanRow>,
+        /** What to watch later, from all days, ordered by start. */
         val watchLater: List<PlannedEvent>,
+        /** The places an own entry can have, the main stages first. */
+        val rooms: List<Room>,
+        /** When a new own entry starts unless the visitor says otherwise. */
+        val newEntryStart: Instant,
         val colorMode: ColorMode,
         val lastChange: PickChange?,
     ) : PlanUiState
 }
 
-data class PlanDay(
-    /** When the day begins, at 06:00 in Berlin. */
-    val start: Instant,
-    val isPast: Boolean,
-    /** Ordered by start. */
-    val events: List<PlannedEvent>,
-)
+/** [pick] is `null` for a session that could be planned. */
+data class PlannedEvent(val session: Session, val room: Room?, val pick: PickState?)
 
-data class PlannedEvent(val session: Session, val room: Room?, val pick: PickState)
+/** One row of the timeline. */
+sealed interface PlanRow {
+    /** Unique in the timeline of a day. */
+    val key: String
+
+    data class Entry(val entry: PlanEntry) : PlanRow {
+        override val key = entry.key
+    }
+
+    /** Entries that form a chain of overlaps, ordered by start. */
+    data class Conflict(
+        val entries: List<PlanEntry>,
+        /** `null` once nothing ahead overlaps any more. */
+        val resolution: Resolution?,
+    ) : PlanRow {
+        override val key = entries.joinToString(prefix = "conflict ") { it.key }
+    }
+
+    /** The way to the next entry. */
+    data class Walk(
+        val minutes: Int,
+        /** The minutes there are, if they are not enough. */
+        val available: Int?,
+        /** Where it goes, if that is another hall. */
+        val hall: Hall?,
+        val isOver: Boolean,
+        override val key: String,
+    ) : PlanRow
+
+    data class Gap(
+        val from: Instant,
+        val until: Instant,
+        /** What can be attended from start to end. What is never recorded comes first. */
+        val events: List<PlannedEvent>,
+    ) : PlanRow {
+        override val key = "gap ${until.epochSeconds}"
+    }
+
+    data class Now(val time: Instant) : PlanRow {
+        override val key = "now"
+    }
+}
+
+data class PlanEntry(
+    val item: PlanItem,
+    val room: Room?,
+    val isOver: Boolean,
+    /** Whether this is where the visitor has to be next. */
+    val isNext: Boolean,
+) {
+    val key: String
+        get() = when (item) {
+            is PlanItem.Picked -> item.session.id.value
+            is PlanItem.Own -> "own ${item.id}"
+        }
+}
+
+/** What to do about overlapping entries. */
+sealed interface Resolution {
+    /** Only own entries overlap, and nobody but the visitor can decide about them. */
+    data object MoveOwn : Resolution
+
+    /** Titles are ordered by start. */
+    data class Suggested(
+        val suggestion: PlanSuggestion,
+        val keep: List<String>,
+        val watchLater: List<String>,
+        val drop: List<String>,
+        /** Those that do not stay but run again. */
+        val repeats: List<LaterRepeat>,
+    ) : Resolution
+}
+
+data class LaterRepeat(val title: String, val start: Instant)

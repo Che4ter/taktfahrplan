@@ -175,8 +175,49 @@ class AppNavigationTest {
         assertScreen("Yoga #1")
         composeRule.onNodeWithContentDescription("Back").performClick()
         assertScreen("My day")
-        waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Maybe"))
-        waitFor(hasContentDescription("Plan “Yoga #2”") and hasStateDescription("Going"))
+        composeRule.onNode(hasText("Yoga #1") and hasText("Maybe")).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        waitFor(hasText("Yoga #2"))
+        composeRule.onNodeWithText("Yoga #1").assertDoesNotExist()
+    }
+
+    @Test
+    fun navigation_shortlist_openedFromMyDayAndBack() {
+        showApp()
+        tab("My day").performClick()
+        waitFor(hasContentDescription("Shortlist, 2 open events"))
+        composeRule.onNodeWithContentDescription("Shortlist, 2 open events").performClick()
+        assertScreen("Shortlist")
+        composeRule.onNodeWithText("Workshop").performClick()
+        waitFor(hasText("Event"))
+        composeRule.onNodeWithText("Going").performClick()
+        waitFor(hasText("Yoga #1"))
+
+        composeRule.onNodeWithContentDescription("Close").performClick()
+        assertScreen("My day")
+        waitFor(hasContentDescription("Shortlist, 1 open event"))
+        composeRule.onNodeWithText("Event").assertIsDisplayed()
+    }
+
+    @Test
+    fun navigation_eventFromShortlist_returnsToTheSameCard() {
+        plan("yoga1", PickState.WatchLater)
+        showApp()
+        tab("My day").performClick()
+        // Already open below the shortlist, as after a look at it in the plan.
+        open(from = PlanKey, to = event)
+        open(from = PlanKey, to = ShortlistKey(CongressDay.Day1))
+        assertScreen("Shortlist")
+        composeRule.onNodeWithText("Workshop").performClick()
+        waitFor(hasText("Event") and hasClickAction())
+        composeRule.onNodeWithText("Event").performClick()
+        assertScreen("Event")
+
+        back()
+
+        assertScreen("Shortlist")
+        composeRule.onNode(hasText("Event") and hasClickAction()).assertIsDisplayed()
+        assertEquals(listOf(PlanKey, ShortlistKey(CongressDay.Day1)), navigator.backStack)
     }
 
     @Test
@@ -194,7 +235,7 @@ class AppNavigationTest {
 
         tab("My day").performClick()
         assertScreen("My day")
-        waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Going"))
+        waitFor(hasText("Yoga #1") and hasStateDescription("16:00 to 17:00"))
     }
 
     @Test

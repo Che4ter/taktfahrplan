@@ -11,6 +11,7 @@ import app.taktfahrplan.core.model.repeatKeyOf
 import kotlin.time.Instant
 
 internal val fork = Room(RoomId("fork"), "fork", Hall.B7, point = null)
+internal val lab = Room(RoomId("lab"), "Quantum Lab", Hall.B1, point = null)
 
 /** [start] and [end] are local times such as `27T14:20`. */
 internal fun session(

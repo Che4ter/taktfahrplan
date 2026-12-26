@@ -1,21 +1,24 @@
 package app.taktfahrplan.feature.plan
 
-import app.taktfahrplan.core.data.PlanRepository
-import app.taktfahrplan.core.data.StorageException
+import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanEdit
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -26,20 +29,21 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PlanViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = FakeClock()
+    private val savedState = SavedStateHandle()
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
-    private lateinit var storage: FailingPlanRepository
 
     @Before
     fun setMainDispatcher() = Dispatchers.setMain(dispatcher)
@@ -49,52 +53,43 @@ class PlanViewModelTest {
 
     @Test
     fun uiState_nothingPicked_isEmptyAfterLoading() = runTest {
-        given(session("a"))
+        given(session("a"), session("b"))
         assertEquals(PlanUiState.Loading, viewModel().uiState.value)
 
         val content = open().content
-        assertTrue(content.days.isEmpty() && content.watchLater.isEmpty())
+        assertTrue(content.rows.isEmpty() && content.watchLater.isEmpty())
+        assertEquals(CongressDay.Day1, content.day)
+        assertEquals(2, content.openCount)
+        assertEquals(0, content.conflictCount)
     }
 
     @Test
-    fun planViewModel_picks_areSortedByStart() = runTest {
-        given(session("late", "27T20:00", "27T21:00"), session("early", "27T11:00", "27T12:00"), session("noon", "27T12:30", "27T13:00"))
-        pick(PickState.Going, "late", "noon")
-        pick(PickState.Maybe, "early")
+    fun day_notSelected_followsTheDate() = runTest {
+        given(session("a"))
+        val viewModel = open()
+        clock.advanceBy(18.hours)
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertEquals(CongressDay.Day2, viewModel.content.day)
 
-        val day = open().content.days.single()
-        assertEquals(listOf("early", "noon", "late"), day.events.ids())
-        assertEquals(listOf(PickState.Maybe, PickState.Going, PickState.Going), day.events.map { it.pick })
-        assertEquals(fork, day.events.first().room)
+        viewModel.selectDay(CongressDay.Day1)
+        runCurrent()
+        assertEquals(CongressDay.Day1, viewModel.content.day)
     }
 
     @Test
-    fun days_nightSession_belongsToTheDayBefore() = runTest {
-        given(session("night", "28T01:30", "28T02:30"), session("morning", "28T10:00", "28T11:00"))
-        pick(PickState.Going, "night", "morning")
+    fun day_selected_survivesProcessDeath() = runTest {
+        given(session("a"))
+        open().selectDay(CongressDay.Day3)
 
-        val days = open().content.days
-        assertEquals(listOf(CongressDay.Day1.start, CongressDay.Day2.start), days.map { it.start })
-        assertEquals(listOf(listOf("night"), listOf("morning")), days.map { it.events.ids() })
+        assertEquals(CongressDay.Day3, open().content.day)
     }
 
     @Test
-    fun days_sessionBeforeTheCongress_isStillShown() = runTest {
-        given(session("setup", "26T10:00", "26T11:00"))
-        pick(PickState.Going, "setup")
+    fun rooms_mainStagesComeFirst() = runTest {
+        given(session("a"), rooms = listOf(lab, fork, Room(RoomId("bar"), "Bar", lab.hall, point = null)))
 
-        assertEquals(CongressDay.Day1.start - 1.days, open().content.days.single().start)
-    }
-
-    @Test
-    fun days_past_areMarkedFromSixInTheMorning() = runTest {
-        given(session("first"), session("second", "28T10:00", "28T11:00"))
-        pick(PickState.Going, "first", "second")
-        clock.advanceBy(17.hours)
-        assertEquals(listOf(false, false), open().content.days.map { it.isPast })
-
-        clock.advanceBy(1.hours)
-        assertEquals(listOf(true, false), open().content.days.map { it.isPast })
+        assertEquals(listOf("fork", "Bar", "Quantum Lab"), open().content.rooms.map { it.name })
     }
 
     @Test
@@ -104,8 +99,8 @@ class PlanViewModelTest {
         pick(PickState.Going, "going")
 
         val content = open().content
-        assertEquals(listOf("sunday", "tuesday"), content.watchLater.ids())
-        assertEquals(listOf("going"), content.days.single().events.ids())
+        assertEquals(listOf("sunday", "tuesday"), content.watchLater.map { it.session.id.value })
+        assertEquals(listOf("going"), content.rows.filterIsInstance<PlanRow.Entry>().map { it.key })
     }
 
     @Test
@@ -115,7 +110,37 @@ class PlanViewModelTest {
         schedule.serve(listOf(session("other")))
         schedule.sync()
 
-        assertTrue(open().content.days.single().events.single().session.cancelled)
+        val entry = open().content.rows.filterIsInstance<PlanRow.Entry>().single().entry
+        assertTrue((entry.item as PlanItem.Picked).session.cancelled)
+    }
+
+    @Test
+    fun planViewModel_applySuggestion_resolvesConflict() = runTest {
+        val viewModel = openWithConflict()
+        assertEquals(1, viewModel.content.conflictCount)
+
+        viewModel.applySuggestion(viewModel.suggestion())
+        runCurrent()
+
+        assertEquals(0, viewModel.content.conflictCount)
+        assertEquals(mapOf("live" to PickState.Going, "recorded" to PickState.WatchLater), states())
+        assertEquals(listOf("recorded"), viewModel.content.watchLater.map { it.session.id.value })
+        assertEquals(PlanEdit.Resolved, (viewModel.content.lastChange as PickChange.Edited).edit)
+    }
+
+    @Test
+    fun planViewModel_undo_restoresPlan() = runTest {
+        val viewModel = openWithConflict()
+        val before = states()
+        viewModel.applySuggestion(viewModel.suggestion())
+        runCurrent()
+
+        viewModel.undo()
+        runCurrent()
+
+        assertEquals(before, states())
+        assertEquals(1, viewModel.content.conflictCount)
+        assertNull(viewModel.content.lastChange)
     }
 
     @Test
@@ -123,52 +148,100 @@ class PlanViewModelTest {
         given(session("a"))
         pick(PickState.Maybe, "a")
         val viewModel = open()
-        viewModel.removePick(session("a").id)
+        viewModel.removePick(SessionId("a"))
         runCurrent()
-        assertTrue(viewModel.content.days.isEmpty())
-        assertNull((viewModel.content.lastChange as PickChange.Saved).state)
+        assertTrue(viewModel.content.rows.isEmpty())
 
         viewModel.undo()
         runCurrent()
-        assertEquals(PickState.Maybe, viewModel.content.days.single().events.single().pick)
-        assertNull(viewModel.content.lastChange)
+        assertEquals(mapOf("a" to PickState.Maybe), states())
     }
 
     @Test
-    fun removePick_storageFails_isReportedAndKeepsThePick() = runTest {
-        given(session("a"))
-        pick(PickState.Going, "a")
+    fun attend_sessionOfAGap_fillsItAndCanBeUndone() = runTest {
+        given(
+            session("before", "27T13:00", "27T14:00"),
+            session("fits", "27T14:10", "27T14:50"),
+            session("after", "27T15:00", "27T16:00"),
+        )
+        pick(PickState.Going, "before", "after")
         val viewModel = open()
-        storage.isFailing = true
-        viewModel.removePick(session("a").id)
-        runCurrent()
+        assertEquals(listOf("fits"), viewModel.content.rows.filterIsInstance<PlanRow.Gap>().single().events.map { it.session.id.value })
 
-        assertTrue(viewModel.content.lastChange is PickChange.Failed)
-        assertEquals(PickState.Going, viewModel.content.days.single().events.single().pick)
+        viewModel.attend(SessionId("fits"))
+        runCurrent()
+        assertEquals(PickState.Going, states()["fits"])
+
+        viewModel.undo()
+        runCurrent()
+        assertNull(states()["fits"])
     }
 
     @Test
-    fun days_nextDayBegins_becomePastWhileOpen() = runTest {
+    fun ownEntry_addedChangedAndDeleted_canBeUndone() = runTest {
         given(session("a"))
-        pick(PickState.Going, "a")
         val viewModel = open()
-        assertFalse(viewModel.content.days.single().isPast)
-
-        clock.advanceBy(18.hours)
-        advanceTimeBy(1.minutes)
+        viewModel.saveOwn(PlanItem.Own(0, "Dinner", berlin("27T18:00"), berlin("27T19:00"), fork.id))
         runCurrent()
-        assertTrue(viewModel.content.days.single().isPast)
+        val entry = viewModel.content.rows.filterIsInstance<PlanRow.Entry>().single().entry
+        assertEquals(fork, entry.room)
+
+        viewModel.deleteOwn((entry.item as PlanItem.Own).id)
+        runCurrent()
+        assertTrue(viewModel.content.rows.isEmpty())
+
+        viewModel.undo()
+        runCurrent()
+        assertEquals(listOf(entry.item), plan.plan.first().own)
     }
 
-    private fun given(vararg sessions: Session) {
-        schedule = FakeScheduleRepository(sessions.toList(), mapOf(fork.id to fork), clock)
+    @Test
+    fun everyChange_storageFails_isReportedAndChangesNothing() = runTest {
+        val viewModel = openWithConflict()
+        val before = plan.plan.first()
+        val changes = listOf<PlanViewModel.() -> Unit>(
+            { removePick(SessionId("live")) },
+            { attend(SessionId("other")) },
+            { applySuggestion(suggestion()) },
+            { saveOwn(PlanItem.Own(0, "Dinner", berlin("27T18:00"), berlin("27T19:00"))) },
+            { deleteOwn(1) },
+        )
+        plan.failing = true
+        changes.forEach { change ->
+            viewModel.change()
+            runCurrent()
+            val failure = viewModel.content.lastChange as PickChange.Failed
+            viewModel.onChangeShown(failure)
+            runCurrent()
+            assertNull(viewModel.content.lastChange)
+        }
+        assertEquals(before, plan.plan.first())
+    }
+
+    private suspend fun TestScope.openWithConflict(): PlanViewModel {
+        given(
+            session("recorded", "27T14:00", "27T15:00", SessionKind.MainStage).copy(recordingPlanned = true),
+            session("live", "27T14:30", "27T15:30", SessionKind.MainStage),
+            session("other", "27T18:00", "27T19:00"),
+        )
+        pick(PickState.Going, "recorded", "live")
+        return open()
+    }
+
+    private fun PlanViewModel.suggestion() =
+        (content.rows.firstNotNullOf { (it as? PlanRow.Conflict)?.resolution } as Resolution.Suggested).suggestion
+
+    private fun given(vararg sessions: Session, rooms: List<Room> = listOf(fork)) {
+        schedule = FakeScheduleRepository(sessions.toList(), rooms.associateBy { it.id }, clock)
         plan = FakePlanRepository(schedule)
-        storage = FailingPlanRepository(plan)
     }
 
-    private suspend fun pick(state: PickState, vararg ids: String) = ids.forEach { plan.setPick(session(it).id, state) }
+    private suspend fun pick(state: PickState, vararg ids: String) = ids.forEach { plan.setPick(SessionId(it), state) }
 
-    private fun viewModel() = PlanViewModel(schedule, storage, FakeSettingsRepository(), clock, dispatcher)
+    private suspend fun states() = plan.plan.first().picks.entries.associate { (id, pick) -> id.value to pick.state }
+
+    private fun viewModel() =
+        PlanViewModel(savedState, schedule, plan, FakeSettingsRepository(), { WalkingTimes(emptyMap()) }, clock, dispatcher)
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()
@@ -178,20 +251,4 @@ class PlanViewModelTest {
     }
 
     private val PlanViewModel.content get() = uiState.value as PlanUiState.Content
-
-    private fun List<PlannedEvent>.ids() = map { it.session.id.value }
-}
-
-/** Passes everything on to [delegate], unless the device is told to fail. */
-private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
-    var isFailing = false
-
-    override suspend fun setPick(id: SessionId, state: PickState?) {
-        failIfAsked()
-        delegate.setPick(id, state)
-    }
-
-    private fun failIfAsked() {
-        if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
-    }
 }

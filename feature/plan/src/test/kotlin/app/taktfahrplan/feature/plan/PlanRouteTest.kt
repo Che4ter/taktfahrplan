@@ -1,14 +1,15 @@
 package app.taktfahrplan.feature.plan
 
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -25,30 +26,41 @@ class PlanRouteTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val talk = session("talk", title = "Lessons learned")
+    private val talk = session("talk", "27T14:00", "27T15:00", SessionKind.MainStage, "Lessons learned")
+    private val film = session("film", "27T14:30", "27T15:30", title = "Film")
 
     @Test
-    fun planRoute_removeAndUndo_changeThePlan() {
-        val schedule = FakeScheduleRepository(listOf(talk), mapOf(fork.id to fork))
+    fun planRoute_applyAndUndo_changeThePlan() {
+        val schedule = FakeScheduleRepository(listOf(talk, film), mapOf(fork.id to fork))
         val plan = FakePlanRepository(schedule)
-        runBlocking { plan.setPick(talk.id, PickState.Going) }
-        val factory = PlanViewModel.factory(schedule, plan, FakeSettingsRepository(), FakeClock())
-        val viewModel = ViewModelProvider.create(ViewModelStore(), factory)[PlanViewModel::class]
+        runBlocking { listOf(talk, film).forEach { plan.setPick(it.id, PickState.Going) } }
+        val viewModel = PlanViewModel(
+            savedState = SavedStateHandle(),
+            scheduleRepository = schedule,
+            planRepository = plan,
+            settingsRepository = FakeSettingsRepository(),
+            walkingTimes = { WalkingTimes(emptyMap()) },
+            clock = FakeClock(),
+        )
         var settingsOpened = 0
         composeRule.setContent {
-            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenSettings = { settingsOpened++ }) }
+            TaktfahrplanTheme {
+                PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = { settingsOpened++ })
+            }
         }
-        composeRule.waitUntil { viewModel.uiState.value is PlanUiState.Content }
+        composeRule.waitUntil { viewModel.conflicts() == 1 }
 
-        composeRule.onNodeWithContentDescription("Plan “Lessons learned”").performClick()
-        composeRule.waitUntil { (viewModel.uiState.value as PlanUiState.Content).days.isEmpty() }
-        composeRule.onNodeWithText("Lessons learned").assertDoesNotExist()
+        composeRule.onNodeWithText("Apply").performScrollTo().performClick()
+        composeRule.waitUntil { viewModel.conflicts() == 0 }
+        composeRule.onNodeWithText("Film").assertDoesNotExist()
 
         composeRule.onNodeWithText("Undo").performClick()
-        composeRule.waitUntil { (viewModel.uiState.value as PlanUiState.Content).days.isNotEmpty() }
-        composeRule.onNodeWithText("Lessons learned").assertIsDisplayed()
+        composeRule.waitUntil { viewModel.conflicts() == 1 }
+        composeRule.onNodeWithText("Film").assertExists()
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
         assertEquals(1, settingsOpened)
     }
+
+    private fun PlanViewModel.conflicts() = (uiState.value as? PlanUiState.Content)?.conflictCount
 }

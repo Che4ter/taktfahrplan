@@ -1,29 +1,46 @@
 package app.taktfahrplan.feature.plan
 
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanEdit
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlannedSession
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
-import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
-import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.checkRoboAccessibility
+import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.WalkingTimes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,44 +48,42 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h900dp-420dpi")
+@Config(qualifiers = "w411dp-h2000dp-420dpi")
 class PlanScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val talk = session("talk", "28T14:20", "28T15:00", SessionKind.MainStage, "Celestial navigation with lots of math")
-        .copy(speakers = listOf("Trammell Hudson"))
-    private val content = PlanUiState.Content(
-        days = listOf(
-            PlanDay(
-                start = CongressDay.Day1.start,
-                isPast = true,
-                events = listOf(PlannedEvent(session("opening", title = "Opening"), fork, PickState.Going)),
-            ),
-            PlanDay(
-                start = CongressDay.Day2.start,
-                isPast = false,
-                events = listOf(
-                    PlannedEvent(talk, fork, PickState.Going),
-                    PlannedEvent(session("yoga", "28T16:00", "28T17:00", title = "Morning Yoga"), fork, PickState.Maybe),
-                    PlannedEvent(
-                        session("gone", "28T20:00", "28T21:00", SessionKind.Community, "CDC Assemblies Intro").copy(cancelled = true),
-                        fork,
-                        PickState.Going,
-                    ),
-                ),
-            ),
-        ),
-        watchLater = listOf(
-            PlannedEvent(
-                session("later", "29T11:00", "29T12:00", SessionKind.MainStage, "Lessons learned").copy(recordingPlanned = true),
-                fork,
-                PickState.WatchLater,
-            ),
-        ),
-        colorMode = ColorMode.Kind,
-        lastChange = null,
+    private val events = mutableListOf<Any?>()
+
+    private val over = talk("over", "27T11:00", "27T11:40", "End-to-End Encryption is not the End of the Story")
+    private val next = talk("next", "27T14:20", "27T15:00", "Celestial navigation with lots of math")
+        .copy(speakers = listOf("Trammell Hudson"), recordingPlanned = false)
+    private val fab = talk("fab", "27T15:40", "27T16:20", "Building Open Chips in a Closed Fab")
+    private val quantum = session("quantum", "27T16:10", "27T17:00", title = "Calculating on Real Quantum Computers").copy(roomId = lab.id)
+    private val yoga = session("yoga", "27T19:00", "27T20:00", title = "Yoga")
+    private val lego = session("lego", "27T19:10", "27T20:10", SessionKind.Community, "Building with Lego")
+    private val film = talk("film", "27T19:30", "27T20:30", "A SpaceX Odyssey").copy(track = Track.Hardware)
+    private val gone = session("gone", "27T21:00", "27T22:00", SessionKind.Community, "CDC Assemblies Intro").copy(cancelled = true)
+    private val fits = talk("fits", "27T12:30", "27T13:30", "Hacking washing machines").copy(recordingPlanned = false)
+    private val later = talk("later", "29T11:00", "29T12:00", "Lessons learned")
+    private val yogaTomorrow = session("yoga2", "28T10:00", "28T11:00", title = "Yoga")
+    private val dinner = PlanItem.Own(1, "Dinner with the crew", berlin("27T17:10"), berlin("27T18:00"), fork.id)
+    private val club = session("club", "27T20:35", "27T20:55", SessionKind.SelfOrganized, "Chess club").copy(roomId = lab.id)
+
+    private val rooms = listOf(fork, lab)
+    private val picks = mapOf(
+        over to PickState.Going,
+        next to PickState.Going,
+        fab to PickState.Going,
+        quantum to PickState.Maybe,
+        yoga to PickState.Maybe,
+        lego to PickState.Going,
+        film to PickState.Going,
+        club to PickState.Going,
+        gone to PickState.Going,
+        later to PickState.WatchLater,
     )
+    private val content = contentOf(picks, listOf(dinner))
 
     @Test
     fun planScreen_light() = capture(content)
@@ -78,85 +93,253 @@ class PlanScreenTest {
     fun planScreen_dark() = capture(content)
 
     @Test
-    @Config(qualifiers = "de-w360dp-h1600dp-420dpi", fontScale = 2f)
+    @Config(qualifiers = "de-w360dp-h4400dp-420dpi", fontScale = 2f)
     fun planScreen_fontScale200() = capture(content)
 
     @Test
-    fun planScreen_empty() = capture(content.copy(days = emptyList(), watchLater = emptyList()))
+    @Config(qualifiers = "de-w411dp-h900dp-420dpi")
+    fun planScreen_empty() = capture(contentOf(emptyMap(), emptyList()))
 
     @Test
-    fun planScreen_pastDay_opensAndCloses() {
+    @Config(qualifiers = "w411dp-h500dp-420dpi")
+    fun gapSheet_light() {
+        composeRule.setContent {
+            TaktfahrplanTheme { Surface { GapSheetContent(firstGap(), ColorMode.Kind, onAttend = {}, onOpenSession = {}) } }
+        }
+        composeRule.capture()
+    }
+
+    @Test
+    fun planScreen_tiles_leadToTheirPlaces() {
         show(content)
-        composeRule.onNodeWithText("Opening").assertDoesNotExist()
 
-        composeRule.onNodeWithText("1 event").assert(hasStateDescription("Collapsed")).performClick()
-        composeRule.onNodeWithText("Opening").assertIsDisplayed()
-
-        composeRule.onNodeWithText("1 event").assert(hasStateDescription("Expanded")).performClick()
-        composeRule.onNodeWithText("Opening").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Shortlist, 2 open events").performClick()
+        assertEquals(listOf<Any?>(CongressDay.Day1), events)
+        composeRule.onNodeWithContentDescription("2 conflicts").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Watch later, 1 event").assertIsDisplayed()
     }
 
     @Test
-    fun planScreen_rowAndStar_openAndRemove() {
-        val opened = mutableListOf<SessionId>()
-        val removed = mutableListOf<SessionId>()
-        show(content, onRemovePick = removed::add, onOpenSession = opened::add)
+    @Config(qualifiers = "w411dp-h500dp-420dpi")
+    fun planScreen_conflictAndWatchLaterTile_scrollThere() {
+        show(content)
+        scrollToTop()
 
-        composeRule.onNodeWithText(talk.title).performClick()
-        composeRule.onNodeWithContentDescription("Plan “${talk.title}”").performClick()
-        assertEquals(listOf(talk.id), opened)
-        assertEquals(listOf(talk.id), removed)
+        composeRule.onNodeWithContentDescription("2 conflicts").performClick()
+        composeRule.onNodeWithText(fab.title).assertIsDisplayed()
+
+        scrollToTop()
+        composeRule.onNodeWithContentDescription("Watch later, 1 event").performClick()
+        composeRule.onNodeWithText(later.title).assertIsDisplayed()
     }
 
     @Test
-    fun planScreen_removed_offersUndo() {
-        var undone = 0
-        show(content.copy(lastChange = PickChange.Saved(1, state = null)), onUndo = { undone++ })
+    fun planScreen_nothingToDo_disablesTiles() {
+        show(contentOf(emptyMap(), emptyList()))
 
-        composeRule.onNodeWithText("Removed from your plan").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("0 conflicts").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Watch later, 0 events").assertIsNotEnabled()
+    }
+
+    @Test
+    fun planScreen_emptyDay_leadsToTheShortlist() {
+        show(contentOf(emptyMap(), emptyList()))
+
+        composeRule.onNode(hasText("Shortlist") and hasClickAction()).performClick()
+        assertEquals(listOf<Any?>(CongressDay.Day1), events)
+    }
+
+    @Test
+    fun planScreen_card_opensAndSaysItsTime() {
+        show(content)
+
+        composeRule.onNodeWithText(next.title).assert(hasStateDescription("14:20 to 15:00")).performClick()
+        assertEquals(listOf<Any?>(next.id), events)
+    }
+
+    @Test
+    fun planScreen_cancelledCard_canBeRemoved() {
+        show(content)
+
+        composeRule.onNodeWithText("Remove from plan").performClick()
+        assertEquals(listOf<Any?>(gone.id), events)
+    }
+
+    @Test
+    fun planScreen_tooLittleTimeToWalk_saysSo() {
+        show(content)
+
+        composeRule.onNodeWithText("9 min walk to Hall B7").assertIsDisplayed()
+        composeRule.onNodeWithText("9 min walk, you only have 5 min").assertIsDisplayed()
+    }
+
+    @Test
+    fun planScreen_suggestion_isWrittenOutAndApplied() {
+        show(content)
+
+        val resolution = content.rows.filterIsInstance<PlanRow.Conflict>().last().resolution as Resolution.Suggested
+        composeRule.onNodeWithText(
+            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon 10:00.",
+        ).assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Apply"))[1].performClick()
+        assertEquals(listOf<Any?>(resolution.suggestion), events)
+    }
+
+    @Test
+    fun planScreen_gap_opensWhatFitsAndPicksIt() {
+        show(content)
+        composeRule.onAllNodes(hasText("No event fits")).assertCountEquals(2)
+
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits.id), events)
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    @Test
+    fun planScreen_ownEntry_isAddedAfterFixingWhatIsWrong() {
+        show(content)
+
+        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        composeRule.onNodeWithText("Enter a title.").assertExists()
+        composeRule.onNodeWithText("Title").performTextInput("Shift")
+        composeRule.onNodeWithText("Duration in minutes").performTextReplacement("3")
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.onNodeWithText("Enter 5 to 720 minutes.").assertExists()
+        assertTrue(events.isEmpty())
+
+        composeRule.onNodeWithText("Duration in minutes").performTextReplacement("90")
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf<Any?>(PlanItem.Own(0, "Shift", berlin("27T12:00"), berlin("27T13:30"))), events)
+    }
+
+    @Test
+    fun planScreen_ownEntry_isChangedAndDeleted() {
+        show(content)
+
+        composeRule.onNodeWithText(dinner.title).performClick()
+        composeRule.onNode(hasText("Edit entry") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithText("Place").performClick()
+        composeRule.onNode(hasText("No place") and hasAnyAncestor(isPopup())).performClick()
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf<Any?>(dinner.copy(roomId = null)), events)
+
+        composeRule.onNodeWithText(dinner.title).performClick()
+        composeRule.onNodeWithText("Delete").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1L, events.last())
+    }
+
+    @Test
+    fun planScreen_otherDay_isSelected() {
+        show(content)
+
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        assertEquals(listOf<Any?>(CongressDay.Day2), events)
+    }
+
+    @Test
+    fun planScreen_resolved_offersUndo() {
+        show(content.copy(lastChange = PickChange.Edited(1, PlanEdit.Resolved)))
+
+        composeRule.onNodeWithText("Conflict resolved").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitForIdle()
-        assertEquals(1, undone)
+        assertEquals(listOf<Any?>("undo"), events)
     }
 
     @Test
-    fun planScreen_notSaved_saysSo() {
-        show(content.copy(lastChange = PickChange.Failed(1, canUndo = false)))
-
-        composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
-        composeRule.onNodeWithText("Undo").assertDoesNotExist()
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h400dp-420dpi")
-    fun planScreen_restored_keepsPositionAndOpenDays() {
+    @Config(qualifiers = "w411dp-h500dp-420dpi")
+    fun planScreen_today_showsNowOnceAndThenKeepsThePosition() {
         val restoration = StateRestorationTester(composeRule)
-        restoration.setContent { TaktfahrplanTheme { PlanScreen(content, {}, {}, {}, {}, {}) } }
-        composeRule.onNodeWithText("1 event").performClick()
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
+        restoration.setContent { Screen(content) }
+        composeRule.onNodeWithContentDescription("Now, 12:00").assertIsDisplayed()
+
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(later.title))
         restoration.emulateSavedInstanceStateRestore()
 
-        composeRule.onNodeWithText("Lessons learned").assertIsDisplayed()
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-        composeRule.onNodeWithText("Opening").assertIsDisplayed()
+        composeRule.onNodeWithText(later.title).assertIsDisplayed()
     }
 
-    @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
+    @Test
+    fun planScreen_ownEntrySheet_survivesProcessDeath() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Screen(content) }
+        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Title").performTextInput("Shift")
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("Shift").assertExists()
+    }
+
+    private var state by mutableStateOf<PlanUiState>(PlanUiState.Loading)
+
+    private fun show(uiState: PlanUiState) {
+        state = uiState
+        composeRule.setContent { Screen(state) }
+    }
+
     private fun capture(uiState: PlanUiState) {
         show(uiState)
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage()
-        composeRule.onRoot().checkRoboAccessibility(
-            RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
+        scrollToTop()
+        composeRule.capture()
+    }
+
+    private fun scrollToTop() {
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+    }
+
+    @Composable
+    private fun Screen(uiState: PlanUiState) = TaktfahrplanTheme {
+        PlanScreen(
+            uiState = uiState,
+            onSelectDay = events::add,
+            onAttend = events::add,
+            onRemovePick = events::add,
+            onApply = events::add,
+            onSaveOwn = events::add,
+            onDeleteOwn = events::add,
+            onUndo = { events += "undo" },
+            onChangeShown = {},
+            onOpenSession = events::add,
+            onOpenShortlist = events::add,
+            onOpenSettings = {},
         )
     }
 
-    private fun show(
-        uiState: PlanUiState,
-        onRemovePick: (SessionId) -> Unit = {},
-        onUndo: () -> Unit = {},
-        onOpenSession: (SessionId) -> Unit = {},
-    ) = composeRule.setContent {
-        TaktfahrplanTheme { PlanScreen(uiState, onRemovePick, onUndo, onChangeShown = {}, onOpenSession, onOpenSettings = {}) }
+    private fun firstGap() = content.rows.firstNotNullOf { it as? PlanRow.Gap }
+
+    /** As the view model does it at noon. */
+    private fun contentOf(picks: Map<Session, PickState>, own: List<PlanItem.Own>): PlanUiState.Content {
+        val now = berlin("27T12:00")
+        val sessions = picks.keys + fits + yogaTomorrow + talk("open", "27T23:00", "27T23:30", "Late talk")
+        val plan = Plan(
+            picks = picks.entries.associate { (session, state) -> session.id to session.run { PlannedSession(id, state, title, start, end, null) } },
+            own = own,
+            dismissed = emptySet(),
+        )
+        val roomsById = rooms.associateBy { it.id }
+        val walking = WalkingTimes(mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)))
+        val rows = rowsOf(CongressDay.Day1, sessions.toList(), roomsById, plan, walking, now)
+        return PlanUiState.Content(
+            day = CongressDay.Day1,
+            openCount = shortlistOf(CongressDay.Day1, sessions.toList(), plan, now).count { it.isOpen },
+            conflictCount = rows.count { it is PlanRow.Conflict },
+            rows = rows,
+            watchLater = watchLaterOf(sessions.toList(), roomsById, plan),
+            rooms = rooms,
+            newEntryStart = newEntryStart(CongressDay.Day1, now),
+            colorMode = ColorMode.Kind,
+            lastChange = null,
+        )
     }
+
+    private fun talk(id: String, start: String, end: String, title: String) =
+        session(id, start, end, SessionKind.MainStage, title).copy(recordingPlanned = true)
 }

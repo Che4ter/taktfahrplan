@@ -4,23 +4,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.SessionId
 
-/** The visitor's plan as a list. */
+/** The visitor's plan as the timeline of one day. */
 @Composable
 fun PlanRoute(
     viewModel: PlanViewModel,
     onOpenSession: (SessionId) -> Unit,
+    onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     PlanScreen(
         uiState = uiState,
+        onSelectDay = viewModel::selectDay,
+        onAttend = viewModel::attend,
         onRemovePick = viewModel::removePick,
+        onApply = viewModel::applySuggestion,
+        onSaveOwn = viewModel::saveOwn,
+        onDeleteOwn = viewModel::deleteOwn,
         onUndo = viewModel::undo,
         onChangeShown = viewModel::onChangeShown,
         onOpenSession = onOpenSession,
+        onOpenShortlist = onOpenShortlist,
         onOpenSettings = onOpenSettings,
         modifier = modifier,
     )

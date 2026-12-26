@@ -9,11 +9,14 @@ import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
+import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.feature.event.EventRoute
 import app.taktfahrplan.feature.event.EventViewModel
 import app.taktfahrplan.feature.plan.PlanRoute
 import app.taktfahrplan.feature.plan.PlanViewModel
+import app.taktfahrplan.feature.plan.shortlist.ShortlistRoute
+import app.taktfahrplan.feature.plan.shortlist.ShortlistViewModel
 import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
 
@@ -45,11 +48,28 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     scheduleRepository = data.scheduleRepository,
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
+                    walkingTimes = { data.walkingTimes },
                     clock = container.clock,
                 ),
             ),
             onOpenSession = { onNavigate(key, EventKey(it)) },
+            onOpenShortlist = { onNavigate(key, ShortlistKey(it)) },
             onOpenSettings = { onNavigate(key, SettingsKey) },
+        )
+    }
+    entry<ShortlistKey> { key ->
+        ShortlistRoute(
+            viewModel = viewModel<ShortlistViewModel>(
+                factory = ShortlistViewModel.factory(
+                    day = key.day,
+                    scheduleRepository = data.scheduleRepository,
+                    planRepository = data.planRepository,
+                    settingsRepository = data.settingsRepository,
+                    clock = container.clock,
+                ),
+            ),
+            onOpenSession = { onNavigate(key, EventKey(it)) },
+            onBack = onBack,
         )
     }
     entry<EventKey> { key ->

@@ -1,19 +1,113 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The plan of the visitor -->
     <string name="plan_title">My day</string>
-    <!-- Heading above the sessions to be watched as a recording -->
-    <string name="plan_watch_later">Watch later</string>
-    <string name="plan_empty">Tap the star of an event in the schedule and it shows up here.</string>
-    <!-- The arguments are a weekday such as Sun and a time range such as 14:20 to 15:00. -->
+    <!-- The arguments are a weekday such as Sun and a time or a time range such as 14:20 to 15:00. -->
     <string name="plan_when">%1$s %2$s</string>
-    <!-- Beside the date of a past day, whose events are folded away -->
-    <plurals name="plan_events">
-        <item quantity="one">%d event</item>
-        <item quantity="other">%d events</item>
+    <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
+    <string name="plan_shortlist">Shortlist</string>
+    <plurals name="plan_conflicts">
+        <item quantity="one">Conflict</item>
+        <item quantity="other">Conflicts</item>
     </plurals>
-    <!-- Read out by the screen reader for the header of a past day, first the actions, then the states -->
-    <string name="plan_expand">Show events</string>
-    <string name="plan_collapse">Hide events</string>
-    <string name="plan_expanded">Expanded</string>
-    <string name="plan_collapsed">Collapsed</string>
+    <string name="plan_watch_later">Watch later</string>
+    <plurals name="plan_shortlist_count">
+        <item quantity="one">Shortlist, %d open event</item>
+        <item quantity="other">Shortlist, %d open events</item>
+    </plurals>
+    <plurals name="plan_conflict_count">
+        <item quantity="one">%d conflict</item>
+        <item quantity="other">%d conflicts</item>
+    </plurals>
+    <plurals name="plan_watch_later_count">
+        <item quantity="one">Watch later, %d event</item>
+        <item quantity="other">Watch later, %d events</item>
+    </plurals>
+    <!-- The first one is shown above a button named Shortlist, the second one when the day has nothing left to choose. -->
+    <string name="plan_empty_day">Nothing planned for this day yet. Shortlisting is the quickest way to start.</string>
+    <string name="plan_empty_past">Nothing planned for this day.</string>
+    <!-- Actions on entries of the timeline -->
+    <string name="plan_add_own">Add your own entry</string>
+    <string name="plan_edit_own">Edit entry</string>
+    <string name="plan_remove">Remove from plan</string>
+    <!-- Stands where other entries have a place -->
+    <string name="plan_own_entry">Your own entry</string>
+    <!-- The way between two entries. The first number is what it takes, the second one what there is. The text is a hall. -->
+    <string name="plan_walk">%1$d min walk</string>
+    <string name="plan_walk_to">%1$d min walk to %2$s</string>
+    <string name="plan_walk_short">%1$d min walk, you only have %2$d min</string>
+    <!-- Free time between two entries. The argument is one of the three durations. -->
+    <string name="plan_free">%1$s free</string>
+    <string name="plan_minutes">%1$d min</string>
+    <string name="plan_hours">%1$d h</string>
+    <string name="plan_hours_minutes">%1$d h %2$d min</string>
+    <plurals name="plan_fitting">
+        <item quantity="one">%d event fits</item>
+        <item quantity="other">%d events fit</item>
+    </plurals>
+    <string name="plan_fitting_none">No event fits</string>
+    <!-- Read out by the screen reader for the line at the current time -->
+    <string name="plan_now">Now, %1$s</string>
+    <!-- What to do about overlapping events. The arguments are one or more titles in quotes, joined like a list. -->
+    <string name="plan_overlap">These overlap.</string>
+    <string name="plan_quoted">“%1$s”</string>
+    <plurals name="plan_keep">
+        <item quantity="one">%s stays.</item>
+        <item quantity="other">%s stay.</item>
+    </plurals>
+    <plurals name="plan_to_watch_later">
+        <item quantity="one">%s moves to Watch later.</item>
+        <item quantity="other">%s move to Watch later.</item>
+    </plurals>
+    <plurals name="plan_drop">
+        <item quantity="one">%s is dropped.</item>
+        <item quantity="other">%s are dropped.</item>
+    </plurals>
+    <!-- A title in quotes, then a weekday and a time such as Mon 10:00 -->
+    <string name="plan_runs_again">%1$s runs again on %2$s.</string>
+    <string name="plan_move_own">These entries of yours overlap. Move one of them.</string>
+    <!-- Does what the suggestion says -->
+    <string name="plan_apply">Apply</string>
+    <!-- What the screen reader says for the button, with the whole suggestion -->
+    <string name="plan_apply_this">Apply. %1$s</string>
+    <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
+    <string name="own_new">Your own entry</string>
+    <string name="own_edit">Edit entry</string>
+    <string name="own_title">Title</string>
+    <string name="own_title_missing">Enter a title.</string>
+    <string name="own_start">Start</string>
+    <string name="own_minutes">Duration in minutes</string>
+    <plurals name="own_minutes_wrong">
+        <item quantity="one">Enter %1$d to %2$d minute.</item>
+        <item quantity="other">Enter %1$d to %2$d minutes.</item>
+    </plurals>
+    <string name="own_place">Place</string>
+    <string name="own_no_place">No place</string>
+    <string name="own_save">Save</string>
+    <string name="own_delete">Delete</string>
+    <string name="own_ok">OK</string>
+    <string name="own_cancel">Cancel</string>
+    <!-- The screen that goes through the events of a day one by one. The numbers are the events still to decide about and all of them. -->
+    <string name="shortlist_title">Shortlist</string>
+    <plurals name="shortlist_progress">
+        <item quantity="one">%1$d of %2$d left</item>
+        <item quantity="other">%1$d of %2$d left</item>
+    </plurals>
+    <!-- A day such as Sunday, December 27, then the progress -->
+    <string name="shortlist_day_progress">%1$s · %2$s</string>
+    <string name="shortlist_close">Close</string>
+    <!-- The three answers for each event -->
+    <string name="shortlist_no">No</string>
+    <string name="shortlist_maybe">Maybe</string>
+    <string name="shortlist_going">Going</string>
+    <string name="shortlist_recorded">Will be recorded</string>
+    <!-- Titles in quotes, joined like a list -->
+    <string name="shortlist_overlaps">Same time as %1$s</string>
+    <!-- Times such as Mon 10:00, separated by commas -->
+    <string name="shortlist_repeats">Also runs %1$s</string>
+    <string name="shortlist_done">All done</string>
+    <string name="shortlist_nothing_open">Nothing open here</string>
+    <!-- The argument is a kind or a track such as Workshop. -->
+    <string name="shortlist_next">Next up is %1$s</string>
+    <string name="shortlist_to_plan">To My day</string>
 </resources>

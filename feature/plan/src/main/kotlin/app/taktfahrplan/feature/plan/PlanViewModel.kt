@@ -1,7 +1,9 @@
 package app.taktfahrplan.feature.plan
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -15,10 +17,15 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.model.isMainStage
+import app.taktfahrplan.core.model.nearestCongressDay
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,26 +36,27 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.math.floor
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-/** The picked sessions of all days. */
+/** The visitor's plan for one day, with its conflicts, walks and gaps. */
 class PlanViewModel(
+    private val savedState: SavedStateHandle,
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
+    /** Reads a file the first time, so it is only called in the background. */
+    private val walkingTimes: () -> WalkingTimes,
     clock: Clock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val picks = PickEditor(planRepository)
+    private val editor = PickEditor(planRepository)
 
     val uiState: StateFlow<PlanUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
         planRepository.plan,
-        settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
-        picks.lastChange,
+        combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::Pair),
+        savedState.getStateFlow<CongressDay?>(DAY, null),
         clock.everyMinute(),
         ::contentOf,
     )
@@ -58,44 +66,71 @@ class PlanViewModel(
     private fun contentOf(
         schedule: Pair<List<Session>, Map<RoomId, Room>>,
         plan: Plan,
-        colorMode: ColorMode,
-        lastChange: PickChange?,
+        screen: Pair<ColorMode, PickChange?>,
+        selectedDay: CongressDay?,
         now: Instant,
     ): PlanUiState {
         val (sessions, rooms) = schedule
-        val (watchLater, attending) = sessions
-            .mapNotNull { session -> plan.picks[session.id]?.let { PlannedEvent(session, rooms[session.roomId], it.state) } }
-            .sortedWith(compareBy({ it.session.start }, { it.session.end }, { it.session.id.value }))
-            .partition { it.pick == PickState.WatchLater }
-        val days = attending.groupBy { dayStartOf(it.session.start) }
-            .map { (start, events) -> PlanDay(start, isPast = now >= start + 1.days, events) }
-        return PlanUiState.Content(days, watchLater, colorMode, lastChange)
+        val (colorMode, lastChange) = screen
+        val day = selectedDay ?: nearestCongressDay(now)
+        val rows = rowsOf(day, sessions, rooms, plan, walkingTimes(), now)
+        return PlanUiState.Content(
+            day = day,
+            openCount = shortlistOf(day, sessions, plan, now).count { it.isOpen },
+            conflictCount = rows.count { it is PlanRow.Conflict && it.resolution != null },
+            rows = rows,
+            watchLater = watchLaterOf(sessions, rooms, plan),
+            rooms = rooms.values.sortedWith(compareBy({ !it.isMainStage }, { it.name })),
+            newEntryStart = newEntryStart(day, now),
+            colorMode = colorMode,
+            lastChange = lastChange,
+        )
     }
 
-    fun removePick(id: SessionId) {
-        viewModelScope.launch { picks.remove(id) }
+    fun selectDay(day: CongressDay) {
+        savedState[DAY] = day
     }
 
-    fun undo() {
-        viewModelScope.launch { picks.undo() }
+    /** Plans a session that fits a gap. */
+    fun attend(id: SessionId) = edit { set(id, PickState.Going) }
+
+    fun removePick(id: SessionId) = edit { remove(id) }
+
+    fun applySuggestion(suggestion: PlanSuggestion) = edit { apply(suggestion) }
+
+    /** Adds [item], or changes the own entry with the same ID. */
+    fun saveOwn(item: PlanItem.Own) = edit { saveOwn(item) }
+
+    fun deleteOwn(id: Long) = edit { deleteOwn(id) }
+
+    fun undo() = edit { undo() }
+
+    private fun edit(change: suspend PickEditor.() -> Unit) {
+        viewModelScope.launch { editor.change() }
     }
 
-    fun onChangeShown(change: PickChange) = picks.forget(change)
+    fun onChangeShown(change: PickChange) = editor.forget(change)
 
     companion object {
+        private const val DAY = "day"
+
         fun factory(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
+            walkingTimes: () -> WalkingTimes,
             clock: Clock,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PlanViewModel(scheduleRepository, planRepository, settingsRepository, clock) }
+            initializer {
+                PlanViewModel(
+                    savedState = createSavedStateHandle(),
+                    scheduleRepository = scheduleRepository,
+                    planRepository = planRepository,
+                    settingsRepository = settingsRepository,
+                    walkingTimes = walkingTimes,
+                    clock = clock,
+                )
+            }
         }
     }
-}
-
-/** Goes on beyond the congress, so that a pick outside of it is not lost. The clocks do not change around that time. */
-private fun dayStartOf(instant: Instant): Instant {
-    val first = CongressDay.Day1.start
-    return first + floor((instant - first) / 1.days).days
 }
