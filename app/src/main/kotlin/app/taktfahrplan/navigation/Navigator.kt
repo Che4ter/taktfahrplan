@@ -50,7 +50,8 @@ internal class Navigator(
 
     /**
      * Opens [to], or returns to it if it is already open. An event takes the place of the events that [from] had
-     * opened before, everything else goes on top and leaves them open.
+     * opened before, everything else goes on top and leaves them open. An event from a list never closes that list,
+     * so one that is open below it moves up.
      * Does nothing if [from] is no longer open, for example after a second tap while the screen is leaving.
      */
     fun navigate(from: TaktfahrplanKey, to: TaktfahrplanKey) {
@@ -60,15 +61,18 @@ internal class Navigator(
             return
         }
         val stack = stackOf(selected)
-        val source = stack.indexOf(from)
-        if (source < 0) return
+        if (from !in stack) return
         val alreadyOpen = stack.indexOf(to)
         if (alreadyOpen >= 0) {
-            stack.keepFirst(alreadyOpen + 1)
-            return
+            val listsBetween = (alreadyOpen + 1..stack.indexOf(from)).any { stack[it] !is EventKey }
+            if (!listsBetween) {
+                stack.keepFirst(alreadyOpen + 1)
+                return
+            }
+            stack.removeAt(alreadyOpen)
         }
         if (to is EventKey) {
-            while (stack.lastIndex > source && stack.last() is EventKey) stack.removeAt(stack.lastIndex)
+            while (stack.last() != from && stack.last() is EventKey) stack.removeAt(stack.lastIndex)
         }
         stack.add(to)
     }

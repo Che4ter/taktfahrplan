@@ -3,17 +3,20 @@ package app.taktfahrplan.navigation
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
+import app.taktfahrplan.core.navigation.ShortlistKey
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NavigatorTest {
     private val eventA = EventKey(SessionId("a"))
     private val eventB = EventKey(SessionId("b"))
+    private val shortlist = ShortlistKey(CongressDay.Day1)
 
     private val navigator = Navigator(
         selected = mutableStateOf(TopLevelDestination.Start),
@@ -53,6 +56,29 @@ class NavigatorTest {
         navigator.navigate(from = eventB, to = eventA)
 
         assertEquals(listOf(ScheduleKey, eventA), navigator.backStack)
+    }
+
+    @Test
+    fun navigate_fromShortlistToEventOpenBelow_opensItOnTop() {
+        navigator.navigate(from = ScheduleKey, to = PlanKey)
+        navigator.navigate(from = PlanKey, to = eventA)
+        navigator.navigate(from = PlanKey, to = shortlist)
+        navigator.navigate(from = shortlist, to = eventA)
+        assertEquals(listOf(PlanKey, shortlist, eventA), navigator.backStack)
+
+        navigator.goBack()
+        assertEquals(listOf(PlanKey, shortlist), navigator.backStack)
+    }
+
+    @Test
+    fun navigate_fromShortlistToOtherEvent_replacesOnlyTheOneOnTop() {
+        navigator.navigate(from = ScheduleKey, to = PlanKey)
+        navigator.navigate(from = PlanKey, to = eventA)
+        navigator.navigate(from = PlanKey, to = shortlist)
+        navigator.navigate(from = shortlist, to = eventB)
+        navigator.navigate(from = shortlist, to = eventA)
+
+        assertEquals(listOf(PlanKey, shortlist, eventA), navigator.backStack)
     }
 
     @Test
