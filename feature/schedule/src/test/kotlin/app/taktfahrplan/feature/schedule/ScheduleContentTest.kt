@@ -1,0 +1,220 @@
+package app.taktfahrplan.feature.schedule
+
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlannedSession
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.Track
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ScheduleContentTest {
+    private val synced = SyncState(lastSuccess = at("27T12:00"), running = false, error = null)
+
+    private fun content(
+        sessions: List<Session>,
+        now: String = "26T12:00",
+        input: ScheduleInput = ScheduleInput(),
+        plan: Plan = Plan(emptyMap(), emptyList(), emptySet()),
+        sync: SyncState = synced,
+    ) = contentOf(Schedule(sessions, rooms), plan, ColorMode.Kind, sync, at(now), input)
+
+    private fun planOf(vararg picks: Pair<Session, PickState>, dismissed: Set<String> = emptySet()) = Plan(
+        picks = picks.associate { (it, state) -> it.id to PlannedSession(it.id, state, it.title, it.start, it.end, null) },
+        own = emptyList(),
+        dismissed = dismissed,
+    )
+
+    private val ScheduleUiState.Content.ids: List<List<String>>
+        get() = listGroups.map { group -> group.rows.map { it.id.value } }
+
+    @Test
+    fun groups_sameStart_areOneGroupInOrderOfTime() {
+        val content = content(listOf(session("late", "27T15:00"), session("a", "27T14:00"), session("b", "27T14:00")))
+
+        assertEquals(listOf(listOf("a", "b"), listOf("late")), content.ids)
+        assertEquals(listOf(at("27T14:00"), at("27T15:00")), content.listGroups.map { it.start })
+    }
+
+    @Test
+    fun groups_otherDays_areLeftOut() {
+        val sessions = listOf(session("day1", "27T14:00"), session("night", "28T05:59"), session("day2", "28T06:00"))
+
+        assertEquals(listOf(listOf("day1"), listOf("night")), content(sessions).ids)
+    }
+
+    @Test
+    fun groups_sessionOutsideTheCongress_isShownOnTheNearestDay() {
+        val sessions = listOf(session("setup", "26T20:00"), session("teardown", "31T10:00"))
+
+        assertEquals(listOf(listOf("setup")), content(sessions).ids)
+        assertEquals(listOf(listOf("teardown")), content(sessions, input = ScheduleInput(CongressDay.Day4)).ids)
+    }
+
+    @Test
+    fun group_order_isPickedThenKindThenRoom() {
+        val picked = session("picked", "27T14:00", kind = SessionKind.Tour)
+        val sessions = listOf(
+            session("community", "27T14:00", kind = SessionKind.Community),
+            session("workshop", "27T14:00"),
+            session("fork", "27T14:00", kind = SessionKind.MainStage, room = fork),
+            session("access", "27T14:00", kind = SessionKind.MainStage, room = access),
+            picked,
+        )
+
+        val content = content(sessions, plan = planOf(picked to PickState.Maybe))
+
+        assertEquals(listOf(listOf("picked", "access", "fork", "workshop", "community")), content.ids)
+    }
+
+    @Test
+    fun group_sevenSessions_isShownWhole() {
+        val group = content(List(7) { session("$it", "27T14:00") }).listGroups.single()
+
+        assertEquals(7, group.rows.size)
+        assertEquals(0, group.hiddenCount)
+    }
+
+    @Test
+    fun group_eightSessions_showsFiveUntilExpanded() {
+        val sessions = List(8) { session("$it", "27T14:00") }
+
+        val group = content(sessions).listGroups.single()
+        assertEquals(8 to 5, group.count to group.rows.size)
+
+        val expanded = content(sessions, input = ScheduleInput(expandedGroups = setOf(group.id))).listGroups.single()
+        assertEquals(8, expanded.rows.size)
+    }
+
+    @Test
+    fun today_startedSessions_areRunningOrEarlier() {
+        val sessions = listOf(
+            session("over", "27T10:00"),
+            session("endsNow", "27T13:00"),
+            session("long", "27T09:00", end = "27T18:00"),
+            session("startsNow", "27T14:00"),
+            session("cancelled", "27T13:30", cancelled = true),
+            session("next", "27T14:30"),
+        )
+
+        val content = content(sessions, now = "27T14:00")
+
+        assertEquals(listOf(listOf("long", "startsNow"), listOf("next")), content.ids)
+        assertNull(content.listGroups.first().start)
+        assertEquals(Earlier(count = 3, shown = false), content.earlier)
+        assertEquals(content.listGroups.first().id, content.nowGroupId)
+    }
+
+    @Test
+    fun today_earlierShown_comesBeforeRunning() {
+        val sessions = listOf(session("next", "27T15:00"), session("over", "27T10:00"), session("now", "27T14:00"))
+
+        val content = content(sessions, now = "27T14:10", input = ScheduleInput(showEarlier = true))
+
+        assertEquals(listOf(listOf("over"), listOf("now"), listOf("next")), content.ids)
+        assertEquals(content.listGroups[1].id, content.nowGroupId)
+    }
+
+    @Test
+    fun today_nothingRunning_nowIsTheNextGroup() {
+        val content = content(listOf(session("over", "27T10:00"), session("next", "27T15:00")), now = "27T14:10")
+
+        assertEquals(content.listGroups.single().id, content.nowGroupId)
+    }
+
+    @Test
+    fun otherDay_pastSessions_areListedByStart() {
+        val content = content(listOf(session("a", "27T14:00")), now = "28T12:00", input = ScheduleInput(CongressDay.Day1))
+
+        assertEquals(listOf(listOf("a")), content.ids)
+        assertNull(content.earlier)
+        assertNull(content.nowGroupId)
+        assertNull(content.nextTwoHours)
+    }
+
+    @Test
+    fun search_otherDays_areGroupedByDayAndStart() {
+        val sessions = listOf(
+            session("d2", "28T10:00", title = "Lockpicking again"),
+            session("d1", "27T10:00", title = "Lockpicking"),
+            session("other", "27T10:00", title = "Knitting"),
+        )
+
+        val content = content(sessions, now = "28T12:00", input = ScheduleInput(filter = ScheduleFilter(query = "lockpicking")))
+
+        assertEquals(listOf(listOf("d1"), listOf("d2")), content.ids)
+        assertEquals(listOf(CongressDay.Day1, CongressDay.Day2), content.listGroups.map { it.day })
+        assertEquals(mapOf(CongressDay.Day1 to 1, CongressDay.Day2 to 1), content.counts.hitsPerDay)
+        assertEquals(2, content.counts.hits)
+        assertNull(content.earlier)
+    }
+
+    @Test
+    fun search_largeGroup_isShownWhole() {
+        val sessions = List(9) { session("$it", "27T14:00", title = "CTF") }
+
+        assertEquals(9, content(sessions, input = ScheduleInput(filter = ScheduleFilter(query = "ctf"))).listGroups.single().rows.size)
+    }
+
+    @Test
+    fun counts_chosenKind_doesNotChangeTheOtherKinds() {
+        val sessions = listOf(
+            session("talk", "27T14:00", kind = SessionKind.MainStage, track = Track.Security),
+            session("workshop", "27T14:00"),
+            session("tomorrow", "28T14:00"),
+        )
+
+        val content = content(sessions, input = ScheduleInput(filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop))))
+
+        assertEquals(mapOf(SessionKind.MainStage to 1, SessionKind.Workshop to 1), content.counts.kinds)
+        assertEquals(mapOf(Track.Security to 1), content.counts.tracks)
+        assertEquals(1, content.counts.hits)
+    }
+
+    @Test
+    fun counts_dismissed_areThoseOfTheDayWithoutPicks() {
+        val kept = session("kept", "27T14:00", repeatKey = "yoga")
+        val sessions = listOf(
+            kept,
+            session("hidden", "27T16:00", repeatKey = "yoga"),
+            session("tomorrow", "28T16:00", repeatKey = "yoga"),
+        )
+
+        val content = content(sessions, plan = planOf(kept to PickState.Going, dismissed = setOf("yoga")))
+
+        assertEquals(1, content.counts.dismissed)
+        assertEquals(listOf(listOf("kept")), content.ids)
+    }
+
+    @Test
+    fun row_repeatedSession_namesTheNextRepeatToCome() {
+        val sessions = listOf(
+            session("1", "27T10:00", repeatKey = "yoga"),
+            session("2", "28T10:00", repeatKey = "yoga"),
+            session("3", "29T10:00", repeatKey = "yoga"),
+        )
+        fun nextRepeat(now: String, day: CongressDay) =
+            content(sessions, now, ScheduleInput(day)).listGroups.single().rows.single().nextRepeat
+
+        assertEquals(at("28T10:00"), nextRepeat("26T12:00", CongressDay.Day1))
+        assertEquals(at("29T10:00"), nextRepeat("28T12:00", CongressDay.Day1))
+        assertNull(nextRepeat("26T12:00", CongressDay.Day3))
+    }
+
+    @Test
+    fun sync_lastUpdateFailed_tellsTheAgeOfTheSchedule() {
+        val sessions = listOf(session("a", "27T14:00"))
+        val failed = synced.copy(error = SyncError.Offline)
+
+        assertNull(content(sessions).sync)
+        assertEquals(OldSchedule(at("27T12:00"), isToday = true, SyncError.Offline), content(sessions, "27T14:00", sync = failed).sync)
+        assertEquals(false, content(sessions, "28T14:00", sync = failed).sync?.isToday)
+    }
+}

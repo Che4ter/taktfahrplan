@@ -1,0 +1,374 @@
+package app.taktfahrplan.feature.schedule
+
+import android.os.Bundle
+import android.os.Parcel
+import androidx.lifecycle.SavedStateHandle
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.FakeSettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalTime
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+@OptIn(ExperimentalCoroutinesApi::class) // reason: control of virtual time has no stable API
+@RunWith(RobolectricTestRunner::class) // For the real Bundle behind the saved state.
+class ScheduleViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    private val sessions = listOf(
+        session("d1", "27T14:00"),
+        session("d2", "28T14:00", kind = SessionKind.MainStage, track = Track.Security),
+        session("d2night", "29T01:30"),
+        session("d4", "30T14:00"),
+    )
+
+    @Before
+    fun setMain() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun resetMain() = Dispatchers.resetMain()
+
+    /** The screen that shows a ViewModel over fakes. */
+    private inner class Screen(
+        private val scope: TestScope,
+        val clock: FakeClock = clockAt("28T12:00"),
+        val schedule: FakeScheduleRepository = FakeScheduleRepository(sessions, rooms, clock),
+        val plan: FakePlanRepository = FakePlanRepository(schedule),
+        savedState: SavedStateHandle = SavedStateHandle(),
+    ) {
+        val settings = FakeSettingsRepository()
+        val viewModel = ScheduleViewModel(schedule, plan, settings, clock, savedState, dispatcher)
+        private val collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
+
+        init {
+            scope.runCurrent()
+        }
+
+        val state: ScheduleUiState
+            get() = viewModel.uiState.value
+
+        val content: ScheduleUiState.Content
+            get() = state as ScheduleUiState.Content
+
+        val ids: List<String>
+            get() = content.listGroups.flatMap { group -> group.rows.map { it.id.value } }
+
+        fun act(action: ScheduleViewModel.() -> Unit) {
+            viewModel.action()
+            scope.runCurrent()
+        }
+
+        fun hide() = collection.cancel()
+    }
+
+    @Test
+    fun day_duringTheCongress_isToday() = runTest(dispatcher) {
+        assertEquals(CongressDay.Day2, Screen(this, clockAt("29T05:00")).content.day)
+    }
+
+    @Test
+    fun day_beforeAndAfterTheCongress_isTheFirstOrLast() = runTest(dispatcher) {
+        assertEquals(CongressDay.Day1, Screen(this, clockAt("26T12:00")).content.day)
+        assertEquals(CongressDay.Day4, Screen(this, clockAt("31T06:00")).content.day)
+    }
+
+    @Test
+    fun selectDay_otherDay_clearsOnlyTheStartWindow() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop), startFrom = LocalTime(12, 0))
+        screen.act { setFilter(filter) }
+
+        screen.act { selectDay(CongressDay.Day2) }
+        assertEquals(filter, screen.content.filter)
+
+        screen.act { selectDay(CongressDay.Day1) }
+        assertEquals(filter.copy(startFrom = null), screen.content.filter)
+        assertEquals(listOf("d1"), screen.ids)
+    }
+
+    @Test
+    fun showNow_otherDayWithQueryAndWindow_showsTheRunningGroup() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("28T14:30"))
+        screen.act {
+            selectDay(CongressDay.Day4)
+            setFilter(ScheduleFilter(startUntil = LocalTime(12, 0)))
+            search("nothing like this")
+        }
+
+        screen.act { showNow() }
+
+        assertEquals(CongressDay.Day2, screen.content.day)
+        assertEquals(ScheduleFilter(), screen.content.filter)
+        val now = screen.content.listGroups.single { it.id == screen.content.nowGroupId }
+        assertEquals(listOf("d2"), now.rows.map { it.id.value })
+    }
+
+    @Test
+    fun showNow_outsideTheCongress_isNotOffered() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("26T12:00"))
+
+        assertNull(screen.content.today)
+        screen.act { showNow() }
+        assertEquals(CongressDay.Day1, screen.content.day)
+    }
+
+    @Test
+    fun setFilter_whileSearching_keepsTheQuery() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.act { search("session d2") }
+        assertEquals(listOf("d2", "d2night"), screen.ids)
+
+        screen.act { setFilter(ScheduleFilter(tracks = setOf(Track.Security))) }
+        assertEquals(listOf("d2"), screen.ids)
+
+        screen.act { resetFilter() }
+        assertEquals(ScheduleFilter(query = "session d2"), screen.content.filter)
+    }
+
+    @Test
+    fun toggleKind_twiceQuickly_countsBoth() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.act {
+            toggleKind(SessionKind.Workshop)
+            toggleKind(SessionKind.Tour)
+            toggleTrack(Track.Art)
+            toggleKind(SessionKind.Workshop)
+        }
+
+        assertEquals(ScheduleFilter(kinds = setOf(SessionKind.Tour), tracks = setOf(Track.Art)), screen.content.filter)
+    }
+
+    @Test
+    fun setColorMode_track_isStored() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.act { setColorMode(ColorMode.Track) }
+
+        assertEquals(ColorMode.Track, screen.content.colorMode)
+        assertEquals(ColorMode.Track, screen.settings.settings.first().colorMode)
+    }
+
+    @Test
+    fun scheduleViewModel_pickInList_updatesPlan() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+
+        screen.act { togglePick(id) }
+
+        assertEquals(PickState.Going, screen.plan.plan.first().picks[id]?.state)
+        assertEquals(PickState.Going, screen.content.listGroups.first().rows.single().pick)
+        assertEquals(PickState.Going, screen.content.message?.pick)
+    }
+
+    @Test
+    fun togglePick_anyPick_isRemoved() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setPick(id, PickState.WatchLater) }
+
+        screen.act { togglePick(id) }
+
+        assertTrue(screen.plan.plan.first().picks.isEmpty())
+        assertNotNull(screen.content.message)
+        assertNull(screen.content.message?.pick)
+    }
+
+    @Test
+    fun undo_lastChange_restoresThePlan() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setPick(id, PickState.Maybe) }
+        screen.act { togglePick(id) }
+
+        screen.act { undo(checkNotNull(screen.content.message)) }
+
+        assertEquals(PickState.Maybe, screen.plan.plan.first().picks[id]?.state)
+        assertNull(screen.content.message)
+    }
+
+    @Test
+    fun undo_planChangedElsewhere_isOver() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.act { togglePick(SessionId("d2")) }
+        val message = checkNotNull(screen.content.message)
+
+        screen.plan.setPick(SessionId("d1"), PickState.Going)
+        screen.act { undo(message) }
+
+        assertNull(screen.content.message)
+        assertEquals(setOf(SessionId("d1"), SessionId("d2")), screen.plan.plan.first().picks.keys)
+    }
+
+    @Test
+    fun messageShown_lastMessage_isGone() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.act { togglePick(SessionId("d2")) }
+
+        screen.act { messageShown(checkNotNull(screen.content.message)) }
+
+        assertNull(screen.content.message)
+        assertEquals(1, screen.plan.plan.first().picks.size)
+    }
+
+    @Test
+    fun uiState_firstStart_isLoading() = runTest(dispatcher) {
+        assertEquals(ScheduleUiState.Loading, Screen(this, schedule = FakeScheduleRepository()).state)
+    }
+
+    @Test
+    fun uiState_noCacheAndOffline_showsRetry() = runTest(dispatcher) {
+        val schedule = FakeScheduleRepository(rooms = rooms).apply {
+            syncError = SyncError.Offline
+            syncDuration = 3.seconds
+        }
+        schedule.sync()
+        val screen = Screen(this, schedule = schedule)
+        assertEquals(ScheduleUiState.Offline(SyncError.Offline, retrying = false), screen.state)
+
+        schedule.syncError = null
+        schedule.serve(sessions)
+        screen.act { refresh() }
+        assertEquals(ScheduleUiState.Offline(SyncError.Offline, retrying = true), screen.state)
+
+        advanceTimeBy(4.seconds)
+        assertEquals(listOf("d2", "d2night"), screen.ids)
+    }
+
+    @Test
+    fun uiState_planButNoSchedule_isNotAnEmptyList() = runTest(dispatcher) {
+        val schedule = FakeScheduleRepository().apply { syncError = SyncError.Server }
+        val plan = FakePlanRepository(schedule)
+        val picked = FakePlanRepository(FakeScheduleRepository(sessions)).apply { setPick(SessionId("d1"), PickState.Going) }
+        plan.restore(picked.snapshot())
+        schedule.sync()
+
+        assertEquals(
+            ScheduleUiState.Offline(SyncError.Server, retrying = false),
+            Screen(this, schedule = schedule, plan = plan).state,
+        )
+    }
+
+    @Test
+    fun refresh_offline_keepsTheListAndSaysHowOldItIs() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.schedule.syncError = SyncError.Offline
+        screen.schedule.syncDuration = 3.seconds
+
+        screen.act {
+            refresh()
+            refresh()
+        }
+        assertTrue(screen.content.refreshing)
+        assertNull(screen.content.sync)
+
+        advanceTimeBy(4.seconds)
+        assertEquals(false, screen.content.refreshing)
+        assertEquals(OldSchedule(at("28T12:00"), isToday = true, SyncError.Offline), screen.content.sync)
+        assertEquals(listOf("d2", "d2night"), screen.ids)
+        assertEquals(1, screen.schedule.syncCount)
+    }
+
+    @Test
+    fun clock_nextMinute_movesTheListOnlyWhileVisible() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("28T13:59"))
+        assertNotNull(screen.content.listGroups.first().start)
+
+        screen.clock.advanceBy(1.minutes)
+        advanceTimeBy(61.seconds)
+        assertNull(screen.content.listGroups.first().start)
+
+        screen.hide()
+        advanceTimeBy(10.seconds)
+        screen.clock.advanceBy(60.minutes)
+        advanceTimeBy(120.seconds)
+        assertNull(screen.content.earlier)
+    }
+
+    @Test
+    fun savedState_afterProcessDeath_restoresDayAndFilter() = runTest(dispatcher) {
+        val clock = clockAt("27T14:30")
+        val large = List(9) { session("big$it", "27T16:00", title = "Big") }
+        val schedule = FakeScheduleRepository(sessions + large + session("over", "27T10:00"), rooms, clock)
+        val handle = SavedStateHandle()
+        val before = Screen(this, clock, schedule, savedState = handle)
+        val group = before.content.listGroups.single { it.hiddenCount > 0 }.id
+        val filter = ScheduleFilter(
+            kinds = setOf(SessionKind.Workshop),
+            tracks = setOf(Track.Art),
+            languages = setOf("en"),
+            halls = setOf(Hall.Unknown),
+            startFrom = LocalTime(9, 30),
+            startUntil = LocalTime(2, 0),
+            onlyFittingPlan = true,
+            showDismissed = true,
+        )
+        before.act {
+            expandGroup(group)
+            toggleEarlier()
+            setFilter(filter)
+        }
+
+        val restored = handle.afterProcessDeath()
+        val after = Screen(this, clock, schedule, savedState = restored)
+        assertEquals(before.content, after.content)
+        assertEquals(filter, after.content.filter)
+        assertEquals(0, after.content.listGroups.single { it.id == group }.hiddenCount)
+        assertEquals(true, after.content.earlier?.shown)
+
+        after.act {
+            selectDay(CongressDay.Day4)
+            search("d4")
+        }
+        val last = Screen(this, clock, schedule, savedState = restored.afterProcessDeath())
+        assertEquals(CongressDay.Day4, last.content.day)
+        assertEquals("d4", last.content.filter.query)
+    }
+
+    /** What is left of the saved state after the system wrote it down and read it again. */
+    private fun SavedStateHandle.afterProcessDeath(): SavedStateHandle {
+        val parcel = Parcel.obtain()
+        try {
+            Bundle().also { bundle -> keys().forEach { bundle.putBundle(it, get<Bundle>(it)) } }.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            return SavedStateHandle.createHandle(Bundle.CREATOR.createFromParcel(parcel), null)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
+    fun savedState_unreadable_startsWithDefaults() = runTest(dispatcher) {
+        val screen = Screen(this, savedState = SavedStateHandle(mapOf("schedule" to Bundle())))
+
+        assertEquals(ScheduleFilter(), screen.content.filter)
+    }
+}

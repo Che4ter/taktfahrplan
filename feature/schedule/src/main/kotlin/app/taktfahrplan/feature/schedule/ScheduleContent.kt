@@ -1,0 +1,160 @@
+package app.taktfahrplan.feature.schedule
+
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.congressDayOf
+import app.taktfahrplan.core.model.filteredBy
+import kotlin.time.Instant
+
+private const val LARGEST_WHOLE_GROUP = 7
+private const val ROWS_OF_LARGE_GROUP = 5
+
+/** What the visitor chose on the schedule screen. */
+internal data class ScheduleInput(
+    /** `null` follows the date. */
+    val day: CongressDay? = null,
+    val filter: ScheduleFilter = ScheduleFilter(),
+    val expandedGroups: Set<String> = emptySet(),
+    val showEarlier: Boolean = false,
+)
+
+/** The whole schedule with what the list looks up in it. */
+internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
+    val halls: List<Hall> = rooms.values.map { it.hall }.distinct().filter { it != Hall.Unknown }.sorted()
+
+    private val startsByRepeatKey: Map<String, List<Instant>> = sessions
+        .filter { !it.cancelled }
+        .groupBy({ it.repeatKey }, { it.start })
+        .filterValues { it.size > 1 }
+
+    /** The next repetition of [session] that is still to come. */
+    fun nextRepeat(session: Session, now: Instant): Instant? =
+        startsByRepeatKey[session.repeatKey]?.filter { it > session.start && it > now }?.minOrNull()
+}
+
+/** The congress day of [instant]. What lies outside the congress belongs to its first or last day. */
+internal fun nearestCongressDay(instant: Instant): CongressDay =
+    congressDayOf(instant) ?: if (instant < CongressDay.Day1.start) CongressDay.Day1 else CongressDay.entries.last()
+
+/** Everything the list shows at [now]. Slow with a new query, so call it off the main thread. */
+internal fun contentOf(
+    schedule: Schedule,
+    plan: Plan,
+    colorMode: ColorMode,
+    sync: SyncState,
+    now: Instant,
+    input: ScheduleInput,
+): ScheduleUiState.Content {
+    val filter = input.filter
+    val searching = filter.query.isNotBlank()
+    val today = congressDayOf(now)
+    val day = input.day ?: nearestCongressDay(now)
+    fun List<Session>.listed() = if (searching) this else filter { nearestCongressDay(it.start) == day }
+
+    val anyTopic = filter.copy(kinds = emptySet(), tracks = emptySet())
+    val hitsOfAnyTopic = schedule.sessions.filteredBy(anyTopic, plan, schedule.rooms)
+    val hits = if (filter == anyTopic) hitsOfAnyTopic else schedule.sessions.filteredBy(filter, plan, schedule.rooms)
+    val listed = hits.listed()
+    val listedOfAnyTopic = hitsOfAnyTopic.listed()
+
+    val grouping = Grouping(schedule, plan, now, input, showsAll = searching)
+    val parts = if (!searching && day == today) grouping.around(now, day, listed) else Parts(upcoming = grouping.byStart(listed))
+
+    return ScheduleUiState.Content(
+        day = day,
+        today = today,
+        listGroups = parts.past.takeIf { input.showEarlier }.orEmpty() + listOfNotNull(parts.running) + parts.upcoming,
+        earlier = parts.past.sumOf { it.count }.takeIf { it > 0 }?.let { Earlier(it, input.showEarlier) },
+        nowGroupId = (parts.running ?: parts.upcoming.firstOrNull() ?: parts.past.lastOrNull())
+            ?.id?.takeIf { !searching && day == today },
+        counts = ScheduleCounts(
+            hits = listed.size,
+            hitsPerDay = hits.groupingBy { nearestCongressDay(it.start) }.eachCount(),
+            kinds = listedOfAnyTopic.groupingBy { it.kind }.eachCount(),
+            tracks = listedOfAnyTopic.mapNotNull { it.track }.groupingBy { it }.eachCount(),
+            dismissed = schedule.sessions.listed().count { it.repeatKey in plan.dismissed && it.id !in plan.picks },
+        ),
+        filter = filter,
+        nextTwoHours = if (day == today) nextTwoHours(now, day) else null,
+        halls = schedule.halls,
+        colorMode = colorMode,
+        sync = oldScheduleOf(sync, now),
+    )
+}
+
+private fun oldScheduleOf(sync: SyncState, now: Instant): OldSchedule? {
+    val error = sync.error ?: return null
+    val lastSuccess = sync.lastSuccess ?: return null
+    return OldSchedule(lastSuccess, isToday = lastSuccess.berlinDate() == now.berlinDate(), error)
+}
+
+/** The list of the current day in the order of time. */
+private class Parts(
+    val past: List<SessionGroup> = emptyList(),
+    val running: SessionGroup? = null,
+    val upcoming: List<SessionGroup>,
+)
+
+private class Grouping(
+    private val schedule: Schedule,
+    private val plan: Plan,
+    private val now: Instant,
+    private val input: ScheduleInput,
+    private val showsAll: Boolean,
+) {
+    private val order = compareBy<Session> { it.id !in plan.picks }
+        .thenBy { it.kind }
+        .thenBy(nullsLast()) { schedule.rooms[it.roomId]?.name ?: it.locationText }
+        .thenBy { it.title }
+
+    fun around(now: Instant, day: CongressDay, sessions: List<Session>): Parts {
+        val (upcoming, started) = sessions.partition { it.start > now }
+        // What was cancelled is not running.
+        val (running, past) = started.partition { it.end > now && !it.cancelled }
+        return Parts(
+            past = byStart(past),
+            running = running.takeIf { it.isNotEmpty() }?.let { group(RUNNING, day, start = null, it) },
+            upcoming = byStart(upcoming),
+        )
+    }
+
+    fun byStart(sessions: List<Session>): List<SessionGroup> =
+        sessions.groupBy { it.start }.toSortedMap().map { (start, sameStart) ->
+            group(start.epochSeconds.toString(), nearestCongressDay(start), start, sameStart)
+        }
+
+    private fun group(id: String, day: CongressDay, start: Instant?, sessions: List<Session>): SessionGroup {
+        val whole = showsAll || sessions.size <= LARGEST_WHOLE_GROUP || id in input.expandedGroups
+        val rows = sessions.sortedWith(order).take(if (whole) sessions.size else ROWS_OF_LARGE_GROUP)
+        return SessionGroup(id, day, start, sessions.size, rows.map(::row))
+    }
+
+    private fun row(session: Session) = ScheduleRow(
+        id = session.id,
+        title = session.title,
+        speakers = session.speakers.joinToString().ifEmpty { null },
+        start = session.start,
+        end = session.end,
+        room = schedule.rooms[session.roomId],
+        locationText = session.locationText,
+        languages = session.languages,
+        kind = session.kind,
+        track = session.track,
+        pick = plan.picks[session.id]?.state,
+        notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
+        nextRepeat = schedule.nextRepeat(session, now),
+        cancelled = session.cancelled,
+    )
+
+    private companion object {
+        const val RUNNING = "running"
+    }
+}

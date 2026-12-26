@@ -1,0 +1,263 @@
+package app.taktfahrplan.feature.schedule
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.SettingsButton
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun ScheduleScreen(
+    uiState: ScheduleUiState,
+    onOpenSession: (SessionId) -> Unit,
+    onOpenSettings: () -> Unit,
+    onRefresh: () -> Unit,
+    onSelectDay: (CongressDay) -> Unit,
+    onShowNow: () -> Unit,
+    onSearch: (String) -> Unit,
+    onToggleKind: (SessionKind) -> Unit,
+    onToggleTrack: (Track) -> Unit,
+    onSetColorMode: (ColorMode) -> Unit,
+    onSetFilter: (ScheduleFilter) -> Unit,
+    onResetFilter: () -> Unit,
+    onExpandGroup: (String) -> Unit,
+    onToggleEarlier: () -> Unit,
+    onTogglePick: (SessionId) -> Unit,
+    onSetPick: (SessionId, PickState?) -> Unit,
+    onUndo: (PlanMessage) -> Unit,
+    onMessageShown: (PlanMessage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (uiState) {
+        ScheduleUiState.Loading -> WithoutSchedule(onOpenSettings, modifier) {
+            val description = stringResource(R.string.loading)
+            CircularProgressIndicator(Modifier.semantics { contentDescription = description })
+        }
+
+        is ScheduleUiState.Offline -> WithoutSchedule(onOpenSettings, modifier) {
+            FirstStartFailed(uiState, onRetry = onRefresh)
+        }
+
+        is ScheduleUiState.Content -> {
+            val listState = rememberListStates(uiState)
+            val scope = rememberCoroutineScope()
+            val snackbar = remember { SnackbarHostState() }
+            val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(listState)
+            var searchOpen by rememberSaveable { mutableStateOf(uiState.searching) }
+            var filterOpen by rememberSaveable { mutableStateOf(false) }
+            var nowRequested by remember { mutableStateOf(false) }
+            val closeSearch = {
+                searchOpen = false
+                onSearch("")
+            }
+
+            BackHandler(enabled = searchOpen, onBack = closeSearch)
+            StartOfListAfterFilterChange(uiState, listState)
+            PlanMessages(uiState.message, snackbar, onUndo, onMessageShown)
+            LaunchedEffect(nowRequested, uiState) {
+                // The list for today may arrive later than the tap.
+                val isThere = uiState.day == uiState.today && !uiState.searching && uiState.filter.startWindow == StartWindow.Any
+                if (nowRequested && isThere) {
+                    uiState.indexOfNow()?.let { listState.scrollToItem(it) }
+                    nowRequested = false
+                }
+            }
+
+            Scaffold(
+                modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                topBar = {
+                    ScheduleHeader(
+                        state = uiState,
+                        selectedDay = shownDay(uiState, listState),
+                        searchOpen = searchOpen,
+                        collapse = scrollBehavior.state,
+                        onOpenSearch = { searchOpen = true },
+                        onCloseSearch = closeSearch,
+                        onSearch = onSearch,
+                        onOpenSettings = onOpenSettings,
+                        onSelectDay = { day ->
+                            onSelectDay(day)
+                            scrollBehavior.state.heightOffset = 0f
+                            if (uiState.searching) scope.launch { listState.scrollToItem(uiState.indexOfDay(day)) }
+                        },
+                        onOpenFilter = { filterOpen = true },
+                        onShowNow = {
+                            searchOpen = false
+                            nowRequested = true
+                            onShowNow()
+                        },
+                        onToggleKind = onToggleKind,
+                        onToggleTrack = onToggleTrack,
+                        onSetColorMode = onSetColorMode,
+                    )
+                },
+                snackbarHost = { SnackbarHost(snackbar) },
+            ) { padding ->
+                PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize().padding(padding)) {
+                    ScheduleListPane(
+                        state = uiState,
+                        listState = listState,
+                        onOpenSession = onOpenSession,
+                        onExpandGroup = onExpandGroup,
+                        onToggleEarlier = onToggleEarlier,
+                        onTogglePick = onTogglePick,
+                        onSetPick = onSetPick,
+                        onResetFilter = onResetFilter,
+                    )
+                }
+            }
+
+            if (filterOpen) {
+                FilterSheet(uiState, onSetFilter, onDismiss = { filterOpen = false })
+            }
+        }
+    }
+}
+
+/** Each day keeps its scroll position, and so does the search. */
+@Composable
+private fun rememberListStates(state: ScheduleUiState.Content): LazyListState {
+    val days = CongressDay.entries.map { rememberLazyListState() }
+    val search = rememberLazyListState()
+    return if (state.searching) search else days[state.day.ordinal]
+}
+
+/** The day of the selected tab. In the results of a search it follows the list. */
+@Composable
+private fun shownDay(state: ScheduleUiState.Content, listState: LazyListState): CongressDay {
+    val day by remember(state, listState) {
+        derivedStateOf {
+            state.takeIf { it.searching }?.groupAt(listState.firstVisibleItemIndex)?.day ?: state.day
+        }
+    }
+    return day
+}
+
+/**
+ * Starts the list from the top when the filter changes, else it would stay at the session it showed before.
+ * The results of a search start at the selected day.
+ */
+@Composable
+private fun StartOfListAfterFilterChange(state: ScheduleUiState.Content, listState: LazyListState) {
+    val shown = remember { ShownFilter(state.filter) }
+    SideEffect {
+        if (shown.filter != state.filter) {
+            shown.filter = state.filter
+            listState.requestScrollToItem(if (state.searching) state.indexOfDay(state.day) else 0)
+        }
+    }
+}
+
+private class ShownFilter(var filter: ScheduleFilter)
+
+@Composable
+private fun PlanMessages(
+    message: PlanMessage?,
+    snackbar: SnackbarHostState,
+    onUndo: (PlanMessage) -> Unit,
+    onMessageShown: (PlanMessage) -> Unit,
+) {
+    if (message == null) return
+    val text = stringResource(messageText(message.pick))
+    val undo = stringResource(R.string.undo)
+    // A newer message or a plan that changed elsewhere ends this effect and the snackbar with it.
+    LaunchedEffect(message) {
+        when (snackbar.showSnackbar(text, undo, duration = SnackbarDuration.Long)) {
+            SnackbarResult.ActionPerformed -> onUndo(message)
+            SnackbarResult.Dismissed -> onMessageShown(message)
+        }
+    }
+}
+
+@StringRes
+private fun messageText(pick: PickState?) = when (pick) {
+    PickState.Going -> R.string.planned_going
+    PickState.Maybe -> R.string.planned_maybe
+    PickState.WatchLater -> R.string.planned_watch_later
+    null -> R.string.planned_removed
+}
+
+@Composable
+private fun WithoutSchedule(onOpenSettings: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TaktfahrplanTopAppBar(stringResource(R.string.schedule), actions = { SettingsButton(onOpenSettings) })
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+@Composable
+private fun FirstStartFailed(state: ScheduleUiState.Offline, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(firstStartText(state.error)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(
+            text = stringResource(R.string.first_start_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(onClick = onRetry, enabled = !state.retrying, shape = MaterialTheme.shapes.medium) {
+            Text(stringResource(if (state.retrying) R.string.loading else R.string.retry))
+        }
+    }
+}
+
+@StringRes
+private fun firstStartText(error: SyncError) = when (error) {
+    SyncError.Offline -> R.string.first_start_offline
+    SyncError.Server -> R.string.first_start_server
+    SyncError.Format -> R.string.first_start_format
+    SyncError.Storage -> R.string.first_start_storage
+}

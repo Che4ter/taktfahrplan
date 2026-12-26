@@ -1,0 +1,239 @@
+package app.taktfahrplan.feature.schedule
+
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.SavedStateHandle
+import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class ScheduleRouteTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val clock = clockAt("27T14:05")
+    private val sessions = listOf(
+        session("early", "27T10:00", title = "Early talk"),
+        session("running", "27T14:00", title = "Running talk"),
+        session("later", "27T18:00", title = "Later tour", kind = SessionKind.Tour),
+        session("tomorrow", "28T10:00", title = "Tomorrow talk"),
+    )
+    private val schedule = FakeScheduleRepository(sessions, rooms, clock)
+    private val opened = mutableListOf<SessionId>()
+    private lateinit var pressBack: () -> Unit
+
+    private fun show(
+        schedule: FakeScheduleRepository = this.schedule,
+        plan: PlanRepository = FakePlanRepository(schedule),
+        clock: FakeClock = this.clock,
+        setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
+    ) {
+        val viewModel =
+            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
+        setContent {
+            val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            pressBack = back::onBackPressed
+            TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
+        }
+    }
+
+    private fun list() = composeRule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
+
+    private fun pickOf(plan: PlanRepository, id: String) = runBlocking { plan.plan.first().picks[SessionId(id)]?.state }
+
+    @Test
+    fun list_wholeCongressDay_scrollsToItsLastSession() {
+        val sessions = congressSessions()
+        show(FakeScheduleRepository(sessions, congressRooms(), clock))
+        val last = lastOfDay(sessions)
+
+        composeRule.onNodeWithText("Show 42 earlier events").performClick()
+        list().performScrollToNode(hasText(last.title))
+
+        composeRule.onNodeWithText(last.title).assertIsDisplayed()
+        composeRule.onNodeWithText(last.title).performClick()
+        assertEquals(listOf(last.id), opened)
+    }
+
+    private fun lastOfDay(sessions: List<Session>) = sessions
+        .filter { it.start < at("28T06:00") }
+        .maxBy { it.start }
+
+    @Test
+    fun star_thenUndo_leavesThePlanAsItWas() {
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithContentDescription("Plan “Running talk”").performClick()
+        assertEquals(PickState.Going, pickOf(plan, "running"))
+
+        composeRule.onNodeWithText("Added to your plan").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").performClick()
+        assertEquals(null, pickOf(plan, "running"))
+        composeRule.onNodeWithText("Added to your plan").assertDoesNotExist()
+    }
+
+    @Test
+    fun longPress_maybe_isPlanned() {
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Maybe").performClick()
+
+        assertEquals(PickState.Maybe, pickOf(plan, "running"))
+        composeRule.onNodeWithText("Noted as maybe").assertIsDisplayed()
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun now_fromAnotherDay_scrollsToTheRunningSessions() {
+        val clock = clockAt("28T14:05")
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock = clock)
+        composeRule.onNodeWithContentDescription("Monday, December 28").assertIsSelected()
+        list().performScrollToIndex(60)
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+        composeRule.onNodeWithText("Running now").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Now").performClick()
+
+        composeRule.onNodeWithContentDescription("Monday, December 28").assertIsSelected()
+        composeRule.onNodeWithText("Running now").assertIsDisplayed()
+    }
+
+    @Test
+    fun search_otherDay_isFoundAndCounted() {
+        show()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("talk")
+
+        composeRule.onNodeWithText("Early talk").assertIsDisplayed()
+        composeRule.onNodeWithText("Tomorrow talk").assertIsDisplayed()
+        composeRule.onNodeWithText("Later tour").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Sunday, December 27, 2 hits").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Monday, December 28, 1 hit").assertIsDisplayed()
+
+        composeRule.runOnIdle { pressBack() }
+        composeRule.onNodeWithText("Later tour").assertIsDisplayed()
+        composeRule.onNodeWithText("Tomorrow talk").assertDoesNotExist()
+    }
+
+    @Test
+    fun search_tapOnDay_scrollsToItsHits() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("a")
+        composeRule.onAllNodesWithText("Tue 29").assertCountEquals(0)
+
+        composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).performClick()
+
+        composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).assertIsSelected()
+        composeRule.onAllNodesWithText("Tue 29")[0].assertIsDisplayed()
+    }
+
+    @Test
+    fun filterSheet_everyChange_updatesTheNumber() {
+        show()
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithText("Show 3 events").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Tour").performClick()
+        composeRule.onNodeWithText("Show 1 event").performClick()
+
+        composeRule.onNodeWithText("Show 1 event").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Filter, 1 active").assertIsDisplayed()
+        composeRule.onNodeWithText("Running talk").assertDoesNotExist()
+        composeRule.onNodeWithText("Later tour").assertIsDisplayed()
+    }
+
+    @Test
+    fun filterSheet_slider_movesInHalfHours() {
+        show()
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+
+        composeRule.onNodeWithContentDescription("Earliest start 06:00", substring = true)
+            .performSemanticsAction(SemanticsActions.SetProgress) { check(it(17.4f)) }
+        composeRule.onNodeWithText("Starts between 17:30 and 06:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Show 1 event").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Evening").performClick()
+        composeRule.onNodeWithText("Starts between 18:00 and 22:00").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Latest start 22:00", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithText("Reset").performClick()
+        composeRule.onNodeWithText("Starts at any time").assertIsDisplayed()
+        composeRule.onNodeWithText("Show 3 events").assertIsDisplayed()
+    }
+
+    @Test
+    fun firstStartOffline_retry_showsTheList() {
+        val schedule = FakeScheduleRepository(clock = clock).apply { syncError = SyncError.Offline }
+        runBlocking { schedule.sync() }
+        show(schedule)
+        composeRule.onNodeWithText("No connection").assertIsDisplayed()
+
+        schedule.syncError = null
+        schedule.serve(sessions, rooms)
+        composeRule.onNodeWithText("Try again").performClick()
+
+        composeRule.onNodeWithText("Running talk").assertIsDisplayed()
+    }
+
+    @Test
+    fun savedInstanceState_openSearch_isRestored() {
+        val restoration = StateRestorationTester(composeRule)
+        show(setContent = restoration::setContent)
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("tomorrow")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNode(hasSetTextAction() and hasText("tomorrow")).assertIsDisplayed()
+        composeRule.onNodeWithText("Tomorrow talk").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Running talk").assertCountEquals(0)
+    }
+}

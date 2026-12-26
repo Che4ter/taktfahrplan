@@ -1,0 +1,80 @@
+package app.taktfahrplan.feature.schedule
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.savedstate.SavedState
+import androidx.savedstate.serialization.decodeFromSavedState
+import androidx.savedstate.serialization.encodeToSavedState
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Track
+import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
+
+private const val KEY = "schedule"
+
+internal fun SavedStateHandle.save(input: ScheduleInput) {
+    this[KEY] = encodeToSavedState(SavedInput.serializer(), SavedInput(input))
+}
+
+/** The saved input, or the default one if there is none or an older version of the app wrote it differently. */
+internal fun SavedStateHandle.restoreInput(): ScheduleInput {
+    val saved = get<SavedState>(KEY) ?: return ScheduleInput()
+    return try {
+        decodeFromSavedState(SavedInput.serializer(), saved).toInput()
+    } catch (_: IllegalArgumentException) {
+        ScheduleInput()
+    }
+}
+
+@Serializable
+private class SavedInput(
+    val day: CongressDay?,
+    val kinds: Set<SessionKind>,
+    val tracks: Set<Track>,
+    val languages: Set<String>,
+    val halls: Set<Hall>,
+    val startFrom: LocalTime?,
+    val startUntil: LocalTime?,
+    val onlyWithoutRecording: Boolean,
+    val onlyFittingPlan: Boolean,
+    val showDismissed: Boolean,
+    val query: String,
+    val expandedGroups: Set<String>,
+    val showEarlier: Boolean,
+) {
+    constructor(input: ScheduleInput) : this(
+        day = input.day,
+        kinds = input.filter.kinds,
+        tracks = input.filter.tracks,
+        languages = input.filter.languages,
+        halls = input.filter.halls,
+        startFrom = input.filter.startFrom,
+        startUntil = input.filter.startUntil,
+        onlyWithoutRecording = input.filter.onlyWithoutRecording,
+        onlyFittingPlan = input.filter.onlyFittingPlan,
+        showDismissed = input.filter.showDismissed,
+        query = input.filter.query,
+        expandedGroups = input.expandedGroups,
+        showEarlier = input.showEarlier,
+    )
+
+    fun toInput() = ScheduleInput(
+        day = day,
+        filter = ScheduleFilter(
+            kinds = kinds,
+            tracks = tracks,
+            languages = languages,
+            halls = halls,
+            startFrom = startFrom,
+            startUntil = startUntil,
+            onlyWithoutRecording = onlyWithoutRecording,
+            onlyFittingPlan = onlyFittingPlan,
+            showDismissed = showDismissed,
+            query = query,
+        ),
+        expandedGroups = expandedGroups,
+        showEarlier = showEarlier,
+    )
+}

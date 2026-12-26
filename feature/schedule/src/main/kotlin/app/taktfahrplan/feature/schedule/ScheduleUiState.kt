@@ -1,0 +1,102 @@
+package app.taktfahrplan.feature.schedule
+
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.Track
+import kotlin.time.Instant
+
+internal sealed interface ScheduleUiState {
+    data object Loading : ScheduleUiState
+
+    /** There has never been a schedule on this device, and loading it failed. */
+    data class Offline(val error: SyncError, val retrying: Boolean) : ScheduleUiState
+
+    data class Content(
+        val day: CongressDay,
+        /** `null` outside the congress. */
+        val today: CongressDay?,
+        /** The sessions of [day], or of all days while searching. */
+        val listGroups: List<SessionGroup>,
+        /** What is over on [today], or `null` if there is nothing. */
+        val earlier: Earlier?,
+        /** The group to show for the current time, or `null` if [day] is another day. */
+        val nowGroupId: String?,
+        val counts: ScheduleCounts,
+        val filter: ScheduleFilter,
+        /** The filter preset for the next two hours, or `null` if [day] is another day. */
+        val nextTwoHours: StartWindow?,
+        /** The halls to filter by. */
+        val halls: List<Hall>,
+        val colorMode: ColorMode,
+        /** Set if the last update failed. */
+        val sync: OldSchedule?,
+        val refreshing: Boolean = false,
+        val message: PlanMessage? = null,
+    ) : ScheduleUiState {
+        val searching: Boolean
+            get() = filter.query.isNotBlank()
+    }
+}
+
+/** Sessions with the same start, or all that are running. */
+internal data class SessionGroup(
+    val id: String,
+    val day: CongressDay,
+    /** `null` for the running sessions. */
+    val start: Instant?,
+    /** All sessions of the group, also those that are not in [rows]. */
+    val count: Int,
+    val rows: List<ScheduleRow>,
+) {
+    val hiddenCount: Int
+        get() = count - rows.size
+}
+
+/** One session in the list, as data that the screen puts into words. */
+internal data class ScheduleRow(
+    val id: SessionId,
+    val title: String,
+    val speakers: String?,
+    val start: Instant,
+    val end: Instant,
+    val room: Room?,
+    val locationText: String?,
+    val languages: List<String>,
+    val kind: SessionKind,
+    val track: Track?,
+    val pick: PickState?,
+    val notRecorded: Boolean,
+    /** The next start of a repetition. */
+    val nextRepeat: Instant?,
+    val cancelled: Boolean,
+)
+
+internal data class Earlier(val count: Int, val shown: Boolean)
+
+/** Numbers for the list as it is, thus for one day or, while searching, for all. */
+internal data class ScheduleCounts(
+    val hits: Int,
+    val hitsPerDay: Map<CongressDay, Int>,
+    /** How many sessions each kind has under the rest of the filter. */
+    val kinds: Map<SessionKind, Int>,
+    val tracks: Map<Track, Int>,
+    /** Sessions that the visitor turned down. */
+    val dismissed: Int,
+)
+
+internal data class OldSchedule(
+    val lastSuccess: Instant,
+    /** Whether [lastSuccess] is today, so that its time alone is clear. */
+    val isToday: Boolean,
+    val error: SyncError,
+)
+
+/** A change of the plan that can be undone. */
+internal data class PlanMessage(val number: Long, val pick: PickState?)

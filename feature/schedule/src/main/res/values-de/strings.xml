@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="schedule">Programm</string>
+    <string name="search">Suchen</string>
+    <!-- Shown in the empty search field: what the search looks at -->
+    <string name="search_hint">Titel, Person, Ort</string>
+    <string name="search_close">Suche beenden</string>
+    <string name="search_clear">Suche leeren</string>
+    <!-- Results of a search on one day, shown in the tab of that day -->
+    <plurals name="day_hits">
+        <item quantity="one">%1$d Treffer</item>
+        <item quantity="other">%1$d Treffer</item>
+    </plurals>
+    <!-- Read out for the tab of a day while searching: the date, then the text of day_hits -->
+    <string name="day_with_hits">%1$s, %2$s</string>
+
+    <!-- Button that opens the filters, and the title above them -->
+    <string name="filter">Filter</string>
+    <!-- Read out for the same button: how many filters are in use -->
+    <plurals name="filter_active">
+        <item quantity="one">Filter, %1$d aktiv</item>
+        <item quantity="other">Filter, %1$d aktiv</item>
+    </plurals>
+    <!-- Button that jumps to the sessions running at this moment -->
+    <string name="now">Jetzt</string>
+    <!-- Switch for what the colours stand for, followed by its state Kind or Track -->
+    <string name="color_by">Farben nach Art oder Track</string>
+    <string name="color_by_kind">Art</string>
+    <string name="color_by_track">Track</string>
+    <!-- Read out for a chip: the kind or track, then the number of its sessions -->
+    <plurals name="topic_count">
+        <item quantity="one">%1$s, %2$d Event</item>
+        <item quantity="other">%1$s, %2$d Events</item>
+    </plurals>
+
+    <!-- Title of the group with the sessions that are on at this moment -->
+    <string name="running_now">Läuft gerade</string>
+    <!-- Read out for the number beside the title of a group -->
+    <plurals name="group_count">
+        <item quantity="one">%1$d Event</item>
+        <item quantity="other">%1$d Events</item>
+    </plurals>
+    <!-- Button above the list, for the sessions that are over -->
+    <plurals name="earlier_show">
+        <item quantity="one">%1$d früheres anzeigen</item>
+        <item quantity="other">%1$d frühere anzeigen</item>
+    </plurals>
+    <string name="earlier_hide">Frühere ausblenden</string>
+    <!-- Button below a group: the number of its hidden sessions and the time they start at -->
+    <plurals name="more_at">
+        <item quantity="one">%1$d weiteres um %2$s</item>
+        <item quantity="other">%1$d weitere um %2$s</item>
+    </plurals>
+    <!-- The same below the group of running sessions -->
+    <plurals name="more_running">
+        <item quantity="one">%1$d weiteres läuft gerade</item>
+        <item quantity="other">%1$d weitere laufen gerade</item>
+    </plurals>
+    <!-- When a session runs again, such as Mon 13:00 -->
+    <string name="repeats_at">Nochmals %1$s</string>
+    <!-- A weekday and a time, such as Mon 13:00 -->
+    <string name="weekday_time">%1$s %2$s</string>
+
+    <!-- How old the schedule is, with a time such as 14:05 or Mon 14:05 -->
+    <string name="old_schedule_offline">Stand %1$s, offline</string>
+    <string name="old_schedule_failed">Stand %1$s, Aktualisierung fehlgeschlagen</string>
+    <string name="loading">Programm wird geladen</string>
+    <string name="first_start_offline">Keine Verbindung</string>
+    <string name="first_start_server">Der Server antwortet nicht</string>
+    <string name="first_start_format">Das Programm ist nicht lesbar</string>
+    <string name="first_start_storage">Das Programm liess sich nicht auf dem Gerät speichern</string>
+    <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
+    <string name="retry">Nochmals versuchen</string>
+    <string name="nothing_filtered">Mit diesen Filtern gibt es nichts.</string>
+    <string name="nothing_found">Nichts gefunden zu «%1$s».</string>
+    <string name="nothing_planned">An diesem Tag läuft nichts.</string>
+    <string name="reset_filters">Filter zurücksetzen</string>
+
+    <!-- Messages after a change of the visitor's plan, with an undo button -->
+    <string name="planned_going">In deinen Plan aufgenommen</string>
+    <string name="planned_maybe">Als «Vielleicht» vorgemerkt</string>
+    <string name="planned_watch_later">Zum Nachschauen vorgemerkt</string>
+    <string name="planned_removed">Aus deinem Plan entfernt</string>
+    <string name="undo">Rückgängig</string>
+
+    <!-- Two times such as 12:00 and 18:00 -->
+    <string name="starts_between">Beginnt zwischen %1$s und %2$s</string>
+    <string name="starts_any_time">Beginnt irgendwann am Tag</string>
+    <!-- Read out for the two handles of the slider, with a time -->
+    <string name="earliest_start">Frühester Beginn %1$s</string>
+    <string name="latest_start">Spätester Beginn %1$s</string>
+    <string name="next_two_hours">Nächste 2 h</string>
+    <string name="afternoon">Nachmittag</string>
+    <string name="evening">Abend</string>
+    <string name="night">Nacht</string>
+    <string name="fits_plan">Passt in meinen Plan</string>
+    <string name="fits_plan_hint">Blendet aus, was mit fixen Einträgen kollidiert</string>
+    <string name="not_recorded">Nur ohne Aufzeichnung</string>
+    <string name="not_recorded_hint">Alles, was du später nicht nachschauen kannst</string>
+    <!-- The visitor turned these sessions down. The argument is their number. -->
+    <string name="show_dismissed">Aussortierte anzeigen (%1$d)</string>
+    <string name="kind">Art</string>
+    <string name="track">Track im Hauptprogramm</string>
+    <string name="language">Sprache</string>
+    <string name="language_de">Deutsch</string>
+    <string name="language_en">Englisch</string>
+    <string name="hall">Halle</string>
+    <string name="reset">Zurücksetzen</string>
+    <!-- Closes the filters. The number is what the list will show. -->
+    <plurals name="show_hits">
+        <item quantity="one">%1$d Event anzeigen</item>
+        <item quantity="other">%1$d Events anzeigen</item>
+    </plurals>
+</resources>

@@ -1,0 +1,324 @@
+package app.taktfahrplan.feature.schedule
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberRangeSliderState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.hallName
+import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** All filters. Every change applies at once, so the button can tell how much is left. */
+@OptIn(ExperimentalMaterial3Api::class) // reason: Material has no stable bottom sheet yet
+@Composable
+internal fun FilterSheet(
+    state: ScheduleUiState.Content,
+    onSetFilter: (ScheduleFilter) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismiss, modifier, sheetState, containerColor = MaterialTheme.colorScheme.surface) {
+        FilterSheetContent(
+            state = state,
+            onSetFilter = onSetFilter,
+            onShow = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
+        )
+    }
+}
+
+@Composable
+internal fun FilterSheetContent(
+    state: ScheduleUiState.Content,
+    onSetFilter: (ScheduleFilter) -> Unit,
+    onShow: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Nothing else changes the filter while the sheet is open, and the list follows a moment later.
+    var filter by remember { mutableStateOf(state.filter) }
+    val change = { new: ScheduleFilter ->
+        filter = new
+        onSetFilter(new)
+    }
+
+    Column(modifier) {
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.filter),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
+            StartWindowFilter(filter.startWindow, state.nextTwoHours, onChange = { change(filter.with(it)) })
+            SwitchRow(
+                title = stringResource(R.string.fits_plan),
+                hint = stringResource(R.string.fits_plan_hint),
+                checked = filter.onlyFittingPlan,
+                onChange = { change(filter.copy(onlyFittingPlan = it)) },
+            )
+            SwitchRow(
+                title = stringResource(R.string.not_recorded),
+                hint = stringResource(R.string.not_recorded_hint),
+                checked = filter.onlyWithoutRecording,
+                onChange = { change(filter.copy(onlyWithoutRecording = it)) },
+            )
+            if (state.counts.dismissed > 0 || filter.showDismissed) {
+                SwitchRow(
+                    title = stringResource(R.string.show_dismissed, state.counts.dismissed),
+                    hint = null,
+                    checked = filter.showDismissed,
+                    onChange = { change(filter.copy(showDismissed = it)) },
+                )
+            }
+            Section(R.string.kind) {
+                SessionKind.entries.forEach { kind ->
+                    KindChip(kind, kind in filter.kinds, { change(filter.copy(kinds = filter.kinds.toggled(kind))) })
+                }
+            }
+            Section(R.string.track) {
+                Track.entries.forEach { track ->
+                    TrackChip(track, track in filter.tracks, { change(filter.copy(tracks = filter.tracks.toggled(track))) })
+                }
+            }
+            Section(R.string.language) {
+                languages.forEach { (code, name) ->
+                    ChoiceChip(
+                        label = stringResource(name),
+                        selected = code in filter.languages,
+                        onClick = { change(filter.copy(languages = filter.languages.toggled(code))) },
+                    )
+                }
+            }
+            Section(R.string.hall) {
+                state.halls.forEach { hall ->
+                    ChoiceChip(
+                        label = hallName(hall)?.let { stringResource(it) } ?: hall.name,
+                        selected = hall in filter.halls,
+                        onClick = { change(filter.copy(halls = filter.halls.toggled(hall))) },
+                    )
+                }
+            }
+        }
+        // Two rows if the texts do not fit side by side. The intrinsic width tells the row what they need.
+        FlowRow(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FilledTonalButton(
+                onClick = { change(ScheduleFilter(query = filter.query)) },
+                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(stringResource(R.string.reset), textAlign = TextAlign.Center) }
+            Button(
+                onClick = onShow,
+                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(pluralStringResource(R.plurals.show_hits, state.counts.hits, state.counts.hits), textAlign = TextAlign.Center) }
+        }
+    }
+}
+
+/** The languages nearly all sessions are held in, by their code in the schedule. */
+private val languages = listOf("de" to R.string.language_de, "en" to R.string.language_en)
+
+@Composable
+private fun StartWindowFilter(window: StartWindow, nextTwoHours: StartWindow?, onChange: (StartWindow) -> Unit) {
+    val hours = window.toHours()
+    Text(
+        text = if (window == StartWindow.Any) {
+            stringResource(R.string.starts_any_time)
+        } else {
+            stringResource(R.string.starts_between, timeText(hours.start), timeText(hours.endInclusive))
+        },
+        modifier = Modifier.padding(top = 16.dp),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    StartWindowSlider(hours, onChange = { onChange(startWindowOf(it)) })
+    Chips {
+        listOfNotNull(
+            nextTwoHours?.let { R.string.next_two_hours to it },
+            R.string.afternoon to StartWindow.Afternoon,
+            R.string.evening to StartWindow.Evening,
+            R.string.night to StartWindow.Night,
+        ).forEach { (name, preset) ->
+            val selected = window == preset
+            ChoiceChip(stringResource(name), selected, onClick = { onChange(if (selected) StartWindow.Any else preset) })
+        }
+    }
+}
+
+@Composable
+private fun StartWindowSlider(
+    hours: ClosedFloatingPointRange<Float>,
+    onChange: (ClosedFloatingPointRange<Float>) -> Unit,
+) {
+    val slider = rememberRangeSliderState(
+        startValue = hours.start,
+        endValue = hours.endInclusive,
+        steps = ((DayHours.endInclusive - DayHours.start) / HOURS_PER_STEP).roundToInt() - 1,
+        trackRange = DayHours,
+    )
+    val earliest = stringResource(R.string.earliest_start, timeText(hours.start))
+    val latest = stringResource(R.string.latest_start, timeText(hours.endInclusive))
+    val startInteractions = remember { MutableInteractionSource() }
+    val endInteractions = remember { MutableInteractionSource() }
+    // For the presets, which can lie between two steps.
+    LaunchedEffect(hours) { slider.show(hours) }
+    RangeSlider(
+        state = slider,
+        onValueChange = { range ->
+            val snapped = range.snapped()
+            // An empty window would mean no window at all.
+            if (snapped.endInclusive > snapped.start && snapped != hours.snapped()) {
+                slider.show(snapped)
+                onChange(snapped)
+            }
+        },
+        startThumbInteractionSource = startInteractions,
+        endThumbInteractionSource = endInteractions,
+        startThumb = {
+            SliderDefaults.Thumb(startInteractions, Modifier.semantics { contentDescription = earliest })
+        },
+        endThumb = {
+            SliderDefaults.Thumb(endInteractions, Modifier.semantics { contentDescription = latest })
+        },
+        colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+    )
+    HourLabels()
+}
+
+/** Every sixth hour, below its place on the slider. The handles tell screen readers their time themselves. */
+@Composable
+private fun HourLabels() {
+    Layout(
+        content = {
+            hourLabels.forEach { hour ->
+                Text(
+                    text = String.format(Locale.ROOT, "%02d", hour % HOURS_PER_DAY),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).clearAndSetSemantics {},
+    ) { measurables, constraints ->
+        val labels = measurables.map { it.measure(Constraints()) }
+        layout(constraints.maxWidth, labels.maxOf { it.height }) {
+            labels.forEachIndexed { index, label ->
+                val center = constraints.maxWidth * index / labels.lastIndex
+                label.placeRelative((center - label.width / 2).coerceIn(0, constraints.maxWidth - label.width), 0)
+            }
+        }
+    }
+}
+
+private val hourLabels = DayHours.start.toInt()..DayHours.endInclusive.toInt() step 6
+
+private fun RangeSliderState.show(hours: ClosedFloatingPointRange<Float>) {
+    // The state keeps the start before the end, so it opens up first.
+    startValue = trackRange.start
+    endValue = hours.endInclusive
+    startValue = hours.start
+}
+
+private fun ClosedFloatingPointRange<Float>.snapped() = start.snapped()..endInclusive.snapped()
+
+private fun Float.snapped() = (this / HOURS_PER_STEP).roundToInt() * HOURS_PER_STEP
+
+private const val HOURS_PER_DAY = 24
+private const val MINUTES_PER_HOUR = 60
+
+/** The time of day, such as `02:00` for 26. */
+private fun timeText(hours: Float): String {
+    val minutes = (hours * MINUTES_PER_HOUR).roundToInt()
+    return String.format(Locale.ROOT, "%02d:%02d", minutes / MINUTES_PER_HOUR % HOURS_PER_DAY, minutes % MINUTES_PER_HOUR)
+}
+
+@Composable
+private fun SwitchRow(title: String, hint: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (hint != null) {
+                Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Switch(checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun Section(@StringRes title: Int, chips: @Composable () -> Unit) {
+    Column(Modifier.padding(top = 12.dp)) {
+        Text(
+            text = stringResource(title),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Chips(chips)
+    }
+}
+
+@Composable
+private fun Chips(chips: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
+}

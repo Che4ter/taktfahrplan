@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="schedule">Schedule</string>
+    <string name="search">Search</string>
+    <!-- Shown in the empty search field: what the search looks at -->
+    <string name="search_hint">Title, person, place</string>
+    <string name="search_close">Close search</string>
+    <string name="search_clear">Clear search</string>
+    <!-- Results of a search on one day, shown in the tab of that day -->
+    <plurals name="day_hits">
+        <item quantity="one">%1$d hit</item>
+        <item quantity="other">%1$d hits</item>
+    </plurals>
+    <!-- Read out for the tab of a day while searching: the date, then the text of day_hits -->
+    <string name="day_with_hits">%1$s, %2$s</string>
+
+    <!-- Button that opens the filters, and the title above them -->
+    <string name="filter">Filter</string>
+    <!-- Read out for the same button: how many filters are in use -->
+    <plurals name="filter_active">
+        <item quantity="one">Filter, %1$d active</item>
+        <item quantity="other">Filter, %1$d active</item>
+    </plurals>
+    <!-- Button that jumps to the sessions running at this moment -->
+    <string name="now">Now</string>
+    <!-- Switch for what the colours stand for, followed by its state Kind or Track -->
+    <string name="color_by">Colours by kind or track</string>
+    <string name="color_by_kind">Kind</string>
+    <string name="color_by_track">Track</string>
+    <!-- Read out for a chip: the kind or track, then the number of its sessions -->
+    <plurals name="topic_count">
+        <item quantity="one">%1$s, %2$d event</item>
+        <item quantity="other">%1$s, %2$d events</item>
+    </plurals>
+
+    <!-- Title of the group with the sessions that are on at this moment -->
+    <string name="running_now">Running now</string>
+    <!-- Read out for the number beside the title of a group -->
+    <plurals name="group_count">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <!-- Button above the list, for the sessions that are over -->
+    <plurals name="earlier_show">
+        <item quantity="one">Show %1$d earlier event</item>
+        <item quantity="other">Show %1$d earlier events</item>
+    </plurals>
+    <string name="earlier_hide">Hide earlier events</string>
+    <!-- Button below a group: the number of its hidden sessions and the time they start at -->
+    <plurals name="more_at">
+        <item quantity="one">%1$d more at %2$s</item>
+        <item quantity="other">%1$d more at %2$s</item>
+    </plurals>
+    <!-- The same below the group of running sessions -->
+    <plurals name="more_running">
+        <item quantity="one">%1$d more running</item>
+        <item quantity="other">%1$d more running</item>
+    </plurals>
+    <!-- When a session runs again, such as Mon 13:00 -->
+    <string name="repeats_at">Again %1$s</string>
+    <!-- A weekday and a time, such as Mon 13:00 -->
+    <string name="weekday_time">%1$s %2$s</string>
+
+    <!-- How old the schedule is, with a time such as 14:05 or Mon 14:05 -->
+    <string name="old_schedule_offline">As of %1$s, offline</string>
+    <string name="old_schedule_failed">As of %1$s, update failed</string>
+    <string name="loading">Loading the schedule</string>
+    <string name="first_start_offline">No connection</string>
+    <string name="first_start_server">The server does not answer</string>
+    <string name="first_start_format">The schedule could not be read</string>
+    <string name="first_start_storage">The schedule could not be stored on this device</string>
+    <string name="first_start_hint">Once loaded, the schedule also works offline.</string>
+    <string name="retry">Try again</string>
+    <string name="nothing_filtered">Nothing matches these filters.</string>
+    <string name="nothing_found">Nothing found for “%1$s”.</string>
+    <string name="nothing_planned">Nothing is on this day.</string>
+    <string name="reset_filters">Reset filters</string>
+
+    <!-- Messages after a change of the visitor's plan, with an undo button -->
+    <string name="planned_going">Added to your plan</string>
+    <string name="planned_maybe">Noted as maybe</string>
+    <string name="planned_watch_later">Noted to watch later</string>
+    <string name="planned_removed">Removed from your plan</string>
+    <string name="undo">Undo</string>
+
+    <!-- Two times such as 12:00 and 18:00 -->
+    <string name="starts_between">Starts between %1$s and %2$s</string>
+    <string name="starts_any_time">Starts at any time</string>
+    <!-- Read out for the two handles of the slider, with a time -->
+    <string name="earliest_start">Earliest start %1$s</string>
+    <string name="latest_start">Latest start %1$s</string>
+    <string name="next_two_hours">Next 2 h</string>
+    <string name="afternoon">Afternoon</string>
+    <string name="evening">Evening</string>
+    <string name="night">Night</string>
+    <string name="fits_plan">Fits my plan</string>
+    <string name="fits_plan_hint">Hides what overlaps with fixed entries</string>
+    <string name="not_recorded">Only without recording</string>
+    <string name="not_recorded_hint">Everything you cannot watch later</string>
+    <!-- The visitor turned these sessions down. The argument is their number. -->
+    <string name="show_dismissed">Show dismissed (%1$d)</string>
+    <string name="kind">Kind</string>
+    <string name="track">Track of the main stage programme</string>
+    <string name="language">Language</string>
+    <string name="language_de">German</string>
+    <string name="language_en">English</string>
+    <string name="hall">Hall</string>
+    <string name="reset">Reset</string>
+    <!-- Closes the filters. The number is what the list will show. -->
+    <plurals name="show_hits">
+        <item quantity="one">Show %1$d event</item>
+        <item quantity="other">Show %1$d events</item>
+    </plurals>
+</resources>
