@@ -40,7 +40,7 @@ private const val LOADING_DELAY_MILLIS = 200L
 
 /**
  * Says that the schedule is loading, on a screen that has nothing else to show until then. It appears after a moment,
- * but has its size from the start. It stands still if the system has its animations turned off.
+ * but has its size from the start.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // reason: the loading indicator has no stable API yet
 @Composable
@@ -54,6 +54,13 @@ public fun ScheduleLoading(modifier: Modifier = Modifier) {
         Spacer(modifier.size(LoadingIndicatorDefaults.ContainerWidth, LoadingIndicatorDefaults.ContainerHeight))
         return
     }
+    ScheduleRefreshing(modifier)
+}
+
+/** Says at once that the schedule is loading. It stands still if the system has its animations turned off. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class) // reason: the loading indicator has no stable API yet
+@Composable
+public fun ScheduleRefreshing(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.first_start_loading)
     val described = modifier.clearAndSetSemantics { contentDescription = description }
     if (rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
