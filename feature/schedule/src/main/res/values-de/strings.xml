@@ -58,7 +58,6 @@
     <string name="schedule_as_of">Stand %1$s</string>
     <string name="old_schedule_offline">Stand %1$s, offline</string>
     <string name="old_schedule_failed">Stand %1$s, Aktualisierung fehlgeschlagen</string>
-    <string name="loading">Programm wird geladen</string>
     <string name="nothing_filtered">Mit diesen Filtern gibt es nichts.</string>
     <string name="nothing_found">Nichts gefunden zu «%1$s».</string>
     <string name="nothing_planned">An diesem Tag läuft nichts.</string>

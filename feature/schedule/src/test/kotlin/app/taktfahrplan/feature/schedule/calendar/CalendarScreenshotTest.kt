@@ -124,6 +124,13 @@ class CalendarScreenshotTest {
     fun calendar_smallPhone_fontScale200_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_smallPhone_fontScale200_activeFilters() = capture {
+        val filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop), languages = setOf("de"))
+        TestScreen(congressContent(ScheduleInput(filter = filter)))
+    }
+
+    @Test
     @Config(qualifiers = "w891dp-h411dp-land-420dpi")
     fun calendar_landscape_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
 

@@ -47,13 +47,14 @@ internal fun HourBlock(
     val painter = remember(item, kinds, accent, style) {
         HourPainter(item, kinds, CrowdColors(accent, item.count, item.isPast, style.scheme), style)
     }
+    val fade = remember(state) { CardFade(state.fades) }
     val starting = pluralStringResource(R.plurals.calendar_starting, item.count, item.count)
     val description = (listOf(formatTime(item.start), groupName(item.group), starting) + kinds.map { "${it.count} ${it.name}" }).joinToString()
     Spacer(
         modifier
             .clickable(onClickLabel = stringResource(R.string.calendar_show_hour), role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
-            .drawBehind { with(painter) { draw(state.cardness) } },
+            .drawBehind { with(painter) { draw(state.cardness, fade) } },
     )
 }
 
@@ -96,37 +97,49 @@ internal class HourPainter(
 ) {
     private val total = style.measure(item.count.toString(), style.count)
     private val counts = kinds.map { style.measure(it.count.toString(), style.body) }
+    private val blankAroundDigits = with(style.density) { 1.dp.toPx() }
     private var names: List<TextLayoutResult> = emptyList()
     private var width = 0
     private val totalOfBar = style.narrow.map { style.measure(item.count.toString(), it) }
 
-    fun DrawScope.draw(cardness: Float) {
+    fun DrawScope.draw(cardness: Float, fade: CardFade) {
         // In a wide pane the columns are as wide as cards while the hours are still as low as bars.
-        val asCard = if (fitsCard(size, cardness)) cardness else 0f
+        val fits = cardness > 0f && fitsCard(size, cardness)
+        val asCard = cardness * fade.shareNow(fits.takeIf { cardness > 0f })
         drawRoundRect(lerp(colors.bar, colors.card, asCard), cornerRadius = CornerRadius(style.radius))
         // Only cancelled sessions are not worth a number.
         if (item.count == 0) return
         if (asCard < 1f) drawTotalOfBar(cardness, 1 - asCard)
-        if (asCard > 0f) drawTexts(cardness)
+        if (fits) drawTexts(asCard, cardness)
     }
 
     /** What picks leave free in a cell of [size]. */
-    private fun freeWidth(size: Size, cardness: Float) = if (item.isCovered) size.width * overlayStart(cardness) else size.width
+    internal fun freeWidth(size: Size, cardness: Float): Float {
+        if (item.pickLanes == 0) return size.width
+        val gap = style.metrics.gapOf(cardness)
+        val column = size.width + 2 * gap
+        val start = column * overlayStart(cardness)
+        val pick = (column - start) / item.pickLanes - 2 * gap
+        return with(style.density) {
+            val narrowest = narrowestPick(item.pickLanes).toPx()
+            if (pick < narrowest) start - (narrowest - pick) / 2 - PickHalo.toPx() else start
+        }
+    }
 
     internal fun fitsCard(size: Size, cardness: Float): Boolean =
         total.size.width <= freeWidth(size, cardness) - 2 * style.padding.x && total.size.height + style.padding.y <= size.height
 
     /** The number that stands alone in a cell of [size] which is no card. `null` if even the smallest one is too large. */
     internal fun totalOfBar(size: Size, cardness: Float): TextLayoutResult? =
-        totalOfBar.firstOrNull { it.size.width <= freeWidth(size, cardness) + style.metrics.gap && it.size.height * SHARE_OF_DIGITS <= size.height }
+        totalOfBar.firstOrNull { it.size.width - blankAroundDigits <= freeWidth(size, cardness) && it.size.height * SHARE_OF_DIGITS <= size.height }
 
     private fun DrawScope.drawTotalOfBar(cardness: Float, alpha: Float) {
         val text = totalOfBar(size, cardness) ?: return
         drawText(text, colors.number, Offset((freeWidth(size, cardness) - text.size.width) / 2, (size.height - text.size.height) / 2), alpha)
     }
 
-    private fun DrawScope.drawTexts(alpha: Float) {
-        val inner = freeWidth(size, alpha) - 2 * style.padding.x
+    private fun DrawScope.drawTexts(alpha: Float, cardness: Float) {
+        val inner = freeWidth(size, cardness) - 2 * style.padding.x
         drawText(total, colors.number, style.padding, alpha)
         val gap = 4.dp.toPx()
         val nameWidth = style.steppedWidth(inner - style.iconSize - 2 * gap - counts.maxOf { it.size.width })
