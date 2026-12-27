@@ -9,18 +9,23 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 private const val RECENT_ROOMS = 4
 
 /** Keeps the position in memory until [expire]. */
-public class FakePositionRepository : PositionRepository {
+public class FakePositionRepository(private val clock: Clock = FakeClock()) : PositionRepository {
     private val _position = MutableStateFlow<Position?>(null)
+    private val _lastSetAt = MutableStateFlow<Instant?>(null)
     private val _recentRooms = MutableStateFlow(emptyList<RoomId>())
 
     /** Lets every change fail with a [StorageException]. */
     public var failing: Boolean = false
 
     override val position: Flow<Position?> = _position.asStateFlow()
+
+    override val lastSetAt: Flow<Instant?> = _lastSetAt.asStateFlow()
 
     override val recentRooms: Flow<List<RoomId>> = _recentRooms.asStateFlow()
 
@@ -31,6 +36,7 @@ public class FakePositionRepository : PositionRepository {
 
     override suspend fun update(measured: Position) {
         if (failing) throw StorageException(IllegalStateException("The test asked for it"))
+        _lastSetAt.value = clock.now()
         _position.value = measured
     }
 

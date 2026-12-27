@@ -4,16 +4,20 @@ import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.PlanState
 import app.taktfahrplan.core.data.PositionRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScheduleSync
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.positionCountsFor
 import app.taktfahrplan.core.data.removePick
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.Position
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.plannedAhead
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -30,12 +34,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** How long before a reminder the schedule is loaded again, so that time and room are right from the start. */
+/**
+ * How long before a reminder, and before it is time to leave, the schedule is loaded again, so that time and room are
+ * right from the start. Each device adds its [ReminderMemory.refreshOffset].
+ */
 private val refreshBefore = 5.minutes
+
+/** Longer than [refreshBefore] with any offset, so that the reminder itself needs no second look at the server. */
+private val scheduleCurrentFor = 10.minutes
 
 /** An alarm can come a moment before its time, because the system counts from the start of the device. */
 private val tolerance = 1.seconds
@@ -47,6 +58,9 @@ private val readingLimit = 3.seconds
 
 /** After a restart nothing else looks at the plan soon, so this takes nearly all the time a receiver has. */
 private val restoringLimit = 8.seconds
+
+/** How long after the end of a position the leaving times that followed from it still count. */
+private val waysOutlastPosition = 1.hours
 
 /** How long after a restart to look again, if the plan could not be read until then. */
 private val retryAfter = 3.minutes
@@ -60,6 +74,7 @@ private val retryAfter = 3.minutes
 internal class LeaveReminders(
     private val planRepository: PlanRepository,
     private val scheduleRepository: ScheduleRepository,
+    private val scheduleSync: ScheduleSync,
     positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
     private val measuredWalks: () -> MeasuredWalks,
@@ -86,13 +101,13 @@ internal class LeaveReminders(
     private val sources: Flow<Sources> = combine(
         planRepository.planState,
         combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
-        positionRepository.position,
+        combine(positionRepository.position, positionRepository.lastSetAt, ::Pair),
         settingsRepository.settings.map { it.reminders }.distinctUntilChanged(),
-    ) { state, (sessions, rooms), position, enabled ->
+    ) { state, (sessions, rooms), (position, positionSetAt), enabled ->
         when {
             !enabled -> Sources.Off
             state !is PlanState.Readable || !sessions.haveAllPicksOf(state.plan) -> null
-            else -> Sources.On(state.plan, sessions, rooms, position?.roomId)
+            else -> Sources.On(state.plan, sessions, rooms, position, positionSetAt)
         }
     }.filterNotNull()
 
@@ -116,7 +131,8 @@ internal class LeaveReminders(
     }
 
     /**
-     * Shows what is due, then loads the schedule and corrects what has changed. The network never delays a reminder.
+     * Shows what is due, then loads the schedule, unless that was just done, and corrects what has changed. The network
+     * never delays a reminder.
      *
      * @param reminder what the alarm was set for, in case the plan cannot be read now
      */
@@ -125,7 +141,7 @@ internal class LeaveReminders(
         if (!updated && reminder != null) showUnchecked(reminder)
 
         // It goes on after the limit, as long as the system keeps the process.
-        val refresh = scope.launch { scheduleRepository.sync() }
+        val refresh = scope.launch { scheduleSync.syncIfOutdated(scheduleCurrentFor) }
         withTimeoutOrNull(refreshLimit) { refresh.join() }
         update(alarmReadingLimit)
     }
@@ -180,7 +196,7 @@ internal class LeaveReminders(
         val shown = notifications.shown().associateBy { it.sessionId }
         val reminders = when (sources) {
             Sources.Off -> emptyList()
-            is Sources.On -> sources.reminders(now).withKnownWays(sources.from)
+            is Sources.On -> sources.reminders(now).withKnownWays(sources)
         }
         // What is shown stays until the start, also if the visitor has come nearer since.
         val (due, later) = reminders.partition { it.showFrom <= now || shown[it.sessionId]?.start == it.start }
@@ -191,7 +207,7 @@ internal class LeaveReminders(
         remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
         // One that comes back later, for example because the clock was wrong, is news again.
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
-        alarms.set(later.sortedBy { it.showFrom }, nextUpdate(wanted, later, now))
+        alarms.set(later.sortedBy { it.showFrom }, nextUpdate(wanted, later, now, refreshBefore + memory.refreshOffset()))
         memory.rememberWays(reminders.knownWays())
     }
 
@@ -214,25 +230,33 @@ internal class LeaveReminders(
         }
     }
 
-    /** When it is time to leave for one of the [shown], or to load the schedule for one that comes [later]. */
-    private fun nextUpdate(shown: List<Reminder>, later: List<Reminder>, now: Instant): Instant? {
+    /** When it is time to leave for one of the [shown], or to load the schedule for that or for one that comes [later]. */
+    private fun nextUpdate(shown: List<Reminder>, later: List<Reminder>, now: Instant, refreshBefore: Duration): Instant? {
         val leaving = shown.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
-        val refreshing = later.map { it.showFrom - refreshBefore }
+        val refreshing = (leaving + later.map { it.showFrom }).map { it - refreshBefore }
         return (leaving + refreshing).filter { it > now }.minOrNull()
     }
 
     private fun Sources.On.reminders(now: Instant): List<Reminder> =
         // The rooms come along, because some were added after the walking times were measured.
-        plannedAhead(sessions, now, rooms[from]?.id, plan, measuredWalks().among(rooms.values))
+        plannedAhead(sessions, now, rooms[position?.roomId]?.id, plan, measuredWalks().among(rooms.values))
             .mapNotNull { it.toReminder(rooms) }
             .filter { it.start > now }
 
-    /** A position counts only for some time. Without a new one the reminders keep the leaving times they had with it. */
-    private suspend fun List<Reminder>.withKnownWays(from: RoomId?): List<Reminder> {
-        if (from != null) return this
+    /**
+     * A position counts only for some time. Without a new one, reminders that come soon after keep the leaving times they
+     * had with it. Later ones do not, because by then the visitor is probably elsewhere.
+     */
+    private suspend fun List<Reminder>.withKnownWays(sources: Sources.On): List<Reminder> {
+        val setAt = sources.positionSetAt
+        if (sources.position != null || setAt == null) return this
         val ways = memory.knownWays()
+        val lastDue = setAt + positionCountsFor + waysOutlastPosition
         return map { reminder ->
-            ways[reminder.appointment]?.let { reminder.copy(leaveAt = it.leaveAt, isEstimate = it.isEstimate) } ?: reminder
+            ways[reminder.appointment]
+                ?.let { reminder.copy(leaveAt = it.leaveAt, isEstimate = it.isEstimate) }
+                ?.takeIf { it.showFrom <= lastDue && congressDayOf(it.start) == congressDayOf(setAt) }
+                ?: reminder
         }
     }
 }
@@ -259,6 +283,8 @@ private sealed interface Sources {
         val plan: Plan,
         val sessions: List<Session>,
         val rooms: Map<RoomId, Room>,
-        val from: RoomId?,
+        /** `null` if there is none that still counts. */
+        val position: Position?,
+        val positionSetAt: Instant?,
     ) : Sources
 }
