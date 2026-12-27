@@ -81,6 +81,16 @@ public fun List<Session>.filteredBy(
     return result
 }
 
+/**
+ * Reads all texts of the sessions once, so that already the first letter of a query is found fast. Slow, so call it off the
+ * main thread. Without it the first query does the same.
+ */
+public fun List<Session>.prepareSearch(rooms: Map<RoomId, Room>) {
+    val search = TextSearch(words = emptyList(), searchTexts)
+    forEach { val _ = search.textOf(it, rooms[it.roomId]) }
+    search.remember()
+}
+
 private val ScheduleFilter.hasTimeWindow: Boolean
     get() = (startFrom != null || startUntil != null) && startFrom != startUntil
 
@@ -122,24 +132,27 @@ private fun List<Session>.takenTimes(plan: Plan): List<Pair<Instant, Instant>> =
         plan.own.map { it.start to it.end }
 
 /** The folded texts of one session, valid as long as the session and its room name stay equal. */
-private class SearchText(val session: Session, val roomName: String?, val text: String)
+internal class SearchText(val session: Session, val roomName: String?, val text: String)
 
 /**
  * Folding every text on each keystroke is too slow, so it is kept between calls.
  * The map is replaced, never changed: concurrent calls can at worst fold a text twice.
  */
 @Volatile
-private var searchTexts: Map<SessionId, SearchText> = emptyMap()
+internal var searchTexts: Map<SessionId, SearchText> = emptyMap()
+    private set
 
 private class TextSearch(private val words: List<String>, private val known: Map<SessionId, SearchText>) {
     private val added = HashMap<SessionId, SearchText>()
 
-    fun matches(session: Session, room: Room?): Boolean {
+    fun matches(session: Session, room: Room?): Boolean = textOf(session, room).let { text -> words.all { it in text } }
+
+    fun textOf(session: Session, room: Room?): String {
         val cached = known[session.id]?.takeIf { it.roomName == room?.name && it.session == session }
         val text = cached?.text ?: session.searchText(room?.name)
         // Also for an equal but new instance, so that later calls compare by identity again.
         if (cached?.session !== session) added[session.id] = SearchText(session, room?.name, text)
-        return words.all { it in text }
+        return text
     }
 
     fun remember() {

@@ -30,6 +30,7 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.prepareSearch
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
@@ -61,7 +62,7 @@ class ScheduleViewModel(
     planNews: PlanNewsRepository,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val input = MutableStateFlow(savedStateHandle.restoreInput())
     private val refreshing = MutableStateFlow(false)
@@ -115,7 +116,15 @@ class ScheduleViewModel(
 
     private fun ScheduleInput.withoutStartWindow() = copy(filter = filter.with(StartWindow.Any), followsNow = false)
 
-    internal fun search(query: String) = change { it.copy(filter = it.filter.copy(query = query)) }
+    /** The search field also calls this with its empty [query] when it opens, so the texts are ready for the first letter. */
+    internal fun search(query: String) {
+        if (query.isEmpty()) prepareSearch()
+        change { it.copy(filter = it.filter.copy(query = query)) }
+    }
+
+    private fun prepareSearch() {
+        viewModelScope.launch(dispatcher) { scheduleRepository.sessions.first().prepareSearch(scheduleRepository.rooms.first()) }
+    }
 
     internal fun toggleKind(kind: SessionKind) =
         change { it.copy(filter = it.filter.copy(kinds = it.filter.kinds.toggled(kind))) }

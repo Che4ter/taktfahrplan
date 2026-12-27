@@ -305,6 +305,18 @@ class ScheduleFilterTest {
     }
 
     @Test
+    fun prepareSearch_beforeTheFirstQuery_leavesNoTextToRead() {
+        val sessions = listOf(session("prepared", title = "Löten"), session("without a room", roomId = null))
+
+        sessions.prepareSearch(rooms)
+
+        val prepared = sessions.map { checkNotNull(searchTexts[it.id]) }
+        assertEquals(listOf(saal.name, null), prepared.map { it.roomName })
+        assertIds(listOf("prepared"), sessions, ScheduleFilter(query = "loten"))
+        assertEquals(prepared, sessions.map { searchTexts[it.id] })
+    }
+
+    @Test
     fun filter_query_findsStageByWhatPeopleCallIt() {
         val sessions = listOf(
             session("on-stage", roomId = access.id),
