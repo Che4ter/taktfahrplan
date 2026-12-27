@@ -1,4 +1,4 @@
-> **Status (2026-12-27):** freigegeben. Teil A in Arbeit, Teil B auf der Roadmap ab dem 31.12.
+> **Status (2026-12-27):** freigegeben. Teil A umgesetzt bis auf Task 2 Step 2 und 3, Teil B auf der Roadmap ab dem 31.12.
 
 # Aufräumen nach 0.3.1 Implementation Plan
 
@@ -199,3 +199,32 @@ fun way_roomWithoutTarget_isNone() {
 - [ ] **Step 4: Gate.** `./gradlew :feature:schedule:check :app:check --max-workers=2`. Alle bestehenden Tests in `CalendarZoomStateTest`, `CalendarPaneTest` und `CalendarRouteTest` bleiben unverändert grün, und kein Bild ändert sich.
 - [ ] **Step 5: Commit.** `refactor(schedule): keep the running zoom in one value`
 - [ ] **Step 6: Auf einem echten Phone prüfen**, bevor es in eine Release geht: Zoom unterbrechen, beim Zoomen auf «Jetzt» tippen, beim Zoomen den Tag wechseln.
+
+### Task 7: Regeln von agent-buenzli einschalten
+
+Teil 1 direkt nach Task 5, Teil 2 vor dem nächsten grösseren Feature.
+
+**Files:**
+- Create: `structure-test/build.gradle.kts`, `structure-test/src/test/kotlin/app/taktfahrplan/StructureTest.kt`, `buenzli.toml`, `.claude/rules/`
+- Modify: `settings.gradle.kts`, `AGENTS.md` (Gate), die Aufteilung der Tests in `.github/workflows/`, Dateien mit Treffern
+
+**Teil 1, Strukturtest**
+
+- [ ] **Step 1: Neuste Version der Vorlage holen**, `stacks/android/templates/StructureTest.kt` aus `Che4ter/agent-buenzli`, und die Anleitung unter «Structure test» in `stacks/android/README.md` lesen. Eigenes Modul `:structure-test`, das bei jedem Lauf neu prüft. JUnit kommt aus `libs.versions.toml`.
+- [ ] **Step 2: Zeilen auswählen.** Globs für Produktivcode als `**/src/{main,*Main}/**.kt`, damit auch die KMP-Module erfasst sind. Nur Zeilen nehmen, zu denen es bei uns Code gibt.
+- [ ] **Step 3: Treffer sichten.** Bekannte Ausnahmen bekommen `@Suppress("<id>") // reason: <why>`:
+  - `NoDestructiveMigrationInMain` in `ScheduleDatabase.kt`, dort liegt nur der Cache des Feeds
+  - `LazyItemsHaveKey` in `LicensesScreen.kt` und `StateInWhileSubscribed` in `LicensesViewModel.kt`, die Liste ist fix
+  - `NoRawAnimationSpecInUi` in `LoadingCitizen.kt` für die Endlosschleife und in `ScreenMotion.kt` für die Übergänge
+  - `NoSleepInTests` in `StorageFailureAtStartTest.kt`, die Schleife wartet auf eine Bedingung
+  - `BackgroundFailures.kt` steht bei `NoDirectAndroidLog` unter `owners`, `ScreenClock.kt` ebenso bei der Uhr
+- [ ] **Step 4: Beweisen, dass er greift.** Eine rohe Farbe in `:feature:now` und einen Import von `okhttp3` in `:feature:schedule` einbauen, beide Male rot sehen und zurücknehmen.
+- [ ] **Step 5: Ins Gate.** `:structure-test:test` in `AGENTS.md` und in den Release-Workflow aufnehmen. Gate mit `:app:check`.
+- [ ] **Step 6: Commit.** `test: check the structure of the code`
+
+**Teil 2, Regeldateien für Claude**
+
+- [ ] **Step 7: Module wählen.** Stack `android` mit `di-manual`, `kmp`, `navigation3`, `room`, `background-work` und `screenshots-roborazzi`. `buenzli fetch-rules --init` schreibt `buenzli.toml`, danach erzeugt `buenzli fetch-rules` die Dateien in `.claude/rules`.
+- [ ] **Step 8: Widersprüche auflösen.** Die Regeln gegen `AGENTS.md` und das Design lesen. Wo sie sich widersprechen, gilt `AGENTS.md`, und die Abweichung steht in `buenzli.toml`.
+- [ ] **Step 9: Kosten messen.** Grösse der Dateien, die für einen Screen, ein Repository und einen Test geladen werden. Kommt ein Screen über 40 KB, fallen Module weg.
+- [ ] **Step 10: Commit.** `docs: add the rules for agents`
