@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import androidx.compose.ui.test.SemanticsMatcher
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.feature.settings.licenses
 import org.robolectric.android.controller.ActivityController
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -46,6 +47,25 @@ class SettingsNavigationTest {
 
         composeRule.onNode(hasText("Schedule") and isHeading()).assertIsDisplayed()
         waitFor(hasStateDescription("Track"))
+    }
+
+    /** The build writes the licenses, so only a test of the whole app can see that they are there. */
+    @Test
+    fun settings_licenses_nameTheLibrariesInTheApp() {
+        launch()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        waitFor(hasText("Licences of the libraries"))
+        composeRule.onNodeWithText("Licences of the libraries").performScrollTo().performClick()
+
+        waitFor(hasText("Apache License 2.0"))
+        val licenses = application.assets.licenses()
+        assertEquals(
+            listOf("Apache License 2.0", "BSD 3-Clause License", "Mozilla Public License 2.0"),
+            licenses.map { it.name }.distinct(),
+        )
+        listOf("androidx.compose.ui:ui-", "com.squareup.okhttp3:okhttp", "org.jetbrains.kotlin:kotlin-stdlib").forEach { library ->
+            assertEquals(library, true, licenses.first().libraries.any { it.startsWith(library) })
+        }
     }
 
     @Test

@@ -21,5 +21,9 @@
     <!-- The argument is a version number such as 1.0.0. -->
     <string name="settings_version">Taktfahrplan, Version %1$s</string>
     <string name="settings_unofficial">Inoffizielle App für den 40C3, nicht vom CCC.</string>
-    <string name="settings_sources">Programm von fahrplan.events.ccc.de, Angaben zu den Hallen von c3nav.</string>
+    <string name="settings_download">Downloadseite und alle Versionen</string>
+    <string name="settings_source_schedule">Programm von fahrplan.events.ccc.de</string>
+    <string name="settings_source_rooms">Laufwege und Räume mit Daten von c3nav</string>
+    <string name="settings_licenses">Lizenzen der Bibliotheken</string>
+    <string name="settings_no_browser">Keine App kann diesen Link öffnen</string>
 </resources>

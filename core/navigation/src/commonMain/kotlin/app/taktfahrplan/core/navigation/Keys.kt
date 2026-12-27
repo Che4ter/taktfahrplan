@@ -43,6 +43,10 @@ public data class ShortlistKey(val day: CongressDay) : TaktfahrplanKey
 @Serializable
 public data object SettingsKey : TaktfahrplanKey
 
+/** The licenses of the libraries in the app. */
+@Serializable
+public data object LicensesKey : TaktfahrplanKey
+
 /** Every key, so that a saved back stack restores without reflection and survives code shrinking. */
 public val navigationSerializersModule: SerializersModule = SerializersModule {
     polymorphic(NavKey::class) {
@@ -53,6 +57,7 @@ public val navigationSerializersModule: SerializersModule = SerializersModule {
         subclass(ImportKey::class)
         subclass(ShortlistKey::class)
         subclass(SettingsKey::class)
+        subclass(LicensesKey::class)
     }
 }
 

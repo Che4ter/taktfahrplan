@@ -45,6 +45,7 @@ import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
+import app.taktfahrplan.core.navigation.LicensesKey
 import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
@@ -180,7 +181,7 @@ private fun paneOf(key: NavKey, destination: TopLevelDestination): Map<String, A
     NowKey, ScheduleKey, PlanKey, is ShortlistKey -> listPane(destination) { NoEventSelected() }
     is EventKey -> detailPane(destination)
     is ImportKey -> emptyMap()
-    SettingsKey -> emptyMap()
+    SettingsKey, LicensesKey -> emptyMap()
 }
 
 /** Peers fade, while everything else keeps the transition of Navigation 3. */

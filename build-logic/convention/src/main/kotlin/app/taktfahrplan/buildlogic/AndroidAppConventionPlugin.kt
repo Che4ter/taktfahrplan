@@ -26,7 +26,10 @@ class AndroidAppConventionPlugin : Plugin<Project> {
             configureReleaseSigning(this)
             configureComposeWhenApplied(this, testedVariant = "GithubDebug")
         }
-        extensions.configure<ApplicationAndroidComponentsExtension> { checkStoreDistribution(this) }
+        extensions.configure<ApplicationAndroidComponentsExtension> {
+            checkStoreDistribution(this)
+            generateLicenses(this)
+        }
         configureKotlin()
     }
 }
