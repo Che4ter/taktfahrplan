@@ -79,9 +79,9 @@
     <string name="fits_plan_hint">Blendet aus, was sich mit fixen Terminen überschneidet</string>
     <string name="not_recorded">Nur ohne Aufzeichnung</string>
     <string name="not_recorded_hint">Was du im Hauptprogramm später nicht nachschauen kannst</string>
-    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
     <string name="only_signed">Mit Deutscher Gebärdensprache</string>
     <string name="only_signed_hint">Nur was die Beschreibung zusagt</string>
+    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
     <string name="only_new">Nur neue (%1$d)</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Aussortierte anzeigen (%1$d)</string>

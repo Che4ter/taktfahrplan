@@ -209,7 +209,7 @@ class LocalPositionRepositoryTest {
         naviSays(x = 200.0, speed = 1.2)
         repository.refresh()
 
-        clock.advanceBy(15.minutes)
+        clock.advanceBy(15.minutes - 1.seconds)
         assertEquals(RoomId("one"), repository.position.first()?.roomId)
         clock.advanceBy(1.seconds)
 

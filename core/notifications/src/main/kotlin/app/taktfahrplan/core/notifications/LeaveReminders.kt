@@ -8,7 +8,6 @@ import app.taktfahrplan.core.data.ScheduleSync
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.data.WhatsNext
-import app.taktfahrplan.core.data.positionCountsFor
 import app.taktfahrplan.core.data.removePick
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -331,10 +330,10 @@ internal class LeaveReminders(
         previous: Reminder.() -> Reminder?,
     ): List<Reminder> {
         val isPlaceKnown = sources.outlook.position != null || sources.outlook.placeAt(now) != null
-        val lastStay = sources.outlook.lastStayAt(now)
+        val lastStay = sources.outlook.staysAt(now).maxByOrNull { it.countsUntil }
         if (isPlaceKnown || lastStay == null) return this
         val ways = memory.knownWays()
-        val lastDue = lastStay.endInclusive + positionCountsFor + waysOutlastPosition
+        val lastDue = lastStay.countsUntil + waysOutlastPosition
         return map { reminder ->
             (ways[reminder.appointment] ?: ways[reminder.previous()?.appointment])
                 ?.let { reminder.copy(leaveAt = it.leaveAt, isEstimate = it.isEstimate) }

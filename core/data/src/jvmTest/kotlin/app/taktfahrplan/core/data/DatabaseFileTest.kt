@@ -170,6 +170,31 @@ class DatabaseFileTest {
         assertEquals("one" to null, state.etag to state.appVersion)
     }
 
+    /** As 0.0.6 wrote it. */
+    @Test
+    fun scheduleDatabase_thirdVersion_keepsTheSessions() = runTest {
+        val file = folder.root.resolve("schedule.db")
+        val old = session("a").toEntity(position = 4)
+        BundledSQLiteDriver().open(file.path).use { database ->
+            database.createSchema("${ScheduleDatabase::class.qualifiedName}/3.json")
+            val (start, end) = listOf(old.startTime, old.endTime).map { it.toEpochMilliseconds() }
+            database.execSQL(
+                """
+                INSERT INTO session VALUES ('a', 4, '${old.title}', '["Ada","Grace \"Amazing\" Hopper"]', $start, $end, '${old.roomId}', NULL,
+                    'Workshop', 'Science', '["de"]', '["en","fr"]', 'Kurz', NULL, 'Lang', 'Long', 1, '${old.hubUrl}', '${old.repeatKey}', 0)
+                """,
+            )
+            database.execSQL("INSERT INTO schedule_state VALUES ('one', 5, 6, NULL, 0)")
+            database.execSQL("PRAGMA user_version = 3")
+        }
+
+        val dao = openSchedule(file).dao()
+
+        assertEquals(old, dao.read().sessions.single())
+        assertNull(old.mapSlug)
+        assertEquals("one" to 6L, dao.state()?.let { it.etag to it.appVersion })
+    }
+
     @Test
     fun planDatabase_unknownVersion_isNotErased() = runTest {
         val file = folder.root.resolve("plan.db")

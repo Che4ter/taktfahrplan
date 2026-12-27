@@ -286,21 +286,30 @@ class WhatsNextTest {
     }
 
     @Test
-    fun lastStay_isTheLatestOfAllThatIsKnown() = runTest {
+    fun stays_eachKind_countsForItsOwnTime() = runTest {
         given(session("before", start = noon + 10.minutes).copy(end = noon + 40.minutes, roomId = here.id))
-        val chosen = clock.now()
         position.setRoom(near.id)
-        assertEquals(chosen..chosen, whatsNext().outlook.first().lastStayAt(noon))
-
         clock.advanceBy(5.minutes)
         position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
         position.refresh()
-        val measured = clock.now()
         val outlook = whatsNext().outlook.first()
+        val chosen = Stay(noon, countsUntil = noon + 3.hours)
+        val measured = Stay(noon + 5.minutes, countsUntil = noon + 20.minutes)
+        val visit = Stay(noon + 10.minutes, countsUntil = noon + 40.minutes + 3.hours)
 
-        assertEquals(chosen..chosen, outlook.lastStayAt(noon))
-        assertEquals(measured..measured, outlook.lastStayAt(noon + 6.minutes))
-        assertEquals(noon + 10.minutes..noon + 40.minutes, outlook.lastStayAt(noon + 11.minutes))
+        assertEquals(emptyList(), outlook.staysAt(noon - 1.minutes))
+        assertEquals(listOf(chosen), outlook.staysAt(noon))
+        assertEquals(listOf(chosen, measured), outlook.staysAt(noon + 5.minutes))
+        assertEquals(listOf(chosen, measured, visit), outlook.staysAt(noon + 4.hours))
+    }
+
+    @Test
+    fun stays_roomChosenDuringASession_isAllThatIsLeft() = runTest {
+        given(session("before", start = noon + 10.minutes).copy(roomId = here.id))
+        clock.advanceBy(20.minutes)
+        position.setRoom(near.id)
+
+        assertEquals(listOf(clock.now()), whatsNext().outlook.first().staysAt(clock.now()).map { it.start })
     }
 
     @Test

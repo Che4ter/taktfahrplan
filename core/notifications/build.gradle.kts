@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     api(project(":core:data"))
+    implementation(project(":core:ui"))
     implementation(libs.androidx.core)
     implementation(libs.androidx.datastore.preferences)
     testImplementation(project(":core:testing"))

@@ -3,6 +3,8 @@ package app.taktfahrplan.core.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class WayTest {
@@ -44,6 +46,17 @@ class WayTest {
         assertEquals(Way("one", start), shift.wayTo(room.copy(slug = "one")))
         assertNull(shift.wayTo(null))
         assertEquals(Way("one", start), PlanFixtures.going(session).wayTo(room.copy(slug = "one")))
+    }
+
+    @Test
+    fun wayTo_whatIsNext_isNoneForThoseWhoAreSurelyThere() {
+        val room = room.copy(slug = "one")
+        val next = NextUp(PlanFixtures.going(session), walk = Duration.ZERO, overlapping = emptyList())
+
+        assertNull(next.wayTo(room))
+        assertEquals(Way("one", start), next.copy(isWalkEstimate = true).wayTo(room))
+        assertEquals(Way("one", start), next.copy(walk = 1.minutes).wayTo(room))
+        assertEquals(Way("one", start), next.copy(walk = null).wayTo(room))
     }
 
     @Test

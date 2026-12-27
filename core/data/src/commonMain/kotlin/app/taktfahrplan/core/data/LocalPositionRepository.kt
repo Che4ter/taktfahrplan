@@ -32,7 +32,7 @@ private const val RECENT_ROOMS = 4
 private const val SEPARATOR = "\n"
 
 /** One from the future is wrong, and nobody knows how old it is. */
-private val countingAges = Duration.ZERO..naviPositionCountsFor
+private val countingAges = Duration.ZERO..<naviPositionCountsFor
 
 private val room = stringPreferencesKey("room")
 private val since = longPreferencesKey("since")
