@@ -1,5 +1,7 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -16,6 +18,7 @@ import org.junit.Test
 
 class CalendarZoomStateTest {
     private val hallB1 = CalendarGroup.InHall(Hall.B1)
+    private val hallB2 = CalendarGroup.InHall(Hall.B2)
 
     private fun stateFor(day: CalendarDay = congressDay(), zoom: Float = 1f, size: Size = phone) = CalendarZoomState(zoom).apply {
         measured(size, metrics())
@@ -205,18 +208,55 @@ class CalendarZoomStateTest {
 
     @Test
     fun saver_roundTrip_keepsZoomAndPosition() {
-        val state = stateFor(congressDay(hallB1), zoom = 1.7f)
+        val day = congressDay(hallB1)
+        val states = CalendarZoomStates(CalendarZoomState(zoom = 1.7f), shown = day.day)
+        val state = states[day.day].apply {
+            measured(phone, metrics())
+            show(day)
+        }
         state.scrollBy(Offset(300f, 200f))
 
-        val saved = with(CalendarZoomState.Saver) { SaverScope { true }.save(state) }
-        val restored = checkNotNull(CalendarZoomState.Saver.restore(checkNotNull(saved))).apply {
+        val saved = with(CalendarZoomStates.Saver) { SaverScope { true }.save(states) }
+        val restored = checkNotNull(CalendarZoomStates.Saver.restore(checkNotNull(saved)))[day.day].apply {
             measured(phone, metrics())
-            show(congressDay(hallB1))
+            show(day)
         }
 
         assertEquals(state.zoom, restored.zoom, 0f)
         assertEquals(state.scrollX, restored.scrollX, 0.01f)
         assertEquals(state.scrollY, restored.scrollY, 0.01f)
+    }
+
+    @Test
+    fun settleFold_springThatGoesTooFar_keepsTheColumnsApart() = run {
+        val state = stateFor(congressDay(hallB1, hallB2))
+        state.motionSpec = spring(dampingRatio = 0.3f, stiffness = 300f)
+        val folded = congressDay(hallB1)
+        val index = folded.layout.groups.indexOfFirst { it.group == hallB2 }
+        val widths = mutableListOf<Float>()
+
+        state.show(folded)
+        withContext(ImmediateFrames { widths += state.groupSpan(index).let { it.endInclusive - it.start } / state.scale.columnWidth }) {
+            state.settleFold()
+        }
+
+        assertEquals(1f, widths.last(), 0.001f)
+        assertTrue("$widths", widths.min() < 0.99f)
+        assertTrue("$widths", widths.min() >= 0.79f)
+    }
+
+    @Test
+    fun glideToNow_laterTime_movesTheLineInSteps() = run {
+        val state = stateFor(congressDay(now = "28T14:05"))
+        state.motionSpec = tween(300)
+        val seen = mutableListOf<Float>()
+
+        state.show(congressDay(now = "28T14:35"))
+        val before = checkNotNull(state.now)
+        withContext(ImmediateFrames { seen += checkNotNull(state.now) }) { state.glideToNow() }
+
+        assertEquals(30f, checkNotNull(state.now) - before, 0.001f)
+        assertTrue("$seen", seen.count { it > before && it < before + 30 } > 5)
     }
 
     private fun CalendarDay.groupOf(group: CalendarGroup): HallGroup = layout.groups.first { it.group == group }

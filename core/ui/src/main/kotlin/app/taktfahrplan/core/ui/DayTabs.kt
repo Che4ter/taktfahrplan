@@ -1,31 +1,45 @@
 package app.taktfahrplan.core.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.designsystem.TaktfahrplanColors
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
@@ -68,17 +82,28 @@ private fun DayTab(day: CongressDay, hits: Int?, isSelected: Boolean, isMarked: 
     val described = if (hitsText == null) date else stringResource(R.string.day_with_hits, date, hitsText)
     val description = if (isMarked) stringResource(R.string.day_with_plan, described) else described
     val scheme = MaterialTheme.colorScheme
+    val interactions = remember { MutableInteractionSource() }
+    val isPressed by interactions.collectIsPressedAsState()
+    val selection = animateFloatAsState(if (isSelected) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "selection")
+    val press = animateFloatAsState(if (isPressed) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
+    val corners = Corners(MorphingShapes.rest.topStart, MorphingShapes.selected.topStart, MorphingShapes.pressed.topStart)
+    val textColor = ColorProducer { lerp(scheme.onSurface, scheme.onPrimary, selection.value.coerceIn(0f, 1f)) }
     Tab(
         selected = isSelected,
         onClick = onClick,
         modifier = Modifier
             .padding(1.5f.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (isSelected) scheme.primary else scheme.surfaceContainer)
+            .graphicsLayer {
+                shape = RoundedCornerShape(corners.radius(size, this, selection.value, press.value))
+                clip = true
+            }
+            .drawBehind { drawRect(lerp(scheme.surfaceContainer, scheme.primary, selection.value.coerceIn(0f, 1f))) }
             .then(if (isMarked) Modifier.dot(TaktfahrplanTheme.colors) else Modifier)
             .semantics { contentDescription = description },
-        selectedContentColor = scheme.onPrimary,
+        // For the ripple alone. If they were different, the tab would compose in every frame of their change.
+        selectedContentColor = scheme.onSurface,
         unselectedContentColor = scheme.onSurface,
+        interactionSource = interactions,
     ) {
         Column(
             modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 4.dp).clearAndSetSemantics {},
@@ -87,13 +112,20 @@ private fun DayTab(day: CongressDay, hits: Int?, isSelected: Boolean, isMarked: 
         ) {
             val weekday = weekdayText(day.start)
             if (hitsText == null) {
-                ShrinkingText(weekday)
-                Text(dayOfMonth(day.start), style = MaterialTheme.typography.titleMedium)
+                ShrinkingText(weekday, textColor)
+                BasicText(dayOfMonth(day.start), style = MaterialTheme.typography.titleMedium, color = textColor)
             } else {
-                ShrinkingText("$weekday ${dayOfMonth(day.start)}")
-                ShrinkingText(hitsText)
+                ShrinkingText("$weekday ${dayOfMonth(day.start)}", textColor)
+                ShrinkingText(hitsText, textColor)
             }
         }
+    }
+}
+
+private class Corners(private val rest: CornerSize, private val selected: CornerSize, private val pressed: CornerSize) {
+    fun radius(size: Size, density: Density, selection: Float, press: Float): Float {
+        fun CornerSize.px() = toPx(size, density)
+        return lerp(lerp(rest.px(), selected.px(), selection), pressed.px(), press).coerceAtLeast(0f)
     }
 }
 
@@ -108,13 +140,13 @@ private fun Modifier.dot(colors: TaktfahrplanColors): Modifier = drawWithContent
 
 /** A quarter of a narrow pane is little room for large text. */
 @Composable
-private fun ShrinkingText(text: String) {
+private fun ShrinkingText(text: String, color: ColorProducer) {
     val style = MaterialTheme.typography.labelSmall
-    Text(
+    BasicText(
         text = text,
-        style = style,
         // If even the smallest size is too large, the number of hits is left of them.
-        textAlign = TextAlign.Center,
+        style = style.copy(textAlign = TextAlign.Center),
+        color = color,
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
     )

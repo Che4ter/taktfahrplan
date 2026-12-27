@@ -46,6 +46,7 @@ import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.weekdayTimeText
+import kotlin.time.Instant
 
 private enum class ItemType { Earlier, Header, Session, More, Empty }
 
@@ -124,6 +125,12 @@ internal fun ScheduleUiState.Content.indexOfNow(): Int? =
 /** Where in the results [day] starts, or the next day that has any. */
 internal fun ScheduleUiState.Content.indexOfDay(day: CongressDay): Int =
     listGroups.indexOfFirst { it.day >= day }.takeIf { it >= 0 }?.let(::indexOf) ?: 0
+
+/** Where the first group is that starts at [time] or later, or the last one. */
+internal fun ScheduleUiState.Content.indexAt(time: Instant): Int {
+    val group = listGroups.indexOfFirst { it.start != null && it.start >= time }
+    return indexOf(if (group >= 0) group else listGroups.lastIndex.coerceAtLeast(0))
+}
 
 internal fun ScheduleUiState.Content.groupAt(itemIndex: Int): SessionGroup? {
     var end = firstGroupIndex

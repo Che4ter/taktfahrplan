@@ -96,7 +96,7 @@ class OverviewTest {
                     val size = state.boundsOf(session).size
                     val isCard = state.cardness > 0f && painter.fitsCard(size)
                     val hasText = isCard && (painter.lines.isNotEmpty() || minOf(size.width, size.height) >= style.iconSize)
-                    !hasText && contrastOf(painter.background(if (isCard) state.cardness else 0f), scheme.surface) < 3
+                    !hasText && contrastOf(painter.look.background(if (isCard) state.cardness else 0f), scheme.surface) < 3
                 }
                 overview = Overview(
                     namelessHalls = nameless.map { it.group },

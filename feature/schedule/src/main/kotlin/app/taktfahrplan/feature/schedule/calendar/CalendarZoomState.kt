@@ -7,8 +7,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +16,8 @@ import androidx.compose.ui.util.lerp
 import app.taktfahrplan.core.model.HallGroup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 private const val SHARE_ABOVE_NOW = 0.25f
 
 /** This part of the hour before is also in view when the calendar opens at the current time. */
-private const val MINUTES_BEFORE_NOW = 45f
+internal const val MINUTES_BEFORE_NOW = 45f
 
 /** Picks in a folded hall leave this part of the cells below them free. A bar needs more of it for its number. */
 internal fun overlayStart(cardness: Float): Float = lerp(0.64f, 0.5f, cardness)
@@ -179,6 +179,29 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     // What the pane tells
 
+    /** Shows the same part of the calendar as [other], which shows another day. */
+    fun continueFrom(other: CalendarZoomState) {
+        stop()
+        zoom = other.zoom
+        top = other.top
+        left = other.left
+        size = other.size
+        metrics = other.metrics
+        columnMap = other.columnMap
+        foldProgress = 1f
+        pendingFold = null
+        day = other.day
+    }
+
+    /** What the constructor takes. */
+    fun saved(): List<Float> = listOf(zoom, top, left)
+
+    /** Brings [minute] to the upper edge. */
+    fun startAt(minute: Float) {
+        stop()
+        top = minute
+    }
+
     /** Shows [newDay] at the same time of the day. Halls that only fold or unfold are still to be moved with [settleFold]. */
     fun show(newDay: CalendarDay) {
         val old = day
@@ -200,8 +223,37 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
                 left = target
             }
         }
+        val nowBefore = old?.takeIf { it.day == newDay.day }?.now
+        if (nowBefore == null) now = newDay.now
         day = newDay
     }
+
+    /** Where the line for the current time is. */
+    var now: Float? by mutableStateOf(null)
+        private set
+
+    /** Moves the line to where the clock is. */
+    suspend fun glideToNow() {
+        val end = day?.now
+        val start = now
+        if (start != null && end != null) animate(start, end, animationSpec = motionSpec) { value, _ -> now = value }
+        now = end
+    }
+
+    /** The size of the blocks. They spring once when they turn from bars into cards. */
+    var blockScale by mutableFloatStateOf(1f)
+        private set
+
+    /** Blocks that turn from bar to card or back, because the zoom gives them room for a text or takes it. */
+    val fades = CardFades()
+
+    /** Runs for as long as the calendar is shown. */
+    suspend fun springIntoCards(spec: AnimationSpec<Float>) =
+        snapshotFlow { showsBars }.drop(1).collectLatest { bars ->
+            blockScale = 1f
+            // Inwards, because there is no room for more between the blocks.
+            if (!bars) animate(1f, 1f, -CARD_IMPULSE, spec) { value, _ -> blockScale = value.coerceAtMost(1f) }
+        }
 
     /** A hall that unfolds comes to the left edge, so that as many of its rooms as possible are in view. */
     private fun unfoldedGroup(old: CalendarDay, new: CalendarDay): Float? =
@@ -214,7 +266,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         val fold = pendingFold ?: return
         try {
             animateProgress { value ->
-                val progress = value.coerceIn(0f, 1f)
+                val progress = value.coerceIn(0f, columnMap?.farthest ?: 1f)
                 // Added to what a finger does at the same time.
                 left += (fold.to - fold.from) * (progress - foldProgress)
                 foldProgress = progress
@@ -422,6 +474,8 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     }
 
     companion object {
+        private const val CARD_IMPULSE = 2.5f
+
         /** Differences of the zoom below this are not seen. */
         private const val ZOOM_TOLERANCE = 0.05f
         private const val ALMOST_OVERVIEW = 0.12f
@@ -430,10 +484,5 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         /** Springs end a hundredth before their target, which must not be seen. */
         private const val PROGRESS_STEPS = 1000f
         private const val MIDDLE = 0.5f
-
-        val Saver: Saver<CalendarZoomState, Any> = listSaver(
-            save = { listOf(it.zoom, it.top, it.left) },
-            restore = { (zoom, top, left) -> CalendarZoomState(zoom, top.takeUnless { it.isNaN() }, left) },
-        )
     }
 }

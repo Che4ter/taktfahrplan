@@ -53,6 +53,8 @@ internal data class CalendarDay(
     val minutes: Int
         get() = last - first
 
+    fun minuteAt(instant: Instant): Float = (instant - day.start).inMinutes()
+
     fun instantAt(minute: Float): Instant = Instant.fromEpochSeconds(day.start.epochSeconds + (minute * SECONDS_PER_MINUTE).toLong())
 }
 

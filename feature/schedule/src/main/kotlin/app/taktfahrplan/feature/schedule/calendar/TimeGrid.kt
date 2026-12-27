@@ -32,7 +32,7 @@ internal fun TimeRail(day: CalendarDay, state: CalendarZoomState, style: Calenda
     val now = remember(day.day, day.now, style) {
         day.now?.let { style.measure(formatTime(day.instantAt(it)), style.title) }
     }
-    Spacer(modifier.clipToBounds().drawBehind { drawRail(hours, day.now, now, state, style) })
+    Spacer(modifier.clipToBounds().drawBehind { drawRail(hours, state.now, now, state, style) })
 }
 
 private fun DrawScope.drawRail(
@@ -88,8 +88,8 @@ internal fun Modifier.timeGrid(day: CalendarDay, state: CalendarZoomState, style
         if (x in 0f..size.width) drawLine(color, Offset(x, 0f), Offset(x, size.height), line)
     }
     val drawNow = { alpha: Float ->
-        val y = ((day.now ?: day.first.toFloat()) - day.first) * minuteHeight - scroll.y
-        if (day.now != null && y in 0f..size.height) {
+        val y = ((state.now ?: day.first.toFloat()) - day.first) * minuteHeight - scroll.y
+        if (state.now != null && y in 0f..size.height) {
             drawLine(style.colors.now, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), alpha = alpha)
         }
     }

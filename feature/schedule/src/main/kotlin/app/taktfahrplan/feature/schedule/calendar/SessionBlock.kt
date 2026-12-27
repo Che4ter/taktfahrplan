@@ -1,13 +1,20 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -16,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
@@ -31,6 +39,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
@@ -46,6 +55,8 @@ import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.max
 
 /** One session in the calendar. A tap opens it, a long press puts it into the plan or takes it out. */
@@ -70,6 +81,8 @@ internal fun SessionBlock(
     }
     // Keeps the title in view while the block leaves at the top. Constant for every block that is in view as a whole.
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
+    val pickMotion = rememberPickMotion(row.pick, painter.look)
+    val fade = remember(state) { CardFade(state.fades) }
     val description = spokenText(row, time)
     val pick = stringResource(pickName(row.pick))
     val actions = pickActions(row.pick, onSetPick)
@@ -89,7 +102,7 @@ internal fun SessionBlock(
                 stateDescription = pick
                 customActions = actions
             }
-            .drawBehind { with(painter) { draw(state.cardness, hiddenAbove) } },
+            .drawBehind { scale(pickMotion.scale) { with(painter) { draw(state.cardness, hiddenAbove, pickMotion.lookNow(), fade) } } },
     )
 }
 
@@ -104,6 +117,68 @@ private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
     stringResource(kindName(row.kind)),
     stringResource(CoreUiR.string.session_not_recorded).takeIf { row.notRecorded },
 ).joinToString()
+
+/** The colours of a block, and how wide its outline is. */
+internal data class BlockLook(val bar: Color, val card: Color, val title: Color, val text: Color, val outline: Dp) {
+    fun background(asCard: Float): Color = lerp(bar, card, asCard)
+}
+
+private fun lerp(from: BlockLook, to: BlockLook, part: Float) = BlockLook(
+    bar = lerp(from.bar, to.bar, part),
+    card = lerp(from.card, to.card, part),
+    title = lerp(from.title, to.title, part),
+    text = lerp(from.text, to.text, part),
+    outline = lerp(from.outline, to.outline, part),
+)
+
+/** Lets a block pop once and change its colours when its pick changes. Read it while drawing only. */
+internal class PickMotion(private var pick: PickState?, private var look: BlockLook) {
+    private var from = look
+    private var progress by mutableFloatStateOf(1f)
+    var scale by mutableFloatStateOf(1f)
+        private set
+
+    /** Whether there ever was a change. Most blocks need no animation. */
+    var isUsed = false
+        private set
+
+    fun lookNow(): BlockLook = if (progress == 1f) look else lerp(from, look, progress)
+
+    fun show(newPick: PickState?, newLook: BlockLook) {
+        if (newPick != pick) {
+            from = lookNow()
+            progress = 0f
+            pick = newPick
+        }
+        look = newLook
+    }
+
+    suspend fun run(pop: AnimationSpec<Float>, change: AnimationSpec<Float>) {
+        isUsed = true
+        coroutineScope {
+            launch { animate(progress, 1f, animationSpec = change) { value, _ -> progress = value.coerceIn(0f, 1f) } }
+            // Outwards for a new pick, inwards for one that is gone.
+            animate(scale, 1f, if (pick == null) -POP_IMPULSE else POP_IMPULSE, pop) { value, _ -> scale = value }
+        }
+    }
+
+    private companion object {
+        const val POP_IMPULSE = 2.5f
+    }
+}
+
+@Composable
+private fun rememberPickMotion(pick: PickState?, look: BlockLook): PickMotion {
+    val firstPick = remember { pick }
+    val motion = remember { PickMotion(pick, look) }
+    SideEffect { motion.show(pick, look) }
+    if (pick != firstPick || motion.isUsed) {
+        val pop = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+        val change = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        LaunchedEffect(motion, pick) { motion.run(pop, change) }
+    }
+    return motion
+}
 
 /** How far the colours of what is over fade into the background. */
 internal const val PAST = 0.6f
@@ -154,18 +229,25 @@ internal class SessionPainter(
     /** What follows a hyphen becomes a word of its own, because words with a hyphen are broken anywhere and not hyphenated. */
     private val title = row.title.replace(LongAfterHyphen, "-\u200B")
     private val isGoing = row.pick == PickState.Going
-    private val onContainer = when {
-        isPast -> style.scheme.onSurfaceVariant
-        isGoing -> style.colors.onPlan
-        else -> colors.onContainer
-    }
-    private val onContainerVariant = when {
-        isPast -> style.scheme.onSurfaceVariant
-        isGoing -> style.colors.onPlanVariant
-        else -> colors.onContainerVariant
-    }
-    private val bar = dimmed(if (isGoing) style.colors.plan else barColor(colors.accent, style.scheme), isPast)
-    private val card = dimmed(if (isGoing) style.colors.plan else colors.container, isPast)
+    val look = BlockLook(
+        bar = dimmed(if (isGoing) style.colors.plan else barColor(colors.accent, style.scheme), isPast),
+        card = dimmed(if (isGoing) style.colors.plan else colors.container, isPast),
+        title = when {
+            isPast -> style.scheme.onSurfaceVariant
+            isGoing -> style.colors.onPlan
+            else -> colors.onContainer
+        },
+        text = when {
+            isPast -> style.scheme.onSurfaceVariant
+            isGoing -> style.colors.onPlanVariant
+            else -> colors.onContainerVariant
+        },
+        outline = when (row.pick) {
+            PickState.Going -> 1.dp
+            PickState.Maybe -> 2.dp
+            PickState.WatchLater, null -> 0.dp
+        },
+    )
 
     /** What is over steps back, but its texts stay legible. */
     private fun dimmed(color: Color, isPast: Boolean) = if (isPast) lerp(color, style.scheme.surface, PAST) else color
@@ -189,20 +271,15 @@ internal class SessionPainter(
     /** Whether the icon has a line of its own. */
     private var iconIsBelow = false
 
-    fun DrawScope.draw(cardness: Float, hiddenAbove: Float) {
+    fun DrawScope.draw(cardness: Float, hiddenAbove: Float, look: BlockLook, fade: CardFade) {
         val isPick = row.pick == PickState.Going || row.pick == PickState.Maybe
         if (isPick && size.width < narrowestPick.toPx()) return drawNarrowPick()
-        val asCard = if (cardness > 0f && fitsCard(size)) cardness else 0f
-        drawRoundRect(background(asCard), cornerRadius = CornerRadius(style.radius))
-        when (row.pick) {
-            PickState.Going -> outline(1.dp.toPx())
-            PickState.Maybe -> outline(2.dp.toPx())
-            PickState.WatchLater, null -> Unit
-        }
-        if (asCard > 0f) drawTexts(asCard, hiddenAbove)
+        val fits = cardness > 0f && fitsCard(size)
+        val asCard = cardness * fade.shareNow(fits.takeIf { cardness > 0f })
+        drawRoundRect(look.background(asCard), cornerRadius = CornerRadius(style.radius))
+        if (look.outline > 0.dp) outline(look.outline.toPx())
+        if (fits) drawTexts(asCard, hiddenAbove, look)
     }
-
-    internal fun background(asCard: Float): Color = lerp(bar, card, asCard)
 
     /** In a wide pane the columns are as wide as cards while the sessions are still as low as bars. A card without text is too pale. */
     internal fun fitsCard(size: Size): Boolean {
@@ -239,12 +316,12 @@ internal class SessionPainter(
         )
     }
 
-    private fun DrawScope.drawTexts(alpha: Float, hiddenAbove: Float) {
+    private fun DrawScope.drawTexts(alpha: Float, hiddenAbove: Float, look: BlockLook) {
         val plan = plan ?: return
-        if (plan.isEmpty) return drawOnlyIcon(alpha)
+        if (plan.isEmpty) return drawOnlyIcon(alpha, look)
         val top = style.padding.y + hiddenAbove.coerceIn(0f, max(0f, size.height - textHeight - 2 * style.padding.y))
         val left = style.padding.x
-        if (mark != null) with(style) { drawIcon(mark, Offset(left, top), onContainerVariant, alpha) }
+        if (mark != null) with(style) { drawIcon(mark, Offset(left, top), look.text, alpha) }
         var y = top
         lines.forEachIndexed { index, line ->
             val isKind = plan.kind && index == lines.lastIndex
@@ -253,17 +330,17 @@ internal class SessionPainter(
                 isKind -> left + style.iconSize + MarkGap.toPx()
                 else -> left
             }
-            drawText(line, if (index == 0) onContainer else onContainerVariant, Offset(x, y), alpha)
+            drawText(line, if (index == 0) look.title else look.text, Offset(x, y), alpha)
             y += line.size.height
         }
         // The colour alone would not tell the kind to everyone.
-        iconSpot(size)?.let { with(style) { drawIcon(icon, Offset(left, top) + it, onContainerVariant, alpha) } }
+        iconSpot(size)?.let { with(style) { drawIcon(icon, Offset(left, top) + it, look.text, alpha) } }
     }
 
-    private fun DrawScope.drawOnlyIcon(alpha: Float) {
+    private fun DrawScope.drawOnlyIcon(alpha: Float, look: BlockLook) {
         val left = (size.width - style.iconSize) / 2
         val top = ((size.height - style.iconSize) / 2).coerceAtMost(style.padding.y)
-        with(style) { drawIcon(icon, Offset(left, top), onContainerVariant, alpha) }
+        with(style) { drawIcon(icon, Offset(left, top), look.text, alpha) }
     }
 
     /** Lays out the texts for a block of [size], unless the last ones still fit. */
