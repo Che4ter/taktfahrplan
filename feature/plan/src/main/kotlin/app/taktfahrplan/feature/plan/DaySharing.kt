@@ -1,6 +1,12 @@
 package app.taktfahrplan.feature.plan
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -11,8 +17,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.CongressDay
@@ -43,7 +53,7 @@ internal fun ShareDayButton(day: CongressDay, rows: List<PlanRow>) {
     }
     if (isAsking && hasOwn) {
         ShareOwnDialog(
-            onChoose = {
+            onShare = {
                 isAsking = false
                 sharesOwn = it
             },
@@ -87,13 +97,27 @@ private fun entryText(entry: PlanEntry, day: CongressDay): String {
     ).joinToString("\n")
 }
 
+/** The entries of the visitor can be private, so they only go along if they are ticked. */
 @Composable
-private fun ShareOwnDialog(onChoose: (withOwn: Boolean) -> Unit, onDismiss: () -> Unit) {
+private fun ShareOwnDialog(onShare: (withOwn: Boolean) -> Unit, onDismiss: () -> Unit) {
+    var withOwn by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton({ onChoose(false) }) { Text(stringResource(R.string.plan_share_events_only)) } },
-        dismissButton = { TextButton({ onChoose(true) }) { Text(stringResource(R.string.plan_share_with_own)) } },
-        title = { Text(stringResource(R.string.plan_share_own)) },
-        text = { Text(stringResource(R.string.plan_share_own_why)) },
+        confirmButton = { TextButton({ onShare(withOwn) }) { Text(stringResource(UiR.string.share)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.own_cancel)) } },
+        title = { Text(stringResource(R.string.plan_share_day)) },
+        text = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(withOwn, role = Role.Checkbox, onValueChange = { withOwn = it }),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(withOwn, onCheckedChange = null)
+                Text(stringResource(R.string.plan_share_own))
+            }
+        },
     )
 }

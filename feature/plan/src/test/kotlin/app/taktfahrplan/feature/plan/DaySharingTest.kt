@@ -2,15 +2,20 @@ package app.taktfahrplan.feature.plan
 
 import android.app.Application
 import android.content.Intent
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,23 +94,50 @@ class DaySharingTest {
         show(PlanRow.Entry(talk), PlanRow.Entry(dinner))
         tapShare()
 
-        composeRule.onNodeWithText("Share your own entries too?").assertExists()
+        composeRule.onNodeWithText("Share own entries too").assertIsOff()
         assertNull("Shared without an answer", shadowOf(app).peekNextStartedActivity())
-        composeRule.onNodeWithText("Events only").performClick()
+        composeRule.onNodeWithText("Share").performClick()
 
         val text = sharedText()
         assertEquals(text, true, "Celestial navigation" in text)
         assertEquals(text, false, "Dinner" in text)
-        composeRule.onNodeWithText("Events only").assertDoesNotExist()
+        composeRule.onNodeWithText("Share own entries too").assertDoesNotExist()
     }
 
     @Test
-    fun shareDay_ownEntriesAllowed_goAlong() {
+    fun shareDay_ownEntriesAllowed_goAlongOnlyThisTime() {
         show(PlanRow.Entry(talk), PlanRow.Entry(dinner))
         tapShare()
-        composeRule.onNodeWithText("Own entries too").performClick()
+        composeRule.onNodeWithText("Share own entries too").performClick().assertIsOn()
+        composeRule.onNodeWithText("Share").performClick()
 
         assertEquals("17:10 to 18:00\nDinner with the crew\nQuantum Lab · B1", sharedText().substringAfterLast("\n\n"))
+        tapShare()
+        composeRule.onNodeWithText("Share own entries too").assertIsOff()
+    }
+
+    @Test
+    fun shareDay_questionDismissed_sharesNothing() {
+        show(PlanRow.Entry(talk), PlanRow.Entry(dinner))
+        val ways = listOf({ composeRule.onNodeWithText("Cancel").performClick().let {} }, { Espresso.pressBack() })
+        for (leave in ways) {
+            tapShare()
+            composeRule.onNodeWithText("Share own entries too").performClick()
+            leave()
+
+            composeRule.onNodeWithText("Share own entries too").assertDoesNotExist()
+            assertNull(shadowOf(app).peekNextStartedActivity())
+        }
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only way to capture a dialog
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp-420dpi", fontScale = 2f)
+    fun shareDay_question_germanFontScale200() {
+        show(PlanRow.Entry(talk), PlanRow.Entry(dinner))
+        composeRule.onNodeWithContentDescription("Tag teilen").performClick()
+        composeRule.waitForIdle()
+        captureScreenRoboImage()
     }
 
     @Test
