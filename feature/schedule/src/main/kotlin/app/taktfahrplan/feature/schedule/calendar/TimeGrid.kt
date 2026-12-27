@@ -25,6 +25,12 @@ private const val LINES_PER_LABEL = 1.7f
 /** Hours of the day after which a label may follow, so that the ones that are left are round. */
 private val labelSteps = listOf(1, 2, 3, 6)
 
+private const val HALF_HOUR = 30
+private const val QUARTER_HOUR = 15
+
+/** Marks that are closer together cannot be told apart. */
+private val MarkDistance = 10.dp
+
 /** The times of day at the left edge, with the current one marked. */
 @Composable
 internal fun TimeRail(day: CalendarDay, state: CalendarZoomState, style: CalendarStyle, modifier: Modifier = Modifier) {
@@ -35,8 +41,35 @@ internal fun TimeRail(day: CalendarDay, state: CalendarZoomState, style: Calenda
     val now by remember(day.day, state, style) {
         derivedStateOf { state.minuteOfNow?.let { style.measure(formatTime(day.instantAt(it)), style.title) } }
     }
-    Spacer(modifier.clipToBounds().drawBehind { drawRail(hours, state.now, now, state, style) })
+    Spacer(
+        modifier.clipToBounds().drawBehind {
+            drawMarks(day, state, style)
+            drawRail(hours, state.now, now, state, style)
+        },
+    )
 }
+
+/** Marks at the edge between the hours, a longer one for the half hour. */
+private fun DrawScope.drawMarks(day: CalendarDay, state: CalendarZoomState, style: CalendarStyle) {
+    val step = markStep(state.scale.minuteHeight, MarkDistance.toPx()) ?: return
+    val nowY = state.now?.let { state.yOf(it) - state.headerHeight }
+    for (minute in day.first..day.last step step) {
+        val y = state.yOf(minute.toFloat()) - state.headerHeight
+        val isBesideNow = nowY != null && abs(nowY - y) < style.lineHeight / 2 + 2.dp.toPx()
+        if (minute % MINUTES_PER_HOUR == 0 || isBesideNow || y !in 0f..size.height) continue
+        val length = if (minute % HALF_HOUR == 0) 10.dp else 5.dp
+        drawLine(
+            color = style.scheme.onSurfaceVariant,
+            start = Offset(size.width - length.toPx(), y),
+            end = Offset(size.width, y),
+            strokeWidth = 1.5f.dp.toPx(),
+        )
+    }
+}
+
+/** The minutes between two marks that are at least [distance] apart, or `null` if not even half hours are. */
+internal fun markStep(minuteHeight: Float, distance: Float): Int? =
+    listOf(QUARTER_HOUR, HALF_HOUR).firstOrNull { it * minuteHeight >= distance }
 
 private fun DrawScope.drawRail(
     hours: Map<Int, TextLayoutResult>,

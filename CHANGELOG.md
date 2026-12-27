@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Filter by a single room, such as the c3lounge
+- Marks for every quarter of an hour beside the calendar
+
 ## 0.0.8 (2026-12-27)
 
 - The app is called Taktfahrplan - 40C3 now

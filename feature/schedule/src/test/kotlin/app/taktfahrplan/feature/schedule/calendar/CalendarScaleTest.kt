@@ -134,6 +134,13 @@ class CalendarScaleTest {
     }
 
     @Test
+    fun markStep_lessSpace_leavesOutTheQuarters() {
+        assertEquals(15, markStep(minuteHeight = 1f, distance = 10f))
+        assertEquals(30, markStep(minuteHeight = 0.5f, distance = 10f))
+        assertEquals(null, markStep(minuteHeight = 0.2f, distance = 10f))
+    }
+
+    @Test
     fun labelStep_lessSpace_keepsRoundHours() {
         assertEquals(1, labelStep(minuteHeight = 2f, lineHeight = 16f))
         assertEquals(3, labelStep(minuteHeight = 0.2f, lineHeight = 16f))
