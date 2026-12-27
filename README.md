@@ -9,11 +9,15 @@ Android app for the 40C3. It shows the schedule, helps you plan your day and tel
 </p>
 
 - Calendar and list with main stages, workshops and self-organized sessions
-- Filters by kind, track, language, time and «not recorded»
-- Mark events as going or maybe, sort out overlaps later
+- Filters by kind, track, room, language, time and «not recorded»
+- Mark events as going, maybe or watch later, my day warns about overlaps
 - «Now» shows what is running, what fits into your gap and how long the walk is
 - Reminders when you have to go, and a message when an event moves or gets cancelled
+- Widget with your next event
+- Import your favourites from the Fahrplan app, share your day with others
+- Knows where you are and shows the way with [Congress Navi](docs/congress-navi.md), or opens c3nav
 - Links to streams and recordings
+- Light and dark, English and German, works with TalkBack and large text
 
 Works offline once the schedule is loaded. No account, no tracking, no server of our own.
 
@@ -21,7 +25,7 @@ This is a private project and not an official app of the CCC.
 
 ## Install
 
-Needs Android 14 or newer and an arm64 phone. Take the APK from the [releases](https://github.com/Che4ter/taktfahrplan/releases), after that the app updates itself. F-Droid and Google Play are planned.
+Needs Android 14 or newer and an arm64 phone. Take the APK from the [releases](https://github.com/Che4ter/taktfahrplan/releases), after that the app tells you when there is a new version and installs it if you want. F-Droid and Google Play are planned.
 
 ## Build
 
