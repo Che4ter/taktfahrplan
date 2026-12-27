@@ -173,6 +173,31 @@ class PlanNewsNotificationsTest {
         assertEquals(listOf("Now 15:00, fork"), texts())
     }
 
+    private val renamed = UnseenChange(PlanChange.Renamed(SessionId("talk"), "(moved event)"), oldRoom = null, oldTitle = "Old")
+
+    /** The reminder has only the new title, which the visitor does not know. */
+    @Test
+    fun announce_newTitleWithReminder_isTold() = app.scope.runTest {
+        remind()
+        app.data.planNews.report(listOf(renamed))
+
+        news.announce()
+
+        assertEquals(setOf("Title of talk", "Old"), titles.toSet())
+        assertEquals(listOf("Now called “(moved event)”"), texts())
+    }
+
+    @Test
+    fun reminder_afterTheNewTitle_leavesIt() = app.scope.runTest {
+        app.data.planNews.report(listOf(renamed))
+        news.announce()
+
+        remind()
+
+        assertEquals(setOf("Title of talk", "Old"), titles.toSet())
+        assertEquals(listOf("Now called “(moved event)”"), texts())
+    }
+
     @Test
     fun announce_onlyTheSessionWithReminder_showsNothingMore() = app.scope.runTest {
         remind()

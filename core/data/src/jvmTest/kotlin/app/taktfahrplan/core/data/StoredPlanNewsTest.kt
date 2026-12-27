@@ -515,6 +515,25 @@ class StoredPlanNewsTest {
     }
 
     @Test
+    fun enteredAgain_inAnotherRoomThenBack_isToldAsTakenBack() = runTest {
+        val app = app()
+        app.sync(again.copy(roomId = dive.id), b, other)
+        assertEquals(listOf("dive" to false), app.announce().map { it.place to it.isTakenBack })
+
+        app.sync(again, b, other)
+
+        val change = app.announce().single()
+        assertEquals(PlanChange.RoomChanged::class, change.change::class)
+        assertEquals(Triple("dive", "fork", true), Triple(change.oldRoom?.name, change.place, change.isTakenBack))
+        assertTrue(change.isEnteredAgain)
+        app.sync(again, b, other)
+        assertEquals(listOf(change), app.changes())
+        assertEquals(emptyList(), app.announce())
+        app.news.markSeen(app.changes())
+        assertEquals(emptyList(), app.changes())
+    }
+
+    @Test
     fun enteredAgain_thenCancelled_isCancelled() = runTest {
         val app = app()
         app.sync(again, b, other)

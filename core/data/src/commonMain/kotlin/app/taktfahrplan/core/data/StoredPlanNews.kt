@@ -89,14 +89,16 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
             // Those that are not in the plan stay too, because an undo can bring them back.
             known.mapNotNull { entry ->
                 val current = after[entry.id]?.toKnown(newRoomNames) ?: return@mapNotNull entry.takeUnless { isOver(it, it) }
-                val baseline = if (!entry.isOutdatedBy(current)) {
+                val baseline = if (entry.saysTheSameAs(current)) {
                     // A change that the visitor was told about does not just disappear when it is taken back.
-                    entry.told?.let { it.copy(roomName = roomNames[it.roomId], takenBack = true) }
+                    entry.told?.takeUnless { it.saysTheSameAs(current) }
+                        ?.let { it.copy(roomName = roomNames[it.roomId], takenBack = true, enteredAgain = entry.enteredAgain) }
+                        ?: entry
                 } else {
                     val isStillBack = entry.takenBack && before[entry.id]?.toKnown(roomNames)?.saysTheSameAs(current) == true
                     entry.copy(takenBack = isStillBack)
                 }
-                baseline?.takeIf { it.isOutdatedBy(current) && !isOver(it, current) }
+                baseline.takeIf { it.isOutdatedBy(current) && !isOver(it, current) }
             }
         }
     }

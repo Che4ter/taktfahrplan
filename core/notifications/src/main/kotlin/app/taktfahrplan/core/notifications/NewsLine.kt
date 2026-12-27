@@ -15,6 +15,7 @@ private const val IDS = "app.taktfahrplan.news.ids"
 private const val TITLES = "app.taktfahrplan.news.titles"
 private const val WHATS = "app.taktfahrplan.news.whats"
 private const val CANCELLED = "app.taktfahrplan.news.cancelled"
+private const val RENAMED = "app.taktfahrplan.news.renamed"
 
 private val berlin = ZoneId.of("Europe/Berlin")
 private val clockTime = DateTimeFormatter.ofPattern("HH:mm").withZone(berlin)
@@ -26,7 +27,13 @@ internal data class NewsLine(
     /** What has changed, or `null` if the heading says it for all of them. */
     val what: String? = null,
     val isCancelled: Boolean = false,
+    /** Whether [what] has a new title for the session, and [title] is the old one. */
+    val isRenamed: Boolean = false,
 ) {
+    /** A reminder says where and when the session starts now. It cannot say that it is off, or what it was called. */
+    val isMoreThanAReminder: Boolean
+        get() = isCancelled || isRenamed
+
     /** The change first, because the end of a long title is cut off. */
     val text: String
         get() = listOfNotNull(what, title).joinToString(" · ")
@@ -36,7 +43,7 @@ internal data class NewsLine(
 internal fun UnseenChange.toLine(context: Context): NewsLine {
     val newTitle = change.title.takeIf { oldTitle != null }?.let { context.getString(R.string.changes_renamed, it) }
     val what = listOfNotNull(context.newsText(this), newTitle).joinToString(" · ").ifEmpty { null }
-    return NewsLine(id, oldTitle ?: change.title, what, isCancelled = change is PlanChange.Cancelled)
+    return NewsLine(id, oldTitle ?: change.title, what, isCancelled = change is PlanChange.Cancelled, isRenamed = newTitle != null)
 }
 
 private fun Context.newsText(unseen: UnseenChange): String? = when (val change = unseen.change) {
@@ -83,6 +90,7 @@ internal fun List<NewsLine>.toBundle(): Bundle = Bundle().also { bundle ->
     bundle.putStringArray(TITLES, map { it.title }.toTypedArray())
     bundle.putStringArray(WHATS, map { it.what }.toTypedArray())
     bundle.putBooleanArray(CANCELLED, map { it.isCancelled }.toBooleanArray())
+    bundle.putBooleanArray(RENAMED, map { it.isRenamed }.toBooleanArray())
 }
 
 /** What [toBundle] has put into this notification. */
@@ -90,7 +98,14 @@ internal fun Notification.newsLines(): List<NewsLine> {
     val titles = extras.getStringArray(TITLES).orEmpty()
     val whats = extras.getStringArray(WHATS).orEmpty()
     val cancelled = extras.getBooleanArray(CANCELLED) ?: BooleanArray(0)
+    val renamed = extras.getBooleanArray(RENAMED) ?: BooleanArray(0)
     return extras.getStringArray(IDS).orEmpty().mapIndexed { index, id ->
-        NewsLine(SessionId(id), titles[index], whats.getOrNull(index), cancelled.getOrElse(index) { false })
+        NewsLine(
+            id = SessionId(id),
+            title = titles[index],
+            what = whats.getOrNull(index),
+            isCancelled = cancelled.getOrElse(index) { false },
+            isRenamed = renamed.getOrElse(index) { false },
+        )
     }
 }

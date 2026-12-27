@@ -55,8 +55,8 @@ public class PlanNewsNotifications internal constructor(
      * Shows what the visitor was not told about yet. When it returns, all of it is shown.
      *
      * What they do not allow does not count as told, and is shown once they do. A session with a reminder is left out
-     * unless it is cancelled, because the reminder already says when and where it starts now. So the reminders have to be
-     * up to date before.
+     * unless it is cancelled or has a new title, because the reminder already says when and where it starts now. So the
+     * reminders have to be up to date before.
      */
     public suspend fun announce(): Unit = oneAtATime.withLock {
         tell { planNews.tellNew { changes -> showChanges(changes.map { it.toLine(context) }) } }
@@ -79,7 +79,7 @@ public class PlanNewsNotifications internal constructor(
         if (!manager.canShow(News.Changes.channel)) return reminded
 
         reminders.withShown { onScreen ->
-            show(News.Changes, quiet.filter { if (it.isCancelled) it.id !in onTheirOwn else it.id !in onScreen })
+            show(News.Changes, quiet.filter { if (it.isCancelled) it.id !in onTheirOwn else it.isRenamed || it.id !in onScreen })
         }
         return lines.mapTo(HashSet()) { it.id }
     }
@@ -91,7 +91,7 @@ public class PlanNewsNotifications internal constructor(
     }
 
     /** Takes the sessions that now have a reminder out of the changes on screen. */
-    internal fun onReminded(ids: Set<SessionId>) = keepChanges { it.isCancelled || it.id !in ids }
+    internal fun onReminded(ids: Set<SessionId>) = keepChanges { it.isMoreThanAReminder || it.id !in ids }
 
     /** Announces everything that is new in this process, and takes back what the visitor has read in the app. */
     internal fun start(scope: CoroutineScope) {
