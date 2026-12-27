@@ -13,6 +13,7 @@ import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.layoutCalendar
@@ -80,6 +81,8 @@ internal data class SessionItem(
     override val isPast: Boolean,
     /** Set if this is a pick on top of its folded hall. */
     val overlay: Overlay? = null,
+    /** Whether the visitor goes there next. */
+    val isNext: Boolean = false,
 ) : CalendarItem {
     override val key: String
         get() = row.id.value
@@ -127,6 +130,7 @@ internal class CalendarBuilder(
     private val rooms: Map<RoomId, Room>,
     private val plan: Plan,
     private val now: Instant,
+    private val next: SessionId?,
     private val colorMode: ColorMode,
     private val rowOf: (Session) -> ScheduleRow,
 ) {
@@ -166,7 +170,15 @@ internal class CalendarBuilder(
         val from = minuteOf(session.start)
         val until = minuteOf(session.end)
         val shortest = (from + SHORTEST_BLOCK).coerceAtMost(maxOf(limit, until))
-        return SessionItem(rowOf(session), column, from, maxOf(until, shortest), isPast = session.end <= now, overlay)
+        return SessionItem(
+            row = rowOf(session),
+            column = column,
+            from = from,
+            until = maxOf(until, shortest),
+            isPast = session.end <= now,
+            overlay = overlay,
+            isNext = session.id == next,
+        )
     }
 
     private fun cells(group: HallGroup.Collapsed, picks: List<SessionItem>): List<HourItem> {

@@ -3,8 +3,10 @@ package app.taktfahrplan.feature.schedule
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
@@ -20,6 +22,7 @@ import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.nextUp
 import app.taktfahrplan.core.model.plannedDays
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
@@ -104,7 +107,7 @@ internal fun contentOf(
     val grouping = Grouping(schedule, plan, new, now, input, showsAll = searching)
     val parts = if (!searching && day == today) grouping.around(now, day, listed) else Parts(upcoming = grouping.byStart(listed))
 
-    fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, settings.colorMode, grouping::row)
+    fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, nextToday(schedule, plan, now), settings.colorMode, grouping::row)
         .build(schedule.sessions.listed(), listed, input.unfolded)
 
     return ScheduleUiState.Content(
@@ -132,6 +135,12 @@ internal fun contentOf(
         lastUpdate = lastUpdateOf(sync, now),
         calendar = if (searching || settings.scheduleView == ScheduleView.List) null else calendar(),
     )
+}
+
+/** The event of the plan that comes next, if it is still today. Without the way to it, which only counts for overlaps. */
+private fun nextToday(schedule: Schedule, plan: Plan, now: Instant): SessionId? {
+    val next = nextUp(schedule.sessions, now, from = null, plan, MeasuredWalks(emptyMap()).among(emptyList()))?.item as? PlanItem.Picked
+    return next?.session?.takeIf { congressDayOf(it.start) == congressDayOf(now) }?.id
 }
 
 private fun Session.isRunning(now: Instant) = !cancelled && start <= now && now < end

@@ -86,8 +86,8 @@ internal fun SessionBlock(
     val place = if (row.room == null) placeText(row.room, row.locationText) else null
     // The header already says so for the columns of the main stages.
     val icon = sessionIcon(row.kind, row.track, colorMode).takeIf { colorMode == ColorMode.Track || !row.isOnMainStage }
-    val painter = remember(row, item.isPast, item.overlay, colors, style, time, kind, place, icon) {
-        SessionPainter(row, item.isPast, colors, icon, time, kind, place, style, item.overlay)
+    val painter = remember(row, item.isPast, item.overlay, item.isNext, colors, style, time, kind, place, icon) {
+        SessionPainter(row, item.isPast, colors, icon, time, kind, place, style, item.overlay, item.isNext)
     }
     // Keeps the title in view while the block leaves at the top. Constant for every block that is in view as a whole.
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
@@ -234,6 +234,7 @@ internal class SessionPainter(
     private val place: String?,
     private val style: CalendarStyle,
     overlay: Overlay? = null,
+    private val isNext: Boolean = false,
 ) {
     private val narrowestPick = narrowestPick(overlay?.lanes ?: 1)
 
@@ -332,6 +333,7 @@ internal class SessionPainter(
         val asCard = cardness * fade.shareNow(fits.takeIf { cardness > 0f })
         drawRoundRect(look.background(asCard), cornerRadius = CornerRadius(style.radius))
         if (look.outlineWidth > 0.dp) drawOutline(look, Offset.Zero, size, style.radius)
+        if (isNext && fits) drawRing(asCard, look.outlineWidth.toPx())
         if (asCard < 1f) drawStarOnBar(1 - asCard, look)
         if (fits) drawTexts(asCard, hiddenAbove, look)
     }
@@ -366,6 +368,20 @@ internal class SessionPainter(
             topLeft = topLeft + Offset(stroke / 2, stroke / 2),
             size = Size(size.width - stroke, size.height - stroke),
             cornerRadius = CornerRadius(radius - stroke / 2),
+            style = Stroke(stroke),
+        )
+    }
+
+    /** Marks where to go next, [inset] from the edge. Bars need none, because the line of the current time is close. */
+    private fun DrawScope.drawRing(alpha: Float, inset: Float) {
+        val stroke = RingWidth.toPx()
+        val start = inset + stroke / 2
+        drawRoundRect(
+            color = style.colors.onPlan,
+            topLeft = Offset(start, start),
+            size = Size(size.width - 2 * start, size.height - 2 * start),
+            cornerRadius = CornerRadius(style.radius - start),
+            alpha = alpha,
             style = Stroke(stroke),
         )
     }
@@ -502,6 +518,8 @@ internal class SessionPainter(
 
     private companion object {
         val MarkGap = 3.dp
+
+        val RingWidth = 2.dp
 
         /** Between a star and the edge of its bar. */
         val StarMargin = 3.dp

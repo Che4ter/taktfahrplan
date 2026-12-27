@@ -59,23 +59,25 @@ class SessionPainterTest {
         composeRule.waitForIdle()
     }
 
-    private fun painterOf(pick: PickState?, isPast: Boolean = false, change: (ScheduleRow) -> ScheduleRow = { it }): SessionPainter {
+    private fun painterOf(pick: PickState?, isPast: Boolean = false, isNext: Boolean = false, change: (ScheduleRow) -> ScheduleRow = { it }): SessionPainter {
         lateinit var painter: SessionPainter
         composeRule.runOnIdle {
             val changed = change(row.copy(pick = pick))
-            painter = SessionPainter(changed, isPast, colors, sessionIcon(row.kind, null, ColorMode.Kind), "time", "kind", place = null, style)
+            painter = SessionPainter(changed, isPast, colors, sessionIcon(row.kind, null, ColorMode.Kind), "time", "kind", place = null, style, isNext = isNext)
         }
         return painter
     }
 
-    /** Draws a bar as it is in the overview, on the background of the calendar. */
-    private fun SessionPainter.drawBar(widthDp: Float, heightDp: Float): PixelMap {
+    private fun SessionPainter.drawBar(widthDp: Float, heightDp: Float): PixelMap = draw(widthDp, heightDp, cardness = 0f)
+
+    /** Draws a block on the background of the calendar. */
+    private fun SessionPainter.draw(widthDp: Float, heightDp: Float, cardness: Float): PixelMap {
         val density: Density = style.density
         val size = with(density) { Size(widthDp * this.density, heightDp * this.density) }
         val bitmap = ImageBitmap(size.width.roundToInt(), size.height.roundToInt())
         CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(bitmap), size) {
             drawRect(style.scheme.surface)
-            draw(cardness = 0f, hiddenAbove = 0f, look, CardFade(CardFades()))
+            draw(cardness, hiddenAbove = 0f, look, CardFade(CardFades()))
         }
         return bitmap.toPixelMap()
     }
@@ -137,6 +139,18 @@ class SessionPainterTest {
         assertTrue(colorsIn(PickState.Going, height = 20f).size > 1)
         assertTrue(colorsIn(PickState.Maybe, height = 20f).size > 1)
         assertEquals(1, colorsIn(PickState.Going, height = 9f).size)
+    }
+
+    @Test
+    fun next_asACard_hasADarkRingInsideItsOutline() {
+        prepare()
+
+        fun edgeOf(isNext: Boolean, cardness: Float) = painterOf(PickState.Going, isNext = isNext).draw(100f, 80f, cardness).run {
+            this[width / 2, (2 * style.density.density).roundToInt()]
+        }
+        assertColor(plan.onPlan, edgeOf(isNext = true, cardness = 1f))
+        assertColor(plan.plan, edgeOf(isNext = false, cardness = 1f))
+        assertColor(plan.plan, edgeOf(isNext = true, cardness = 0f))
     }
 
     /** What the title leaves free for the marks before it, in icons. */

@@ -29,6 +29,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.days
 
 class CalendarDayTest {
     private val b1Rooms = (1..16).map { Room(RoomId("b1-$it"), "Room $it", Hall.B1, point = null) }
@@ -154,6 +155,19 @@ class CalendarDayTest {
         val picks = day.items.filterIsInstance<SessionItem>()
         assertEquals(listOf(Overlay(0, 2), Overlay(1, 2)), picks.map { it.overlay })
         assertEquals(2, day.items.filterIsInstance<HourItem>().single().pickLanes)
+    }
+
+    @Test
+    fun next_ofTheVisitor_isTheFirstFirmEventToday() {
+        val sessions = listOf(
+            session("over", "27T12:00"), session("maybe", "27T15:00"), session("next", "27T16:00"), session("after", "27T18:00"),
+        )
+        val plan = planOf(*sessions.map { it to if (it.id.value == "maybe") PickState.Maybe else PickState.Going }.toTypedArray())
+        fun next(sessions: List<Session>, day: CongressDay? = null) =
+            dayOf(sessions, plan, ScheduleInput(day = day)).items.filterIsInstance<SessionItem>().filter { it.isNext }.map { it.key }
+
+        assertEquals(listOf("next"), next(sessions))
+        assertEquals("tomorrow is not next", emptyList<String>(), next(sessions.map { it.copy(start = it.start + 1.days, end = it.end + 1.days) }, CongressDay.Day2))
     }
 
     @Test
