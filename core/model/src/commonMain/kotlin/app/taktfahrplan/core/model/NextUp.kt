@@ -5,7 +5,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** How long an item that has begun is still the next one, for those who are late. */
-private val justStarted = 5.minutes
+public val justStarted: Duration = 5.minutes
 
 /** The planned item to leave for next. */
 public data class NextUp(

@@ -69,6 +69,20 @@ class ReminderReceiverTest {
         }
     }
 
+    /** The widget is drawn again at these moments. */
+    @Test
+    fun remindersWorkedOut_afterAnAlarmOrAChangeOfTheClock_saysSo() {
+        var count = 0
+        app.scope.backgroundScope.launch { app.notifications.remindersWorkedOut.collect { count++ } }
+        app.scope.runCurrent()
+
+        for (reason in listOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) {
+            val before = count
+            broadcast(Intent(reason).setPackage(app.packageName))
+            assertTrue(reason, count > before)
+        }
+    }
+
     @Test
     fun rescheduleReceiver_unknownAction_isIgnored() {
         broadcast(Intent(app, RescheduleReceiver::class.java).setAction("something else"))

@@ -12,6 +12,10 @@ import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlin.random.Random
@@ -56,13 +60,21 @@ public class NotificationsContainer internal constructor(
     public val news: PlanNewsNotifications =
         PlanNewsNotifications(context, data.planNews, data.recordingNews, data.mediaRepository, leaveReminders, openPlan)
 
+    private val _remindersWorkedOut = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each time that the reminders were, also when one of their alarms has woken the app. */
+    public val remindersWorkedOut: Flow<Unit> = _remindersWorkedOut.asSharedFlow()
+
     /** Keeps the notifications up to date as long as the process lives. */
     public fun start() {
         leaveReminders.start()
         news.start(scope)
     }
 
-    private fun onReminded(ids: Set<SessionId>) = news.onReminded(ids)
+    private fun onReminded(ids: Set<SessionId>) {
+        news.onReminded(ids)
+        _remindersWorkedOut.tryEmit(Unit)
+    }
 
     internal fun launch(work: suspend LeaveReminders.() -> Unit): Job = scope.launch { leaveReminders.work() }
 }
