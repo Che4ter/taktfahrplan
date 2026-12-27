@@ -58,6 +58,8 @@ import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
+import app.taktfahrplan.core.ui.share.toShare
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -316,6 +318,7 @@ internal fun EventRow(
     lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
+    val share = rememberSessionSharing(colorMode)
     SessionRow(
         state = SessionRowState(
             title = session.title,
@@ -338,6 +341,7 @@ internal fun EventRow(
         modifier = modifier,
         // It is not turned down yet, else it would not be here.
         onSetTurnedDown = { onTurnDown() },
+        onShare = { share(session.toShare(event.room)) },
         onGestureKnown = onGestureKnown,
         lead = lead,
     )

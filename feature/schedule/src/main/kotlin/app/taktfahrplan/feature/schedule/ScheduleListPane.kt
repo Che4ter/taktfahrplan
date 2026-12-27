@@ -53,6 +53,8 @@ import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.dayOfMonth
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.share.SessionToShare
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
@@ -78,6 +80,7 @@ internal fun ScheduleListPane(
     modifier: Modifier = Modifier,
 ) {
     val nudged = if (nudges) rowToNudge(state, listState) else null
+    val share = rememberSessionSharing(state.colorMode)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -88,7 +91,7 @@ internal fun ScheduleListPane(
             item(key = "earlier", contentType = ItemType.Earlier) { EarlierButton(state.earlier, onToggleEarlier) }
         }
         state.listGroups.forEach { group ->
-            group(group, state, onOpenSession, onExpandGroup, onSetPick, onSetTurnedDown, nudged, onGestureKnown)
+            group(group, state, onOpenSession, onExpandGroup, onSetPick, onSetTurnedDown, share, nudged, onGestureKnown)
         }
         if (state.counts.hits == 0) {
             item(key = "empty", contentType = ItemType.Empty) {
@@ -105,6 +108,7 @@ private fun LazyListScope.group(
     onExpandGroup: (String) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
     onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onShare: (SessionToShare) -> Unit,
     nudged: SessionId?,
     onGestureKnown: () -> Unit,
 ) {
@@ -119,6 +123,7 @@ private fun LazyListScope.group(
             modifier = Modifier.animatedIn(this).padding(bottom = 3.dp),
             onSetPick = { onSetPick(row.id, it) },
             onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+            onShare = { onShare(row.toShare()) },
             nudge = row.id == nudged,
             onGestureKnown = onGestureKnown,
         )

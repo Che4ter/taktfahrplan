@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -50,6 +51,7 @@ import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.startShareProvider
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
@@ -65,10 +67,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.math.roundToInt
 
@@ -235,6 +240,42 @@ class CalendarPaneTest {
         composeRule.onNodeWithText("Show again").performClick()
 
         assertEquals(listOf(block.row.id), shownAgain)
+    }
+
+    @Before
+    fun startProvider() = RuntimeEnvironment.getApplication().startShareProvider()
+
+    /** The title of the session that the share sheet is open for. */
+    private fun sharedTitle(): String? {
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) { app.peekNextStartedActivity() != null }
+        return app.nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)?.getStringExtra(Intent.EXTRA_TITLE)
+    }
+
+    @Test
+    fun longPressMenu_share_opensTheShareSheet() {
+        val state = CalendarZoomState()
+        show(state)
+        val block = state.someBlock()
+
+        blockOf(block).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Share").performClick()
+
+        assertEquals(block.row.title, sharedTitle())
+        assertTrue(picked.isEmpty())
+    }
+
+    @OptIn(ExperimentalTestApi::class) // reason: the only way to run a custom action
+    @Test
+    fun screenReader_session_canBeShared() {
+        val state = CalendarZoomState()
+        show(state)
+        val block = state.someBlock()
+
+        blockOf(block).performCustomAccessibilityActionWithLabel("Share")
+
+        assertEquals(block.row.title, sharedTitle())
     }
 
     @Test

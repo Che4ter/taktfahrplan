@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.plan
 
+import android.content.Intent
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,12 +60,15 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.plannedDays
+import app.taktfahrplan.core.testing.startShareProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -446,6 +450,21 @@ class PlanScreenTest {
 
         assertEquals(listOf<Any?>(fits to PickState.Maybe, fits to PickState.Going, fits), events)
         assertEquals(3, timesKnown)
+    }
+
+    @Test
+    fun planScreen_gapMenu_sharesTheEvent() {
+        RuntimeEnvironment.getApplication().startShareProvider()
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Share").performClick()
+
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        composeRule.waitUntil(10_000) { app.peekNextStartedActivity() != null }
+        val message = app.nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals(fits.title, message?.getStringExtra(Intent.EXTRA_TITLE))
+        assertTrue(events.isEmpty())
     }
 
     @Test

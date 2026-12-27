@@ -12,6 +12,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.ui.share.SessionToShare
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 
@@ -96,7 +97,12 @@ internal data class ScheduleRow(
     /** Whether the visitor turned it down and did not pick it. The filter and the search can show it all the same. */
     val turnedDown: Boolean,
     val change: UnseenChange?,
+    val hubUrl: String,
 )
+
+/** What others get to know about it. */
+internal fun ScheduleRow.toShare() =
+    SessionToShare(title, speakers, start, end, room, locationText, languages, kind, track, cancelled, hubUrl)
 
 internal data class Earlier(val count: Int, val shown: Boolean)
 
