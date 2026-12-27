@@ -216,7 +216,7 @@ class SettingsScreenTest {
     fun settingsScreen_about_namesVersionAndSaysItIsUnofficial() {
         show(content)
 
-        composeRule.onNodeWithText("Taktfahrplan, version 1.2.3").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Taktfahrplan - 40C3, version 1.2.3").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Unofficial app for 40C3, not made by the CCC.").performScrollTo().assertIsDisplayed()
     }
 

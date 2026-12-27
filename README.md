@@ -1,4 +1,4 @@
-# Taktfahrplan
+# Taktfahrplan - 40C3
 
 Android app for the 40C3. It shows the schedule, helps you plan your day and tells you when to leave.
 

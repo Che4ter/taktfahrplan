@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The product name, the same in every language. -->
-    <string name="app_name">Taktfahrplan</string>
+    <string name="app_name">Taktfahrplan - 40C3</string>
 
     <!-- Name of the app in the share sheet of other apps, for saved sessions of the Fahrplan app -->
     <string name="import_shared">In Taktfahrplan übernehmen</string>

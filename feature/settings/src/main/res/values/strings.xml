@@ -52,7 +52,7 @@
 
     <string name="settings_about">About</string>
     <!-- The argument is a version number such as 1.0.0. -->
-    <string name="settings_version">Taktfahrplan, version %1$s</string>
+    <string name="settings_version">Taktfahrplan - 40C3, version %1$s</string>
     <string name="settings_unofficial">Unofficial app for 40C3, not made by the CCC.</string>
     <string name="settings_download">Download page and all versions</string>
     <string name="settings_source_schedule">Schedule from fahrplan.events.ccc.de</string>

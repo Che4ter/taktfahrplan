@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The app is called Taktfahrplan - 40C3 now
+
 ## 0.0.7 (2026-12-27)
 
 - Widget with your next event, add it from the settings
