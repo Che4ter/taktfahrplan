@@ -35,18 +35,18 @@ public data class Categories(
 }
 
 internal val lightCategories: Categories = Categories(
-    green = CategoryColors(Color(0xFF54A859), Color(0xFFCAEACA), Color(0xFF0E3111), Color(0xFF345B35)),
-    pink = CategoryColors(Color(0xFFD16B9B), Color(0xFFFED1E3), Color(0xFF42182C), Color(0xFF6F3E54)),
-    cyan = CategoryColors(Color(0xFF00A9BB), Color(0xFFB5EBF1), Color(0xFF003239), Color(0xFF005B63)),
-    blue = CategoryColors(Color(0xFF6D8DE8), Color(0xFFD0DFFF), Color(0xFF1A264B), Color(0xFF3E4E79)),
-    purple = CategoryColors(Color(0xFFAF77D0), Color(0xFFECD6FB), Color(0xFF341D41), Color(0xFF5E436E)),
-    violet = CategoryColors(Color(0xFFB574C9), Color(0xFFEFD5F8), Color(0xFF371C3F), Color(0xFF61426A)),
-    orange = CategoryColors(Color(0xFFD47636), Color(0xFFFED6BF), Color(0xFF431D01), Color(0xFF704327)),
-    red = CategoryColors(Color(0xFFDF6479), Color(0xFFFFD0D5), Color(0xFF47151F), Color(0xFF763B44)),
-    teal = CategoryColors(Color(0xFF00ACA5), Color(0xFFB6ECE8), Color(0xFF003330), Color(0xFF005D59)),
-    indigo = CategoryColors(Color(0xFF7F88E6), Color(0xFFD6DDFF), Color(0xFF21244B), Color(0xFF464B78)),
-    sand = CategoryColors(Color(0xFFA78E6C), Color(0xFFE8DED0), Color(0xFF312719), Color(0xFF5A4E3E)),
-    neutral = CategoryColors(Color(0xFF8F948B), Color(0xFFDEE0DD), Color(0xFF282A26), Color(0xFF4E514C)),
+    green = CategoryColors(Color(0xFF3C9143), Color(0xFFCAEACA), Color(0xFF0E3111), Color(0xFF345B35)),
+    pink = CategoryColors(Color(0xFFB85484), Color(0xFFFED1E3), Color(0xFF42182C), Color(0xFF6F3E54)),
+    cyan = CategoryColors(Color(0xFF008C9B), Color(0xFFB5EBF1), Color(0xFF003239), Color(0xFF005B63)),
+    blue = CategoryColors(Color(0xFF5876CF), Color(0xFFD0DFFF), Color(0xFF1A264B), Color(0xFF3E4E79)),
+    purple = CategoryColors(Color(0xFF9760B7), Color(0xFFECD6FB), Color(0xFF341D41), Color(0xFF5E436E)),
+    violet = CategoryColors(Color(0xFF9E5EB1), Color(0xFFEFD5F8), Color(0xFF371C3F), Color(0xFF61426A)),
+    orange = CategoryColors(Color(0xFFBB5F19), Color(0xFFFED6BF), Color(0xFF431D01), Color(0xFF704327)),
+    red = CategoryColors(Color(0xFFC54D63), Color(0xFFFFD0D5), Color(0xFF47151F), Color(0xFF763B44)),
+    teal = CategoryColors(Color(0xFF018F89), Color(0xFFB6ECE8), Color(0xFF003330), Color(0xFF005D59)),
+    indigo = CategoryColors(Color(0xFF6971CC), Color(0xFFD6DDFF), Color(0xFF21244B), Color(0xFF464B78)),
+    sand = CategoryColors(Color(0xFF907756), Color(0xFFE8DED0), Color(0xFF312719), Color(0xFF5A4E3E)),
+    neutral = CategoryColors(Color(0xFF797E75), Color(0xFFDEE0DD), Color(0xFF282A26), Color(0xFF4E514C)),
 )
 
 internal val darkCategories: Categories = Categories(
