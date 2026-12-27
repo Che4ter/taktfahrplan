@@ -32,15 +32,19 @@ internal class LocalPlanRepository(
     private val database: PlanDatabase,
     private val scheduleDao: ScheduleDao,
     private val copying: Mutex,
-    /** Hears of the sessions that come into the plan, just before they are in it. */
+    /** Hears of the sessions that are new in the plan, just before they are in it. */
     private val onPicked: suspend (Set<SessionId>) -> Unit = {},
 ) : PlanRepository {
     private val dao = database.dao()
 
     // One read for all tables, because a flow per table would show half of a change that touches several.
-    override val plan: Flow<Plan> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
-        .map { dao.read().toPlan() }
-        .retryStorage(Plan(emptyMap(), emptyList(), emptySet()))
+    override val planState: Flow<PlanState> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
+        .map<_, PlanState> { PlanState.Readable(dao.read().toPlan()) }
+        .retryStorage(PlanState.Unreadable)
+        .distinctUntilChanged()
+
+    override val plan: Flow<Plan> = planState
+        .map { (it as? PlanState.Readable)?.plan ?: Plan(emptyMap(), emptyList(), emptySet()) }
         .distinctUntilChanged()
 
     override suspend fun change(
@@ -80,7 +84,8 @@ internal class LocalPlanRepository(
         // Without the schedule nobody knows what the others are.
         if (picks.size < changed.size) copies.exceptionOrNull()?.let { throw it }
         try {
-            onPicked(changed.keys - before.picks.keys)
+            // One that the caller remembers was in the plan before and only returns.
+            onPicked(changed.keys - remembered.keys)
         } catch (_: StorageException) {
             // The pick is worth more than the news about it.
         }

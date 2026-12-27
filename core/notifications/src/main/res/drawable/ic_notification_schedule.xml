@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "schedule", weight 500. Copyright Google LLC, Apache License 2.0. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M524,462v-137q0-19-13-31q-13-13-31-13q-18,0-31,13q-13,12-13,31v153q0,9 4,18q3,8 10,15l128,128q12,12 30,12q19,0 31-12q12-12 12-31q0-18-12-30l-115-116zM480,888q-85,0-159-32q-75-32-130-87q-55-55-87-130q-32-74-32-159q0-85 32-159q32-75 87-130q55-55 130-87q74-32 159-32q85,0 159,32q75,32 130,87q55,55 87,130q32,74 32,159q0,85-32,159q-32,75-87,130q-55,55-130,87q-74,32-159,32zM480,797q132,0 224-92q93-93 93-225q0-132-93-225q-92-92-224-92q-132,0-224,92q-93,93-93,225q0,132 93,225q92,92 224,92z" />
+</vector>

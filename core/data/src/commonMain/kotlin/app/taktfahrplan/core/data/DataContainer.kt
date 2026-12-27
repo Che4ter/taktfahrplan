@@ -18,6 +18,7 @@ public interface DataContainer {
     public val positionRepository: PositionRepository
     public val mediaRepository: MediaRepository
     public val planNews: PlanNewsRepository
+    public val recordingNews: RecordingNews
     public val scheduleSync: ScheduleSync
     public val mediaSync: MediaSync
     public val backgroundSync: BackgroundSync
@@ -60,7 +61,11 @@ internal class StoredDataContainer(
 
     override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
 
-    override val mediaRepository: MediaRepository = CachedMediaRepository(mediaFeed, scheduleDatabase.mediaDao(), clock)
+    private val newRecordings = StoredRecordingNews(newsStore, planDatabase.dao(), clock)
+    override val recordingNews: RecordingNews = newRecordings
+
+    override val mediaRepository: MediaRepository =
+        CachedMediaRepository(mediaFeed, scheduleDatabase.mediaDao(), clock, newRecordings::add)
 
     override val planNews: PlanNewsRepository = StoredPlanNewsRepository(
         store = newsMemory,

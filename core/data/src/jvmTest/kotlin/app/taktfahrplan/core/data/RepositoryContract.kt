@@ -78,6 +78,17 @@ abstract class RepositoryContract {
     private fun Session.planned(state: PickState) = PlannedSession(id, state, title, start, end, "fork")
 
     @Test
+    fun planState_emptyPlanAndAfterAChange_isReadable() = runTest {
+        val subject = loaded(a)
+        assertEquals(PlanState.Readable(Plan(emptyMap(), emptyList(), emptySet())), subject.plan.planState.first())
+
+        subject.plan.setPick(a.id, PickState.Going)
+
+        assertEquals(PlanState.Readable(subject.plan.plan.first()), subject.plan.planState.first())
+        assertEquals(setOf(a.id), subject.plan.plan.first().picks.keys)
+    }
+
+    @Test
     fun repositories_newInstallation_areEmpty() = runTest {
         val subject = newInstallation()
 

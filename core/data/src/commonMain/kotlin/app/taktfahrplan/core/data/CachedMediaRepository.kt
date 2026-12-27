@@ -28,6 +28,8 @@ internal class CachedMediaRepository(
     private val feed: MediaFeed,
     private val dao: MediaDao,
     private val clock: Clock,
+    /** Hears of the recordings that have come out since the last answer, just before they are stored. */
+    private val onNewRecordings: suspend (Set<SessionId>) -> Unit = {},
 ) : MediaRepository {
     private val streams = Source()
     private val recordings = Source()
@@ -60,7 +62,7 @@ internal class CachedMediaRepository(
         refresh(MediaSource.Recordings, recordings.attempts, maxAge) { state ->
             val asked = clock.now()
             when (val answer = feed.recordings(state?.etag)) {
-                is MediaResult.Fresh -> storeRecordings(answer, asked)
+                is MediaResult.Fresh -> storeRecordings(answer, asked, isFirst = state == null)
                 // Without any recordings there was no ETag to compare with, so this answer makes no sense.
                 MediaResult.NotModified -> if (state == null) {
                     Outcome.Failed()
@@ -104,10 +106,21 @@ internal class CachedMediaRepository(
         return outcome == Outcome.Loaded
     }
 
-    private suspend fun storeRecordings(answer: MediaResult.Fresh<Map<SessionId, String>>, asked: Instant): Outcome {
+    private suspend fun storeRecordings(
+        answer: MediaResult.Fresh<Map<SessionId, String>>,
+        asked: Instant,
+        isFirst: Boolean,
+    ): Outcome {
         // Recordings can be taken back one by one. All of them at once rather is a mistake of the server, which will take
         // it a while to notice.
-        if (answer.content.isEmpty() && dao.recordings().isNotEmpty()) return Outcome.Failed(pauses.last())
+        val old = dao.recordings()
+        if (answer.content.isEmpty() && old.isNotEmpty()) return Outcome.Failed(pauses.last())
+        try {
+            // At first nobody knows how long they have been out.
+            if (!isFirst) onNewRecordings(answer.content.keys - old.mapTo(HashSet()) { SessionId(it.sessionId) })
+        } catch (_: StorageException) {
+            // The recordings are worth more than the news about them.
+        }
         val rows = answer.content.map { (id, url) -> RecordingEntity(id.value, url) }
         dao.replaceRecordings(rows, MediaStateEntity(MediaSource.Recordings, asked, answer.etag))
         return Outcome.Loaded

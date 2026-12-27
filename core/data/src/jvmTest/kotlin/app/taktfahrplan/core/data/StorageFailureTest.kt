@@ -324,6 +324,7 @@ class StorageFailureTest {
         assertEquals(listOf(a, b), schedule.sessions.first())
         assertEquals(null, schedule.syncState.first().error)
         assertEquals(Plan(emptyMap(), emptyList(), emptySet()), plan.plan.first())
+        assertEquals(PlanState.Unreadable, plan.planState.first())
         assertFailsWith<StorageException> { plan.setPick(a.id, PickState.Going) }
         assertFailsWith<StorageException> { plan.dismiss("lego") }
         assertFailsWith<StorageException> { plan.change { it } }

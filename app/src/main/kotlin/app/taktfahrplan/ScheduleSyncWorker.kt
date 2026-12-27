@@ -30,6 +30,10 @@ class ScheduleSyncWorker(context: Context, parameters: WorkerParameters) : Corou
     override suspend fun doWork(): Result {
         val container = (applicationContext as AppContainerOwner).container
         val isCurrent = container.data.backgroundSync.run()
+        // The process can end right after the work, so nothing else may have to do this. The reminders come first,
+        // because they decide which changes are left to tell.
+        container.notifications.reminders.reschedule()
+        container.notifications.news.announce()
         // It can be time for another rhythm, or for none any more.
         applicationContext.scheduleSync(container.clock.now())
         return if (isCurrent || runAttemptCount >= MAX_RETRIES) Result.success() else Result.retry()

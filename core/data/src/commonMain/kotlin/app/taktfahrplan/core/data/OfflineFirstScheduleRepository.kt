@@ -165,7 +165,7 @@ internal class OfflineFirstScheduleRepository(
         withContext(NonCancellable) {
             remember { beforeReplace(old, rows, plan?.picks) }
             storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, lastSuccess = clock.now())) }
-            remember { afterReplace(old, rows, plan?.picks) }
+            remember { afterReplace(old, rows) }
             revision.update { it + 1 }
             updatePlan()
         }
