@@ -69,7 +69,7 @@ class OverviewTest {
                 val hours = day.items.filterIsInstance<HourItem>()
                 val scheme = MaterialTheme.colorScheme
                 fun painterOf(hour: HourItem) =
-                    HourPainter(hour, emptyList(), CrowdColors(scheme.primary, hour.count, hour.isPast, scheme), style)
+                    HourPainter(hour, emptyList(), CrowdColors(scheme.primary, hour.count, hour.isPast, scheme), style) { "" }
                 val withoutNumber = hours.filter { hour ->
                     val painter = painterOf(hour)
                     val size = state.boundsOf(hour).size

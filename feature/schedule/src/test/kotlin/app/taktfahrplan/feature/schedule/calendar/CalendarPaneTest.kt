@@ -772,6 +772,23 @@ class CalendarPaneTest {
     }
 
     @Test
+    fun hour_withOneEvent_opensIt() {
+        val state = CalendarZoomState()
+        show(state)
+        val hour = checkNotNull(state.day).items.filterIsInstance<HourItem>()
+            .first { it.starting.size == 1 && it.pickLanes == 0 && it.from > MINUTES_PER_HOUR * 6 }
+        composeRule.runOnIdle {
+            state.startAt(hour.from - 30)
+            state.scrollBy(Offset(state.boundsOf(hour).left - state.scrollX, 0f))
+        }
+
+        val spoken = hasContentDescription("1 event starts, ${hour.starting.single().title}", substring = true)
+        composeRule.onNode(hasClickLabel("Show details") and spoken).performClick()
+
+        assertEquals(listOf(hour.starting.single().id), opened)
+    }
+
+    @Test
     fun strip_drag_scrubsThroughTheDay() {
         val state = CalendarZoomState()
         show(state)

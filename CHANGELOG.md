@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-27)
+
+- Folded halls in the calendar show the titles instead of just a number. Tap an hour for the list, tap the hall for all its rooms.
+- Back goes to where you came from, also after a reminder, a link or an import.
+- Settings and other pages close when you switch tabs.
+
 ## 0.1.0 (2026-12-27)
 
 - Links to events can open here instead of the Fahrplan app, the settings show how

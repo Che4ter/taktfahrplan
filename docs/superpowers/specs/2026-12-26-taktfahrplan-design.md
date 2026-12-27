@@ -62,7 +62,8 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim
 - **Kongresstag:** 06:00 bis 06:00, Zeitzone Europe/Berlin, 27. bis 30.12.2026.
 - **Uhrzeiten:** immer im 24-Stunden-Format und in Berliner Zeit, unabhängig von der Einstellung des Geräts.
 - **Art eines Events, erste passende Regel:** Hauptprogramm (`meta.kind=official` und einer der sieben Tracks oder Raum access, distribute, fork, inspect, modify). Tour (`meta.assembly=hackertours`). Self-organized (`meta.kind=sos`). Workshop (`type=WORKSHOP`). Sonst Community.
-- **Kalender:** Hauptbühnen einzeln. Hallen mit mehr als 2 Spuren klappen auf eine Spalte zusammen, sobald der Tag mehr als 14 Spuren hat. Die Spalte zeigt pro Stunde die Anzahl Starts. Tippen öffnet die Liste oder klappt die Halle auf.
+- **Kalender:** Hauptbühnen einzeln. Hallen mit mehr als 2 Spuren klappen auf eine Spalte zusammen, sobald der Tag mehr als 14 Spuren hat. Die Spalte zeigt pro Stunde Icon und Titel der Events, mit der Uhrzeit davor, wenn eines nicht zur vollen Stunde beginnt. Was nicht passt, steht als «+ 3 weitere» darunter, und in der Übersicht steht nur die Anzahl. Tippen öffnet die Liste oder das einzige Event. Der Kopf der Spalte klappt die Halle auf.
+- **Zurück:** führt dorthin, wo der Besucher vorher war, auch von einem Event aus einer Benachrichtigung oder einem Link. Wer einen Tab verlässt, schliesst dessen Unterseiten wie Einstellungen oder Import. Ein Tab zeigt darum immer seine eigene Seite, nur Events neben der Liste bleiben offen.
 - **Zoom:** drei Stufen, stufenlos mit Pinch. Übersicht, Titel und Speaker, Detail mit Zeit.
 - **Farbe:** Gelb nur für den eigenen Plan. Sonst nach Art oder Track, gleiche Helligkeit, immer mit Icon.
 - **Kamera durchgestrichen:** nur im Hauptprogramm, wenn keine Aufzeichnung geplant ist (12 Events).

@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -13,27 +15,32 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
-import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
-import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.feature.schedule.R
+import app.taktfahrplan.feature.schedule.ScheduleRow
+import kotlin.math.max
 import app.taktfahrplan.core.ui.R as UiR
 
-/** How many sessions start within an hour in a folded hall, and of which kinds. A tap lists them. */
+/** What starts within an hour in a folded hall. A tap lists it, or opens it if it is only one. */
 @Composable
 internal fun HourBlock(
     item: HourItem,
@@ -43,23 +50,41 @@ internal fun HourBlock(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val kinds = item.kinds.map { KindLine(it.kind, stringResource(kindName(it.kind)), it.count, sessionColors(it.kind, null, ColorMode.Kind)) }
     val accent = sessionColors(item.mainKind, item.mainTrack, colorMode).accent
-    val painter = remember(item, kinds, accent, style) {
-        HourPainter(item, kinds, CrowdColors(accent, item.count, item.isPast, style.scheme), style)
+    val events = item.titled.map { HourEvent(it, sessionIcon(it.kind, it.track, colorMode), sessionColors(it.kind, it.track, colorMode).accent) }
+    val resources = LocalResources.current
+    val painter = remember(item, events, accent, style, resources) {
+        HourPainter(item, events, CrowdColors(accent, item.count, item.isPast, style.scheme), style) { count ->
+            resources.getQuantityString(R.plurals.calendar_more, count, count)
+        }
     }
+    // Keeps titles in view while the block leaves at the top, as long as there is room below them.
+    val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
     val fade = remember(state) { CardFade(state.fades) }
-    val starting = pluralStringResource(R.plurals.calendar_starting, item.count, item.count)
-    val over = stringResource(R.string.calendar_over).takeIf { item.isPast }
-    val description =
-        (listOfNotNull(formatTime(item.start), over, groupName(item.group), starting) + kinds.map { "${it.count} ${it.name}" }).joinToString()
     Spacer(
         modifier
-            .clickable(onClickLabel = stringResource(R.string.calendar_show_hour), role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description }
-            .drawBehind { with(painter) { draw(state.cardness, fade) } },
+            .clickable(
+                onClickLabel = stringResource(if (item.starting.size == 1) UiR.string.session_open else R.string.calendar_show_hour),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .spokenHour(item)
+            .drawBehind { with(painter) { draw(state.cardness, hiddenAbove, fade) } },
     )
 }
+
+/** The hour, the hall and how much starts, then the first titles. A tap leads to the others. */
+@Composable
+private fun Modifier.spokenHour(item: HourItem): Modifier {
+    val starting = pluralStringResource(R.plurals.calendar_starting, item.count, item.count)
+    val over = stringResource(R.string.calendar_over).takeIf { item.isPast }
+    val more = (item.count - SPOKEN_TITLES).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.calendar_more, it, it) }
+    val titles = item.onSchedule.take(SPOKEN_TITLES).map { it.title }
+    val description = (listOfNotNull(formatTime(item.start), over, groupName(item.group), starting) + titles + listOfNotNull(more)).joinToString()
+    return semantics { contentDescription = description }
+}
+
+private const val SPOKEN_TITLES = 4
 
 /** What the header says for [group]. */
 @Composable
@@ -70,7 +95,8 @@ internal fun groupName(group: CalendarGroup): String = when (group) {
         stringResource(hallName(group.hall) ?: UiR.string.other_rooms)
 }
 
-internal data class KindLine(val kind: SessionKind, val name: String, val count: Int, val colors: SessionColors)
+/** A session in an [HourBlock], with the [icon] and its colour for the kind or track. */
+internal data class HourEvent(val row: ScheduleRow, val icon: Int, val accent: Color)
 
 /** The colours of an hour. They are those of its most frequent topic, which has [accent], and stronger with a larger [count]. */
 internal class CrowdColors(accent: Color, count: Int, isPast: Boolean, scheme: ColorScheme) {
@@ -80,7 +106,7 @@ internal class CrowdColors(accent: Color, count: Int, isPast: Boolean, scheme: C
     /** Below [number] alone. */
     val bar: Color = lerp(lerp(scheme.surface, accent, strength), scheme.surface, fading)
 
-    /** Paler, because the icons of the kinds lie on it. */
+    /** Paler, because titles and icons lie on it. */
     val card: Color = lerp(lerp(scheme.surface, accent, strength * SHARE_OF_CARDS), scheme.surface, fading)
     val number: Color = if (isPast) scheme.onSurfaceVariant else scheme.onSurface
 
@@ -94,18 +120,37 @@ internal class CrowdColors(accent: Color, count: Int, isPast: Boolean, scheme: C
 
 internal class HourPainter(
     private val item: HourItem,
-    private val kinds: List<KindLine>,
+    private val events: List<HourEvent>,
     private val colors: CrowdColors,
     private val style: CalendarStyle,
+    /** Tells how many events do not fit. */
+    private val more: (count: Int) -> String,
 ) {
     private val total = style.measure(item.count.toString(), style.count)
-    private val counts = kinds.map { style.measure(it.count.toString(), style.body) }
     private val blankAroundDigits = with(style.density) { 1.dp.toPx() }
-    private var names: List<TextLayoutResult> = emptyList()
-    private var width = 0
     private val totalOfBar = style.narrow.map { style.measure(item.count.toString(), it) }
 
-    fun DrawScope.draw(cardness: Float, fade: CardFade) {
+    private val texts = events.map { (row) ->
+        buildAnnotatedString {
+            // The time rail already says when the hour starts, and the title needs the room.
+            if (row.start != item.start) {
+                withStyle(SpanStyle(style.scheme.onSurfaceVariant, fontWeight = FontWeight.Normal)) { append(formatTime(row.start)) }
+                append(' ')
+            }
+            append(row.title)
+        }
+    }
+    private val titleStyles = events.map { (row) -> style.title.copy(localeList = row.languages.firstOrNull()?.let { LocaleList(it) }) }
+
+    private var width = 0
+    private var needs: List<Int> = emptyList()
+    private var plan: HourText? = null
+
+    /** The laid out texts in the order from top to bottom, the last one tells what is missing if [HourText.more] is set. */
+    internal var lines: List<TextLayoutResult> = emptyList()
+        private set
+
+    fun DrawScope.draw(cardness: Float, hiddenAbove: Float, fade: CardFade) {
         // In a wide pane the columns are as wide as cards while the hours are still as low as bars.
         val fits = cardness > 0f && fitsCard(size, cardness)
         val asCard = cardness * fade.shareNow(fits.takeIf { cardness > 0f })
@@ -113,7 +158,7 @@ internal class HourPainter(
         // Only cancelled sessions are not worth a number.
         if (item.count == 0) return
         if (asCard < 1f) drawTotalOfBar(cardness, 1 - asCard)
-        if (fits) drawTexts(asCard, cardness)
+        if (fits) drawTexts(asCard, cardness, hiddenAbove)
     }
 
     /** What picks leave free in a cell of [size]. */
@@ -141,34 +186,55 @@ internal class HourPainter(
         drawText(text, colors.number, Offset((freeWidth(size, cardness) - text.size.width) / 2, (size.height - text.size.height) / 2), alpha)
     }
 
-    private fun DrawScope.drawTexts(alpha: Float, cardness: Float) {
-        val inner = freeWidth(size, cardness) - 2 * style.padding.x
-        drawText(total, colors.number, style.padding, alpha)
-        val gap = 4.dp.toPx()
-        val nameWidth = style.steppedWidth(inner - style.iconSize - 2 * gap - counts.maxOf { it.size.width })
-        val showsNames = nameWidth >= style.lineHeight * SHORTEST_NAME_IN_LINES
-        if (showsNames && nameWidth != width) {
-            width = nameWidth
-            names = kinds.map { style.measure(it.name, style.body, nameWidth) }
+    /** Lays out the titles for [height] pixels, unless the last ones still fit. Returns whether there is room for any. */
+    internal fun layOut(freeWidth: Float, height: Float): Boolean {
+        val newWidth = style.steppedWidth(freeWidth - 2 * style.padding.x - iconWidth)
+        if (newWidth < style.lineHeight * NARROWEST_TITLE_IN_LINES) return false
+        if (newWidth != width) {
+            width = newWidth
+            plan = null
+            needs = texts.zip(titleStyles) { text, title -> style.measure(text, title, width, MOST_LINES).lineCount }
         }
-        var y = style.padding.y + total.size.height
-        kinds.forEachIndexed { index, kind ->
-            if (y + style.lineHeight > size.height - style.padding.y / 2) return
-            with(style) { drawIcon(sessionIcon(kind.kind, null, ColorMode.Kind), Offset(padding.x, y), kind.colors.accent, alpha) }
-            val start = style.padding.x + style.iconSize + gap
-            if (showsNames) {
-                drawText(names[index], style.scheme.onSurfaceVariant, Offset(start, y), alpha)
-                drawText(counts[index], colors.number, Offset(style.padding.x + inner - counts[index].size.width, y), alpha)
-            } else if (start + counts[index].size.width <= style.padding.x * 2 + inner) {
-                drawText(counts[index], colors.number, Offset(start, y), alpha)
+        val newPlan = hourText(linesIn(height, style.lineHeight), needs)
+        if (newPlan != plan) {
+            plan = newPlan
+            lines = newPlan.titles.mapIndexed { index, count -> style.measure(texts[index], titleStyles[index], width, count) } +
+                listOfNotNull(newPlan.more.takeIf { it > 0 }?.let { style.measure(more(it), style.body, width) })
+        }
+        return lines.isNotEmpty()
+    }
+
+    private val iconWidth = style.iconSize + with(style.density) { 4.dp.toPx() }
+
+    private fun DrawScope.drawTexts(alpha: Float, cardness: Float, hiddenAbove: Float) {
+        // Everything that starts is in the plan, and lies on top of this.
+        if (events.isEmpty()) return
+        val height = size.height - 2 * style.padding.y
+        // A pick can leave too little beside it.
+        if (!layOut(freeWidth(size, cardness), height)) return drawText(total, colors.number, style.padding, alpha)
+        val titles = plan?.titles ?: return
+        val used = lines.sumOf { it.size.height }
+        val gap = if (lines.size > 1) ((height - used) / (lines.size - 1)).coerceIn(0f, WidestGap.toPx()) else 0f
+        val spare = (height - used - gap * (lines.size - 1)).coerceAtLeast(0f)
+        var y = style.padding.y + hiddenAbove.coerceIn(0f, spare)
+        lines.forEachIndexed { index, line ->
+            if (index < titles.size) {
+                with(style) { drawIcon(events[index].icon, Offset(padding.x, y), events[index].accent, alpha) }
+                drawText(line, colors.number, Offset(style.padding.x + iconWidth, y), alpha)
+            } else {
+                drawText(line, style.scheme.onSurfaceVariant, Offset(style.padding.x + iconWidth, y), alpha)
             }
-            y += style.lineHeight
+            y += line.size.height + gap
         }
     }
 
     private companion object {
         /** The rest of a line is above and below its digits. */
         const val SHARE_OF_DIGITS = 0.7f
-        const val SHORTEST_NAME_IN_LINES = 3f
+        const val NARROWEST_TITLE_IN_LINES = 3f
+
+        /** Of one title. */
+        const val MOST_LINES = 8
+        val WidestGap = 4.dp
     }
 }

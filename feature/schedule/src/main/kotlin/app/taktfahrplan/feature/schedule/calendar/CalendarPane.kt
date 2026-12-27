@@ -284,7 +284,7 @@ private fun CalendarGrid(
                     colorMode = colorMode,
                     state = state,
                     style = style,
-                    onClick = { currentOnOpenHour(item) },
+                    onClick = { item.starting.singleOrNull()?.let { currentOnOpenSession(it.id) } ?: currentOnOpenHour(item) },
                     modifier = order,
                 )
             }

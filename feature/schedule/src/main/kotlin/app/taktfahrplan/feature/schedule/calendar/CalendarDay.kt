@@ -112,7 +112,12 @@ internal data class HourItem(
     /** How many picks lie side by side on top of its hall, or 0 if there is none on top of this hour. */
     val pickLanes: Int,
 ) : CalendarItem {
-    private val onSchedule = starting.filter { !it.cancelled }
+    /** Those of [starting] that take place. */
+    val onSchedule: List<ScheduleRow> = starting.filter { !it.cancelled }
+
+    /** Without the picks, which lie on top of the hour with their own title. */
+    val titled: List<ScheduleRow>
+        get() = onSchedule.filter { it.pick !in timedPicks }
 
     /** How many of [starting] take place. */
     val count: Int

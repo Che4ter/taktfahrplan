@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -76,6 +77,9 @@ internal class CalendarStyle(
     fun steppedWidth(width: Float): Int = (floor(width / widthStep) * widthStep).toInt()
 
     fun measure(text: String, style: TextStyle, width: Int = Constraints.Infinity, lines: Int = 1): TextLayoutResult =
+        measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = lines, constraints = Constraints(maxWidth = width))
+
+    fun measure(text: AnnotatedString, style: TextStyle, width: Int, lines: Int): TextLayoutResult =
         measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = lines, constraints = Constraints(maxWidth = width))
 
     fun DrawScope.drawIcon(icon: Int, topLeft: Offset, color: Color, alpha: Float = 1f, size: Float = iconSize) {

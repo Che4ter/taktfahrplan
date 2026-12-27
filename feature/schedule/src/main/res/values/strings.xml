@@ -142,6 +142,11 @@
         <item quantity="one">%1$d event starts</item>
         <item quantity="other">%1$d events start</item>
     </plurals>
+    <!-- Below the titles of one hour, for the events that do not fit -->
+    <plurals name="calendar_more">
+        <item quantity="one">+ %1$d more</item>
+        <item quantity="other">+ %1$d more</item>
+    </plurals>
     <string name="calendar_show_hour">Show these events</string>
     <!-- Title of the events of one hour: a hall, then a time such as 14:00 -->
     <string name="calendar_hour_title">%1$s from %2$s</string>

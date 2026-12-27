@@ -44,5 +44,26 @@ internal fun blockText(
     return BlockText(titleLines, place, speakers, time, kind, hasSpareLine = isAlone && left > 0)
 }
 
+/** What an hour of a folded hall shows: how many lines each of the first titles gets, and how many events are missing. */
+internal data class HourText(val titles: List<Int>, val more: Int)
+
+/**
+ * Shares out the [lines] of an hour among the titles, which need [needs] lines. Each one gets a line, then a second one,
+ * and so on. If there are more titles than lines, the last line tells how many are missing.
+ */
+internal fun hourText(lines: Int, needs: List<Int>): HourText {
+    if (needs.size > lines) {
+        val shown = (lines - 1).coerceAtLeast(0)
+        return HourText(List(shown) { 1 }, more = if (shown == 0) 0 else needs.size - shown)
+    }
+    val titles = IntArray(needs.size) { 1 }
+    repeat(lines - needs.size) {
+        // The shortest one that needs more, and of those the first.
+        val next = needs.indices.filter { titles[it] < needs[it] }.minByOrNull { titles[it] } ?: return@repeat
+        titles[next]++
+    }
+    return HourText(titles.toList(), more = 0)
+}
+
 /** A line may reach a little into the padding of the block. */
 private const val LINE_TOLERANCE = 0.12f
