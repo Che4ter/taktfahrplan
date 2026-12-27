@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -33,12 +34,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
+import app.taktfahrplan.core.update.UpdateSearch
 import app.taktfahrplan.core.update.UpdateState
 import app.taktfahrplan.core.update.UpdateStep
 
@@ -122,21 +127,44 @@ fun UpdateSettings(viewModel: UpdateViewModel, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updates = (uiState as? UpdateUiState.Content)?.updates ?: return
     OpenConfirmation(viewModel, updates.step)
-    UpdateSettings(updates, viewModel::setEnabled, actionsOf(viewModel, updates.step), modifier)
+    UpdateSettings(updates, viewModel::setEnabled, viewModel::searchNow, actionsOf(viewModel, updates.step), modifier)
 }
 
 @Composable
 internal fun UpdateSettings(
     updates: UpdateState,
     onSetEnabled: (Boolean) -> Unit,
+    onSearch: () -> Unit,
     actions: UpdateActions,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         SearchSwitch(updates.enabled, onSetEnabled)
+        // Another version must not come in between.
+        if (updates.enabled && updates.step == UpdateStep.Idle) SearchNow(updates.search, onSearch)
         updates.offer?.let {
             UpdateNotice(it, updates.step, actions, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
+    }
+}
+
+@Composable
+private fun SearchNow(search: UpdateSearch, onSearch: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        val isSearching = search == UpdateSearch.Searching
+        FilledTonalButton(onSearch, enabled = !isSearching, shape = MaterialTheme.shapes.medium) {
+            Text(stringResource(if (isSearching) R.string.update_searching else R.string.update_search_now))
+        }
+        val result = when (search) {
+            UpdateSearch.UpToDate -> R.string.update_up_to_date
+            UpdateSearch.Failed -> R.string.update_search_failed
+            UpdateSearch.None, UpdateSearch.Searching -> return@Column
+        }
+        Text(
+            text = stringResource(result),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

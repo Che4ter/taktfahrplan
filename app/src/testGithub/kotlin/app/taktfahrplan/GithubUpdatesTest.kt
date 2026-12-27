@@ -93,6 +93,8 @@ private class OfferedUpdates(state: UpdateState) : AppUpdates {
 
     override fun checkIfDue() = Unit
 
+    override fun searchNow() = Unit
+
     override fun setEnabled(enabled: Boolean) = Unit
 
     override fun hideOffer() = Unit

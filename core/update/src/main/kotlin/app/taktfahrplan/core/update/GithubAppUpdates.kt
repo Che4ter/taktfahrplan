@@ -3,7 +3,6 @@ package app.taktfahrplan.core.update
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -18,8 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private val checkEvery = 1.hours
-private val pauseAfterFailure = 15.minutes
+private val checkEvery = 15.minutes
 
 /** Updates from the [releases] of a GitHub repository. Lives as long as the process, like its [scope]. */
 internal class GithubAppUpdates(
@@ -36,6 +34,7 @@ internal class GithubAppUpdates(
     override val downloadPage: String,
 ) : AppUpdates {
     private val progress = MutableStateFlow(Progress(attempt = null, UpdateStep.Idle))
+    private val search = MutableStateFlow(UpdateSearch.None)
 
     /** Held while files and sessions are used or deleted. */
     private val working = Mutex()
@@ -44,13 +43,14 @@ internal class GithubAppUpdates(
     private var checking: Job? = null
     private var updating: Job? = null
 
-    override val state: Flow<UpdateState> = combine(store.updates, progress) { stored, progress ->
+    override val state: Flow<UpdateState> = combine(store.updates, progress, search) { stored, progress, search ->
         UpdateState(
             enabled = stored.enabled,
             offer = stored.offered?.let {
                 Offer(it.versionName, it.size, it.notes, isHidden = it.versionCode == stored.hiddenVersion)
             },
             step = progress.step,
+            search = search,
         )
     }
 
@@ -78,22 +78,44 @@ internal class GithubAppUpdates(
 
     private suspend fun check() {
         val stored = store.updates.first()
-        if (!stored.enabled || isWithin(checkEvery, stored.lastCheck) || isWithin(pauseAfterFailure, stored.lastFailure)) return
+        if (stored.enabled && !isRecent(stored.lastCheck) && !isRecent(stored.lastFailure)) ask()
+    }
+
+    /** Returns whether there was an answer. */
+    private suspend fun ask(): Boolean {
         when (val result = releases.latest()) {
             is LatestResult.Found -> store.setChecked(clock.now(), result.manifest)
             LatestResult.Nothing -> store.setChecked(clock.now(), manifest = null)
-            LatestResult.Unreachable -> store.setFailed(clock.now())
+            LatestResult.Unreachable -> {
+                store.setFailed(clock.now())
+                return false
+            }
         }
+        return true
     }
 
     /** An age below zero means that the clock was set back, and then [time] says nothing. */
-    private fun isWithin(duration: Duration, time: Instant?): Boolean =
-        time != null && clock.now() - time in Duration.ZERO..duration
+    private fun isRecent(time: Instant?): Boolean = time != null && clock.now() - time in Duration.ZERO..checkEvery
+
+    override fun searchNow() {
+        if (search.value == UpdateSearch.Searching) return
+        checking?.cancel()
+        search.value = UpdateSearch.Searching
+        checking = scope.launch {
+            search.value = when {
+                !store.updates.first().enabled -> UpdateSearch.None
+                !ask() -> UpdateSearch.Failed
+                store.updates.first().offered == null -> UpdateSearch.UpToDate
+                else -> UpdateSearch.None
+            }
+        }
+    }
 
     override fun setEnabled(enabled: Boolean) {
         if (!enabled) cancel()
         // A search that is under way would answer the setting from before.
         checking?.cancel()
+        search.value = UpdateSearch.None
         checking = scope.launch {
             store.setEnabled(enabled)
             if (enabled) check()

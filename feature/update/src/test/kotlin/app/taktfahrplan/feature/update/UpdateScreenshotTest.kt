@@ -63,7 +63,7 @@ class UpdateScreenshotTest {
 
     @Test
     @Config(qualifiers = "+de")
-    fun updateSettings_german() = capture { UpdateSettings(UpdateState(enabled = true, offer), {}, actions) }
+    fun updateSettings_german() = capture { UpdateSettings(UpdateState(enabled = true, offer), {}, {}, actions) }
 
     @Composable
     private fun Frame(step: UpdateStep) =

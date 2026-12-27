@@ -136,17 +136,17 @@ class GithubAppUpdatesTest {
     }
 
     @Test
-    fun check_withinAnHour_asksOnlyOnceAndKeepsTheOffer() {
+    fun check_withinFifteenMinutes_asksOnlyOnceAndKeepsTheOffer() {
         offered()
 
-        clock.advanceBy(59.minutes)
+        clock.advanceBy(14.minutes)
         startProcess()
         check()
 
         assertEquals(1, server.requestCount)
         assertNotNull(stateWhen { true }.offer)
 
-        clock.advanceBy(1.hours + 1.minutes)
+        clock.advanceBy(2.minutes)
         server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
         check()
         assertEquals("0.0.7", stateWhen { true }.offer?.versionName)
@@ -164,7 +164,7 @@ class GithubAppUpdatesTest {
     }
 
     @Test
-    fun check_noRepository_staysSilentForAnHour() {
+    fun check_noRepository_staysSilentForFifteenMinutes() {
         server.enqueue(MockResponse(404))
         check()
         check()
@@ -187,6 +187,45 @@ class GithubAppUpdatesTest {
         }
 
         offered()
+    }
+
+    @Test
+    fun searchNow_rightAfterACheck_findsTheNextVersion() {
+        offered()
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
+
+        updates.searchNow()
+        runBlocking { updates.awaitIdle() }
+
+        val state = stateWhen { it.offer?.versionName == "0.0.7" }
+        assertEquals(UpdateSearch.None, state.search)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun searchNow_nothingNewOrNoAnswer_saysSo() {
+        server.enqueue(MockResponse(body = manifest("5", "0.0.5")))
+        updates.searchNow()
+        assertEquals(UpdateSearch.Searching, stateWhen { true }.search)
+        runBlocking { updates.awaitIdle() }
+        assertEquals(UpdateSearch.UpToDate, stateWhen { true }.search)
+
+        server.enqueue(MockResponse(503))
+        updates.searchNow()
+        runBlocking { updates.awaitIdle() }
+        assertEquals(UpdateSearch.Failed, stateWhen { true }.search)
+    }
+
+    @Test
+    fun searchNow_turnedOff_contactsNobody() {
+        updates.setEnabled(false)
+        stateWhen { !it.enabled }
+
+        updates.searchNow()
+        runBlocking { updates.awaitIdle() }
+
+        assertEquals(0, server.requestCount)
+        assertEquals(UpdateSearch.None, stateWhen { true }.search)
     }
 
     @Test

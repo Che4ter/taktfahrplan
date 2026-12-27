@@ -19,6 +19,8 @@ class UpdateViewModel(private val updates: AppUpdates) : ViewModel() {
 
     fun setEnabled(enabled: Boolean) = updates.setEnabled(enabled)
 
+    fun searchNow() = updates.searchNow()
+
     fun hide() = updates.hideOffer()
 
     fun update(allowMetered: Boolean) = updates.update(allowMetered)

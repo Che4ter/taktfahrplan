@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.update.UpdateFailure
+import app.taktfahrplan.core.update.UpdateSearch
 import app.taktfahrplan.core.update.UpdateState
 import app.taktfahrplan.core.update.UpdateStep
 import org.junit.Assert.assertEquals
@@ -190,6 +192,33 @@ class UpdateRoutesTest {
         composeRule.onNodeWithText("New version 0.0.6 available").assertIsDisplayed()
         composeRule.onNodeWithText("Later").assertDoesNotExist()
         assertEquals(listOf("update false"), callsAfter { click("Update") })
+    }
+
+    @Test
+    fun updateSettings_searchNow_asksAndSaysHowItWent() {
+        updates.state.value = UpdateState(enabled = true, offer = null)
+        composeRule.setContent { TaktfahrplanTheme { UpdateSettings(viewModel) } }
+        assertEquals(listOf("search"), callsAfter { click("Search now") })
+
+        updates.state.value = UpdateState(enabled = true, offer = null, search = UpdateSearch.Searching)
+        composeRule.onNodeWithText("Searching").assertIsNotEnabled()
+
+        updates.state.value = UpdateState(enabled = true, offer = null, search = UpdateSearch.UpToDate)
+        composeRule.onNodeWithText("You have the newest version.").assertIsDisplayed()
+
+        updates.state.value = UpdateState(enabled = true, offer = null, search = UpdateSearch.Failed)
+        composeRule.onNodeWithText("GitHub does not answer. Try again later.").assertIsDisplayed()
+        assertEquals(listOf("search"), callsAfter { click("Search now") })
+    }
+
+    @Test
+    fun updateSettings_turnedOffOrInstalling_hasNoSearch() {
+        updates.state.value = UpdateState(enabled = false, offer = null)
+        composeRule.setContent { TaktfahrplanTheme { UpdateSettings(viewModel) } }
+        composeRule.onNodeWithText("Search now").assertDoesNotExist()
+
+        updates.state.value = UpdateState(enabled = true, offer, UpdateStep.Downloading(received = 1))
+        composeRule.onNodeWithText("Search now").assertDoesNotExist()
     }
 
     @Test
