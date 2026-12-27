@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +17,8 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanEdit
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -135,6 +138,31 @@ class PickSnackbarTest {
 
         composeRule.mainClock.advanceTimeBy(10_000)
 
+        assertEquals(listOf<PickChange>(change), shown)
+    }
+
+    @Test
+    fun pickSnackbar_screenBehindComesTooLate_isNoLongerShown() {
+        val change = PickChange.Saved(1, PickState.Going)
+        val report = PickReport(flowOf(change), undo = { undone++ }, onShown = shown::add)
+        val time = TestTimeSource()
+        var isSheetOpen by mutableStateOf(true)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalPickMessages provides remember { PickMessages(time) }) {
+                if (isSheetOpen) Host(change, report)
+                var isBelowOpen by remember { mutableStateOf(false) }
+                LaunchedEffect(isSheetOpen) {
+                    if (isSheetOpen) return@LaunchedEffect
+                    time += 11.seconds
+                    isBelowOpen = true
+                }
+                if (isBelowOpen) Host(change = null)
+            }
+        }
+        isSheetOpen = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
         assertEquals(listOf<PickChange>(change), shown)
     }
 

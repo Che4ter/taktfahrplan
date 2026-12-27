@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -23,6 +24,8 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -113,6 +116,12 @@ public class Sheet internal constructor(
     internal val drag: AnchoredDraggableState<SheetPosition>,
     private val scope: CoroutineScope,
 ) {
+    /** Where the visitor had left it, until there is enough content again to go back there. */
+    private var restored: SheetPosition? = drag.settledValue.takeIf { it == SheetPosition.Full }
+
+    /** How many movements to a known target run. Everything else is a finger, or the sheet settling after one. */
+    private var movements = 0
+
     private var windowHeight by mutableIntStateOf(0)
 
     /** The height it has when it opens. */
@@ -134,8 +143,13 @@ public class Sheet internal constructor(
     internal val visibleHeight: Float
         get() = if (drag.offset.isNaN()) 0f else windowHeight - drag.offset
 
+    /** Decided by where it is, because what it aims at can be out of date after its height has changed under a finger. */
     internal val isGone: Boolean
-        get() = drag.targetValue == SheetPosition.Hidden && visibleHeight <= 0f
+        get() = visibleHeight < 0.5f
+
+    /** Whether it has come to rest once, so that the second tap of two does not close what the first one has opened. */
+    internal val hasArrived: Boolean
+        get() = drag.settledValue != SheetPosition.Hidden
 
     internal fun onMeasured(window: Int, height: Int) {
         windowHeight = window
@@ -146,26 +160,49 @@ public class Sheet internal constructor(
             if (height > firstHeight) SheetPosition.Full at (window - height).toFloat()
         }
         // Content that becomes higher or lower leaves the sheet where the visitor has put it.
-        val target = drag.targetValue.takeIf(anchors::hasPositionFor) ?: SheetPosition.First
-        drag.updateAnchors(anchors, target)
+        val wanted = if (movements > 0) drag.targetValue else restored?.takeIf(anchors::hasPositionFor) ?: drag.settledValue
+        drag.updateAnchors(anchors, wanted.takeIf(anchors::hasPositionFor) ?: SheetPosition.First)
+        if (drag.settledValue == restored && movements == 0) restored = null
+    }
+
+    /** The visitor has moved it, which settles where it belongs. */
+    internal suspend fun onSettled() {
+        restored = null
+        // A height that changed under the finger has left a target behind, which only a movement to one clears.
+        if (movements == 0 && drag.isAnimationRunning) {
+            val closest = drag.anchors.closestAnchor(drag.requireOffset()) ?: return
+            move(closest, checkNotNull(slideInSpec))
+        }
+    }
+
+    private suspend fun move(position: SheetPosition, spec: FiniteAnimationSpec<Float>) {
+        movements++
+        try {
+            drag.animateTo(position, spec)
+        } finally {
+            movements--
+        }
     }
 
     internal fun moveTo(position: SheetPosition) {
-        scope.launch { drag.animateTo(position, checkNotNull(slideInSpec)) }
+        restored = null
+        scope.launch { move(position, checkNotNull(slideInSpec)) }
     }
 
     /** Does nothing if it is already there, as after a rotation, and returns if it was just about to leave. */
     internal suspend fun slideIn() {
         snapshotFlow { drag.anchors.hasPositionFor(SheetPosition.First) }.first { it }
         val position = drag.settledValue.takeIf { it != SheetPosition.Hidden && drag.anchors.hasPositionFor(it) }
-        drag.animateTo(position ?: SheetPosition.First, checkNotNull(slideInSpec))
+        move(position ?: SheetPosition.First, checkNotNull(slideInSpec))
+        // The content can have come while it was moving.
+        restored?.takeIf { drag.anchors.hasPositionFor(it) }?.let { move(it, checkNotNull(slideInSpec)) }
     }
 
     /** Returns only when the sheet is gone, even if a finger is still on it. */
     internal suspend fun slideOut() {
         while (!isGone) {
             try {
-                drag.animateTo(SheetPosition.Hidden, checkNotNull(slideOutSpec))
+                move(SheetPosition.Hidden, checkNotNull(slideOutSpec))
             } catch (_: CancellationException) {
                 currentCoroutineContext().ensureActive()
             }
@@ -212,7 +249,8 @@ internal fun ModalSheet(
     LaunchedEffect(sheet, isOpen) {
         if (!isOpen) return@LaunchedEffect
         launch { snapshotFlow { sheet.isGone }.dropWhile { it }.filter { it }.collect { close() } }
-        sheet.slideIn()
+        // On its own, because a finger that catches the sheet cancels it, and the sheet can still be closed after that.
+        launch { sheet.slideIn() }
     }
 
     val lifecycleOwner = rememberLifecycleOwner()
@@ -230,7 +268,7 @@ internal fun ModalSheet(
             Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
                 Scrim(
                     contentDescription = stringResource(R.string.sheet_close),
-                    onClick = if (isOpen) close else null,
+                    onClick = if (isOpen && sheet.hasArrived) close else null,
                     alpha = { if (sheet.firstHeight == 0) 0f else sheet.visibleHeight / sheet.firstHeight },
                 )
                 SheetSurface(sheet, isOpen, pages, onBack, content)
@@ -268,11 +306,13 @@ private fun SheetSurface(
     content: @Composable (page: Any) -> Unit,
 ) {
     val threshold = with(LocalDensity.current) { 56.dp.toPx() }
-    val fling = AnchoredDraggableDefaults.flingBehavior(
+    val settling = AnchoredDraggableDefaults.flingBehavior(
         state = sheet.drag,
         positionalThreshold = remember(threshold) { { threshold } },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
     )
+    val scope = rememberCoroutineScope()
+    val fling = remember(sheet, settling, scope) { SheetFling(sheet, settling, scope) }
     val nestedScroll = remember(sheet, fling) { SheetNestedScroll(sheet.drag, fling) }
     val topInset = WindowInsets.statusBars.union(WindowInsets.displayCutout)
     val shape = MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
@@ -363,6 +403,20 @@ private fun SheetPages(pages: List<Any>, gesture: Float?, content: @Composable (
     ) { page -> content(page) }
 }
 
+/** Lets the [sheet] know where a finger has left it. */
+private class SheetFling(
+    private val sheet: Sheet,
+    private val settling: FlingBehavior,
+    private val scope: CoroutineScope,
+) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        val left = with(settling) { performFling(initialVelocity) }
+        // Not here, because the sheet is still held by this movement.
+        scope.launch { sheet.onSettled() }
+        return left
+    }
+}
+
 /** Scrolling up first pulls the sheet to its full height, and scrolling down beyond the start pulls it down. */
 private class SheetNestedScroll(
     private val drag: AnchoredDraggableState<SheetPosition>,
@@ -375,18 +429,23 @@ private class SheetNestedScroll(
         if (available.y != 0f && source == NestedScrollSource.UserInput) dragBy(available.y) else Offset.Zero
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-        if (available.y >= 0 || drag.requireOffset() <= drag.anchors.minPosition()) return Velocity.Zero
+        if (available.y >= 0 || isAtTop) return Velocity.Zero
         settle(available.y)
         return available
     }
 
-    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
-        Velocity(0f, settle(available.y))
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        if (available.y < 0 && isAtTop) return Velocity.Zero
+        settle(available.y)
+        // Whatever is left of it must not stretch the text, which would then hold on to the next movement.
+        return available
+    }
+
+    private val isAtTop get() = drag.requireOffset() <= drag.anchors.minPosition()
 
     private fun dragBy(delta: Float) = Offset(0f, drag.dispatchRawDelta(delta))
 
-    private suspend fun settle(velocity: Float): Float {
-        var consumed = 0f
+    private suspend fun settle(velocity: Float) {
         drag.anchoredDrag {
             val scroll = object : ScrollScope {
                 override fun scrollBy(pixels: Float): Float {
@@ -396,9 +455,8 @@ private class SheetNestedScroll(
                     return after - before
                 }
             }
-            consumed = with(fling) { scroll.performFling(velocity) }
+            with(fling) { scroll.performFling(velocity) }
         }
-        return consumed
     }
 }
 
@@ -448,11 +506,14 @@ public fun SheetHandle(color: Color, modifier: Modifier = Modifier) {
     val close = stringResource(R.string.sheet_close)
     val isFull = sheet.drag.targetValue == SheetPosition.Full
     val canExpand = sheet.canExpand && !isFull
+    val interactions = remember { MutableInteractionSource() }
+    val isFocused by interactions.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .size(48.dp)
+            .then(if (isFocused) Modifier.border(2.dp, color, MaterialTheme.shapes.small) else Modifier)
             .clickable(
-                interactionSource = null,
+                interactionSource = interactions,
                 indication = null,
                 onClickLabel = if (canExpand) expand else close,
             ) { if (canExpand) sheet.moveTo(SheetPosition.Full) else sheet.onClose() }

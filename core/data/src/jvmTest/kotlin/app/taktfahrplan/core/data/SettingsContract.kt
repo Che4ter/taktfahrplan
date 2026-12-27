@@ -26,6 +26,7 @@ internal suspend fun checkSettings(repository: SettingsRepository) {
     repository.update { it.copy(positioning = true, assistant = true, scheduleView = ScheduleView.List) }
 
     assertEquals(changedSettings, repository.settings.first())
+    assertEquals(changedSettings, repository.knownSettings)
 }
 
 /** What [checkSettings] leaves behind. */

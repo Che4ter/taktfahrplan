@@ -30,6 +30,8 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanEdit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** The changes of one screen, for whoever still reports the last one after the screen has closed. */
 public class PickReport(
@@ -38,10 +40,29 @@ public class PickReport(
     internal val onShown: (PickChange) -> Unit,
 )
 
-/** Takes the message of a closed sheet over to the screen below it. */
-public class PickMessages {
+/**
+ * Takes the message of a closed sheet over to the screen below it. It belongs where a rotation does not reach it.
+ * A message that nobody could show in time is no news any more.
+ */
+public class PickMessages(private val time: TimeSource = TimeSource.Monotonic) {
     internal var left: PickReport? by mutableStateOf(null)
+        private set
+
+    private var leftAt = time.markNow()
+
+    internal val isLate: Boolean get() = leftAt.elapsedNow() > MESSAGE_LIFE
+
+    internal fun leave(report: PickReport) {
+        left = report
+        leftAt = time.markNow()
+    }
+
+    internal fun clear() {
+        left = null
+    }
 }
+
+private val MESSAGE_LIFE = 10.seconds
 
 /** Without any, a message ends with its screen. */
 public val LocalPickMessages: ProvidableCompositionLocal<PickMessages?> = staticCompositionLocalOf { null }
@@ -68,7 +89,7 @@ public fun PickSnackbarHost(
         val currentOnShown by rememberUpdatedState(onShown)
         val currentReport by rememberUpdatedState(report)
         LaunchedEffect(change) {
-            messages?.left = null
+            messages?.clear()
             when (hostState.showSnackbar(message, undo, duration = SnackbarDuration.Short)) {
                 SnackbarResult.ActionPerformed -> currentOnUndo()
                 SnackbarResult.Dismissed -> currentOnShown(change)
@@ -81,7 +102,7 @@ public fun PickSnackbarHost(
                 val left = currentReport
                 when {
                     context.isRestarting() -> Unit
-                    left != null && messages != null -> messages.left = left
+                    left != null && messages != null -> messages.leave(left)
                     else -> currentOnShown(change)
                 }
             }
@@ -101,7 +122,11 @@ private fun LeftMessage(messages: PickMessages, hostState: SnackbarHostState) {
     LaunchedEffect(left, resources) {
         left.lastChange.collectLatest { change ->
             if (change == null) {
-                messages.left = null
+                messages.clear()
+                return@collectLatest
+            }
+            if (messages.isLate) {
+                left.onShown(change)
                 return@collectLatest
             }
             val undo = if (change.canUndo) resources.getString(R.string.undo) else null

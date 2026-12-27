@@ -14,7 +14,9 @@ import app.taktfahrplan.core.model.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import okio.IOException
+import kotlin.concurrent.Volatile
 
 private val colorMode = stringPreferencesKey("color_mode")
 private val appearance = stringPreferencesKey("appearance")
@@ -25,8 +27,12 @@ private val scheduleView = stringPreferencesKey("schedule_view")
 
 /** Keeps the settings in a preferences file. What it lacks has the default value. */
 internal class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
+    @Volatile
+    override var knownSettings: Settings = Settings()
+        private set
+
     override val settings: Flow<Settings> =
-        store.data.retryStorage(emptyPreferences()).map { it.toSettings() }.distinctUntilChanged()
+        store.data.retryStorage(emptyPreferences()).map { it.toSettings() }.onEach { knownSettings = it }.distinctUntilChanged()
 
     override suspend fun update(transform: (Settings) -> Settings) {
         try {

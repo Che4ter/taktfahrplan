@@ -17,6 +17,8 @@ public class FakeSettingsRepository(settings: Settings = Settings()) : SettingsR
 
     override val settings: Flow<Settings> = state.asStateFlow()
 
+    override val knownSettings: Settings get() = state.value
+
     override suspend fun update(transform: (Settings) -> Settings) {
         if (failing) throw StorageException(IllegalStateException("The test asked for it"))
         state.update(transform)

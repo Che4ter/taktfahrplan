@@ -20,7 +20,6 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -32,6 +31,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -168,8 +169,7 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
     )
     val backState = rememberNavigationEventState(sceneState)
     NavigationBackHandler(sceneState, backState, onBackCompleted = navigator::goBack)
-    val pickMessages = remember { PickMessages() }
-    CompositionLocalProvider(LocalPickMessages provides pickMessages) {
+    CompositionLocalProvider(LocalPickMessages provides viewModel<RetainedMessages>().messages) {
         ProvideOpenSheets(sceneState) {
             NavDisplay(
                 sceneState = sceneState,
@@ -182,6 +182,11 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
             )
         }
     }
+}
+
+/** Outlives a rotation, like the screens that leave their messages here. */
+internal class RetainedMessages : ViewModel() {
+    val messages = PickMessages()
 }
 
 private const val DESTINATION = "app.taktfahrplan.destination"

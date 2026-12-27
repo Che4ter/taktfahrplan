@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.event
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -288,7 +290,7 @@ private fun EventContent(
         ) {
             MediaButton(content.media)
             Facts(content, onOpenSession)
-            if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps)
+            if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps, onOpenSession)
             Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
             if (isWebUrl(session.hubUrl)) HubLink(session.hubUrl)
         }
@@ -438,19 +440,39 @@ private fun Repeats(repeats: List<Session>, onOpenSession: (SessionId) -> Unit) 
 }
 
 @Composable
-private fun Overlaps(overlaps: List<Overlap>) {
+private fun Overlaps(overlaps: List<Overlap>, onOpenSession: (SessionId) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.errorContainer,
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.event_overlaps), style = MaterialTheme.typography.titleSmall)
-            overlaps.forEach {
-                Text(
-                    text = stringResource(R.string.event_overlap, timeRangeText(it.start, it.end), it.title),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Text(
+                text = stringResource(R.string.event_overlaps),
+                modifier = Modifier.padding(horizontal = 12.dp),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            overlaps.forEach { overlap ->
+                val open = overlap.id?.let { id -> dropUnlessResumed { onOpenSession(id) } }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (open == null) {
+                                Modifier
+                            } else {
+                                Modifier.clickable(onClickLabel = stringResource(UiR.string.session_open), role = Role.Button, onClick = open)
+                            },
+                        )
+                        .heightIn(min = if (open == null) 0.dp else 48.dp)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.event_overlap, timeRangeText(overlap.start, overlap.end), overlap.title),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
     }

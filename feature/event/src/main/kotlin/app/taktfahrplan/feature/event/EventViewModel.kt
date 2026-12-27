@@ -22,7 +22,6 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.ui.PickReport
@@ -75,13 +74,13 @@ class EventViewModel(
         ::stateOf,
     )
         .flowOn(dispatcher)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), known?.let(::firstLook) ?: EventUiState.Loading)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), known?.let { firstLook(it, settingsRepository.knownSettings.colorMode) } ?: EventUiState.Loading)
 
     /** Reports the last change after the screen has closed. */
     internal val report = PickReport(picks.lastChange, undo = { picks.undo() }, onShown = picks::forget)
 
-    /** What there is to show before anything is read. The plan, the streams and the settings follow a moment later. */
-    private fun firstLook(known: KnownSession): EventUiState {
+    /** What there is to show before anything is read. The plan and the streams follow a moment later. */
+    private fun firstLook(known: KnownSession, colorMode: ColorMode): EventUiState {
         val texts = FormattedTexts(known.session).also { lastTexts = it }
         return EventUiState.Content(
             session = known.session,
@@ -90,7 +89,7 @@ class EventViewModel(
             room = known.room,
             pick = null,
             media = MediaState.None,
-            colorMode = Settings().colorMode,
+            colorMode = colorMode,
             overlaps = emptyList(),
             repeats = emptyList(),
             lastChange = null,
@@ -184,7 +183,7 @@ private fun overlapsOf(session: Session, sessions: List<Session>, plan: Plan): L
         it.id != session.id && !it.cancelled &&
             plan.picks[it.id]?.state.let { state -> state == PickState.Going || state == PickState.Maybe }
     }
-    return (picked.map { Overlap(it.title, it.start, it.end) } + plan.own.map { Overlap(it.title, it.start, it.end) })
+    return (picked.map { Overlap(it.id, it.title, it.start, it.end) } + plan.own.map { Overlap(null, it.title, it.start, it.end) })
         .filter { it.start < session.end && session.start < it.end }
         .sortedWith(compareBy({ it.start }, { it.end }))
 }

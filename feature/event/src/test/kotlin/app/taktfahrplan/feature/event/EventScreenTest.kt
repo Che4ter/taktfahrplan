@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -97,8 +98,8 @@ class EventScreenTest {
         pick = PickState.Maybe,
         media = MediaState.None,
         overlaps = listOf(
-            Overlap("Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
-            Overlap("Dinner", berlin("27T14:45"), berlin("27T15:30")),
+            Overlap(SessionId("talk"), "Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
+            Overlap(null, "Dinner", berlin("27T14:45"), berlin("27T15:30")),
         ),
         repeats = listOf("28T10:00", "29T10:00", "30T10:00").map { session("yoga$it", it, it) },
     )
@@ -281,6 +282,17 @@ class EventScreenTest {
         show(content.copy(session = talk.copy(cancelled = true), pick = null))
 
         composeRule.onNodeWithText("Going").assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_overlap_opensTheOtherSession() {
+        val opened = mutableListOf<SessionId>()
+        show(workshop, onOpenSession = opened::add)
+
+        composeRule.onNodeWithText("Celestial navigation", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithText("Dinner", substring = true).assertHasNoClickAction()
+
+        assertEquals(listOf(SessionId("talk")), opened)
     }
 
     @Test

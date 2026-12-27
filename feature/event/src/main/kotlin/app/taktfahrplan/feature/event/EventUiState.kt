@@ -6,6 +6,7 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import kotlin.time.Instant
 
 /** What [EventScreen] shows. */
@@ -38,5 +39,5 @@ sealed interface EventUiState {
     ) : EventUiState
 }
 
-/** A planned session or an own entry at the same time. */
-data class Overlap(val title: String, val start: Instant, val end: Instant)
+/** A planned session with its [id], or an own entry without one, at the same time. */
+data class Overlap(val id: SessionId?, val title: String, val start: Instant, val end: Instant)

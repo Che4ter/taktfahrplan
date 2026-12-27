@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,7 +61,11 @@ public class FakeScheduleRepository(
     public var syncCount: Int = 0
         private set
 
+    private val readers = MutableStateFlow(0)
+
     override val sessions: Flow<List<Session>> = combine(known, plan, ::shown).distinctUntilChanged()
+        .onStart { readers.update { it + 1 } }
+        .onCompletion { readers.update { it - 1 } }
 
     private fun shown(known: List<Session>, plan: Plan): List<Session> {
         val ids = known.mapTo(HashSet()) { it.id }
@@ -76,8 +82,10 @@ public class FakeScheduleRepository(
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
 
-    override fun knownSession(id: SessionId): KnownSession? =
-        shown(known.value, plan.value).find { it.id == id }?.let { KnownSession(it, _rooms.value[it.roomId]) }
+    override fun knownSession(id: SessionId): KnownSession? {
+        if (readers.value == 0) return null
+        return shown(known.value, plan.value).find { it.id == id }?.let { KnownSession(it, _rooms.value[it.roomId]) }
+    }
 
     /** Makes this the schedule that the next [sync] loads. Without any schedule at all, [sync] fails. */
     public fun serve(sessions: List<Session>, rooms: Map<RoomId, Room> = _rooms.value) {

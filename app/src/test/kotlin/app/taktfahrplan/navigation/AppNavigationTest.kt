@@ -580,6 +580,26 @@ class AppNavigationTest {
     }
 
     @Test
+    fun navigation_eventOpenedAgainWhileItsSheetLeaves_staysOpen() {
+        showApp()
+        open(from = ScheduleKey, to = event)
+        assertScreen("Event")
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { navigator.goBack() }
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.runOnUiThread { navigator.navigate(ScheduleKey, event) }
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.waitForIdle()
+        assertScreen("Event")
+        back()
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
     fun navigation_unknownEvent_saysSoInTheSheet() {
         showApp()
         open(from = ScheduleKey, to = EventKey(SessionId("unknown")))

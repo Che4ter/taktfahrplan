@@ -109,6 +109,11 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun knownSession_nobodyReads_isUnknown() = runTest {
+        assertNull(loaded(a).schedule.knownSession(a.id))
+    }
+
+    @Test
     fun sync_plannedSessionRemoved_staysAsCancelled() = runTest {
         val subject = loaded(a, b, c)
         subject.plan.setPick(b.id, PickState.Going)

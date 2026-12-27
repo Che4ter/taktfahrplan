@@ -11,9 +11,11 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.FakeDataContainer
 import app.taktfahrplan.MainActivity
@@ -350,6 +353,185 @@ class EventSheetTest {
     }
 
     @Test
+    fun eventSheet_pulledDownWhileItsHeightChanges_leavesNothingBehind() {
+        data = small { if (it.id.value == "yoga2") it.copy(description = LocalizedText(de = null, en = null.lengthened())) else it }
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithText("Mon 10:00").performClick()
+        val before = topOfSheet()
+        var frames = 0
+        while (topOfSheet() == before) {
+            check(frames++ < 60) { "The height has not changed after $frames frames" }
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+        val window = composeRule.onNode(isDialog())
+        window.performTouchInput { down(Offset(centerX, topOfSheet() + 20)) }
+        repeat(4) {
+            window.performTouchInput { moveBy(Offset(0f, 30f)) }
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        repeat(10) {
+            if (isSheetOpen()) window.performTouchInput { moveBy(Offset(0f, 150f)) }
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+        if (isSheetOpen()) window.performTouchInput { up() }
+        composeRule.mainClock.autoAdvance = true
+
+        assertNoSheet()
+        composeRule.onNodeWithText("Yoga #1").performClick()
+        assertSheet("Yoga #1")
+    }
+
+    @Test
+    fun eventSheet_caughtWhileItOpensAndPulledDown_closes() {
+        launch()
+        waitFor(hasText("CDC Assemblies Intro"))
+        composeRule.onNodeWithText("CDC Assemblies Intro").performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("CDC Assemblies Intro").performClick()
+        while (!isSheetOpen()) composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(150)
+        assertTrue(visibleHeight() > 100.dp)
+
+        val window = composeRule.onNode(isDialog())
+        window.performTouchInput { down(Offset(centerX, topOfSheet() + 20)) }
+        repeat(5) {
+            window.performTouchInput { moveBy(Offset(0f, 60f)) }
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+        window.performTouchInput { up() }
+        composeRule.mainClock.autoAdvance = true
+
+        assertNoSheet()
+        assertBehind("Now")
+    }
+
+    @Test
+    fun eventSheet_tappedTwice_staysOpen() {
+        launch()
+        waitFor(hasText("CDC Assemblies Intro"))
+        composeRule.onNodeWithText("CDC Assemblies Intro").performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("CDC Assemblies Intro").performClick()
+        while (composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()) composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(100)
+
+        tapOutside()
+        composeRule.mainClock.autoAdvance = true
+
+        assertSheet("CDC Assemblies Intro")
+        composeRule.waitForIdle()
+        composeRule.onNode(sheet).assertIsDisplayed()
+    }
+
+    @Test
+    fun eventSheet_flingInScrolledText_scrollsBeforeItMovesTheSheet() {
+        launch()
+        openLongEvent()
+        expand("Expand")
+        val full = visibleHeight()
+        repeat(2) { composeRule.onNode(sheet).performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) } }
+        val title = composeRule.onNode(inSheet and hasText("CDC Assemblies Intro") and isHeading())
+        val scrolled = title.getUnclippedBoundsInRoot().top
+
+        composeRule.onNode(sheet).performTouchInput { swipeDown(startY = centerY, endY = centerY + 200, durationMillis = 800) }
+        composeRule.waitForIdle()
+        assertTrue(title.getUnclippedBoundsInRoot().top > scrolled)
+        assertEquals(full, visibleHeight(), tolerance = 1.dp)
+
+        repeat(4) {
+            if (isSheetOpen()) composeRule.onNode(sheet).performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.55f) }
+            composeRule.waitForIdle()
+        }
+        assertNoSheet()
+    }
+
+    @Test
+    fun eventSheet_backGestureBetweenTwoEvents_showsTheFormerAndKeepsTheSheet() {
+        data = small()
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+        composeRule.onNodeWithText("Mon 10:00").performClick()
+        waitFor(hasText("Monday, December 28, 10:00 to 11:00"))
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            dispatcher().dispatchOnBackStarted(backEvent(0f))
+            dispatcher().dispatchOnBackProgressed(backEvent(0.3f))
+        }
+        waitFor(hasText("Sunday, December 27, 16:00 to 17:00"))
+        composeRule.runOnIdle { dispatcher().dispatchOnBackCancelled() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Sunday, December 27, 16:00 to 17:00").assertDoesNotExist()
+        assertSheet("Yoga #2")
+
+        composeRule.runOnIdle {
+            dispatcher().dispatchOnBackStarted(backEvent(0f))
+            dispatcher().dispatchOnBackProgressed(backEvent(0.3f))
+            dispatcher().onBackPressed()
+        }
+        waitFor(hasText("Sunday, December 27, 16:00 to 17:00"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Monday, December 28, 10:00 to 11:00").assertDoesNotExist()
+        assertSheet("Yoga #1")
+    }
+
+    @Test
+    fun eventSheet_processDeathWhilePulledUp_staysPulledUp() {
+        val activity = launch()
+        val title = openLongEvent()
+        expand("Expand")
+        val saved = Bundle()
+        activity.pause().stop().saveInstanceState(saved).destroy()
+
+        launch(saved)
+
+        assertSheet(title)
+        waitUntil { visibleHeight() > WINDOW_HEIGHT * 0.9f }
+    }
+
+    @Test
+    fun eventSheet_pickThenClosedThenRotated_stillOffersUndo() {
+        data = small()
+        plan("yoga1")
+        val activity = launch()
+        openYogaFromMyDay()
+        composeRule.onNode(inSheet and hasText("Maybe")).performClick()
+        waitFor(hasText("Undo"))
+        back()
+        assertNoSheet()
+        waitFor(hasText("Undo"))
+
+        rotate(activity, LANDSCAPE)
+        waitFor(hasText("Undo"))
+        composeRule.onNodeWithText("Undo").performClick()
+
+        waitUntil { pickOf("yoga1") == PickState.Going }
+    }
+
+    @Test
+    fun eventSheet_handleWithTheKeyboard_showsTheFocus() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        data = small()
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+
+        composeRule.onNode(handleOfSheet).performSemanticsAction(SemanticsActions.RequestFocus)
+
+        composeRule.onNode(handleOfSheet).assertIsFocused()
+        capture()
+    }
+
+    @Test
     fun eventSheet_rotated_becomesThePaneAndBack() {
         val activity = launch()
         val title = openLongEvent()
@@ -587,7 +769,10 @@ class EventSheetTest {
         assertTrue("$going", going.bottom <= WINDOW_HEIGHT && going.bottom > WINDOW_HEIGHT - 60.dp)
     }
 
-    private fun topOfSheet() = composeRule.onNode(sheet).fetchSemanticsNode().boundsInRoot.top
+    private fun isSheetOpen() = composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
+
+    /** On the way to another event both are in the sheet. */
+    private fun topOfSheet() = composeRule.onAllNodes(sheet).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
 
     private fun visibleHeight(): Dp = with(composeRule.density) {
         val node = composeRule.onNode(sheet).fetchSemanticsNode()
@@ -634,5 +819,6 @@ private val WINDOW_HEIGHT = 891.dp
 
 private val inSheet = hasAnyAncestor(isDialog())
 private val sheet = inSheet and SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)
+private val handleOfSheet = inSheet and hasContentDescription("Drag handle")
 private val hasLongClick = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
 private val hasStar = hasContentDescription("Plan “", substring = true)
