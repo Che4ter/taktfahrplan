@@ -44,6 +44,8 @@ import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.Way
+import app.taktfahrplan.core.ui.LocalShowWay
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
@@ -423,6 +425,24 @@ class EventScreenTest {
         composeRule.onRoot().checkRoboAccessibility(
             RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
         )
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun eventScreen_way_isAskedForWithItsPlaceAndStart() {
+        val asked = mutableListOf<Way>()
+        composeRule.setContent { CompositionLocalProvider(LocalShowWay provides { asked += it }) { Screen(content) } }
+
+        composeRule.onNodeWithText("Weg zeigen").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+
+        assertEquals(listOf(Way("fork", talk.start)), asked)
+    }
+
+    @Test
+    fun eventScreen_placeNobodyKnows_hasNoWay() {
+        show(content.copy(session = talk.copy(roomId = null, locationText = "Hall 3, next to the stairs"), room = null))
+
+        composeRule.onNodeWithText("Show the way").assertDoesNotExist()
     }
 
     private fun show(

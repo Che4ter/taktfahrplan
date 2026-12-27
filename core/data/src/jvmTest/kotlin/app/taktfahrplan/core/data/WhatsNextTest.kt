@@ -249,6 +249,21 @@ class WhatsNextTest {
     }
 
     @Test
+    fun chosenRoom_onlyCountsWhileNothingSaysMore() = runTest {
+        given(session("before", start = noon + 10.minutes).copy(roomId = here.id), inFar)
+        position.setRoom(near.id)
+        assertEquals(near, momentAfter(1.minutes).run { outlook.chosenRoomAt(now) })
+
+        assertEquals(null, momentAfter(12.minutes).run { outlook.chosenRoomAt(now) })
+
+        position.setRoom(near.id)
+        assertEquals(near, momentAfter(1.minutes).run { outlook.chosenRoomAt(now) })
+        position.navi = Position(far.id, PositionSource.Navi, precisionMeters = 5.0)
+        position.refresh()
+        assertEquals(null, momentAfter(1.minutes).run { outlook.chosenRoomAt(now) })
+    }
+
+    @Test
     fun place_naviNotSure_isAnEstimateAndSoAreTheWays() = runTest {
         given(inFar)
         position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 30.0, isEstimate = true)

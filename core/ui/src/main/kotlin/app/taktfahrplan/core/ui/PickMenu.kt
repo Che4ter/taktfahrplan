@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Way
 
 /** What decides about the choices for a session. */
 public data class PickMenuState(
@@ -67,12 +68,18 @@ private fun PickMenuState.wayBack(onSetPick: (PickState?) -> Unit, onSetTurnedDo
     else -> null
 }
 
+@Composable
+private fun Way.toChoice(): Choice {
+    val showWay = LocalShowWay.current
+    return Choice(R.string.way_show, TaktfahrplanIcons.Walk, pick = null, isActive = false, choose = { showWay(this) })
+}
+
 private fun (() -> Unit).toChoice() = Choice(R.string.share, TaktfahrplanIcons.Share, pick = null, isActive = false, choose = this)
 
 /**
  * Every choice for a session with its name, the active one marked. It opens at the layout it is in.
  * Without [onSetTurnedDown] it does not offer to turn the session down, or to show it again. Without [onShare] it does not
- * offer to share it.
+ * offer to share it, and without a [way] it does not offer to show one.
  */
 @Composable
 public fun PickMenu(
@@ -83,8 +90,9 @@ public fun PickMenu(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onShare: (() -> Unit)? = null,
+    way: Way? = null,
 ) {
-    val others = listOfNotNull(onShare?.toChoice(), state.wayBack(onSetPick, onSetTurnedDown))
+    val others = listOfNotNull(way?.toChoice(), onShare?.toChoice(), state.wayBack(onSetPick, onSetTurnedDown))
     val groups = listOf(state.choices(onSetPick, onSetTurnedDown), others).filter { it.isNotEmpty() }
     DropdownMenuPopup(expanded, onDismissRequest = onDismiss, modifier = modifier.verticalScroll(rememberScrollState())) {
         groups.forEachIndexed { index, choices ->
@@ -157,9 +165,10 @@ public fun pickActions(
     onSetPick: (PickState?) -> Unit,
     onSetTurnedDown: ((Boolean) -> Unit)?,
     onShare: (() -> Unit)? = null,
+    way: Way? = null,
 ): List<CustomAccessibilityAction> {
     val choices = state.choices(onSetPick, onSetTurnedDown).filter { !it.isActive } +
-        listOfNotNull(onShare?.toChoice(), state.wayBack(onSetPick, onSetTurnedDown))
+        listOfNotNull(way?.toChoice(), onShare?.toChoice(), state.wayBack(onSetPick, onSetTurnedDown))
     return choices.map { choice ->
         CustomAccessibilityAction(stringResource(choice.name)) {
             choice.choose()

@@ -135,6 +135,10 @@ public class Outlook(
      */
     public fun placeAt(now: Instant): Place? = placeFrom(visitAt(now))
 
+    /** The room that the visitor chose, as long as nothing says more about where they are at [now]. */
+    public fun chosenRoomAt(now: Instant): Room? =
+        position?.takeIf { it.source == PositionSource.Manual && visitAt(now) == null }?.let { rooms[it.roomId] }
+
     /** When the visitor goes to the first session in a known room that begins after [now], if there is any. */
     public fun nextPlaceAfter(now: Instant): Instant? = visits.firstOrNull { it.start > now }?.start
 

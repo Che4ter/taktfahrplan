@@ -25,6 +25,7 @@ import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.plannedDays
+import app.taktfahrplan.core.model.wayTo
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
@@ -216,6 +217,7 @@ private class Grouping(
         turnedDown = session.repeatKey in plan.dismissed && session.id !in plan.picks,
         change = schedule.changes[session.id],
         hubUrl = session.hubUrl,
+        way = session.wayTo(schedule.rooms[session.roomId]),
     )
 
     private companion object {

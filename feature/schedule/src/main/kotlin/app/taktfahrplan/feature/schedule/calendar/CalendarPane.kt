@@ -159,6 +159,7 @@ internal fun CalendarPane(
                         onSetTurnedDown = { onSetTurnedDown(touched.row.id, it) },
                         onDismiss = { isMenuOpen = false },
                         onShare = { share(touched.row.toShare()) },
+                        way = touched.row.way,
                     )
                 }
             }

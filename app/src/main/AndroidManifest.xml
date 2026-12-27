@@ -38,6 +38,14 @@
             </intent-filter>
         </activity>
 
+        <!-- In a task of its own, so that a tap on a notification does not bring the app to the front first. -->
+        <activity
+            android:name=".WayActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Taktfahrplan.Invisible" />
+
         <!-- The application configures WorkManager itself. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

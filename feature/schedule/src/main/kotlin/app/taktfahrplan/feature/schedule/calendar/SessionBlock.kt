@@ -96,7 +96,7 @@ internal fun SessionBlock(
     val fade = remember(state) { CardFade(state.fades) }
     val description = spokenText(row, item.isNext, time, colorMode)
     val pick = stringResource(pickName(row.pick))
-    val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown, onShare)
+    val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown, onShare, row.way)
     Spacer(
         modifier
             .combinedClickable(

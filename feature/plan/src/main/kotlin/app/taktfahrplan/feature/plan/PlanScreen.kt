@@ -48,6 +48,7 @@ import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.wayTo
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.DayTabsDefaults
 import app.taktfahrplan.core.ui.EmptyState
@@ -375,6 +376,7 @@ internal fun EventRow(
         // It is not turned down yet, else it would not be here.
         onSetTurnedDown = { onTurnDown() },
         onShare = { share(session.toShare(event.room)) },
+        way = session.wayTo(event.room),
         onGestureKnown = onGestureKnown,
         lead = lead,
     )

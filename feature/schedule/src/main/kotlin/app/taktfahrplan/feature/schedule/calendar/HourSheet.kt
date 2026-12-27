@@ -88,6 +88,7 @@ internal fun HourSheetContent(
                 onSetPick = { onSetPick(row.id, it) },
                 onSetTurnedDown = { onSetTurnedDown(row.id, it) },
                 onShare = { share(row.toShare()) },
+                way = row.way,
                 onGestureKnown = onGestureKnown,
             )
         }

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Takes your position and pace from Congress Navi, if you have it, for walking times and reminders
+- Shows the way to an event in Congress Navi, or its place on c3nav in the browser
 
 ## 0.0.6 (2026-12-27)
 

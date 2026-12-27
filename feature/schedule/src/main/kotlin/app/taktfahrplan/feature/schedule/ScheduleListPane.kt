@@ -98,6 +98,7 @@ internal fun ScheduleListPane(
                         onSetPick = { onSetPick(row.id, it) },
                         onSetTurnedDown = { onSetTurnedDown(row.id, it) },
                         onShare = { share(row.toShare()) },
+                        way = row.way,
                         nudge = row.id == nudged,
                         onGestureKnown = onGestureKnown,
                     )

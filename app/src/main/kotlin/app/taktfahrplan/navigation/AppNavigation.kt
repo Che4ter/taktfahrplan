@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -58,7 +59,9 @@ import app.taktfahrplan.core.navigation.SettingsKey
 import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.core.ui.LocalPickMessages
+import app.taktfahrplan.core.ui.LocalShowWay
 import app.taktfahrplan.core.ui.PickMessages
+import app.taktfahrplan.wayIntent
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -185,7 +188,11 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
     )
     val backState = rememberNavigationEventState(sceneState)
     NavigationBackHandler(sceneState, backState, onBackCompleted = navigator::goBack)
-    CompositionLocalProvider(LocalPickMessages provides viewModel<RetainedMessages>().messages) {
+    val context = LocalContext.current
+    CompositionLocalProvider(
+        LocalPickMessages provides viewModel<RetainedMessages>().messages,
+        LocalShowWay provides { way -> context.startActivity(wayIntent(context, way)) },
+    ) {
         ProvideOpenSheets(sceneState) {
             NavDisplay(
                 sceneState = sceneState,

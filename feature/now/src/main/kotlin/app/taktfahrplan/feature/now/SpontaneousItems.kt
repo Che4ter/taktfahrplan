@@ -168,6 +168,7 @@ internal fun NowSessionRow(
         modifier = modifier.padding(bottom = 3.dp),
         onSetPick = { onSetPick(row.id, it) },
         onSetTurnedDown = { onTurnDown(row.id) },
+        way = row.way,
         onGestureKnown = onGestureKnown,
         lead = { if (isRunning) LeftLine(row, now) else LeaveLine(row, now) },
     )

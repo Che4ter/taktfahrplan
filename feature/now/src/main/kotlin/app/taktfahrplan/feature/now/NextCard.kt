@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.now
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,6 +25,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.MediaButton
+import app.taktfahrplan.core.ui.WayButton
 import app.taktfahrplan.core.ui.WithDepartureBadge
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
@@ -120,14 +122,17 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
         if (next.overlapping.isNotEmpty()) {
             Text(overlapText(next.overlapping), color = variant, style = MaterialTheme.typography.bodySmall)
         }
-        if (next.stream != null) {
-            val colors = TaktfahrplanTheme.colors
-            MediaButton(
-                state = next.stream,
+        if (next.stream != null || next.way != null) {
+            val plan = TaktfahrplanTheme.colors
+            val colors = ButtonDefaults.buttonColors(containerColor = plan.onPlan, contentColor = plan.plan)
+            FlowRow(
                 modifier = Modifier.padding(top = 5.dp),
-                title = next.title,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.onPlan, contentColor = colors.plan),
-            )
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                WayButton(next.way, title = next.title, colors = colors)
+                if (next.stream != null) MediaButton(next.stream, title = next.title, colors = colors)
+            }
         }
     }
 }
