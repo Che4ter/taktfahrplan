@@ -4,11 +4,14 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -66,6 +69,48 @@ class ScheduleSyncTest {
         start(sync)
 
         assertEquals(2, loaded.syncCount)
+    }
+
+    private fun TestScope.advanceBothBy(time: Duration) {
+        clock.advanceBy(time)
+        advanceTimeBy(time)
+        runCurrent()
+    }
+
+    @Test
+    fun keepCurrent_appStaysOpen_syncsWheneverTheScheduleIsOld() = runTest {
+        backgroundScope.launch { ScheduleSync(loaded, backgroundScope, clock).keepCurrent() }
+        runCurrent()
+
+        advanceBothBy(15.minutes)
+        assertEquals(0, loaded.syncCount)
+        advanceBothBy(1.minutes)
+        assertEquals(1, loaded.syncCount)
+
+        advanceBothBy(10.minutes)
+        loaded.sync()
+        advanceBothBy(14.minutes)
+        assertEquals(2, loaded.syncCount)
+        advanceBothBy(2.minutes)
+        assertEquals(3, loaded.syncCount)
+    }
+
+    /** What starts the app syncs already, and a server in trouble needs a pause. */
+    @Test
+    fun keepCurrent_syncFailed_waitsAsLong() = runTest {
+        val empty = FakeScheduleRepository(clock = clock)
+        val screen = backgroundScope.launch { ScheduleSync(empty, backgroundScope, clock).keepCurrent() }
+
+        advanceBothBy(14.minutes)
+        assertEquals(0, empty.syncCount)
+        advanceBothBy(2.minutes)
+        assertEquals(1, empty.syncCount)
+        advanceBothBy(13.minutes)
+        assertEquals(1, empty.syncCount)
+
+        screen.cancel()
+        advanceBothBy(60.minutes)
+        assertEquals(1, empty.syncCount)
     }
 
     @Test

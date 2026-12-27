@@ -46,7 +46,10 @@ class MainActivity : ComponentActivity() {
         val uiModeManager = getSystemService(UiModeManager::class.java)
         lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { container.data.mediaSync.keepCurrent() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { container.data.scheduleSync.keepCurrent() }
+                container.data.mediaSync.keepCurrent()
+            }
         }
         setContent {
             val navigator = rememberNavigator()
