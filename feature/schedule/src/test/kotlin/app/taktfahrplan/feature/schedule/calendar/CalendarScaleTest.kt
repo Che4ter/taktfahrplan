@@ -42,8 +42,8 @@ class CalendarScaleTest {
     fun zoomed_acrossLevels_isTheSameInOneOrManySteps() {
         val path = path(columns = 80f)
 
-        val many = (1..10).fold(0f) { zoom, _ -> path.zoomed(zoom, 1.15f) }
-        val one = path.zoomed(0f, Math.pow(1.15, 10.0).toFloat())
+        val many = (1..10).fold(0f) { zoom, _ -> path.zoomed(zoom, 1.2f) }
+        val one = path.zoomed(0f, Math.pow(1.2, 10.0).toFloat())
 
         assertEquals(one, many, 0.001f)
         assertTrue(one > 1f)

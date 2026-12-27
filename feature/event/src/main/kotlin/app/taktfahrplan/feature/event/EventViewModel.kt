@@ -8,8 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
-import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** One session in detail, with what the plan says about it. */
@@ -39,7 +38,7 @@ class EventViewModel(
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
-    clock: Clock,
+    clock: ScreenClock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val picks = PickEditor(planRepository)
@@ -119,7 +118,7 @@ class EventViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
-            clock: Clock,
+            clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer { EventViewModel(sessionId, scheduleRepository, planRepository, settingsRepository, clock) }
         }

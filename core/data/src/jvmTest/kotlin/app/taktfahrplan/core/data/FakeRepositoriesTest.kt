@@ -5,6 +5,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
@@ -63,5 +64,10 @@ class FakeRepositoriesTest : RepositoryContract() {
     @Test
     fun fakeSettings_update_changesSettings() = runTest {
         checkSettings(FakeSettingsRepository())
+    }
+
+    @Test
+    fun fakePosition_changes_areKept() = runTest {
+        checkPosition(FakePositionRepository())
     }
 }

@@ -335,6 +335,14 @@ class ReachableTest {
         assertEquals(listOf(ReachableSession(inTime, 30.minutes, isWalkEstimate = true)), found.startingSoon)
     }
 
+    @Test
+    fun reachable_runningRepeats_keepsNearest() {
+        val far = session("far", "14:50", "17:00", room = "mid").copy(repeatKey = "yoga")
+        val near = session("near", "14:00", "17:00", room = "near").copy(repeatKey = "yoga")
+
+        assertEquals(listOf("near"), result(listOf(far, near)).stillWorthJoining.ids())
+    }
+
     private fun result(
         sessions: List<Session>,
         from: RoomId? = RoomId("here"),

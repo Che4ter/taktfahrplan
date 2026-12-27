@@ -1,0 +1,126 @@
+package app.taktfahrplan.feature.now
+
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Departure
+import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.Track
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+internal sealed interface NowUiState {
+    data object Loading : NowUiState
+
+    /** There has never been a schedule on this device, and loading it failed. */
+    data class Offline(val error: SyncError, val retrying: Boolean) : NowUiState
+
+    data class Content(
+        /** The current minute. */
+        val now: Instant,
+        val phase: Phase,
+        /** What to leave for next, or `null` if today has nothing left. */
+        val next: NextEvent?,
+        /** The first thing planned after today, if today has nothing left. */
+        val later: LaterEvent?,
+        /** The day to sort through, because nothing is planned for it yet although it has something to offer. */
+        val dayToSort: CongressDay?,
+        /** `null` outside the congress. */
+        val spontaneous: Spontaneous?,
+        val colorMode: ColorMode,
+        val lastChange: PickChange? = null,
+        /** Whether the device could not store the room that was chosen last. */
+        val roomNotSaved: Boolean = false,
+    ) : NowUiState
+}
+
+internal enum class Phase { Before, During, After }
+
+/** The session or own entry at the top. */
+internal data class NextEvent(
+    /** `null` for an own entry. */
+    val id: SessionId?,
+    val title: String,
+    val speakers: String?,
+    val start: Instant,
+    val room: Room?,
+    val locationText: String?,
+    val departure: Departure,
+    /** Walking time, or `null` if unknown. */
+    val walk: Duration?,
+    /** Titles of what is planned at the same time. */
+    val overlapping: List<String>,
+)
+
+internal data class LaterEvent(val title: String, val start: Instant)
+
+/** What the visitor can join without having planned it. */
+internal data class Spontaneous(
+    /** Where the visitor is, or `null` if unknown. */
+    val room: Room?,
+    val rooms: RoomChoice,
+    val freeTime: FreeTime,
+    val kinds: Set<SessionKind>,
+    val startingSoon: NowList,
+    val running: NowList,
+)
+
+/** The rooms the visitor can be in. */
+internal data class RoomChoice(val recent: List<Room>, val halls: List<RoomsInHall>)
+
+internal data class RoomsInHall(val hall: Hall, val rooms: List<Room>)
+
+/** How long the visitor has time. */
+internal enum class FreeTime(val duration: Duration) {
+    HalfHour(30.minutes),
+    Hour(1.hours),
+    TwoHours(2.hours),
+
+    /** Only the plan limits it. */
+    UntilNext(Duration.INFINITE),
+}
+
+/** Sessions, or the reason why there are none. */
+internal data class NowList(val rows: List<NowRow>, val emptyBecause: EmptyReason?)
+
+internal sealed interface EmptyReason {
+    /** There are only sessions of other kinds. */
+    data object Kinds : EmptyReason
+
+    /** Everything takes longer than the visitor has time. */
+    data object FreeTime : EmptyReason
+
+    /** The next thing in the plan leaves no time. */
+    data object Plan : EmptyReason
+
+    /** Everything starts before the visitor could be there. */
+    data object TooFar : EmptyReason
+
+    /** Nothing is on. The next session starts at [next], or never if that is `null`. */
+    data class NothingOn(val next: Instant?) : EmptyReason
+}
+
+/** One session in a list. It does not change with the time, so that a passing minute leaves the list alone. */
+internal data class NowRow(
+    val id: SessionId,
+    val title: String,
+    val speakers: String?,
+    val start: Instant,
+    val end: Instant,
+    val room: Room?,
+    val locationText: String?,
+    /** Walking time, or `null` if unknown. */
+    val walk: Duration?,
+    val languages: List<String>,
+    val kind: SessionKind,
+    val track: Track?,
+    val pick: PickState?,
+    val notRecorded: Boolean,
+)

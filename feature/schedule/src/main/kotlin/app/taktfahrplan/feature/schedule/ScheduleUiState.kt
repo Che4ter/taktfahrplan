@@ -24,6 +24,8 @@ internal sealed interface ScheduleUiState {
         val day: CongressDay,
         /** `null` outside the congress. */
         val today: CongressDay?,
+        /** The days on which the visitor plans something. */
+        val daysWithPicks: Set<CongressDay>,
         /** The sessions of [day], or of all days while searching. */
         val listGroups: List<SessionGroup>,
         /** What is over on [today], or `null` if there is nothing. */

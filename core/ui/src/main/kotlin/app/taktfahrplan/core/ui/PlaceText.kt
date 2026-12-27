@@ -27,24 +27,44 @@ public fun placeText(room: Room?, locationText: String?): String = when {
  */
 @Composable
 @ReadOnlyComposable
-public fun buildingText(room: Room): String? {
-    val building = when (room.hall) {
-        Hall.A4Upper, Hall.FoyerEast, Hall.Entrance, Hall.Unknown -> hallName(room.hall)?.let { stringResource(it) }
-        else -> room.hall.name
-    }
-    val floor = when (room.hall) {
-        Hall.A1, Hall.A2, Hall.A4, Hall.B7, Hall.Unknown -> null
-        else -> room.floor?.let { floorText(it) }
-    }
-    return building?.let { listOfNotNull(it, floor).joinToString(" ") }
+public fun buildingText(room: Room): String? = buildingName(room.hall)?.let { withFloor(it, room, floorText(room.floor)) }
+
+/** Like [buildingText], but as short as a narrow column needs it. The conference rooms are then upper floors of A4. */
+@Composable
+@ReadOnlyComposable
+public fun shortBuildingText(room: Room): String? {
+    val building = if (room.hall == Hall.A4Upper) Hall.A4.name else buildingName(room.hall)
+    return building?.let { withFloor(it, room, shortFloorText(room.floor)) }
 }
 
 @Composable
 @ReadOnlyComposable
-private fun floorText(floor: Int): String = when (floor) {
+private fun buildingName(hall: Hall): String? = when (hall) {
+    Hall.A4Upper, Hall.FoyerEast, Hall.Entrance, Hall.Unknown -> hallName(hall)?.let { stringResource(it) }
+    else -> hall.name
+}
+
+private fun withFloor(building: String, room: Room, floor: String?): String = when (room.hall) {
+    Hall.A1, Hall.A2, Hall.A4, Hall.B7, Hall.Unknown -> building
+    else -> listOfNotNull(building, floor).joinToString(" ")
+}
+
+@Composable
+@ReadOnlyComposable
+private fun floorText(floor: Int?): String? = when (floor) {
+    null -> null
     0 -> stringResource(R.string.floor_ground)
     1 -> stringResource(R.string.floor_upper)
     else -> stringResource(R.string.floor_number, floor)
+}
+
+@Composable
+@ReadOnlyComposable
+private fun shortFloorText(floor: Int?): String? = when (floor) {
+    null -> null
+    0 -> stringResource(R.string.floor_ground_short)
+    1 -> stringResource(R.string.floor_upper_short)
+    else -> stringResource(R.string.floor_number_short, floor)
 }
 
 /**

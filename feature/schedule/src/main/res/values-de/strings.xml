@@ -103,6 +103,9 @@
     <!-- Buttons that switch between the two views of the schedule -->
     <string name="show_list">Als Liste zeigen</string>
     <string name="show_calendar">Als Kalender zeigen</string>
+    <!-- Shown on the same buttons if there is room -->
+    <string name="view_calendar">Kalender</string>
+    <string name="view_list">Liste</string>
     <string name="refresh">Aktualisieren</string>
     <!-- Header above the five big stages, and a shorter word for narrow columns -->
     <string name="calendar_main_stages">Hauptbühnen</string>

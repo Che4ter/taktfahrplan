@@ -3,22 +3,15 @@ package app.taktfahrplan.feature.schedule.calendar
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.horizontalDrag
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -33,7 +26,6 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -43,25 +35,18 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.ui.R as CoreUiR
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.feature.schedule.R
-import app.taktfahrplan.core.ui.R as CoreUiR
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private const val HOURS_PER_LABEL = 3
 
-/** Below the density of the day are the hours, so the height depends on the font size. */
-@Composable
-internal fun timeScrubberHeight(): Dp =
-    with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() } + 40.dp
-
-/** The whole day at a glance. Dragging moves the calendar through it, and the buttons at both ends zoom. */
+/** The whole day at a glance. Dragging moves the calendar through it. */
 @Composable
 internal fun TimeScrubber(
     day: CalendarDay,
@@ -70,32 +55,9 @@ internal fun TimeScrubber(
     style: CalendarStyle,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
-    fun zoomTo(level: ZoomLevel) {
-        scope.launch { state.animateTo(level, state.focusOfButtons()) }
-    }
-    val colors = IconButtonDefaults.iconButtonColors(disabledContainerColor = Color.Transparent)
-    Surface(modifier, color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.fillMaxWidth().height(timeScrubberHeight()), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = { zoomTo(state.previousLevel()) },
-                enabled = state.canZoomOut,
-                colors = colors,
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Icon(painterResource(TaktfahrplanIcons.ZoomOut), stringResource(R.string.calendar_zoom_out))
-            }
-            Strip(day, colorMode, state, style, Modifier.weight(1f).fillMaxHeight())
-            IconButton(
-                onClick = { zoomTo(state.nextLevel()) },
-                enabled = state.canZoomIn,
-                colors = colors,
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Icon(painterResource(TaktfahrplanIcons.ZoomIn), stringResource(R.string.calendar_zoom_in))
-            }
-        }
-    }
+    // Below the density of the day are the hours, so the height depends on the font size.
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() } + 40.dp
+    Strip(day, colorMode, state, style, modifier.fillMaxWidth().padding(horizontal = 12.dp).height(height))
 }
 
 @Composable

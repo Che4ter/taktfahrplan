@@ -78,6 +78,7 @@ public fun reachable(
                 .thenByDescending { it.session.start }
                 .thenBy { it.session.id.value },
         )
+        .distinctBy { it.session.repeatKey }
 
     return ReachableSessions(startingSoon, stillWorthJoining)
 }

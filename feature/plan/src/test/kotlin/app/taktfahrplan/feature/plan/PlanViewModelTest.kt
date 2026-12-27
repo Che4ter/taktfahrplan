@@ -35,6 +35,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PlanViewModelTest {
@@ -76,6 +78,30 @@ class PlanViewModelTest {
         settle()
         assertEquals(CongressDay.Day1, viewModel.content.day)
     }
+
+    @Test
+    fun clock_phoneSlept_isReadAgainAtOnce() = runTest {
+        given(session("a"))
+        pick(PickState.Going, "a")
+        val viewModel = viewModel()
+        var screen = backgroundScope.launch { viewModel.uiState.collect {} }
+        settle()
+        assertEquals(clock.now(), viewModel.content.time)
+
+        // The timers of the phone stand still while it sleeps, so only two seconds pass for them.
+        for (slept in listOf(50.minutes, (-20).minutes)) {
+            screen.cancel()
+            advanceTimeBy(2.seconds)
+            clock.advanceBy(slept)
+            clock.onAppVisible()
+            screen = backgroundScope.launch { viewModel.uiState.collect {} }
+            settle()
+            assertEquals(clock.now(), viewModel.content.time)
+        }
+    }
+
+    private val PlanUiState.Content.time: Instant
+        get() = rows.filterIsInstance<PlanRow.Now>().single().time
 
     @Test
     fun day_selected_survivesProcessDeath() = runTest {

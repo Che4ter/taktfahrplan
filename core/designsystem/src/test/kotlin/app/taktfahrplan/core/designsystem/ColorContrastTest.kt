@@ -28,6 +28,25 @@ class ColorContrastTest {
     }
 
     @Test
+    fun categoryAccents_onChipsAndCalendarCells_areVisible() {
+        listOf(Triple("light", lightColors, lightScheme), Triple("dark", darkColors, darkScheme)).forEach { (mode, colors, scheme) ->
+            colors.categories.all.forEachIndexed { index, category ->
+                assertContrast("$mode $index on chip", category.accent, scheme.surfaceContainer, GRAPHICS)
+                assertContrast("$mode $index on cell", category.accent, scheme.surfaceContainerHighest, GRAPHICS)
+            }
+        }
+    }
+
+    @Test
+    fun planOutline_aroundEveryCategory_isVisible() {
+        listOf("light" to lightColors, "dark" to darkColors).forEach { (mode, colors) ->
+            colors.categories.all.forEachIndexed { index, category ->
+                assertContrast("$mode $index", colors.planOutline, category.container, GRAPHICS)
+            }
+        }
+    }
+
+    @Test
     fun planAndNow_lightAndDark_meetContrast() {
         listOf(Triple("light", lightColors, lightScheme), Triple("dark", darkColors, darkScheme)).forEach { (mode, colors, scheme) ->
             assertContrast("$mode plan", colors.onPlan, colors.plan, TEXT)

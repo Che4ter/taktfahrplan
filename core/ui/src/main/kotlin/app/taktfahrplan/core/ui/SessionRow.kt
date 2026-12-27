@@ -80,6 +80,7 @@ public data class SessionRowState(
 /**
  * One session in a list. The row opens it, the button at the end puts it into the plan.
  * With [onSetPick] a long press offers the other states of the plan, and screen readers get them as actions of the row.
+ * What matters most right now can stand above the time, as the [lead].
  */
 @Composable
 public fun SessionRow(
@@ -88,6 +89,7 @@ public fun SessionRow(
     onPick: () -> Unit,
     modifier: Modifier = Modifier,
     onSetPick: ((PickState?) -> Unit)? = null,
+    lead: @Composable (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -119,7 +121,7 @@ public fun SessionRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CategoryTile(state)
-                SessionTexts(state, Modifier.weight(1f))
+                SessionTexts(state, lead, Modifier.weight(1f))
             }
             Box(Modifier.padding(top = 10.dp, end = 10.dp)) {
                 PickButton(title = state.title, pick = state.pick, onClick = onPick)
@@ -193,7 +195,7 @@ private fun CategoryTile(state: SessionRowState) {
 }
 
 @Composable
-private fun SessionTexts(state: SessionRowState, modifier: Modifier = Modifier) {
+private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = state.title,
@@ -211,6 +213,7 @@ private fun SessionTexts(state: SessionRowState, modifier: Modifier = Modifier) 
         if (state.speakers != null) {
             Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
         }
+        lead?.invoke()
         Detail(withStrongPlace(state.timeText + SEPARATOR + state.placeText, state.placeText))
         CategoryDetail(state)
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
