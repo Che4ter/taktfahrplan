@@ -99,10 +99,21 @@ class ScheduleFeedTest {
     }
 
     @Test
-    fun fetch_hugeAnswer_isFailed() = runTest {
-        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(8 * 1024 * 1024)))
+    fun fetch_answerSize_isLimitedFarAboveTheRealFeed() = runTest {
+        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(31 * 1024 * 1024)))
+        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(32 * 1024 * 1024)))
 
+        assertIs<FeedResult.Fresh>(fetch())
         assertEquals(FeedResult.Failed(FeedError.Format), fetch())
+    }
+
+    @Test
+    fun fetch_deeplyNested_isFailed() = runTest {
+        val nested = "[".repeat(100_000) + "]".repeat(100_000)
+        val answers = listOf(nested, """{ "schedule": $nested }""", feedWith(event("a"), event("b", """"persons": $nested""")))
+        answers.forEach { server.enqueue(MockResponse(body = it)) }
+
+        repeat(answers.size) { assertEquals(FeedResult.Failed(FeedError.Format), fetch()) }
     }
 
     @Test

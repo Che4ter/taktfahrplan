@@ -220,6 +220,15 @@ class MediaFeedTest {
     }
 
     @Test
+    fun load_deeplyNested_isFailed() = runTest {
+        val nested = "[".repeat(100_000) + "]".repeat(100_000)
+        repeat(2) { server.enqueue(MockResponse(body = nested)) }
+
+        assertEquals(MediaResult.Failed(), feed.streams())
+        assertEquals(MediaResult.Failed(), feed.recordings(etag = null))
+    }
+
+    @Test
     fun load_noConnection_isOffline() = runTest {
         val offline = feed
         server.close()
