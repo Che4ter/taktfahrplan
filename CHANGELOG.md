@@ -9,6 +9,7 @@
 - Kinds and tracks differ more for people who do not see red or green
 - Shows and filters events that promise an interpretation into German Sign Language
 - Undo in the shortlist is beside the answers
+- Import favourites from the settings or an empty day, as a file, pasted text or shared JSON
 
 ## 0.0.6 (2026-12-27)
 
