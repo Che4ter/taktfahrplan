@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -193,6 +194,8 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
             NavDisplay(
                 sceneState = sceneState,
                 navigationEventState = backState,
+                // A screen that moves stays beside the rail.
+                modifier = Modifier.clipToBounds(),
                 transitionSpec = motion.open,
                 popTransitionSpec = motion.close,
                 predictivePopTransitionSpec = motion.closeByGesture,

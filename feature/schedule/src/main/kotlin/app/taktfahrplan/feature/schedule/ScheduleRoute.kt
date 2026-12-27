@@ -3,6 +3,8 @@ package app.taktfahrplan.feature.schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.model.SessionId
@@ -16,9 +18,11 @@ fun ScheduleRoute(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     ScheduleScreen(
         uiState = uiState,
-        onOpenSession = onOpenSession,
+        // Like dropUnlessResumed, so that a tap while another screen comes in opens nothing on top of it.
+        onOpenSession = { if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onOpenSession(it) },
         onOpenSettings = dropUnlessResumed(block = onOpenSettings),
         onRefresh = viewModel::refresh,
         onSelectDay = viewModel::selectDay,

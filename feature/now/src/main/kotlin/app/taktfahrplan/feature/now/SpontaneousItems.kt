@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Hall
@@ -192,7 +193,7 @@ internal fun NowSessionRow(
             cancelled = false,
             change = row.change,
         ),
-        onClick = { onOpenSession(row.id) },
+        onClick = dropUnlessResumed { onOpenSession(row.id) },
         onPick = { onSetPick(row.id, PickState.Going) },
         modifier = modifier.padding(bottom = 3.dp),
         onSetPick = { onSetPick(row.id, it) },

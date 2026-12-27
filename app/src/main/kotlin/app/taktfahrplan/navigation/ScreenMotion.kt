@@ -33,6 +33,9 @@ internal class ScreenMotion(
     private val gesture: ScreenChange.(edge: @NavigationEvent.SwipeEdge Int) -> ContentTransform,
 ) {
     private val move = scheme.defaultSpatialSpec<IntOffset>()
+
+    /** For a whole width. The spatial springs of the scheme overshoot, which would show a gap at the edge. */
+    private val cover = scheme.slowEffectsSpec<IntOffset>()
     private val appear = scheme.defaultEffectsSpec<Float>()
     private val vanish = scheme.fastEffectsSpec<Float>()
 
@@ -49,12 +52,12 @@ internal class ScreenMotion(
     }
 
     private fun ScreenChange.push(): ContentTransform =
-        slideIntoContainer(SlideDirection.Start, move) togetherWith
-            slideOutOfContainer(SlideDirection.Start, move) { it / PARALLAX } + fadeOut(vanish)
+        slideIntoContainer(SlideDirection.Start, cover) togetherWith
+            slideOutOfContainer(SlideDirection.Start, cover) { it / PARALLAX } + fadeOut(vanish)
 
     private fun ScreenChange.pop(): ContentTransform =
-        slideIntoContainer(SlideDirection.End, move) { it / PARALLAX } + fadeIn(appear) togetherWith
-            slideOutOfContainer(SlideDirection.End, move)
+        slideIntoContainer(SlideDirection.End, cover) { it / PARALLAX } + fadeIn(appear) togetherWith
+            slideOutOfContainer(SlideDirection.End, cover)
 
     private fun ScreenChange.switch(): ContentTransform {
         val towards = if (targetState.destination > initialState.destination) SlideDirection.Start else SlideDirection.End
