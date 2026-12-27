@@ -1,10 +1,5 @@
 package app.taktfahrplan.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -44,9 +39,6 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.defaultPopTransitionSpec
-import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
-import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.data.PlanNewsRepository
@@ -187,9 +179,7 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
         featureEntries(container, navigator::navigate, navigator::close, navigator::goBack)
         importEntries(container, navigator::goBack, navigator::finishImport)
     }
-    val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
-        fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())
-    val predictivePop = defaultPredictivePopTransitionSpec<NavKey>()
+    val motion = rememberScreenMotion()
     val sceneState = rememberSceneState(
         entries = navigator.entries { destination, key -> screens(key).placedIn(destination, key) },
         sceneStrategies = listOf(rememberSheetStrategy(), rememberListDetailStrategy()),
@@ -202,11 +192,9 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
             NavDisplay(
                 sceneState = sceneState,
                 navigationEventState = backState,
-                transitionSpec = switchOr(switchFade, defaultTransitionSpec()),
-                popTransitionSpec = switchOr(switchFade, defaultPopTransitionSpec()),
-                predictivePopTransitionSpec = { edge ->
-                    switchOr(switchFade) { predictivePop(edge) }()
-                },
+                transitionSpec = motion.open,
+                popTransitionSpec = motion.close,
+                predictivePopTransitionSpec = motion.closeByGesture,
             )
         }
     }
@@ -236,13 +224,5 @@ private fun paneOf(key: NavKey, destination: TopLevelDestination): Map<String, A
     SettingsKey -> emptyMap()
 }
 
-/** Peers fade, while everything else keeps the transition of Navigation 3. */
-private fun switchOr(
-    switch: ContentTransform,
-    other: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform,
-): AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
-    if (initialState.destination == targetState.destination) other() else switch
-}
-
-private val Scene<NavKey>.destination: Any?
-    get() = entries.last().metadata[DESTINATION]
+internal val Scene<NavKey>.destination: TopLevelDestination
+    get() = entries.last().metadata.getValue(DESTINATION) as TopLevelDestination
