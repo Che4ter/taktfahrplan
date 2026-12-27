@@ -29,6 +29,7 @@ KNOWN_LOCATIONS = {
     "B4/1_Workshop Space 2": 1033,
     "B4/1_Workshop Space 2_round table": 1032,
     "NapLab": "naplab",
+    "Alles wird gut (Ausstellungsfläche)": 2848,
     "Hackertours": 1678,
     "Workshop Room 1 + 2": 2368,
     "Workshop Room 1": 2368,
