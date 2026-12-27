@@ -162,8 +162,9 @@ internal fun ScheduleScreen(
                         filterMoves.stayAtNow(today)
                         calendar.goToNow()
                     } else {
-                        today.indexOfNow()?.let { lists.of(today).scrollToItem(it) }
+                        // First, because a finger on the list ends the scroll and this job.
                         filterMoves.stayAtNow(today)
+                        today.indexOfNow()?.let { lists.of(today).scrollToItem(it) }
                     }
                 }
             }
