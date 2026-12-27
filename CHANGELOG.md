@@ -1,10 +1,19 @@
 # Changelog
 
-## 0.1.1 (2026-12-27)
+## 0.2.0 (2026-12-27)
 
-- Folded halls in the calendar show the titles instead of just a number. Tap an hour for the list, tap the hall for all its rooms.
-- Back goes to where you came from, also after a reminder, a link or an import.
-- Settings and other pages close when you switch tabs.
+- Folded halls in the calendar show the titles instead of just a number. Tap an hour for the list, tap the hall for all its rooms
+- Back goes to where you came from, also after a reminder, a link or an import
+- Settings and other pages close when you switch tabs
+- “Watch later” has its own tab beside the days in My day
+- What you marked has a yellow outline in every list
+- Calmer widget, only the next event is yellow
+- The reminder on Android 17 is readable again, with just the countdown and the room
+- Landscape on a phone gives the calendar the whole width
+- Sharing today only has what still runs or comes next
+- Free time in My day shows from 30 minutes
+- Suggests Congress Navi once, when you want the way and don't have it
+- The switch between kind and track is only in the settings now
 
 ## 0.1.0 (2026-12-27)
 
