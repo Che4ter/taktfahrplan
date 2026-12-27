@@ -29,7 +29,7 @@ class FilterMovesTest {
     )
 
     private fun contentWith(filter: ScheduleFilter, day: CongressDay = CongressDay.Day2) =
-        congressContent(ScheduleInput(day = day, filter = filter))
+        congressContent(ScheduleInput(day = chosen(day), filter = filter))
 
     @Test
     fun begin_sameFilterInAnotherOrder_isNotNew() {
