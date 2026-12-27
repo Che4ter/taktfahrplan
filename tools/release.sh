@@ -7,7 +7,9 @@
 # NOTES_*     text files with what is new, at most 2000 characters each
 # OUTPUT      folder for taktfahrplan.apk, latest.json and notes.md, by default build/release
 # --previous  compares with this APK instead of downloading the last release
-# --first     there is no release yet, so there is nothing to compare with
+# --first     there is no release yet, so there is no version to compare with
+#
+# The certificate always has to be the one in gradle.properties.
 #
 # Needs ANDROID_HOME with build-tools, curl and jq.
 set -euo pipefail
@@ -40,6 +42,8 @@ for file in "$apk" "$notes_de" "$notes_en" ${previous:+"$previous"}; do [[ -f $f
 
 repository=$(sed -n 's/^taktfahrplan\.releases\.repository=//p' "$root/gradle.properties")
 [[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "gradle.properties names no repository"
+release_certificate=$(sed -n 's/^taktfahrplan\.releases\.certificate=//p' "$root/gradle.properties")
+[[ $release_certificate =~ ^[0-9a-f]{64}$ ]] || fail "gradle.properties names no certificate"
 sdk=${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}
 tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 [[ -x $tools/apksigner && -x $tools/aapt2 ]] || fail "no build-tools in $sdk"
@@ -61,6 +65,8 @@ attribute() { sed -n "1s/^package:.* $2='\([^']*\)'.*/\1/p" "$1"; }
 
 "$tools/aapt2" dump badging "$apk" >"$work/new" || fail "$apk is not an APK"
 certificate=$(certificate_of "$apk")
+[[ $certificate == "$release_certificate" ]] ||
+    fail "$apk is signed with $certificate, which is not the certificate of the releases, so no phone would install it"
 version_code=$(attribute "$work/new" versionCode)
 version_name=$(attribute "$work/new" versionName)
 min_sdk=$(sed -n "s/^\(minSdkVersion\|sdkVersion\):'\([0-9]*\)'.*/\2/p" "$work/new" | head -1)
@@ -90,7 +96,7 @@ if ! $first; then
     fi
     "$tools/aapt2" dump badging "$previous" >"$work/old" || fail "$previous is not an APK"
     [[ $(certificate_of "$previous") == "$certificate" ]] ||
-        fail "the last release has another certificate, so no phone would install this one"
+        fail "the last release has another certificate, so no phone that has it would install this one"
     old_code=$(attribute "$work/old" versionCode)
     ((version_code > old_code)) || fail "version code $version_code is not higher than $old_code of the last release"
 fi
@@ -113,7 +119,7 @@ jq -n --argjson versionCode "$version_code" --arg versionName "$version_name" --
 cat <<TEXT
 Version $version_name ($version_code), Android API $min_sdk or newer, $size bytes
 Certificate $certificate
-$($first && echo "Not compared with an older release." || echo "Newer than the last release and signed with the same key.")
+$($first && echo "No older release to compare the version with." || echo "Newer than the last release.")
 
 Look at $output, then publish it with:
 

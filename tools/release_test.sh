@@ -14,6 +14,14 @@ for key in own foreign; do
         -dname "CN=$key test key" 2>/dev/null
 done
 
+# The script reads the certificate next to it, so it runs in a copy that names the one of the test.
+mkdir -p "$work/repository/tools"
+cp release.sh "$work/repository/tools"
+release="$work/repository/tools/release.sh"
+certificate=$(keytool -exportcert -keystore "$work/own.p12" -storepass test-only -alias test 2>/dev/null | sha256sum | cut -d' ' -f1)
+printf 'taktfahrplan.releases.repository=example/app\ntaktfahrplan.releases.certificate=%s\n' "$certificate" \
+    >"$work/repository/gradle.properties"
+
 # file, key, versionCode, [package], [permission], [attributes of the application]
 apk() {
     local permission=${5-REQUEST_INSTALL_PACKAGES}
@@ -35,7 +43,7 @@ refuses() {
     local name=$1 expected=$2 message
     shift 2
     rm -rf "$work/out"
-    if message=$(./release.sh "$@" "$work/out" 2>&1); then
+    if message=$("$release" "$@" "$work/out" 2>&1); then
         echo "FAILED $name: was accepted"
         failures=$((failures + 1))
     elif [[ $message != *"$expected"* || -e $work/out ]]; then
@@ -57,6 +65,7 @@ check() {
 
 apk v5 own 5
 apk v6 own 6
+apk v7 own 7
 apk foreign foreign 6
 apk other-package own 6 org.example.other
 apk store own 6 app.taktfahrplan INTERNET
@@ -70,7 +79,9 @@ notes=("$work/de" "$work/en")
 
 refuses olderVersion "not higher than 6" --previous "$work/v6.apk" "$work/v5.apk" "${notes[@]}"
 refuses sameVersion "not higher than 6" --previous "$work/v6.apk" "$work/v6.apk" "${notes[@]}"
-refuses otherKey "another certificate" --previous "$work/v5.apk" "$work/foreign.apk" "${notes[@]}"
+refuses otherKey "not the certificate of the releases" --previous "$work/v5.apk" "$work/foreign.apk" "${notes[@]}"
+refuses otherKeyOnFirst "not the certificate of the releases" --first "$work/foreign.apk" "${notes[@]}"
+refuses previousWithOtherKey "the last release has another certificate" --previous "$work/foreign.apk" "$work/v7.apk" "${notes[@]}"
 refuses otherPackage "org.example.other" --first "$work/other-package.apk" "${notes[@]}"
 refuses unsigned "signature" --first "$work/unsigned.apk" "${notes[@]}"
 refuses storeBuild "cannot update itself" --first "$work/store.apk" "${notes[@]}"
@@ -78,12 +89,15 @@ refuses debugBuild "debug build" --first "$work/debug.apk" "${notes[@]}"
 refuses emptyNotes "is empty" --first "$work/v6.apk" "$work/empty" "$work/en"
 refuses longNotes "2001 characters" --first "$work/v6.apk" "$work/de" "$work/long"
 
-output=$(./release.sh --previous "$work/v5.apk" "$work/v6.apk" "${notes[@]}" "$work/out")
+output=$("$release" --previous "$work/v5.apk" "$work/v6.apk" "${notes[@]}" "$work/out")
 check describesTheApk "$(jq -c '[.versionCode, .versionName, .minSdk]' "$work/out/latest.json")" '[6,"0.0.6",34]'
 check size "$(jq .size "$work/out/latest.json")" "$(wc -c <"$work/v6.apk" | tr -d ' ')"
 check hash "$(jq -r .sha256 "$work/out/latest.json")" "$(sha256sum "$work/v6.apk" | cut -d' ' -f1)"
 check notes "$(jq -c .notes "$work/out/latest.json")" '{"de":"Neu: «Karte» & \"mehr\"","en":"New map"}'
 check apk "$(cmp "$work/v6.apk" "$work/out/taktfahrplan.apk" && echo same)" same
 check command "$(grep -c '^gh release create v0.0.6 .*taktfahrplan.apk .*latest.json$' <<<"$output")" 1
+
+printf 'taktfahrplan.releases.repository=example/app\n' >"$work/repository/gradle.properties"
+refuses noCertificateNamed "names no certificate" --first "$work/v6.apk" "${notes[@]}"
 
 ((failures == 0)) || { echo "$failures failed"; exit 1; }
