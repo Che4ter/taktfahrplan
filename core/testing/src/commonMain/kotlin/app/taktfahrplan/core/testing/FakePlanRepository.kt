@@ -58,7 +58,7 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
         return Plan(
             picks = wanted.picks.mapNotNull { (id, state) ->
                 picks[id]?.takeIf { it.state == state }
-                    ?: schedule.plannedSession(id, state)
+                    ?: schedule.plannedSession(id, state)?.copy(previousId = (picks[id] ?: known[id])?.previousId)
                     ?: (picks[id] ?: known[id])?.copy(state = state)
             }.associateBy { it.id },
             own = wanted.own.map { if (it.id == 0L) it.copy(id = ++lastOwnId) else it }

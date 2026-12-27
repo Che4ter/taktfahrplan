@@ -4,6 +4,7 @@ import app.taktfahrplan.core.model.PlanFixtures.at
 import app.taktfahrplan.core.model.PlanFixtures.session
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PlanChangesTest {
     private val talk = session("talk", "15:00", "16:00", room = "one")
@@ -133,8 +134,27 @@ class PlanChangesTest {
     }
 
     @Test
+    fun planChanges_otherTitle_isRenamedUnlessMoreChanged() {
+        val renamed = talk.copy(title = "Another one")
+
+        assertEquals(listOf(PlanChange.Renamed(id, "Another one")), changes(talk, renamed))
+        assertEquals(emptyList(), changes(talk, talk.copy(title = " TALK! ")))
+        assertTrue(changes(talk, renamed.copy(roomId = RoomId("two"))).single() is PlanChange.RoomChanged)
+    }
+
+    @Test
+    fun planChanges_enteredAgain_isReportedUnlessMoreChanged() {
+        fun changes(after: Session?) = planChanges(listOf(talk), listOfNotNull(after), plan(talk), enteredAgain = setOf(id))
+
+        assertEquals(listOf(PlanChange.EnteredAgain(id, "talk")), changes(talk))
+        assertEquals(listOf(PlanChange.Cancelled(id, "talk")), changes(null))
+        val elsewhere = PlanChange.RoomChanged(id, "talk", PlaceChange(place("one"), place("two")))
+        assertEquals(listOf(elsewhere), changes(talk.copy(roomId = RoomId("two"))))
+    }
+
+    @Test
     fun planChanges_onlyDescription_isSilent() {
-        val after = talk.copy(title = "New title", description = LocalizedText("neu", "new"))
+        val after = talk.copy(description = LocalizedText("neu", "new"))
 
         assertEquals(emptyList(), changes(talk, after))
     }

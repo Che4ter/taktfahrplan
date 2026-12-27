@@ -53,6 +53,8 @@
     <!-- These two can have the time or the place after a comma. -->
     <string name="changes_place_back">Wieder am alten Ort</string>
     <string name="changes_reinstated">Findet doch statt</string>
+    <!-- %1$s: the new title of an event. The old one is beside it -->
+    <string name="changes_renamed">Heisst jetzt «%1$s»</string>
 
     <string name="recordings_channel">Aufzeichnungen</string>
     <string name="recordings_channel_description">Sagt höchstens einmal am Tag, dass du Events aus deinem Plan nachschauen kannst</string>

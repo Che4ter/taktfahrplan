@@ -78,11 +78,10 @@ apk store own 6 app.taktfahrplan INTERNET
 apk debug own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES 'android:debuggable="true"'
 apk all-processors own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES '' 'arm64-v8a x86_64'
 apk no-processor own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES '' ''
-printf 'Neu: «Karte» & "mehr"\n\n' >"$work/de"
-printf 'New map\n' >"$work/en"
-: >"$work/empty"
-head -c 2001 /dev/zero | tr '\0' x >"$work/long"
-notes=("$work/de" "$work/en")
+printf '# Changelog\n\n## 0.0.7 (2026-12-28)\n\n- Later\n\n## 0.0.6 (2026-12-27)\n\n- New «map» & "more"\n- Faster\n\n## 0.0.5\n\n- Old\n' >"$work/changelog"
+printf '## 0.0.60\n\n- Other\n\n## 0.0.6\n\n## 0.0.5\n\n- Old\n' >"$work/empty"
+{ printf '## 0.0.6\n'; head -c 2001 /dev/zero | tr '\0' x; } >"$work/long"
+notes=("$work/changelog")
 
 refuses olderVersion "not higher than 6" --previous "$work/v6.apk" "$work/v5.apk" "${notes[@]}"
 refuses sameVersion "not higher than 6" --previous "$work/v6.apk" "$work/v6.apk" "${notes[@]}"
@@ -95,14 +94,14 @@ refuses storeBuild "cannot update itself" --first "$work/store.apk" "${notes[@]}
 refuses debugBuild "debug build" --first "$work/debug.apk" "${notes[@]}"
 refuses otherProcessors "x86_64" --first "$work/all-processors.apk" "${notes[@]}"
 refuses noLibraries "has them for none" --first "$work/no-processor.apk" "${notes[@]}"
-refuses emptyNotes "is empty" --first "$work/v6.apk" "$work/empty" "$work/en"
-refuses longNotes "2001 characters" --first "$work/v6.apk" "$work/de" "$work/long"
+refuses noNotes "says nothing about 0.0.6" --first "$work/v6.apk" "$work/empty"
+refuses longNotes "2001 characters" --first "$work/v6.apk" "$work/long"
 
 output=$("$release" --previous "$work/v5.apk" "$work/v6.apk" "${notes[@]}" "$work/out")
 check describesTheApk "$(jq -c '[.versionCode, .versionName, .minSdk]' "$work/out/latest.json")" '[6,"0.0.6",34]'
 check size "$(jq .size "$work/out/latest.json")" "$(wc -c <"$work/v6.apk" | tr -d ' ')"
 check hash "$(jq -r .sha256 "$work/out/latest.json")" "$(sha256sum "$work/v6.apk" | cut -d' ' -f1)"
-check notes "$(jq -c .notes "$work/out/latest.json")" '{"de":"Neu: «Karte» & \"mehr\"","en":"New map"}'
+check notes "$(jq -c .notes "$work/out/latest.json")" '{"en":"- New «map» & \"more\"\n- Faster"}'
 check apk "$(cmp "$work/v6.apk" "$work/out/taktfahrplan.apk" && echo same)" same
 check command "$(grep -c '^gh release create v0.0.6 .*taktfahrplan.apk .*latest.json$' <<<"$output")" 1
 

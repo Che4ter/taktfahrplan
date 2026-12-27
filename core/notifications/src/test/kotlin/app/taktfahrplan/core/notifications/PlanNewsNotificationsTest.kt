@@ -134,6 +134,24 @@ class PlanNewsNotificationsTest {
     }
 
     @Test
+    fun announce_newTitle_isToldWithTheOldOne() = app.scope.runTest {
+        val renamed = UnseenChange(PlanChange.Renamed(SessionId("a"), "New"), oldRoom = null, place = "fork", oldTitle = "Old")
+        val expected = listOf(
+            renamed to "Now called “New”",
+            moved("a").copy(oldTitle = "Old") to "Now 15:00, fork · Now called “Title of a”",
+        )
+
+        for ((change, text) in expected) {
+            app.data.planNews.report(listOf(change))
+            news.announce()
+
+            assertEquals("Old", titles.single())
+            assertEquals(listOf(text), texts())
+        }
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+    }
+
+    @Test
     @Config(qualifiers = "de")
     fun announce_severalChanges_haveOneLineEach() = app.scope.runTest {
         app.data.planNews.report(listOf(cancelled("a"), moved("b"), moved("c").copy(isTakenBack = true)))
@@ -154,6 +172,31 @@ class PlanNewsNotificationsTest {
 
         assertEquals(setOf("Title of talk", "Title of late"), titles.toSet())
         assertEquals(listOf("Now 15:00, fork"), texts())
+    }
+
+    private val renamed = UnseenChange(PlanChange.Renamed(SessionId("talk"), "(moved event)"), oldRoom = null, oldTitle = "Old")
+
+    /** The reminder has only the new title, which the visitor does not know. */
+    @Test
+    fun announce_newTitleWithReminder_isTold() = app.scope.runTest {
+        remind()
+        app.data.planNews.report(listOf(renamed))
+
+        news.announce()
+
+        assertEquals(setOf("Title of talk", "Old"), titles.toSet())
+        assertEquals(listOf("Now called “(moved event)”"), texts())
+    }
+
+    @Test
+    fun reminder_afterTheNewTitle_leavesIt() = app.scope.runTest {
+        app.data.planNews.report(listOf(renamed))
+        news.announce()
+
+        remind()
+
+        assertEquals(setOf("Title of talk", "Old"), titles.toSet())
+        assertEquals(listOf("Now called “(moved event)”"), texts())
     }
 
     @Test

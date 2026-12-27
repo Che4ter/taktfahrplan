@@ -36,6 +36,7 @@ import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.feature.schedule.calendar.SessionItem
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -181,6 +182,65 @@ class ScheduleViewModelTest {
         screen.clock.advanceBy(1.minutes)
         advanceTimeBy(61.seconds)
         assertEquals(CongressDay.Day3, screen.content.day)
+    }
+
+    @Test
+    fun selectDay_currentDay_goesOnWithTheDate() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val screen = Screen(this, clockAt("28T23:00"), savedState = handle)
+        screen.act { selectDay(CongressDay.Day2) }
+        assertEquals(CongressDay.Day2, screen.content.day)
+
+        screen.sleep(7.hours)
+        assertEquals(CongressDay.Day3, screen.content.day)
+        assertEquals(CongressDay.Day3, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.day)
+    }
+
+    @Test
+    fun selectDay_anotherDay_countsUntilTheCurrentOneIsOver() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val screen = Screen(this, clockAt("28T23:00"), savedState = handle)
+        screen.act { selectDay(CongressDay.Day4) }
+
+        screen.sleep(6.hours + 59.minutes)
+        assertEquals(CongressDay.Day4, screen.content.day)
+        assertEquals(CongressDay.Day4, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.day)
+
+        screen.sleep(1.minutes)
+        assertEquals(CongressDay.Day3, screen.content.day)
+        assertEquals(CongressDay.Day3, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.day)
+    }
+
+    @Test
+    fun startWindow_nextCongressDay_isGoneWithoutTheRestOfTheFilter() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val screen = Screen(this, clockAt("28T20:00"), savedState = handle)
+        val evening = ScheduleFilter(kinds = setOf(SessionKind.Workshop), startFrom = LocalTime(18, 0), startUntil = LocalTime(22, 0))
+        screen.act { setFilter(evening) }
+
+        screen.sleep(9.hours + 59.minutes)
+        assertEquals(evening, screen.content.filter)
+        assertEquals(evening, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.filter)
+
+        screen.sleep(1.minutes)
+        assertEquals(CongressDay.Day3, screen.content.day)
+        assertEquals(evening.with(StartWindow.Any), screen.content.filter)
+        val restored = Screen(this, screen.clock, savedState = handle.afterProcessDeath())
+        assertEquals(evening.with(StartWindow.Any), restored.content.filter)
+
+        restored.act { toggleKind(SessionKind.Tour) }
+        assertEquals(StartWindow.Any, restored.content.filter.startWindow)
+    }
+
+    @Test
+    fun nextTwoHours_nextCongressDay_areGone() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("28T23:00"))
+        screen.act { setFilter(ScheduleFilter(), followsNow = true) }
+
+        screen.sleep(11.hours)
+
+        assertEquals(ScheduleFilter(), screen.content.filter)
+        assertEquals(false, screen.content.followsNow)
     }
 
     @Test

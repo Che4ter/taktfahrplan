@@ -45,7 +45,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     var zoom by mutableFloatStateOf(zoom)
         private set
 
-    /** The minute at the upper edge. `NaN` until the first day is shown. */
+    /** The minute at the upper edge. `NaN` until a day is shown that starts at the current time. */
     private var top by mutableFloatStateOf(top ?: Float.NaN)
 
     /** The column at the left edge. */
@@ -202,6 +202,12 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** What the constructor takes. */
     fun saved(): List<Float> = listOf(zoom, top, left)
 
+    /** Lets the next day that is shown start at the current time, as if it was the first one. */
+    fun startAgain() {
+        stop()
+        top = Float.NaN
+    }
+
     /** Brings [minute] to the upper edge. */
     fun startAt(minute: Float) {
         stop()
@@ -223,8 +229,8 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         val old = day
         val nowBefore = if (old?.day == newDay.day) minuteOfNow else null
         this.closestToNow = closestToNow
-        if (newDay == old) return
         if (top.isNaN()) top = closestToNow?.minus(MINUTES_BEFORE_NOW) ?: newDay.first.toFloat()
+        if (newDay == old) return
         val layout = newDay.layout
         var columnsBefore: CalendarLayout? = null
         if (old == null) {

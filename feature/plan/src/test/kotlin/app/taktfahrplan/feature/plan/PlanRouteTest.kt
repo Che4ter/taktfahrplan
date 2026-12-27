@@ -61,6 +61,7 @@ class PlanRouteTest {
         mediaRepository = FakeMediaRepository(),
         planNews = FakePlanNewsRepository(),
         whatsNext = WhatsNext(plan, schedule, FakePositionRepository(), clock) { MeasuredWalks(emptyMap()) },
+        clock = clock,
     )
 
     @Test

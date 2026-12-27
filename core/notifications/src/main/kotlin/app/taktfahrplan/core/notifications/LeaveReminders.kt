@@ -250,14 +250,17 @@ internal class LeaveReminders(
 
     private suspend fun apply(sources: Sources, now: Instant) {
         val shown = notifications.shown().associateBy { it.sessionId }
+        val previousIds = sources.previousIds()
+        fun Reminder.previous() = previousIds[sessionId]?.let { copy(sessionId = it) }
+        fun Reminder.before() = shown[sessionId] ?: shown[previousIds[sessionId]]
         val reminders = when (sources) {
             Sources.Off -> emptyList()
-            is Sources.On -> sources.reminders(now).withKnownWays(sources, now)
+            is Sources.On -> sources.reminders(now).withKnownWays(sources, now) { previous() }
         }
         // What is shown stays until the start, also if the visitor has come nearer since.
-        val (due, later) = reminders.partition { it.showFrom <= now || shown[it.sessionId]?.start == it.start }
+        val (due, later) = reminders.partition { it.showFrom <= now || it.before()?.start == it.start }
         val dismissed = memory.dismissed()
-        val wanted = due.filter { it.appointment !in dismissed }
+        val wanted = due.filter { it.appointment !in dismissed && it.previous()?.appointment !in dismissed }
         val wantedIds = wanted.mapTo(HashSet()) { it.sessionId }
         val goingWithoutReminder = sources.going().filter { it.id !in wantedIds }.associateBy { it.id }
         lostOnScreen.keys.retainAll(goingWithoutReminder.keys)
@@ -267,7 +270,7 @@ internal class LeaveReminders(
 
         (shown.keys - wantedIds).forEach(notifications::cancel)
         scheduleFrom = (sources as? Sources.On)?.loadedAt?.takeIf { now - it > scheduleOldAfter }
-        remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
+        remember(wanted.filter { show(it, now, before = it.before(), previous = it.previous()) }.mapTo(HashSet()) { it.sessionId })
         // One that comes back later, for example because the clock was wrong, is news again.
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
         val leaving = wanted.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
@@ -284,9 +287,14 @@ internal class LeaveReminders(
         memory.rememberWays(reminders.knownWays())
     }
 
-    /** Says `false` if the visitor does not allow it. */
-    private fun show(reminder: Reminder, now: Instant, before: Reminder?): Boolean {
-        val isNews = reminder.appointment != before?.appointment && reminder.appointment !in alerted
+    /**
+     * Says `false` if the visitor does not allow it.
+     *
+     * @param before what is on screen for the session
+     * @param previous the same reminder for the session that the host has entered again as this one
+     */
+    private fun show(reminder: Reminder, now: Instant, before: Reminder?, previous: Reminder? = null): Boolean {
+        val isNews = listOfNotNull(reminder, previous).none { it.appointment == before?.appointment || it.appointment in alerted }
         val isShown = notifications.show(reminder, now, alert = isNews, scheduleFrom = scheduleFrom)
         if (isShown) alerted += reminder.appointment
         return isShown
@@ -313,14 +321,18 @@ internal class LeaveReminders(
      * come soon after keep the leaving times they had with it. Later ones do not, because by then the visitor is probably
      * elsewhere.
      */
-    private suspend fun List<Reminder>.withKnownWays(sources: Sources.On, now: Instant): List<Reminder> {
+    private suspend fun List<Reminder>.withKnownWays(
+        sources: Sources.On,
+        now: Instant,
+        previous: Reminder.() -> Reminder?,
+    ): List<Reminder> {
         val isPlaceKnown = sources.outlook.position != null || sources.outlook.placeAt(now) != null
         val lastStay = sources.outlook.lastStayAt(now)
         if (isPlaceKnown || lastStay == null) return this
         val ways = memory.knownWays()
         val lastDue = lastStay.endInclusive + positionCountsFor + waysOutlastPosition
         return map { reminder ->
-            ways[reminder.appointment]
+            (ways[reminder.appointment] ?: ways[reminder.previous()?.appointment])
                 ?.let { reminder.copy(leaveAt = it.leaveAt, isEstimate = it.isEstimate) }
                 ?.takeIf { it.showFrom <= lastDue && congressDayOf(it.start) == congressDayOf(lastStay.start) }
                 ?: reminder
@@ -353,6 +365,12 @@ private fun ChangeToTell.callsBackAt(now: Instant): Boolean {
     val change = unseen.change
     val isOff = change is PlanChange.Cancelled || change is PlanChange.Moved && change.newStart != expectedStart
     return isOff && expectedStart > now && expectedStart - now < mayBeOnTheWay
+}
+
+/** The IDs of the picks before the host entered them again. What the visitor knows about those holds for the new ones. */
+private fun Sources.previousIds(): Map<SessionId, SessionId> = when (this) {
+    Sources.Off -> emptyMap()
+    is Sources.On -> outlook.plan.picks.values.mapNotNull { pick -> pick.previousId?.let { pick.id to it } }.toMap()
 }
 
 private sealed interface Sources {

@@ -165,7 +165,7 @@ class ScheduleScreenshotTest {
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
     fun calendar_nothingNewThatDay_fontScale200() = capture {
-        val input = ScheduleInput(day = CongressDay.Day4, filter = ScheduleFilter(onlyNew = true))
+        val input = ScheduleInput(day = chosen(CongressDay.Day4), filter = ScheduleFilter(onlyNew = true))
         val new = congressSessions().filter { it.start < CongressDay.Day4.start }.map { it.id }.toSet()
         TestScreen(content(input, new = new, view = ScheduleView.Calendar))
     }

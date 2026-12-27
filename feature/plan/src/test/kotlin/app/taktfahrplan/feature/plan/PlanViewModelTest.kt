@@ -136,6 +136,40 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun selectDay_currentDay_goesOnWithTheDate() = runTest {
+        given(session("a"))
+        val viewModel = open()
+        viewModel.selectDay(CongressDay.Day1)
+        settle()
+        assertEquals(CongressDay.Day1, viewModel.content.day)
+
+        waitUntil("28T06:00")
+        assertEquals(CongressDay.Day2, viewModel.content.day)
+        assertEquals(CongressDay.Day2, open().content.day)
+    }
+
+    @Test
+    fun selectDay_anotherDay_countsUntilTheCurrentOneIsOver() = runTest {
+        given(session("a"))
+        val viewModel = open()
+        viewModel.selectDay(CongressDay.Day3)
+
+        waitUntil("28T05:59")
+        assertEquals(CongressDay.Day3, viewModel.content.day)
+        assertEquals(CongressDay.Day3, open().content.day)
+
+        waitUntil("28T06:00")
+        assertEquals(CongressDay.Day2, viewModel.content.day)
+        assertEquals(CongressDay.Day2, open().content.day)
+    }
+
+    private fun TestScope.waitUntil(time: String) {
+        clock.advanceBy(berlin(time) - clock.now())
+        advanceTimeBy(1.minutes)
+        settle()
+    }
+
+    @Test
     fun rooms_mainStagesComeFirst() = runTest {
         given(session("a"), rooms = listOf(lab, fork, Room(RoomId("bar"), "Bar", lab.hall, point = null)))
 
@@ -421,7 +455,7 @@ class PlanViewModelTest {
         val plan = LatePlanRepository(plan)
         val walks = MeasuredWalks(mapOf(fork.id to mapOf(lab.id to 9)))
         val whatsNext = WhatsNext(plan, schedule, position, clock, dispatcher) { walks }
-        return PlanViewModel(savedState, schedule, plan, FakeSettingsRepository(), media, news, whatsNext, dispatcher)
+        return PlanViewModel(savedState, schedule, plan, FakeSettingsRepository(), media, news, whatsNext, clock, dispatcher)
     }
 
     private fun TestScope.open(): PlanViewModel {

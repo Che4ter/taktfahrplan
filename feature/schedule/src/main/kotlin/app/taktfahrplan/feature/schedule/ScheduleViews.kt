@@ -123,8 +123,7 @@ internal class TimeInView(private val lists: ListStates, private val calendars: 
                 return
             }
             val index = when (goal) {
-                // Else the button for what is over would be out of view.
-                Goal.Now -> state.indexOfNow()?.takeIf { state.earlier?.shown == true } ?: 0
+                Goal.Now -> state.indexToStartAtNow()
                 is Goal.Time -> state.indexAt(goal.time)
             }
             lists.of(state).requestScrollToItem(index)

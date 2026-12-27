@@ -38,7 +38,8 @@ public interface PlanNewsRepository {
     public suspend fun markShown(changes: List<UnseenChange>)
 
     /**
-     * Calls [show] with all [changes] if this has not told the visitor about every one of them before.
+     * Calls [show] with all [changes] if this has not told the visitor about every one of them before. That a session was
+     * only entered again is not worth a message, so it is left out.
      *
      * Those whose IDs it returns count as told, but only afterwards, also after a restart. So if the process ends in
      * between, they are shown twice rather than never. Of several calls at the same time only one shows them. It throws a

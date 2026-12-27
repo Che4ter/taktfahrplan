@@ -54,9 +54,32 @@ class RepeatKeyTest {
         assertNotEquals(second, third)
     }
 
+    /** Hosts add them and take them away again. */
+    @Test
+    fun repeatKey_noteAboutTheState_isIgnored() {
+        val notes = listOf(
+            "(FULL)", "[full]", "(Fully booked)", "(sold out!)", "(AUSGEBUCHT)", "(leider voll)", "(schon ausgebucht)", "(moved event)",
+            "(moved)", "(verschoben)", "(Moved to Day 2)", "(NOW ON DAY 1)", "(jetzt um 14 Uhr)", "(cancelled)", "(abgesagt)",
+        )
+        for (note in notes) {
+            assertEquals("halsbänder basteln", keyOf("Halsbänder basteln $note"), note)
+            assertEquals("halsbänder basteln", keyOf("$note Halsbänder basteln"), note)
+        }
+        assertEquals(keyOf("How Megacorps Work (101)"), keyOf("How Megacorps Work (101) (FULL)"))
+    }
+
+    @Test
+    fun repeatKey_otherWordsInBrackets_areKept() {
+        assertEquals("full disclosure", keyOf("Full Disclosure"))
+        assertEquals("yoga read full description", keyOf("Yoga (read full description)"))
+        assertEquals("meetup lockpicking", keyOf("Meetup (Lockpicking)"))
+        assertEquals("talk full version", keyOf("Talk (full version)"))
+        assertEquals("nachts nowhere", keyOf("Nachts (nowhere)"))
+    }
+
     @Test
     fun repeatKey_nothingLeftOfTitle_isSessionId() {
-        for (title in listOf("", "  ", "Day 1", "#3", "!?")) {
+        for (title in listOf("", "  ", "Day 1", "#3", "!?", "(moved event)")) {
             assertEquals("a", repeatKeyOf(SessionId("a"), SessionKind.Workshop, title), title)
         }
     }
