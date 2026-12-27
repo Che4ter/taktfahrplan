@@ -44,10 +44,11 @@ To change the key you need the old one too. `apksigner rotate` makes a lineage t
 3. Add a section for it to `CHANGELOG.md`. The app shows it with the update.
 4. Run `./gradlew check`, the workflow does not.
 5. Push `main` to the branch `release`, `git push origin main:release`.
+6. Wait for the workflow `Android versions`, which runs the tests on Android 14 to 16.
 
-The workflow builds and signs the APK, checks its certificate, compares it with the last release and creates a draft. Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
+The workflow `Release` builds and signs the APK, checks its certificate, compares it with the last release and creates a draft. Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
 
-The workflow needs two secrets:
+It needs two secrets:
 
 ```sh
 base64 <taktfahrplan-release.p12 | tr -d '\n' | gh secret set SIGNING_KEYSTORE

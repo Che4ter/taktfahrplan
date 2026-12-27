@@ -1,6 +1,6 @@
 name: Release
 
-# Only builds and signs. The tests, lint and the comparison of pictures run before, with ./gradlew check.
+# Only builds and signs. Tests, lint and the comparison of pictures run before, with ./gradlew check, and in android-versions.yml.
 # Never on pull_request, because the job sees the signing key.
 on:
   push:
