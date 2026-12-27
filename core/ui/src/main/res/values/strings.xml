@@ -99,6 +99,8 @@
     <string name="no_app_for_link">No app can open this link</string>
     <!-- Behind a date or a time in a shared text, if the phone is in another time zone. The congress is in Hamburg. -->
     <string name="share_congress_zone">%1$s (Hamburg time)</string>
+    <!-- Read out for the shared picture. The arguments are a title, a date with a time range, and a place. -->
+    <string name="share_picture_description">Picture of “%1$s”, %2$s, %3$s</string>
     <string name="open_settings">Settings</string>
     <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
     <string name="pick_changed_going">Added to your plan</string>

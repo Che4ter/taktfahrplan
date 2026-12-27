@@ -25,9 +25,10 @@ class BackupTest {
         "getDatabasePath plan.db" to Saved.Yes,
         "filesDir settings.preferences_pb" to Saved.Yes,
         "filesDir update.preferences_pb" to Saved.Yes,
-        // Loaded again.
+        // Loaded or drawn again.
         "getDatabasePath schedule.db" to Saved.No,
         "cacheDir update" to Saved.No,
+        "cacheDir share" to Saved.No,
         // Where the visitor is or was is nobody else's business, and it does not count for long.
         "filesDir position.preferences_pb" to Saved.No,
         // Only true for the phone they are on.
