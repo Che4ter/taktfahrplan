@@ -2,6 +2,7 @@ package app.taktfahrplan.core.testing
 
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,12 +38,12 @@ public class FakePlanNewsRepository(changes: List<UnseenChange> = emptyList()) :
         shown = shown + changes
     }
 
-    override suspend fun tellNew(show: suspend (List<UnseenChange>) -> Unit) {
+    override suspend fun tellNew(show: suspend (List<UnseenChange>) -> Set<SessionId>) {
         val changes = state.value
         if (announced.containsAll(changes)) return
-        show(changes)
+        val told = show(changes)
         failIfAsked()
-        announced = announced + changes
+        announced = announced + changes.filter { it.id in told }
     }
 
     private fun failIfAsked() {

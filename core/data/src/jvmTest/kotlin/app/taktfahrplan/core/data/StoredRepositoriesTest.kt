@@ -140,7 +140,12 @@ class StoredRepositoriesTest : RepositoryContract() {
     /** Whoever syncs acts on the sessions next, also while a screen already shows the old ones. */
     @Test
     fun sync_whileSomeoneReads_returnsOnceTheSessionsAreNew() = runTest {
-        val stored = stored()
+        val database = with(databases) { scheduleDatabase() }
+        // At once, because waiting for the real database would give the readers time to catch up.
+        val dao = object : ScheduleDao by database.dao() {
+            override suspend fun state() = ScheduleStateEntity(etag = null, lastSuccess = clock.now())
+        }
+        val stored = Stored(this, database, with(databases) { planDatabase() }, dao)
         stored.sync(fresh(listOf(a)))
         backgroundScope.launch { stored.schedule.sessions.collect {} }
         runCurrent()
