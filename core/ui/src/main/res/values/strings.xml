@@ -21,6 +21,8 @@
     <string name="about">about %1$s</string>
     <!-- A weekday such as Mon, then a time such as 13:00 or a time range such as 14:20 to 15:00 -->
     <string name="weekday_time">%1$s %2$s</string>
+    <!-- The arguments are a date such as Sunday, December 27 and a time range such as 14:20 to 15:00. -->
+    <string name="day_and_time">%1$s, %2$s</string>
     <!-- Results of a search on one day, shown in the tab of that day -->
     <plurals name="day_hits">
         <item quantity="one">%1$d hit</item>
@@ -95,6 +97,8 @@
     <string name="recording_pending">Recording to follow</string>
     <!-- Shown for a few seconds, usually because the device has no browser -->
     <string name="no_app_for_link">No app can open this link</string>
+    <!-- Behind a date or a time in a shared text, if the phone is in another time zone. The congress is in Hamburg. -->
+    <string name="share_congress_zone">%1$s (Hamburg time)</string>
     <string name="open_settings">Settings</string>
     <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
     <string name="pick_changed_going">Added to your plan</string>
