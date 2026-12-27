@@ -17,6 +17,7 @@ fun ShortlistRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     ShortlistScreen(
         uiState = uiState,
+        onRetry = viewModel::retry,
         onSelectTopic = viewModel::selectTopic,
         onVote = viewModel::vote,
         onUndo = viewModel::undo,

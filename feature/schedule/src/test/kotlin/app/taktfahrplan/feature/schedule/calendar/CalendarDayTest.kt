@@ -115,7 +115,7 @@ class CalendarDayTest {
 
         val picks = day.items.filterIsInstance<SessionItem>()
         assertEquals(listOf(Overlay(0, 2), Overlay(1, 2)), picks.map { it.overlay })
-        assertTrue(day.items.filterIsInstance<HourItem>().single().isCovered)
+        assertEquals(2, day.items.filterIsInstance<HourItem>().single().pickLanes)
     }
 
     @Test

@@ -17,10 +17,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import okio.IOException
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-private val countsFor = 3.hours
 private const val RECENT_ROOMS = 4
 private const val SEPARATOR = "\n"
 
@@ -39,6 +37,9 @@ internal class LocalPositionRepository(
 
     override val position: Flow<Position?> =
         combine(stored, clock.everyMinute()) { preferences, _ -> preferences.toPosition(clock.now()) }.distinctUntilChanged()
+
+    override val lastSetAt: Flow<Instant?> =
+        stored.map { it[since]?.let(Instant::fromEpochMilliseconds) }.distinctUntilChanged()
 
     override val recentRooms: Flow<List<RoomId>> = stored.map { it.recentRooms() }.distinctUntilChanged()
 
@@ -61,7 +62,7 @@ internal class LocalPositionRepository(
 
 private fun Preferences.toPosition(now: Instant): Position? {
     val since = Instant.fromEpochMilliseconds(this[since] ?: return null)
-    val counts = (now - since).absoluteValue < countsFor && congressDayOf(since) == congressDayOf(now)
+    val counts = (now - since).absoluteValue < positionCountsFor && congressDayOf(since) == congressDayOf(now)
     if (!counts) return null
     return Position(
         roomId = this[room]?.let(::RoomId),

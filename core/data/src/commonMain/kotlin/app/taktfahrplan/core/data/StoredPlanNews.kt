@@ -199,7 +199,7 @@ internal class StoredPlanNewsRepository(
         store.edit { known -> known.map { it.copy(told = it.after(shown[it.id] ?: return@map it)) } }
     }
 
-    override suspend fun tellNew(show: suspend (List<UnseenChange>) -> Unit): Unit = telling.withLock {
+    override suspend fun tellNew(show: suspend (List<UnseenChange>) -> Set<SessionId>): Unit = telling.withLock {
         // Straight from the databases, because the flows can still show the time before an update.
         val rows = storage { scheduleDao.read() }
         val picks = storage { planDao.picks() }.associate { SessionId(it.id) to it.toPlannedSession() }
@@ -211,10 +211,10 @@ internal class StoredPlanNewsRepository(
         val changed = changes.associate { it.id.value to it.change }
         if (known.none { it.id in changed && it.announced != current[it.id] }) return@withLock
 
-        show(changes)
+        val told = show(changes)
         store.edit { entries ->
             entries.map { entry ->
-                val change = changed[entry.id] ?: return@map entry
+                val change = changed[entry.id]?.takeIf { it.id in told } ?: return@map entry
                 entry.copy(announced = current[entry.id], told = entry.after(change))
             }
         }

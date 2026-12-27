@@ -54,27 +54,34 @@ public class PlanNewsNotifications internal constructor(
     /**
      * Shows what the visitor was not told about yet. When it returns, all of it is shown.
      *
-     * While they do not allow it, nothing counts as told. The news are then shown once they do. A session with a
-     * reminder is left out unless it is cancelled, because the reminder already says when and where it starts now. So the
-     * reminders have to be up to date before.
+     * What they do not allow does not count as told, and is shown once they do. A session with a reminder is left out
+     * unless it is cancelled, because the reminder already says when and where it starts now. So the reminders have to be
+     * up to date before.
      */
     public suspend fun announce(): Unit = oneAtATime.withLock {
-        tell(News.Changes) { planNews.tellNew { changes -> showChanges(changes.map { it.toLine(context) }) } }
+        tell { planNews.tellNew { changes -> showChanges(changes.map { it.toLine(context) }) } }
         announceRecordings()
     }
 
-    private suspend fun announceRecordings() =
-        tell(News.Recordings) { recordingNews.tellNew { out -> showRecordings(out.map { NewsLine(it.id, it.title) }) } }
+    private suspend fun announceRecordings() {
+        if (!manager.canShow(News.Recordings.channel)) return
+        tell { recordingNews.tellNew { out -> showRecordings(out.map { NewsLine(it.id, it.title) }) } }
+    }
 
-    private suspend fun showChanges(lines: List<NewsLine>) {
+    /** Returns the sessions whose change the visitor can see now. */
+    private suspend fun showChanges(lines: List<NewsLine>): Set<SessionId> {
         val cancelled = lines.filter { it.isCancelled }.mapTo(HashSet()) { it.id }
         val reminded = if (manager.canShow(News.Cancelled.channel)) reminders.takeCancelled(cancelled) else emptySet()
         val onTheirOwn = active(News.Cancelled).flatMap { it.notification.newsLines() }.mapTo(HashSet()) { it.id }
         val (loud, quiet) = lines.partition { it.id in reminded }
         loud.forEach { show(News.Cancelled, listOf(it), it.id.value.hashCode()) }
+        // The reminder would be gone without a word, so this comes also if the visitor wants no news about changes.
+        if (!manager.canShow(News.Changes.channel)) return reminded
+
         reminders.withShown { onScreen ->
             show(News.Changes, quiet.filter { if (it.isCancelled) it.id !in onTheirOwn else it.id !in onScreen })
         }
+        return lines.mapTo(HashSet()) { it.id }
     }
 
     private fun showRecordings(lines: List<NewsLine>) {
@@ -106,8 +113,7 @@ public class PlanNewsNotifications internal constructor(
         }
     }
 
-    private suspend fun tell(news: News, tellNew: suspend () -> Unit) {
-        if (!manager.canShow(news.channel)) return
+    private suspend fun tell(tellNew: suspend () -> Unit) {
         try {
             tellNew()
         } catch (_: StorageException) {

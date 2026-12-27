@@ -83,13 +83,16 @@ internal class HttpMediaFeed(
             MediaResult.Offline
         } catch (_: SerializationException) {
             MediaResult.Failed()
+        } catch (_: VirtualMachineError) {
+            // Too deeply nested for the stack, or too large for the memory.
+            MediaResult.Failed()
         }
     }
 
     private fun <T> Response.toResult(parse: (String) -> T): MediaResult<T> = when {
         code == HTTP_NOT_MODIFIED -> MediaResult.NotModified
         !isSuccessful -> MediaResult.Failed(retryAfter(clock.now()))
-        else -> textOrNull()?.let { MediaResult.Fresh(parse(it), header("ETag")) } ?: MediaResult.Failed()
+        else -> textOrNull(MAX_MEDIA_BYTES)?.let { MediaResult.Fresh(parse(it), header("ETag")) } ?: MediaResult.Failed()
     }
 }
 

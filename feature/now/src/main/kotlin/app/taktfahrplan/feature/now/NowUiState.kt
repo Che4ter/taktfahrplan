@@ -134,7 +134,7 @@ internal data class NowRow(
     val kind: SessionKind,
     val track: Track?,
     val pick: PickState?,
-    val notRecorded: Boolean,
+    val recordingPlanned: Boolean,
     /** What the visitor does not know yet about it. */
     val change: UnseenChange? = null,
 )

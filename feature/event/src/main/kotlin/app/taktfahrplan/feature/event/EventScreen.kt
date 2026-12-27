@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +51,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -76,15 +74,17 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.PickReport
 import app.taktfahrplan.core.ui.PickSnackbarHost
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
-import app.taktfahrplan.core.ui.isWebUrl
+import app.taktfahrplan.core.ui.isHubUrl
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.mediaText
 import app.taktfahrplan.core.ui.placeText
@@ -105,6 +105,7 @@ internal val MaxTextWidth = 560.dp
 @Composable
 internal fun EventScreen(
     uiState: EventUiState,
+    onRetry: () -> Unit,
     onPick: (PickState) -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
@@ -132,11 +133,10 @@ internal fun EventScreen(
         ) {
             val below = if (hasPickBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
             when (uiState) {
-                EventUiState.Loading -> Box(below.fillMaxWidth().height(SheetNoticeHeight), contentAlignment = Alignment.Center) {
-                    val description = stringResource(R.string.event_loading)
-                    CircularProgressIndicator(Modifier.semantics { contentDescription = description })
+                EventUiState.Loading -> Centered(below.height(SheetNoticeHeight)) { ScheduleLoading() }
+                is EventUiState.NotLoaded -> Centered(below.heightIn(min = SheetNoticeHeight)) {
+                    FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
                 }
-                is EventUiState.NotLoaded -> Notice(notLoadedText(uiState), below.height(SheetNoticeHeight))
                 EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), below.height(SheetNoticeHeight))
                 is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                     EventContent(uiState, sides, onOpenSession, below.verticalScroll(scrollState), isInSheet = true)
@@ -152,9 +152,11 @@ internal fun EventScreen(
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbars) },
     ) { padding ->
         when (uiState) {
-            EventUiState.Loading -> Unit
-            is EventUiState.NotLoaded -> Notice(notLoadedText(uiState), Modifier.padding(padding))
-            EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), Modifier.padding(padding))
+            EventUiState.Loading -> Centered(Modifier.fillMaxSize().padding(padding)) { ScheduleLoading() }
+            is EventUiState.NotLoaded -> Centered(Modifier.fillMaxSize().padding(padding)) {
+                FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
+            }
+            EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), Modifier.fillMaxSize().padding(padding))
             is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                 EventContent(uiState, padding, onOpenSession, Modifier.fillMaxSize().padding(VerticalPadding(padding)).verticalScroll(scrollState))
             }
@@ -163,10 +165,6 @@ internal fun EventScreen(
 }
 
 private val SheetNoticeHeight = 240.dp
-
-@Composable
-private fun notLoadedText(uiState: EventUiState.NotLoaded): String =
-    stringResource(if (uiState.isOffline) R.string.event_not_loaded_offline else R.string.event_not_loaded)
 
 /** Stays at the top of the sheet, so that its handle and the kind of the session are always in view. */
 @Composable
@@ -251,8 +249,13 @@ private fun pickOptions(content: EventUiState.Content): List<PickState> {
 }
 
 @Composable
+private fun Centered(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
 private fun Notice(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+    Centered(modifier.padding(24.dp)) {
         Text(
             text = text,
             textAlign = TextAlign.Center,
@@ -295,7 +298,7 @@ private fun EventContent(
             Facts(content, onOpenSession)
             if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps, onOpenSession)
             Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
-            if (isWebUrl(session.hubUrl)) HubLink(session.hubUrl)
+            if (isHubUrl(session.hubUrl)) HubLink(session.hubUrl)
         }
     }
 }
@@ -525,5 +528,5 @@ private fun shareText(session: Session, room: Room?): String = listOfNotNull(
     stringResource(R.string.event_cancelled).takeIf { session.cancelled },
     whenText(session),
     placeText(room, session.locationText),
-    session.hubUrl.takeIf(::isWebUrl),
+    session.hubUrl.takeIf(::isHubUrl),
 ).joinToString("\n")

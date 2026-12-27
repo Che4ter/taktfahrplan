@@ -60,6 +60,12 @@ class ImportScreenTest {
         progress = ImportProgress.Choosing,
     )
 
+    /** Only what is selected matters. */
+    private val watchLater = content.copy(
+        rows = content.rows.map { if (it.id.value in listOf("math", "lego")) it.copy(recordingPlanned = false) else it },
+        state = PickState.WatchLater,
+    )
+
     private fun row(
         id: String,
         title: String,
@@ -67,7 +73,7 @@ class ImportScreenTest {
         end: String,
         planned: PickState? = null,
         isSelected: Boolean = planned == null,
-    ) = ImportRow(SessionId(id), title, berlin(start), berlin(end), fork, locationText = null, planned, isSelected)
+    ) = ImportRow(SessionId(id), title, berlin(start), berlin(end), fork, locationText = null, recordingPlanned = true, planned, isSelected)
 
     @Test
     fun importScreen_light() = capture(content)
@@ -104,7 +110,7 @@ class ImportScreenTest {
         composeRule.onNodeWithText("Lessons learned").assertIsOn().performClick()
         composeRule.onNodeWithText("Lego for grown-ups").assertIsOff().performClick()
         composeRule.onNodeWithText("Morning Yoga").assertHasNoClickAction()
-        composeRule.onNode(hasText("Morning Yoga") and hasText("Already in your plan: Going")).assertIsDisplayed()
+        composeRule.onNode(hasText("Morning Yoga") and hasText("Already in your plan as “Going”")).assertIsDisplayed()
         assertEquals(listOf("lessons" to false, "lego" to true), changes)
     }
 
@@ -119,6 +125,16 @@ class ImportScreenTest {
         composeRule.onNodeWithText("Import 2").assertIsEnabled().performClick()
         assertEquals(listOf(PickState.WatchLater), states)
         assertEquals(1, imports)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun importScreen_watchLaterWithoutRecording() = capture(watchLater)
+
+    @Test
+    fun importScreen_watchLaterWithoutRecording_saysWhatBecomesOfThem() {
+        show(watchLater)
+        composeRule.onNodeWithText("1 talk will not be recorded, so it is imported as “Maybe”.").assertIsDisplayed()
     }
 
     @Test

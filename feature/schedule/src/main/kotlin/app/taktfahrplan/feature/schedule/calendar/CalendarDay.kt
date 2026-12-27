@@ -53,6 +53,8 @@ internal data class CalendarDay(
     val minutes: Int
         get() = last - first
 
+    fun minuteAt(instant: Instant): Float = (instant - day.start).inMinutes()
+
     fun instantAt(minute: Float): Instant = Instant.fromEpochSeconds(day.start.epochSeconds + (minute * SECONDS_PER_MINUTE).toLong())
 }
 
@@ -97,8 +99,8 @@ internal data class HourItem(
     /** What started earlier and is still on. */
     val running: List<ScheduleRow>,
     val kinds: List<KindCount>,
-    /** Whether picks lie on top of it. */
-    val isCovered: Boolean,
+    /** How many picks lie side by side on top of its hall, or 0 if there is none on top of this hour. */
+    val pickLanes: Int,
 ) : CalendarItem {
     private val onSchedule = starting.filter { !it.cancelled }
 
@@ -180,7 +182,7 @@ internal class CalendarBuilder(
                 starting = hour.sessions.map(rowOf),
                 running = sessions.filter { it.isOnAt(hour) }.map(rowOf),
                 kinds = hour.kinds,
-                isCovered = picks.any { it.from < minuteOf(end) && it.until > minuteOf(hour.start) },
+                pickLanes = picks.find { it.from < minuteOf(end) && it.until > minuteOf(hour.start) }?.overlay?.lanes ?: 0,
             )
         }
     }

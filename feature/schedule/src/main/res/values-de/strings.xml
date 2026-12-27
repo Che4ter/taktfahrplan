@@ -58,13 +58,6 @@
     <string name="schedule_as_of">Stand %1$s</string>
     <string name="old_schedule_offline">Stand %1$s, offline</string>
     <string name="old_schedule_failed">Stand %1$s, Aktualisierung fehlgeschlagen</string>
-    <string name="loading">Programm wird geladen</string>
-    <string name="first_start_offline">Keine Verbindung</string>
-    <string name="first_start_server">Der Server antwortet nicht</string>
-    <string name="first_start_format">Das Programm ist nicht lesbar</string>
-    <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
-    <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
-    <string name="retry">Nochmals versuchen</string>
     <string name="nothing_filtered">Mit diesen Filtern gibt es nichts.</string>
     <string name="nothing_found">Nichts gefunden zu «%1$s».</string>
     <string name="nothing_planned">An diesem Tag läuft nichts.</string>

@@ -96,7 +96,10 @@ internal interface PlanDao {
     suspend fun deleteDismissed(repeatKeys: List<String>)
 }
 
-/** What the visitor entered. It exists nowhere else, so every new version needs a migration. */
+/**
+ * What the visitor entered. It exists nowhere else, so from 1.0 on every new version needs a migration. Until then a
+ * change of the schema only raises the version.
+ */
 @Database(entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(PlanDatabaseConstructor::class)

@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.TouchInjectionScope
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -53,8 +55,10 @@ import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SessionPlace
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.plannedDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,6 +105,8 @@ class PlanScreenTest {
         later to PickState.WatchLater,
     )
     private val content = contentOf(picks, listOf(dinner))
+    private val neverLoaded = contentOf(emptyMap(), emptyList())
+        .copy(openCount = 0, noSchedule = NoSchedule(SyncError.Offline, retrying = false))
 
     @Test
     fun planScreen_light() = capture(content)
@@ -116,6 +122,28 @@ class PlanScreenTest {
     @Test
     @Config(qualifiers = "de-w411dp-h900dp-420dpi")
     fun planScreen_empty() = capture(contentOf(emptyMap(), emptyList()))
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h900dp-420dpi")
+    fun planScreen_neverLoaded_german() = capture(neverLoaded)
+
+    @Test
+    fun planScreen_neverLoaded_offersRetryAndOwnEntries() {
+        show(neverLoaded)
+
+        composeRule.onNodeWithText("No connection").assertIsDisplayed()
+        composeRule.onNodeWithText("Nothing planned for this day.").assertDoesNotExist()
+        composeRule.onNodeWithText("Try again").performClick()
+        assertEquals(listOf<Any?>("retry"), events)
+        composeRule.onNodeWithText("Add your own entry").assertIsDisplayed()
+    }
+
+    @Test
+    fun planScreen_loading_saysSo() {
+        show(PlanUiState.Loading)
+
+        composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+    }
 
     @Test
     @Config(qualifiers = "w411dp-h500dp-420dpi")
@@ -211,6 +239,17 @@ class PlanScreenTest {
 
         composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").performScrollTo().performClick()
         assertEquals(listOf("https://media.ccc.de/v/40c3-over"), opened)
+    }
+
+    @Test
+    fun planScreen_watchLaterStar_opensTheMenuAndChangesNothing() {
+        show(content)
+        composeRule.onNodeWithContentDescription("Plan “${over.title}”").performScrollTo().performClick()
+        assertTrue(events.isEmpty())
+
+        // A conflict has a button with the same text.
+        composeRule.onNode(hasText("Remove from plan") and isSelectable()).performClick()
+        assertEquals(listOf<Any?>(over to null), events)
     }
 
     @Test
@@ -328,6 +367,44 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_gapDraggedWhileItCloses_keepsTheChoice() {
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
+        // Less than half of the way out.
+        composeRule.mainClock.advanceTimeBy(32)
+        composeRule.onNodeWithContentDescription("Drag handle").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits to PickState.Going), events)
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    /** The second tap holds on to the sheet, which is on its way out. */
+    @Test
+    fun planScreen_gapTappedTwice_choosesOnce() {
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        repeat(2) { composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits to PickState.Going), events)
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    @Test
     fun planScreen_gap_offersEveryChoiceAndTheSwipes() {
         show(content)
         listOf<TouchInjectionScope.() -> Unit>({ swipeLeft() }, { swipeRight() }).forEach { swipe ->
@@ -396,6 +473,20 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_ownEntry_isChangedWhileTheDayTurns() {
+        show(content)
+        composeRule.onNodeWithText(dinner.title).performClick()
+
+        composeRule.runOnIdle { state = content.copy(day = CongressDay.Day2, rows = emptyList()) }
+        composeRule.onNode(hasText("Edit entry") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithText("Duration in minutes").performTextReplacement("90")
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(dinner.copy(end = berlin("27T18:40"))), events)
+    }
+
+    @Test
     fun planScreen_otherDay_isSelected() {
         show(content)
 
@@ -459,6 +550,7 @@ class PlanScreenTest {
     private fun Screen(uiState: PlanUiState) = TaktfahrplanTheme {
         PlanScreen(
             uiState = uiState,
+            onRetry = { events += "retry" },
             onSelectDay = events::add,
             onSetPick = { session, pick -> events += session to pick },
             onTurnDown = events::add,
@@ -492,6 +584,7 @@ class PlanScreenTest {
         val rows = rowsOf(CongressDay.Day1, sessions.toList(), roomsById, plan, walking, now)
         return PlanUiState.Content(
             day = CongressDay.Day1,
+            plannedDays = plan.plannedDays(),
             changes = emptyList(),
             openCount = shortlistOf(CongressDay.Day1, sessions.toList(), plan, now).count { it.isOpen },
             conflictCount = rows.count { it is PlanRow.Conflict },

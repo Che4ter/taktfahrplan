@@ -41,6 +41,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 /** What the interfaces promise. The real repositories and the fakes both have to keep it. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
@@ -121,7 +122,10 @@ abstract class RepositoryContract {
 
     @Test
     fun knownSession_nobodyReads_isUnknown() = runTest {
-        assertNull(loaded(a).schedule.knownSession(a.id))
+        val schedule = loaded(a).schedule
+
+        // The sync itself has just read, and what it read is dropped on another thread. Fails with the limit of runTest.
+        while (schedule.knownSession(a.id) != null) yield()
     }
 
     @Test
@@ -334,6 +338,17 @@ abstract class RepositoryContract {
         )
         assertTrue(subject.plan.change { it.withNewPicks(listOf(b), PickState.Going) }.isEmpty)
         assertTrue(subject.plan.change { it.withNewPicks(emptyList(), PickState.Going) }.isEmpty)
+    }
+
+    @Test
+    fun change_newPicksToWatchLater_becomeMaybeWithoutARecording() = runTest {
+        val unrecorded = b.copy(recordingPlanned = false)
+        val subject = loaded(a, unrecorded)
+
+        subject.plan.change { it.withNewPicks(listOf(a, unrecorded), PickState.WatchLater) }
+
+        val expected = mapOf(a.id to PickState.WatchLater, b.id to PickState.Maybe)
+        assertEquals(expected, subject.plan.plan.first().picks.mapValues { it.value.state })
     }
 
     @Test

@@ -40,6 +40,10 @@
     <string name="changes_moved">Now %1$s</string>
     <!-- The session was moved for a while. The argument is a time such as 14:00. -->
     <string name="changes_moved_back">Back to %1$s</string>
+    <!-- The same, back from another day. The arguments are a day and a time, such as Sun and 14:00. -->
+    <string name="changes_moved_back_day">Back to %1$s %2$s</string>
+    <!-- From the start to the end. -->
+    <string name="changes_range">%1$s to %2$s</string>
     <string name="changes_place">Other place</string>
     <string name="changes_place_now">Other place, now %1$s</string>
     <!-- These two can have the time or the place after a comma. -->

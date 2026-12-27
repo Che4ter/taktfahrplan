@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.data
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import androidx.room3.Room
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
@@ -21,7 +22,7 @@ import okio.Path.Companion.toOkioPath
 public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenClock): DataContainer {
     val app = context.applicationContext
     // The HTTP client is slow to build, and the application starts on the main thread.
-    val client by lazy { feedClient(app.versionName()) }
+    val client by lazy { feedClient(app.packageInfo().versionName.orEmpty()) }
     val feed by lazy { ScheduleFeed(client, scheduleFeedUrl) }
     return StoredDataContainer(
         scheduleDatabase = Room
@@ -43,7 +44,8 @@ public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenC
         mediaFeed = HttpMediaFeed({ client }, streamFeedUrl, recordingFeedUrl),
         scope = scope,
         clock = clock,
+        appVersion = app.packageInfo().longVersionCode,
     )
 }
 
-private fun Context.versionName(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+private fun Context.packageInfo(): PackageInfo = packageManager.getPackageInfo(packageName, 0)

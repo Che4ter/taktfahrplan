@@ -1,9 +1,7 @@
 package app.taktfahrplan.feature.now
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,12 +10,9 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,9 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.CongressDay
@@ -43,8 +35,10 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.R as UiR
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
 
@@ -80,12 +74,11 @@ internal fun NowScreen(
         },
     ) { padding ->
         when (uiState) {
-            NowUiState.Loading -> Centered(Modifier.padding(padding)) {
-                val description = stringResource(R.string.now_loading)
-                CircularProgressIndicator(Modifier.semantics { contentDescription = description })
-            }
+            NowUiState.Loading -> Centered(Modifier.padding(padding)) { ScheduleLoading() }
 
-            is NowUiState.Offline -> Centered(Modifier.padding(padding)) { FirstStartFailed(uiState, onRetry) }
+            is NowUiState.Offline -> Centered(Modifier.padding(padding)) {
+                FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
+            }
 
             is NowUiState.Content -> CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbars)) {
                 var choosesRoom by rememberSaveable { mutableStateOf(false) }
@@ -223,23 +216,4 @@ private fun Modifier.animatedIn(scope: LazyItemScope): Modifier = with(scope) {
 @Composable
 private fun Centered(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
-}
-
-@Composable
-private fun FirstStartFailed(state: NowUiState.Offline, onRetry: () -> Unit) {
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(state.error.text), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(
-            text = stringResource(R.string.now_failed_hint),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Button(onRetry, enabled = !state.retrying, shape = MaterialTheme.shapes.medium) {
-            Text(stringResource(if (state.retrying) R.string.now_loading else R.string.now_retry))
-        }
-    }
 }

@@ -77,7 +77,7 @@ class SessionRowPickTest {
         track = Track.Science,
         colorMode = ColorMode.Kind,
         pick = null,
-        notRecorded = false,
+        recordingPlanned = true,
         repeatHint = null,
         cancelled = false,
     )
@@ -142,15 +142,19 @@ class SessionRowPickTest {
 
     @Test
     fun menu_neverRecorded_doesNotOfferToWatchLater() {
-        show(talk.copy(notRecorded = true))
+        show(talk.copy(recordingPlanned = false))
         row.performTouchInput { longClick() }
         composeRule.onNodeWithText("Maybe").assertIsDisplayed()
         composeRule.onNodeWithText("Watch later").assertDoesNotExist()
-        composeRule.onNodeWithText("No").performClick()
+    }
 
-        state = talk.copy(kind = SessionKind.Workshop)
+    @Test
+    fun menu_workshopWithRecording_offersToWatchLater() {
+        show(talk.copy(kind = SessionKind.Workshop))
         row.performTouchInput { longClick() }
-        composeRule.onNodeWithText("Watch later").assertDoesNotExist()
+        composeRule.onNodeWithText("Watch later").performClick()
+
+        assertEquals(listOf("set WatchLater"), events)
     }
 
     @Test
@@ -336,6 +340,27 @@ class SessionRowPickTest {
         assertEquals(setOf("Going", "Maybe"), seen)
         assertEquals(1, timesKnown)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun nudge_grabbed_leavesTheRowToTheFinger() {
+        composeRule.mainClock.autoAdvance = false
+        show(talk, nudge = true)
+        // The row stands still to show the side of Going.
+        composeRule.mainClock.advanceTimeBy(1_700)
+        composeRule.onNodeWithText("Going").assertExists()
+
+        row.performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(-100f, 0f)) }
+        }
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithText("Maybe").assertExists()
+        row.performTouchInput { up() }
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(listOf("set Maybe"), events)
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
     }
 
     @Test

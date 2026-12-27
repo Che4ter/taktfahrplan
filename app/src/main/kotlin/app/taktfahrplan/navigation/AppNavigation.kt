@@ -96,8 +96,8 @@ internal fun AppNavigation(container: AppContainer, navigator: Navigator = remem
     ) {
         container.updates.Frame(atStart = navigator.isAtStart) { Screens(container, navigator) }
     }
-    val top = navigator.backStack.last()
-    RememberShownChanges(container.data.planNews, showsPlan = top != SettingsKey && top !is ImportKey)
+    val top = navigator.backStack.last() as TaktfahrplanKey
+    RememberShownChanges(container.data.planNews, showsPlan = top.showsPlanChanges)
 }
 
 /** Tells [planNews] what the visitor has in front of them, on whichever of the screens that show their plan. */

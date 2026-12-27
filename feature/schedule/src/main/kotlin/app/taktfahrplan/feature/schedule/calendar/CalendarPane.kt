@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.layout.LazyLayout
 import androidx.compose.foundation.lazy.layout.LazyLayoutItemProvider
 import androidx.compose.foundation.lazy.layout.LazyLayoutMeasurePolicy
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberOverscrollEffect
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -37,9 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ScrollAxisRange
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.semantics
@@ -47,22 +46,18 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.PickMenu
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.feature.schedule.EmptyResult
-import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-
-/** Keeps the zoom and the position when the calendar leaves the screen, and over the end of the process. */
-@Composable
-internal fun rememberCalendarZoomState(): CalendarZoomState =
-    rememberSaveable(saver = CalendarZoomState.Saver) { CalendarZoomState() }
 
 /** The [day] as a calendar with rooms side by side, and the whole day in small above it. */
 @Composable
@@ -89,6 +84,13 @@ internal fun CalendarPane(
     }
     LaunchedEffect(zoomState, day.layout) { zoomState.settleFold() }
     LaunchedEffect(zoomState) { zoomState.keepReadable() }
+    LaunchedEffect(zoomState, day.now) { zoomState.glideToNow() }
+    val cardSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    LaunchedEffect(zoomState, cardSpec, fadeSpec) {
+        launch { zoomState.springIntoCards(cardSpec) }
+        launch { zoomState.fades.run(fadeSpec) }
+    }
 
     Column(modifier.fillMaxSize()) {
         if (day.items.isNotEmpty()) TimeScrubber(day, state.colorMode, zoomState, style)
@@ -129,10 +131,7 @@ internal fun CalendarPane(
                     )
                 }
             }
-            if (state.refreshing) {
-                val description = stringResource(R.string.loading)
-                LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = description })
-            }
+            if (state.refreshing) ScheduleLoading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         }
     }
 
@@ -300,6 +299,8 @@ private fun visibleItemsPolicy(day: CalendarDay, state: CalendarZoomState) = Laz
             block.placeWithLayer(0, 0, zIndex) {
                 translationX = (left - state.scrollX).roundToInt().toFloat()
                 translationY = (top - state.scrollY).roundToInt().toFloat()
+                scaleX = state.blockScale
+                scaleY = state.blockScale
             }
         }
     }

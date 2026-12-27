@@ -11,7 +11,6 @@ import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.UnseenChange
@@ -20,6 +19,7 @@ import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.plannedDays
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
@@ -103,8 +103,7 @@ internal fun contentOf(
     return ScheduleUiState.Content(
         day = day,
         today = today,
-        plannedDays = (plan.picks.values.filter { it.state in timedPicks }.map { it.start } + plan.own.map { it.start })
-            .mapTo(HashSet()) { nearestCongressDay(it) },
+        plannedDays = plan.plannedDays(),
         listGroups = parts.past.takeIf { input.showEarlier }.orEmpty() + listOfNotNull(parts.running) + parts.upcoming,
         earlier = parts.past.sumOf { it.count }.takeIf { it > 0 }?.let { Earlier(it, input.showEarlier) },
         nowGroupId = (parts.running ?: parts.upcoming.firstOrNull() ?: parts.past.lastOrNull())
@@ -185,7 +184,7 @@ private class Grouping(
         kind = session.kind,
         track = session.track,
         pick = plan.picks[session.id]?.state,
-        notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
+        recordingPlanned = session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
         turnedDown = session.repeatKey in plan.dismissed && session.id !in plan.picks,

@@ -56,6 +56,7 @@ class StoredRecordingNewsTest {
             copying = Mutex(),
             scope = test.backgroundScope,
             clock = clock,
+            appVersion = 1,
         )
 
         /** Everything but "c" is planned. */

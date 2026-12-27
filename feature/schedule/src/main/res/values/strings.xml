@@ -58,13 +58,6 @@
     <string name="schedule_as_of">As of %1$s</string>
     <string name="old_schedule_offline">As of %1$s, offline</string>
     <string name="old_schedule_failed">As of %1$s, update failed</string>
-    <string name="loading">Loading the schedule</string>
-    <string name="first_start_offline">No connection</string>
-    <string name="first_start_server">The server does not answer</string>
-    <string name="first_start_format">The schedule could not be read</string>
-    <string name="first_start_storage">The schedule could not be stored on this device</string>
-    <string name="first_start_hint">Once loaded, the schedule also works offline.</string>
-    <string name="retry">Try again</string>
     <string name="nothing_filtered">Nothing matches these filters.</string>
     <string name="nothing_found">Nothing found for “%1$s”.</string>
     <string name="nothing_planned">Nothing is on this day.</string>

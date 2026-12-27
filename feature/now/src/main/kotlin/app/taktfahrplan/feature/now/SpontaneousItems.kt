@@ -187,7 +187,7 @@ internal fun NowSessionRow(
             track = row.track,
             colorMode = colorMode,
             pick = row.pick,
-            notRecorded = row.notRecorded,
+            recordingPlanned = row.recordingPlanned,
             repeatHint = null,
             cancelled = false,
             change = row.change,

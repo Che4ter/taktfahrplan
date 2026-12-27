@@ -53,6 +53,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start

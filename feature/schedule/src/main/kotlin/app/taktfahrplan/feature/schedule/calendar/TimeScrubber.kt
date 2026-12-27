@@ -128,7 +128,7 @@ private fun Strip(
                     }
                 }
             }
-            .drawBehind { with(painter) { draw(state.minutesInView) } },
+            .drawBehind { with(painter) { draw(state.minutesInView, state.now) } },
     )
 }
 
@@ -158,14 +158,14 @@ private class StripPainter(private val day: CalendarDay, private val colors: Lis
         .filter { (it / MINUTES_PER_HOUR) % HOURS_PER_LABEL == 0 }
         .associateWith { style.measure(formatTime(day.instantAt(it.toFloat())), style.body) }
 
-    fun DrawScope.draw(inView: ClosedFloatingPointRange<Float>) {
+    fun DrawScope.draw(inView: ClosedFloatingPointRange<Float>, now: Float?) {
         val planHeight = 5.dp.toPx()
         val top = 4.dp.toPx()
         val bottom = size.height - style.lineHeight - 4.dp.toPx()
         drawDensity(top + planHeight + 2.dp.toPx(), bottom)
         drawPlan(top, planHeight)
         drawWindow(inView, top - 2.dp.toPx(), bottom + 2.dp.toPx())
-        day.now?.let { drawLine(style.colors.now, Offset(xOf(it), top - 2.dp.toPx()), Offset(xOf(it), bottom + 2.dp.toPx()), 2.dp.toPx()) }
+        now?.let { drawLine(style.colors.now, Offset(xOf(it), top - 2.dp.toPx()), Offset(xOf(it), bottom + 2.dp.toPx()), 2.dp.toPx()) }
         drawLabels(bottom + 3.dp.toPx())
     }
 

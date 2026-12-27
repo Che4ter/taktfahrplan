@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.notifications
 
 import app.taktfahrplan.core.model.SessionId
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** The alarms of this app in the system. They outlive the process, but no restart of the device. */
@@ -41,6 +42,9 @@ internal interface ReminderMemory {
 
     /** The ways that the reminders followed from last, by [Reminder.appointment]. */
     suspend fun knownWays(): Map<String, KnownWay>
+
+    /** How much earlier than others this device loads the schedule. It stays the same, and says nothing about the device. */
+    suspend fun refreshOffset(): Duration
 
     /** Remembers these [ways] instead of the ones before. */
     suspend fun rememberWays(ways: Map<String, KnownWay>)

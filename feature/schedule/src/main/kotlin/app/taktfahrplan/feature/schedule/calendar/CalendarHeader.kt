@@ -56,10 +56,14 @@ internal fun CalendarHeader(
     onScroll: (Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val painters = day.layout.groups.map { rememberHeaderPainter(it, day, style) }
+    val nameSize by remember(painters, state) { derivedStateOf { sharedNameSize(painters, state) } }
     Layout(
         content = {
             day.layout.groups.forEachIndexed { index, group ->
-                key(group.group) { HallHeader(index, group, day, state, style, onClick = { onToggleHall(group.group) }) }
+                key(group.group) {
+                    HallHeader(index, group, painters[index], { nameSize }, state, onClick = { onToggleHall(group.group) })
+                }
             }
         },
         modifier = modifier.clipToBounds().semantics {
@@ -88,14 +92,14 @@ internal fun CalendarHeader(
 private fun HallHeader(
     index: Int,
     group: HallGroup,
-    day: CalendarDay,
+    painter: HeaderPainter,
+    /** Changes while zooming. */
+    nameSize: () -> Int,
     state: CalendarZoomState,
-    style: CalendarStyle,
     onClick: () -> Unit,
 ) {
     val name = groupName(group.group)
     val roomsText = roomsText(group)
-    val painter = rememberHeaderPainter(group, day, style)
     // Keeps the name of the hall in view. Constant for every hall that starts in view.
     val hidden by remember(index, state) { derivedStateOf { max(0f, state.scrollX - state.groupSpan(index).start) } }
     val isFolded = group is HallGroup.Collapsed
@@ -121,9 +125,13 @@ private fun HallHeader(
                     if (isFolded) expand(action = change) else collapse(action = change)
                 }
             }
-            .drawBehind { with(painter) { draw(hidden, state.scale.columnWidth, state.cardness) } },
+            .drawBehind { with(painter) { draw(hidden, state.scale.columnWidth, state.cardness, nameSize()) } },
     )
 }
+
+/** The size of the short names, one for the whole row. An index in [CalendarStyle.narrow]. */
+internal fun sharedNameSize(painters: List<HeaderPainter>, state: CalendarZoomState): Int =
+    painters.withIndex().maxOfOrNull { (index, painter) -> painter.nameSizeFor(state.groupSpan(index).let { it.endInclusive - it.start }) } ?: 0
 
 @Composable
 private fun roomsText(group: HallGroup): String {
@@ -177,7 +185,9 @@ internal class HeaderPainter(
     private val style: CalendarStyle,
 ) {
     private val fullName = style.measure(name, style.title)
-    private val shortNames = style.narrow.flatMap { size -> shortNames.map { style.measure(it, size) } }
+
+    /** For each size from the longest name to the shortest. */
+    private val shortNames = style.narrow.map { size -> (listOf(name) + shortNames).map { style.measure(it, size) } }
     private val rooms = (group as? HallGroup.Expanded)?.rooms.orEmpty().map { day.rooms[it.roomId] }
     private val buildingsOfRoom = rooms.map { room -> room?.let { buildings[it.id] }.orEmpty().flatMap(::measuredBuilding) }
     private val icon = when {
@@ -185,10 +195,11 @@ internal class HeaderPainter(
         group is HallGroup.Collapsed -> TaktfahrplanIcons.UnfoldMore
         else -> TaktfahrplanIcons.UnfoldLess
     }
+    private val iconSpace = if (icon != null) style.iconSize + with(style.density) { 2.dp.toPx() } else 0f
 
     private fun measuredBuilding(building: String) = style.narrow.map { style.measure(building, it.copy(fontWeight = FontWeight.Normal)) }
 
-    fun DrawScope.draw(hidden: Float, columnWidth: Float, cardness: Float) {
+    fun DrawScope.draw(hidden: Float, columnWidth: Float, cardness: Float, nameSize: Int) {
         val gap = style.metrics.gap * (if (cardness > 0f) 1f else 0.5f)
         drawRoundRect(
             color = style.scheme.surfaceContainer,
@@ -196,23 +207,42 @@ internal class HeaderPainter(
             size = Size((size.width - 2 * gap).coerceAtLeast(1f), size.height - gap),
             cornerRadius = CornerRadius(style.radius),
         )
-        drawName(hidden, room = size.width - 2 * gap)
+        drawName(hidden, nameSize)
         if (cardness > 0f) drawRooms(hidden, columnWidth, cardness)
     }
 
-    /** The name for a header without space for a cut one. Large letters come before a long name. */
-    internal fun shortName(room: Float): TextLayoutResult? =
-        shortNames.firstOrNull { it.size.width <= room - style.metrics.gap } ?: shortNames.lastOrNull { it.size.width <= room }
+    /** The largest size in which a header of the [width] shows a name, or 0 if it does not need a short one. */
+    internal fun nameSizeFor(width: Float): Int {
+        val largest = shortNames.indexOfFirst { names -> names.last().size.width <= width - style.metrics.gap }
+        return when {
+            showsWholeName(width) -> 0
+            largest >= 0 -> largest
+            // Then it shows a symbol.
+            shortNames.last().last().size.width > width -> 0
+            else -> shortNames.lastIndex
+        }
+    }
+
+    private fun showsWholeName(width: Float): Boolean {
+        val space = spaceForName(width)
+        return fullName.size.width <= space || space >= style.lineHeight * SHORTEST_CUT_NAME_IN_LINES
+    }
+
+    /** Beside the padding and the icon. */
+    private fun spaceForName(width: Float) = width - 2 * style.metrics.gap - iconSpace - 2 * style.padding.x
+
+    /** The name for a header without space for a cut one. [size] is an index in [CalendarStyle.narrow]. */
+    internal fun shortName(width: Float, size: Int): TextLayoutResult? =
+        shortNames[size].firstOrNull { it.size.width <= width - style.metrics.gap } ?: shortNames[size].last().takeIf { it.size.width <= width }
 
     /** Whether a symbol stands for the name in a header of the width [room]. */
     internal fun showsSymbol(room: Float): Boolean =
-        shortName(room) == null && group.group == CalendarGroup.MainStages && style.iconSize <= room
+        shortNames.last().last().size.width > room && group.group == CalendarGroup.MainStages && style.iconSize <= room
 
-    private fun DrawScope.drawName(hidden: Float, room: Float) {
+    private fun DrawScope.drawName(hidden: Float, nameSize: Int) {
         val padding = style.padding.x
-        val iconSpace = if (icon != null) style.iconSize + 2.dp.toPx() else 0f
-        val space = room - iconSpace - 2 * padding
-        if (fullName.size.width <= space || space >= style.lineHeight * SHORTEST_CUT_NAME_IN_LINES) {
+        val space = spaceForName(size.width)
+        if (showsWholeName(size.width)) {
             val text = if (fullName.size.width <= space) fullName else style.measure(name, style.title, style.steppedWidth(space))
             val y = (style.metrics.hallRow - text.size.height) / 2
             val x = padding + hidden.coerceAtMost(size.width - text.size.width - iconSpace - 2 * padding)
@@ -222,7 +252,7 @@ internal class HeaderPainter(
             }
             return
         }
-        val short = shortName(size.width)
+        val short = shortName(size.width, nameSize)
         if (short != null) {
             drawText(
                 textLayoutResult = short,

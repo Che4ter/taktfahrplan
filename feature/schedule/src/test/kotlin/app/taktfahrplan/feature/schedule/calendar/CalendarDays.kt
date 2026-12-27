@@ -49,12 +49,12 @@ internal fun congressContent(
 internal fun congressDay(vararg unfolded: CalendarGroup, now: String = "28T14:05"): CalendarDay =
     checkNotNull(congressContent(ScheduleInput(unfolded = unfolded.toSet()), now = now).calendar)
 
-/** Every frame comes at once, 16 ms after the one before. */
-internal class ImmediateFrames : MonotonicFrameClock {
+/** Every frame comes at once, 16 ms after the one before. Calls [afterFrame] after each. */
+internal class ImmediateFrames(private val afterFrame: () -> Unit = {}) : MonotonicFrameClock {
     private var time = 0L
 
     override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
         time += 16_000_000
-        return onFrame(time)
+        return onFrame(time).also { afterFrame() }
     }
 }

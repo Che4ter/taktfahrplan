@@ -1,10 +1,8 @@
 package app.taktfahrplan.feature.schedule
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,14 +11,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -39,11 +36,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
@@ -54,14 +49,15 @@ import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.activeCount
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.feature.schedule.calendar.CalendarPane
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
-import app.taktfahrplan.feature.schedule.calendar.rememberCalendarZoomState
+import app.taktfahrplan.feature.schedule.calendar.rememberCalendarZoomStates
 import kotlinx.coroutines.launch
 
 @Composable
@@ -93,18 +89,21 @@ internal fun ScheduleScreen(
     val title = stringResource(R.string.schedule)
     when (uiState) {
         ScheduleUiState.Loading -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
-            val description = stringResource(R.string.loading)
-            CircularProgressIndicator(Modifier.semantics { contentDescription = description })
+            ScheduleLoading()
         }
 
         is ScheduleUiState.Offline -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
-            FirstStartFailed(uiState, onRetry = onRefresh)
+            FirstStartFailed(uiState.error, uiState.retrying, onRetry = onRefresh, Modifier.verticalScroll(rememberScrollState()))
         }
 
         is ScheduleUiState.Content -> {
-            val listState = rememberListState(uiState)
+            val lists = rememberListStates(uiState)
+            val listState = lists.of(uiState)
             val dayInView = rememberDayInView(uiState, listState)
-            val calendarState = rememberCalendarZoomState()
+            val calendars = rememberCalendarZoomStates()
+            val calendarState = calendars.show(uiState.day)
+            val timeInView = remember(lists, calendars) { TimeInView(lists, calendars) }
+            SideEffect { timeInView.arrive(uiState, onShowEarlier = onToggleEarlier) }
             val scope = rememberCoroutineScope()
             val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(listState)
             val toolbar = rememberToolbarScrollBehavior(
@@ -163,6 +162,7 @@ internal fun ScheduleScreen(
                             showBars()
                             // Results are always a list.
                             if (view == ScheduleView.Calendar && uiState.searching) closeSearch()
+                            timeInView.leave(uiState, view)
                             onSetView(view)
                         },
                         onRefresh = onRefresh,
@@ -189,33 +189,35 @@ internal fun ScheduleScreen(
             ) { padding ->
                 // A group, so that a screen reader reads the toolbar before the content, but not before the header.
                 Box(Modifier.fillMaxSize().padding(padding).semantics { isTraversalGroup = true }) {
-                    if (uiState.calendar != null) {
-                        CalendarPane(
-                            state = uiState,
-                            day = uiState.calendar,
-                            zoomState = calendarState,
-                            onOpenSession = onOpenSession,
-                            onSetPick = onSetPick,
-                            onSetTurnedDown = onSetTurnedDown,
-                            onGestureKnown = onGestureKnown,
-                            onToggleHall = onToggleHall,
-                            onResetFilter = onResetFilter,
-                        )
-                    } else {
-                        PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize()) {
-                            ScheduleListPane(
-                                state = uiState,
-                                listState = listState,
+                    ScheduleViews(uiState) { shown ->
+                        if (shown.calendar != null) {
+                            CalendarPane(
+                                state = shown,
+                                day = shown.calendar,
+                                zoomState = calendars[shown.day],
                                 onOpenSession = onOpenSession,
-                                onExpandGroup = onExpandGroup,
-                                onToggleEarlier = onToggleEarlier,
                                 onSetPick = onSetPick,
                                 onSetTurnedDown = onSetTurnedDown,
-                                onResetFilter = onResetFilter,
-                                nudges = nudges,
                                 onGestureKnown = onGestureKnown,
-                                modifier = Modifier.nestedScroll(dayInView),
+                                onToggleHall = onToggleHall,
+                                onResetFilter = onResetFilter,
                             )
+                        } else {
+                            Refreshable(shown.refreshing, onRefresh) {
+                                ScheduleListPane(
+                                    state = shown,
+                                    listState = lists.of(shown),
+                                    onOpenSession = onOpenSession,
+                                    onExpandGroup = onExpandGroup,
+                                    onToggleEarlier = onToggleEarlier,
+                                    onSetPick = onSetPick,
+                                    onSetTurnedDown = onSetTurnedDown,
+                                    onResetFilter = onResetFilter,
+                                    nudges = nudges,
+                                    onGestureKnown = onGestureKnown,
+                                    modifier = Modifier.nestedScroll(dayInView),
+                                )
+                            }
                         }
                     }
                     ScheduleToolbar(
@@ -246,9 +248,10 @@ internal fun ScheduleScreen(
  * they would stay at the session they showed before. The results of a search start at the selected day.
  */
 @Composable
-private fun rememberListState(state: ScheduleUiState.Content): LazyListState {
+private fun rememberListStates(state: ScheduleUiState.Content): ListStates {
     val days = CongressDay.entries.map { rememberLazyListState() }
     val search = rememberLazyListState()
+    val lists = remember { ListStates(days, search) }
     val shown = remember { Shown(state.choice) }
     SideEffect {
         val choice = state.choice
@@ -256,7 +259,31 @@ private fun rememberListState(state: ScheduleUiState.Content): LazyListState {
         if (shown.choice != choice && state.searching) search.requestScrollToItem(state.indexOfDay(state.day))
         shown.choice = choice
     }
-    return if (state.searching) search else days[state.day.ordinal]
+    return lists
+}
+
+internal class ListStates(private val days: List<LazyListState>, private val search: LazyListState) {
+    fun of(state: ScheduleUiState.Content): LazyListState = if (state.searching) search else days[state.day.ordinal]
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class) // reason: the loading indicator has no stable API yet
+@Composable
+private fun Refreshable(isRefreshing: Boolean, onRefresh: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    val pull = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+        state = pull,
+        indicator = {
+            if (isRefreshing) {
+                ScheduleLoading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            } else {
+                PullToRefreshDefaults.LoadingIndicator(pull, isRefreshing = false, Modifier.align(Alignment.TopCenter))
+            }
+        },
+        content = content,
+    )
 }
 
 /** What the visitor chose, so without the start window that moves with the time. */
@@ -309,31 +336,4 @@ private fun WithoutSchedule(onOpenSettings: () -> Unit, modifier: Modifier = Mod
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { content() }
     }
-}
-
-@Composable
-private fun FirstStartFailed(state: ScheduleUiState.Offline, onRetry: () -> Unit) {
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(firstStartText(state.error)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(
-            text = stringResource(R.string.first_start_hint),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onRetry, enabled = !state.retrying, shape = MaterialTheme.shapes.medium) {
-            Text(stringResource(if (state.retrying) R.string.loading else R.string.retry))
-        }
-    }
-}
-
-@StringRes
-private fun firstStartText(error: SyncError) = when (error) {
-    SyncError.Offline -> R.string.first_start_offline
-    SyncError.Server -> R.string.first_start_server
-    SyncError.Format -> R.string.first_start_format
-    SyncError.Storage -> R.string.first_start_storage
 }

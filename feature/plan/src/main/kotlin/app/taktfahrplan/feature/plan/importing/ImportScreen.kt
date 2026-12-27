@@ -1,6 +1,5 @@
 package app.taktfahrplan.feature.plan.importing
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -59,7 +57,8 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.ui.FirstStartFailed
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.pickIcon
 import app.taktfahrplan.core.ui.pickName
 import app.taktfahrplan.core.ui.placeText
@@ -101,11 +100,17 @@ internal fun ImportScreen(
         snackbarHost = { FailureSnackbar(content?.progress == ImportProgress.Failed, onFailureShown) },
     ) { padding ->
         when (uiState) {
-            ImportUiState.Loading -> Message(padding) {
-                val description = stringResource(R.string.import_loading)
-                CircularProgressIndicator(Modifier.semantics { contentDescription = description })
+            ImportUiState.Loading -> Message(padding) { ScheduleLoading() }
+            is ImportUiState.Offline -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                FirstStartFailed(
+                    error = uiState.error,
+                    isRetrying = uiState.retrying,
+                    onRetry = onRetry,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    hint = stringResource(R.string.import_needs_schedule),
+                    spacing = 16.dp,
+                )
             }
-            is ImportUiState.Offline -> Message(padding) { ScheduleMissing(uiState, onRetry) }
             ImportUiState.NothingShared -> Message(padding) { NothingShared(onBack) }
             is ImportUiState.Content -> SharedList(uiState, padding, onSelect, onSetState)
         }
@@ -121,31 +126,6 @@ private fun Message(padding: PaddingValues, content: @Composable () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { content() }
     }
-}
-
-@Composable
-private fun ScheduleMissing(state: ImportUiState.Offline, onRetry: () -> Unit) {
-    Text(
-        text = stringResource(errorText(state.error)),
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Text(
-        text = stringResource(R.string.import_needs_schedule),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-    Button(onClick = onRetry, enabled = !state.retrying, shape = MaterialTheme.shapes.medium) {
-        Text(stringResource(if (state.retrying) R.string.import_loading else R.string.import_retry))
-    }
-}
-
-@StringRes
-private fun errorText(error: SyncError) = when (error) {
-    SyncError.Offline -> R.string.import_offline
-    SyncError.Server -> R.string.import_server
-    SyncError.Format -> R.string.import_format
-    SyncError.Storage -> R.string.import_storage
 }
 
 @Composable
@@ -176,6 +156,12 @@ private fun SharedList(
         }
         if (content.rows.any { it.planned == null }) {
             item(key = "state", contentType = "state") { StateChoice(content.state, onSetState) }
+        }
+        val withoutRecording = content.withoutRecordingCount
+        if (withoutRecording > 0) {
+            item(key = "without recording", contentType = "note") {
+                Note(pluralStringResource(R.plurals.import_without_recording, withoutRecording, withoutRecording))
+            }
         }
         items(content.rows, key = { "session ${it.id.value}" }, contentType = { "session" }) { row ->
             SharedRow(row, onSelect)

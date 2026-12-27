@@ -22,17 +22,13 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 
-@OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PickEditorTest {
     private val repository = FailingPlanRepository(FakePlanRepository(FakeScheduleRepository(congressSessions())))
     private val editor = PickEditor(repository)
@@ -62,6 +58,16 @@ class PickEditorTest {
 
         assertNull(stateOf(talk.id))
         assertNull(assertIs<PickChange.Saved>(editor.lastChange.first()).state)
+    }
+
+    @Test
+    fun attempt_storageFails_isReportedWithoutUndo() = runTest {
+        editor.attempt { }
+        assertNull(editor.lastChange.first())
+
+        editor.attempt { throw StorageException(IllegalStateException("The test asked for it")) }
+
+        assertFalse(assertIs<PickChange.Failed>(editor.lastChange.first()).canUndo)
     }
 
     @Test
@@ -417,15 +423,17 @@ class PickEditorTest {
         assertEquals(emptySet(), repository.plan.first().dismissed)
     }
 
+    /** The screen is closed right after two taps. */
     @Test
-    fun toggle_cancelled_isNoFailure() = runTest {
-        repository.isHanging = true
-        val change = launch { editor.toggle(talk, PickState.Going) }
-        runCurrent()
-        change.cancelAndJoin()
+    fun change_cancelledWhileItWaits_isStored() = runTest {
+        val screen = launch {
+            launch { editor.toggle(talk, PickState.Going) }
+            launch { editor.toggle(other, PickState.Maybe) }
+        }
+        while (repository.calls == 0) yield()
+        screen.cancelAndJoin()
 
-        assertTrue(change.isCancelled)
-        assertNull(editor.lastChange.first())
+        assertEquals(setOf(talk.id, other.id), repository.plan.first().picks.keys)
     }
 
     private suspend fun ownEntries(): List<PlanItem.Own> = repository.plan.first().own
@@ -433,10 +441,11 @@ class PickEditorTest {
     private suspend fun stateOf(id: SessionId): PickState? = repository.plan.first().picks[id]?.state
 }
 
-/** Passes everything on to [delegate], unless the device is told to fail or to take forever. */
+/** Passes everything on to [delegate], unless the device is told to fail. */
 private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
     var isFailing = false
-    var isHanging = false
+    var calls = 0
+        private set
     var writes = 0
         private set
 
@@ -444,8 +453,8 @@ private class FailingPlanRepository(private val delegate: PlanRepository) : Plan
         known: Collection<PlannedSession>,
         next: (PlanDecisions) -> PlanDecisions,
     ): PlanChange {
+        calls++
         if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
-        if (isHanging) awaitCancellation()
         // A real device takes its time, so other calls get in between.
         yield()
         return delegate.change(known, next).also {

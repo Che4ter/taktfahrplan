@@ -40,11 +40,11 @@ internal data class Programme(
 /**
  * Translates the feed. Rooms that only an event names are listed too, so that every room of a session has a name.
  *
- * After a change of these rules, raise the version of the schedule database. Otherwise the old translation stays.
+ * A change of these rules reaches everyone, because an updated app loads the whole feed once.
  */
 internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
     val recordedRooms = rooms.filter { it.features?.recording == "RECORD_BY_DEFAULT" }.map { it.guid }.toSet()
-    val listed = rooms.map { places.room(RoomId(it.guid), it.name, it.statedPlace()) }
+    val listed = rooms.map { places.room(RoomId(it.guid), it.name.cleanLine(), it.statedPlace()) }
     val namedByEvents = events.mapNotNull { event -> event.room?.toNamedRoom() }
         .map { (guid, name) -> places.room(RoomId(guid), name, stated = null) }
     // The later ones win.
@@ -58,27 +58,28 @@ internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
 }
 
 private fun RoomReferenceDto.toNamedRoom(): Pair<String, String>? =
-    if (guid != null && name != null) guid to name else null
+    if (guid != null && name != null) guid to name.cleanLine() else null
 
 private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<String>): Session {
     val id = SessionId(guid)
     val room = room?.guid?.let { rooms[RoomId(it)] }
     val track = tracksBySlug[track?.slug]
     val kind = kind(track, room)
+    val title = title.cleanLine()
     return Session(
         id = id,
         title = title,
-        speakers = participants.orEmpty().mapNotNull { it.name },
+        speakers = participants.orEmpty().mapNotNull { it.name?.cleanLine() }.filter { it.isNotBlank() },
         start = start,
         end = end,
         roomId = room?.id,
-        locationText = location?.name?.takeUnless { it.isBlank() || placeholder.matches(it.trim()) },
+        locationText = location?.name?.cleanLine()?.takeUnless { it.isBlank() || placeholder.matches(it.trim()) },
         kind = kind,
         track = track,
         languages = languages.orEmpty().plainLanguages(),
         interpretation = interpretationLanguages(),
         abstract = abstractInItsLanguage(),
-        description = LocalizedText(de = description?.de, en = description?.en),
+        description = LocalizedText(de = description?.de?.cleanText(), en = description?.en?.cleanText()),
         recordingPlanned = room?.id?.value in recordedRooms && "DO_NOT_RECORD" !in flags.orEmpty(),
         hubUrl = url,
         repeatKey = repeatKeyOf(id, kind, title),
@@ -106,7 +107,7 @@ private fun List<String>.plainLanguages(): List<String> =
 
 /** The feed does not say which language the abstract is in. The first language of the event is the best guess. */
 private fun EventDto.abstractInItsLanguage(): LocalizedText {
-    val text = abstract?.ifBlank { null }
+    val text = abstract?.cleanText()?.ifBlank { null }
     val german = languages.orEmpty().plainLanguages().firstOrNull() == "de"
     return if (german) LocalizedText(de = text, en = null) else LocalizedText(de = null, en = text)
 }

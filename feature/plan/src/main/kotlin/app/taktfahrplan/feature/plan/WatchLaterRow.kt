@@ -13,6 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.mediaText
@@ -26,7 +28,9 @@ internal fun WatchLaterRow(
     item: WatchLaterEvent,
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
-    onRemovePick: (SessionId) -> Unit,
+    onSetPick: (Session, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val session = item.event.session
@@ -40,7 +44,9 @@ internal fun WatchLaterRow(
                     UiR.string.weekday_time, weekdayText(session.start), timeRangeText(session.start, session.end),
                 ),
                 onClick = dropUnlessResumed { onOpenSession(session.id) },
-                onPick = { onRemovePick(session.id) },
+                onSetPick = { onSetPick(session, it) },
+                onTurnDown = { onTurnDown(session) },
+                onGestureKnown = onGestureKnown,
                 lead = outlook?.let {
                     { Text(it, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall) }
                 },

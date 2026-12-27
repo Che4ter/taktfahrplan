@@ -78,8 +78,9 @@ class CrowdColorTest {
         composeRule.waitForIdle()
     }
 
-    private fun contrastOf(text: Color, background: Color): Float {
-        val (dark, light) = listOf(text.luminance(), background.luminance()).sorted()
-        return (light + 0.05f) / (dark + 0.05f)
-    }
+}
+
+internal fun contrastOf(text: Color, background: Color): Float {
+    val (dark, light) = listOf(text.luminance(), background.luminance()).sorted()
+    return (light + 0.05f) / (dark + 0.05f)
 }

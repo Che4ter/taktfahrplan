@@ -126,6 +126,29 @@ class CalendarRouteTest {
     }
 
     @Test
+    fun hourSheet_draggedWhileItCloses_keepsTheChoice() {
+        composeRule.setContent { Screen() }
+        composeRule.onRoot().performTouchInput { swipe(Offset(1000f, 1200f), Offset(100f, 1200f)) }
+        composeRule.onAllNodes(hasClickLabel("Show these events")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(300)
+        val stars = composeRule.onAllNodes(hasContentDescription("Plan “", substring = true))
+        stars.onFirst().assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        stars.onFirst().performClick()
+        composeRule.mainClock.advanceTimeBy(80)
+        composeRule.onNodeWithContentDescription("Drag handle").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        composeRule.mainClock.autoAdvance = true
+
+        assertEquals(listOf(PickState.Going), plan().picks.values.map { it.state })
+        stars.assertCountEquals(0)
+    }
+
+    @Test
     fun savedState_afterProcessDeath_restoresZoomAndHalls() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { Screen() }

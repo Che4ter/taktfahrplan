@@ -43,7 +43,7 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
         code == HTTP_NOT_MODIFIED -> FeedResult.NotModified
         !isSuccessful -> FeedResult.Failed(FeedError.Server)
         else -> try {
-            val programme = textOrNull()?.let { parseSchedule(it).toProgramme(RoomPlaces.bundled) }
+            val programme = textOrNull(MAX_SCHEDULE_BYTES)?.let { parseSchedule(it).toProgramme(RoomPlaces.bundled) }
             if (programme == null) {
                 FeedResult.Failed(FeedError.Format)
             } else {
@@ -52,6 +52,9 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
                 )
             }
         } catch (_: SerializationException) {
+            FeedResult.Failed(FeedError.Format)
+        } catch (_: VirtualMachineError) {
+            // Too deeply nested for the stack, or too large for the memory.
             FeedResult.Failed(FeedError.Format)
         }
     }

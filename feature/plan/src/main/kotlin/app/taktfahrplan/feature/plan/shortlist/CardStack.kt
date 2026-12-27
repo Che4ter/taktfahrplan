@@ -72,6 +72,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
@@ -82,7 +83,6 @@ import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
 import app.taktfahrplan.core.ui.withStrongPlace
 import app.taktfahrplan.feature.plan.R
-import app.taktfahrplan.feature.plan.canOnlyBeSeenLive
 import app.taktfahrplan.feature.plan.quotedTitles
 import kotlin.math.abs
 import kotlin.math.sign

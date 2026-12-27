@@ -2,9 +2,9 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
-import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -12,10 +12,10 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.TimelineEntry
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.buildTimeline
+import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.nearestCongressDay
@@ -157,10 +157,6 @@ internal val PlanItem.title: String
         is PlanItem.Picked -> session.title
         is PlanItem.Own -> title
     }
-
-/** Whether a talk of the main stage is not recorded. Nothing else ever is, so there it says nothing. */
-internal val Session.canOnlyBeSeenLive: Boolean
-    get() = kind == SessionKind.MainStage && !recordingPlanned
 
 /** A session to decide about, or one that is decided. */
 internal data class ShortlistItem(val session: Session, val isOpen: Boolean)

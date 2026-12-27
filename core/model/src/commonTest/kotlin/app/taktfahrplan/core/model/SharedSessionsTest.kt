@@ -98,6 +98,14 @@ class SharedSessionsTest {
     }
 
     @Test
+    fun of_moreTextThanTheLimit_countsTheRest() {
+        val sessions = (100..400).map { SharedSession("$it".padEnd(200, 's'), SessionId("i".repeat(200)), "t".repeat(200)) }
+
+        // Each has 600 characters.
+        assertEquals(SharedSessions(sessions.take(166), omitted = 135), SharedSessions.of(sessions))
+    }
+
+    @Test
     fun hubEventSlug_onlyEventsOfThisCongress() {
         listOf("event/a-b_c", "event/a-b_c/", "en/event/a-b_c/", "de/event/a-b_c", "event/a-b_c/?from=app", "event/a-b_c#top")
             .forEach { assertEquals("a-b_c", hubEventSlug("$hub/$it"), it) }
