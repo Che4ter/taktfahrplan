@@ -84,7 +84,7 @@ class ScheduleMotionTest {
         Snapshot.sendApplyNotifications()
     }
 
-    private fun dayOf(day: CongressDay, view: ScheduleView = ScheduleView.Calendar) = congressContent(ScheduleInput(day = day), view = view)
+    private fun dayOf(day: CongressDay, view: ScheduleView = ScheduleView.Calendar) = congressContent(ScheduleInput(day = chosen(day)), view = view)
 
     /** The left edges of the header of the main stages, of each day on the screen. */
     private fun edges() = composeRule.onAllNodes(hasContentDescription("Main stages", substring = true)).fetchSemanticsNodes()

@@ -17,6 +17,7 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.feature.schedule.chosen
 import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.at
@@ -176,7 +177,7 @@ class CalendarDayTest {
         val sessions = crowd + session("other", "28T14:00")
 
         assertNotNull(dayOf(sessions).now)
-        assertNull(dayOf(sessions, input = ScheduleInput(day = CongressDay.Day2)).now)
+        assertNull(dayOf(sessions, input = ScheduleInput(day = chosen(CongressDay.Day2))).now)
     }
 
     @Test

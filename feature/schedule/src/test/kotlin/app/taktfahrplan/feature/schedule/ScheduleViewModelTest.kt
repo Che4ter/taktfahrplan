@@ -32,6 +32,7 @@ import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -175,6 +176,33 @@ class ScheduleViewModelTest {
         screen.clock.advanceBy(1.minutes)
         advanceTimeBy(61.seconds)
         assertEquals(CongressDay.Day3, screen.content.day)
+    }
+
+    @Test
+    fun selectDay_currentDay_goesOnWithTheDate() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val screen = Screen(this, clockAt("28T23:00"), savedState = handle)
+        screen.act { selectDay(CongressDay.Day2) }
+        assertEquals(CongressDay.Day2, screen.content.day)
+
+        screen.sleep(7.hours)
+        assertEquals(CongressDay.Day3, screen.content.day)
+        assertEquals(CongressDay.Day3, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.day)
+    }
+
+    @Test
+    fun selectDay_anotherDay_countsUntilTheCurrentOneIsOver() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val screen = Screen(this, clockAt("28T23:00"), savedState = handle)
+        screen.act { selectDay(CongressDay.Day4) }
+
+        screen.sleep(6.hours + 59.minutes)
+        assertEquals(CongressDay.Day4, screen.content.day)
+        assertEquals(CongressDay.Day4, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.day)
+
+        screen.sleep(1.minutes)
+        assertEquals(CongressDay.Day3, screen.content.day)
+        assertEquals(CongressDay.Day3, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.day)
     }
 
     @Test

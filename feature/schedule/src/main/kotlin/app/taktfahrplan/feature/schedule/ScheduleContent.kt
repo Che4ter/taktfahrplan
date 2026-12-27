@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.schedule
 
 import app.taktfahrplan.core.model.CalendarGroup
+import app.taktfahrplan.core.model.ChosenDay
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
@@ -16,6 +17,7 @@ import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.congressDayOf
+import app.taktfahrplan.core.model.dayAt
 import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.mainStageNames
@@ -34,7 +36,7 @@ internal val timedPicks = setOf(PickState.Going, PickState.Maybe)
 /** What the visitor chose on the schedule screen. */
 internal data class ScheduleInput(
     /** `null` follows the date. */
-    val day: CongressDay? = null,
+    val day: ChosenDay? = null,
     val filter: ScheduleFilter = ScheduleFilter(),
     /** Whether [filter] gets the next two hours as its start window for as long as the current day is shown. */
     val followsNow: Boolean = false,
@@ -81,7 +83,7 @@ internal fun contentOf(
     input: ScheduleInput,
 ): ScheduleUiState.Content {
     val today = congressDayOf(now)
-    val day = input.day ?: nearestCongressDay(now)
+    val day = input.day.dayAt(now)
     val nextTwoHours = if (day == today) nextTwoHours(now, day) else null
     // Nobody could take back a hall that is no longer offered.
     val offered = input.filter.copy(halls = input.filter.halls.intersect(schedule.halls.toSet()))

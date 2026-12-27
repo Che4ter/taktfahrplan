@@ -28,8 +28,9 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.chosenAt
 import app.taktfahrplan.core.model.congressDayOf
-import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.dayAt
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -100,8 +101,9 @@ class ScheduleViewModel(
 
     /** Shows [day]. Another day clears the start window, which was meant for the day before. */
     internal fun selectDay(day: CongressDay) = change {
-        val shownDay = it.day ?: nearestCongressDay(clock.now())
-        if (day == shownDay) it.copy(day = day) else it.copy(day = day).withoutStartWindow()
+        val now = clock.now()
+        val chosen = it.copy(day = day.chosenAt(now))
+        if (day == it.day.dayAt(now)) chosen else chosen.withoutStartWindow()
     }
 
     /** Follows the date again, without anything that could hide the running sessions. Does nothing outside the congress. */
