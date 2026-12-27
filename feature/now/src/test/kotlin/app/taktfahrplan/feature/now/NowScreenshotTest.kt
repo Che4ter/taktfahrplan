@@ -12,6 +12,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionKind
@@ -57,6 +58,13 @@ class NowScreenshotTest {
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_startsNow() = capture { Now(content("27T14:20", planOf(talks[0]))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_stream() {
+        val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
+        capture { Now(content("27T14:40", planOf(talks[1])).copy(streams = listOf(live))) }
+    }
 
     @Test
     fun nowScreen_justStarted() = capture { Now(content("27T14:24", planOf(talks[0]))) }

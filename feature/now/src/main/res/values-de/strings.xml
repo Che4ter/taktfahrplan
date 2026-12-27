@@ -47,6 +47,8 @@
         <item quantity="one">Überschneidet sich mit «%2$s» und %1$d weiteren</item>
         <item quantity="other">Überschneidet sich mit «%2$s» und %1$d weiteren</item>
     </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">Läuft gerade in deinem Plan</string>
     <string name="nothing_left">Für heute ist nichts mehr geplant.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Als Nächstes geplant ist «%1$s» am %2$s um %3$s.</string>

@@ -7,6 +7,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.PositionRepository
@@ -15,6 +16,7 @@ import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -54,6 +56,7 @@ class NowViewModel(
     planRepository: PlanRepository,
     private val positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
+    mediaRepository: MediaRepository,
     private val walkingTimes: () -> WalkingTimes,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
@@ -74,12 +77,12 @@ class NowViewModel(
 
     private val shown: Flow<NowUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Schedule),
-        planRepository.plan,
+        combine(planRepository.plan, mediaRepository.media, ::Pair),
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         scheduleRepository.syncState,
         combine(input, moment, ::Pair),
-    ) { schedule, plan, colorMode, sync, (input, moment) ->
-        Sources(schedule, plan, moment, colorMode, sync, input)
+    ) { schedule, (plan, media), colorMode, sync, (input, moment) ->
+        Sources(schedule, plan, media, moment, colorMode, sync, input)
     }
         // While one state is built, only the latest sources wait.
         .conflate()
@@ -159,6 +162,7 @@ class NowViewModel(
             planRepository: PlanRepository,
             positionRepository: PositionRepository,
             settingsRepository: SettingsRepository,
+            mediaRepository: MediaRepository,
             walkingTimes: () -> WalkingTimes,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
@@ -168,6 +172,7 @@ class NowViewModel(
                     planRepository,
                     positionRepository,
                     settingsRepository,
+                    mediaRepository,
                     walkingTimes,
                     clock,
                     createSavedStateHandle(),
@@ -182,6 +187,7 @@ private class Moment(val time: Instant, val whereabouts: Whereabouts)
 private class Sources(
     val schedule: Schedule,
     val plan: Plan,
+    val media: Media,
     val moment: Moment,
     val colorMode: ColorMode,
     val sync: SyncState,
@@ -189,6 +195,7 @@ private class Sources(
 ) {
     fun toUiState(walking: WalkingTimes): NowUiState {
         val content = contentOf(schedule, plan, moment.whereabouts, walking, colorMode, moment.time, input)
+            .let { it.copy(streams = liveStreamsOf(schedule, plan, media, it.now)) }
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.

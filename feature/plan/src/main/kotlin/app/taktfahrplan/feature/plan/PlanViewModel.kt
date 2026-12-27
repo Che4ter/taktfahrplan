@@ -7,6 +7,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
@@ -14,6 +15,7 @@ import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -44,6 +46,7 @@ class PlanViewModel(
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
+    mediaRepository: MediaRepository,
     /** Reads a file the first time, so it is only called in the background. */
     private val walkingTimes: () -> WalkingTimes,
     clock: ScreenClock,
@@ -52,7 +55,7 @@ class PlanViewModel(
     private val editor = PickEditor(planRepository)
 
     val uiState: StateFlow<PlanUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, mediaRepository.media, ::Triple),
         planRepository.plan,
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::Pair),
         savedState.getStateFlow<CongressDay?>(DAY, null),
@@ -63,13 +66,13 @@ class PlanViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUiState.Loading)
 
     private fun contentOf(
-        schedule: Pair<List<Session>, Map<RoomId, Room>>,
+        schedule: Triple<List<Session>, Map<RoomId, Room>, Media>,
         plan: Plan,
         screen: Pair<ColorMode, PickChange?>,
         selectedDay: CongressDay?,
         now: Instant,
     ): PlanUiState {
-        val (sessions, rooms) = schedule
+        val (sessions, rooms, media) = schedule
         val (colorMode, lastChange) = screen
         val day = selectedDay ?: nearestCongressDay(now)
         val rows = rowsOf(day, sessions, rooms, plan, walkingTimes(), now)
@@ -78,7 +81,7 @@ class PlanViewModel(
             openCount = shortlistOf(day, sessions, plan, now).count { it.isOpen },
             conflictCount = rows.count { it is PlanRow.Conflict && it.resolution != null },
             rows = rows,
-            watchLater = watchLaterOf(sessions, rooms, plan),
+            watchLater = watchLaterOf(sessions, rooms, plan, media, now),
             rooms = rooms.values.sortedWith(compareBy({ !it.isMainStage }, { it.name })),
             newEntryStart = newEntryStart(day, now),
             colorMode = colorMode,
@@ -117,6 +120,7 @@ class PlanViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
+            mediaRepository: MediaRepository,
             walkingTimes: () -> WalkingTimes,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
@@ -126,6 +130,7 @@ class PlanViewModel(
                     scheduleRepository = scheduleRepository,
                     planRepository = planRepository,
                     settingsRepository = settingsRepository,
+                    mediaRepository = mediaRepository,
                     walkingTimes = walkingTimes,
                     clock = clock,
                 )
