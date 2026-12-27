@@ -1,5 +1,6 @@
 package app.taktfahrplan
 
+import android.app.UiModeManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,10 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.lifecycleScope
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.navigation.AppNavigation
 import app.taktfahrplan.navigation.rememberNavigator
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val shareInbox: ShareInbox by viewModels()
@@ -24,6 +27,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (sharedText != null) shareInbox.receive(sharedText)
         val container = (application as AppContainerOwner).container
+        val uiModeManager = getSystemService(UiModeManager::class.java)
+        lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
         setContent {
             val navigator = rememberNavigator()
             val shared = shareInbox.shared

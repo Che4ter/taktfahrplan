@@ -13,15 +13,19 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
@@ -42,7 +46,7 @@ class SettingsScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val content = SettingsUiState.Content(AppLanguage.System, ColorMode.Kind)
+    private val content = SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, Appearance.System)
 
     @Test
     fun settingsScreen_light() = capture()
@@ -85,6 +89,27 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_appearance_isAGroupOfRadioButtonsWithOneSelected() {
+        show(content.copy(appearance = Appearance.Dark))
+
+        composeRule.onNode(hasText("Appearance") and isHeading()).assertIsDisplayed()
+        listOf("System default", "Light").forEach { choice(it).assertIsNotSelected().assertHeightIsAtLeast(48.dp) }
+        choice("Dark").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        // Without the group a screen reader cannot say which of how many it is.
+        choice("Dark").onParent().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+    }
+
+    @Test
+    fun settingsScreen_tap_choosesTheAppearance() {
+        val chosen = mutableListOf<Appearance>()
+        show(content, onSetAppearance = chosen::add)
+
+        listOf("Dark", "Light", "System default").forEach { choice(it).performScrollTo().performClick() }
+
+        assertEquals(listOf(Appearance.Dark, Appearance.Light, Appearance.System), chosen)
+    }
+
+    @Test
     fun settingsScreen_about_namesVersionAndSaysItIsUnofficial() {
         show(content)
 
@@ -98,7 +123,7 @@ class SettingsScreenTest {
         var uiState by mutableStateOf(content)
         composeRule.setContent {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, "1.2.3", {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
+                SettingsScreen(uiState, "1.2.3", {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
             }
         }
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
@@ -151,10 +176,11 @@ class SettingsScreenTest {
         uiState: SettingsUiState,
         onChooseLanguage: (AppLanguage) -> Unit = {},
         onSetColorMode: (ColorMode) -> Unit = {},
+        onSetAppearance: (Appearance) -> Unit = {},
         onBack: () -> Unit = {},
     ) = composeRule.setContent {
         TaktfahrplanTheme {
-            SettingsScreen(uiState, "1.2.3", onChooseLanguage, onSetColorMode, onSaveFailedShown = {}, onBack)
+            SettingsScreen(uiState, "1.2.3", onChooseLanguage, onSetColorMode, onSetAppearance, onSaveFailedShown = {}, onBack)
         }
     }
 }

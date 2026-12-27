@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,6 +54,14 @@ class DataStoreSettingsRepositoryTest {
 
         assertEquals(Settings(), repository.settings.first())
         assertFailsWith<StorageException> { repository.update { it.copy(assistant = true) } }
+    }
+
+    @Test
+    fun settings_unknownAppearance_followsTheSystem() = runTest {
+        val store = store()
+        store.edit { it[stringPreferencesKey("appearance")] = "Sepia" }
+
+        assertEquals(Appearance.System, DataStoreSettingsRepository(store).settings.first().appearance)
     }
 
     @Test
