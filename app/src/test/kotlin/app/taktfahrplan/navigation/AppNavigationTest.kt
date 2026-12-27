@@ -278,6 +278,8 @@ class AppNavigationTest {
         showCongress()
         waitFor(hasContentDescription("Show as list"))
         click(hasContentDescription("Show as list"))
+        // Both buttons are always there, so the zoom could still be the one from before the list.
+        waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         click(hasContentDescription("Show as calendar"))
         waitFor(hasContentDescription("Zoom in"))
         composeRule.onNodeWithContentDescription("Zoom in").assertIsEnabled().performClick()

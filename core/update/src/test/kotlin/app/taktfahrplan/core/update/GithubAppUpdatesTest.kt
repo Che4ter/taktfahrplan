@@ -204,9 +204,10 @@ class GithubAppUpdatesTest {
 
     @Test
     fun searchNow_nothingNewOrNoAnswer_saysSo() {
-        server.enqueue(MockResponse(body = manifest("5", "0.0.5")))
         updates.searchNow()
         assertEquals(UpdateSearch.Searching, stateWhen { true }.search)
+        // Only now, else the search can be over before anybody looks.
+        server.enqueue(MockResponse(body = manifest("5", "0.0.5")))
         runBlocking { updates.awaitIdle() }
         assertEquals(UpdateSearch.UpToDate, stateWhen { true }.search)
 
