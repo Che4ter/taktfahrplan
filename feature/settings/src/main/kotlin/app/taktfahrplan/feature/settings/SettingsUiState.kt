@@ -4,7 +4,7 @@ import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.notifications.NotificationState
 
-sealed interface SettingsUiState {
+internal sealed interface SettingsUiState {
     data object Loading : SettingsUiState
 
     data class Content(

@@ -14,7 +14,7 @@ import app.taktfahrplan.core.model.UnseenChange
 import kotlin.time.Instant
 
 /** What [PlanScreen] shows. */
-sealed interface PlanUiState {
+internal sealed interface PlanUiState {
     data object Loading : PlanUiState
 
     data class Content(
@@ -43,14 +43,14 @@ sealed interface PlanUiState {
 }
 
 /** How far the first schedule is. */
-sealed interface NoSchedule {
+internal sealed interface NoSchedule {
     data object Loading : NoSchedule
 
     data class Failed(val error: SyncError, val retrying: Boolean) : NoSchedule
 }
 
 /** [pick] is `null` for a session that could be planned. */
-data class PlannedEvent(
+internal data class PlannedEvent(
     val session: Session,
     val room: Room?,
     val pick: PickState?,
@@ -59,10 +59,10 @@ data class PlannedEvent(
 )
 
 /** An event of the plan and how it can be watched. */
-data class WatchLaterEvent(val event: PlannedEvent, val media: MediaState)
+internal data class WatchLaterEvent(val event: PlannedEvent, val media: MediaState)
 
 /** One row of the timeline. */
-sealed interface PlanRow {
+internal sealed interface PlanRow {
     /** Unique in the timeline of a day. */
     val key: String
 
@@ -106,7 +106,7 @@ sealed interface PlanRow {
     }
 }
 
-data class PlanEntry(
+internal data class PlanEntry(
     val item: PlanItem,
     val room: Room?,
     val isOver: Boolean,
@@ -123,7 +123,7 @@ data class PlanEntry(
 }
 
 /** What to do about overlapping entries. */
-sealed interface Resolution {
+internal sealed interface Resolution {
     /** Only own entries overlap, and nobody but the visitor can decide about them. */
     data object MoveOwn : Resolution
 
@@ -138,4 +138,4 @@ sealed interface Resolution {
     ) : Resolution
 }
 
-data class LaterRepeat(val title: String, val start: Instant)
+internal data class LaterRepeat(val title: String, val start: Instant)

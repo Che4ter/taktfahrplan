@@ -13,7 +13,7 @@ import app.taktfahrplan.core.model.Track
 import kotlin.time.Instant
 
 /** What [ShortlistScreen] shows. */
-sealed interface ShortlistUiState {
+internal sealed interface ShortlistUiState {
     data object Loading : ShortlistUiState
 
     /** There has never been a schedule on this device, and loading it failed. */
@@ -40,7 +40,7 @@ sealed interface ShortlistUiState {
 }
 
 /** The session to decide about. */
-data class ShortlistCard(
+internal data class ShortlistCard(
     val session: Session,
     val room: Room?,
     /** What it is about if the app is in German. */
@@ -54,10 +54,10 @@ data class ShortlistCard(
 )
 
 /** What the visitor thinks of a session. */
-enum class Vote { No, Maybe, Going }
+internal enum class Vote { No, Maybe, Going }
 
 /** The sessions of one kind or of one track. */
-sealed interface Topic {
+internal sealed interface Topic {
     /** Stays the same across updates of the app, for the saved state. */
     val id: String
 

@@ -64,7 +64,7 @@ class EventViewModel(
     @Volatile
     private var lastTexts: FormattedTexts? = null
 
-    val uiState: StateFlow<EventUiState> = combine(
+    internal val uiState: StateFlow<EventUiState> = combine(
         combine(
             scheduleRepository.sessions,
             scheduleRepository.rooms,

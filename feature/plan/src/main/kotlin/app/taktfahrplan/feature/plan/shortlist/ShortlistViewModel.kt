@@ -80,7 +80,7 @@ class ShortlistViewModel(
     private val plan: Flow<ReadPlan> = progress.map { it.reads }.distinctUntilChanged()
         .flatMapLatest { read -> planRepository.plan.map { ReadPlan(it, read) } }
 
-    val uiState: StateFlow<ShortlistUiState> = combine(
+    internal val uiState: StateFlow<ShortlistUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleRepository.firstLoad(), ::Schedule),
         plan,
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::EditState),
@@ -159,10 +159,10 @@ class ShortlistViewModel(
         viewModelScope.launch { scheduleRepository.sync() }
     }
 
-    fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
+    internal fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
 
     /** Decides about the session with this [id]. It does not count if it is no longer on the card, as after a double tap. */
-    fun vote(id: SessionId, vote: Vote) {
+    internal fun vote(id: SessionId, vote: Vote) {
         val content = uiState.value as? ShortlistUiState.Content ?: return
         val turn = progress.value.turn + 1
         val session = content.card?.session?.takeIf { it.id == id && content.turn == progress.value.turn }

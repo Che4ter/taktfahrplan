@@ -11,7 +11,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
 
 /** What [EventScreen] shows. */
-sealed interface EventUiState {
+internal sealed interface EventUiState {
     data object Loading : EventUiState
 
     /** Neither the schedule nor the plan knows the session. */

@@ -61,7 +61,7 @@ class PlanViewModel(
 ) : ViewModel() {
     private val editor = PickEditor(planRepository)
 
-    val uiState: StateFlow<PlanUiState> = combine(
+    internal val uiState: StateFlow<PlanUiState> = combine(
         combine(
             scheduleRepository.sessions,
             scheduleRepository.rooms,
