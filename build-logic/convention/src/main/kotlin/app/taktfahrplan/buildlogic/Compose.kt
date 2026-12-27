@@ -11,8 +11,11 @@ import org.gradle.kotlin.dsl.withType
 
 private const val COMPOSE_PLUGIN = "org.jetbrains.kotlin.plugin.compose"
 
-/** Compose with Material 3, plus Robolectric and Roborazzi, for modules that apply the Compose compiler plugin. */
-internal fun Project.configureComposeWhenApplied(android: CommonExtension) {
+/**
+ * Compose with Material 3, plus Robolectric and Roborazzi, for modules that apply the Compose compiler plugin.
+ * `check` compares the screenshots of the [testedVariant].
+ */
+internal fun Project.configureComposeWhenApplied(android: CommonExtension, testedVariant: String) {
     pluginManager.withPlugin(COMPOSE_PLUGIN) {
         android.buildFeatures.compose = true
         dependencies {
@@ -22,12 +25,12 @@ internal fun Project.configureComposeWhenApplied(android: CommonExtension) {
             "implementation"(libs.findLibrary("androidx-compose-ui-tooling-preview").get())
             "debugImplementation"(libs.findLibrary("androidx-compose-ui-tooling").get())
         }
-        configureScreenshotTests()
+        configureScreenshotTests(testedVariant)
     }
 }
 
 /** Reference images live in `src/test/screenshots` and are verified by `check`. */
-private fun Project.configureScreenshotTests() {
+private fun Project.configureScreenshotTests(testedVariant: String) {
     pluginManager.apply("io.github.takahirom.roborazzi")
     extensions.configure<RoborazziExtension> {
         outputDir = layout.projectDirectory.dir("src/test/screenshots")
@@ -36,7 +39,7 @@ private fun Project.configureScreenshotTests() {
         systemProperty("robolectric.graphicsMode", "NATIVE")
         systemProperty("robolectric.pixelCopyRenderMode", "hardware")
     }
-    tasks.named("check") { dependsOn("verifyRoborazziDebug") }
+    tasks.named("check") { dependsOn("verifyRoborazzi$testedVariant") }
     dependencies {
         "testImplementation"(libs.findLibrary("androidx-compose-ui-test-junit4").get())
         "debugImplementation"(libs.findLibrary("androidx-compose-ui-test-manifest").get())

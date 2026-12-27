@@ -1,0 +1,496 @@
+package app.taktfahrplan.core.update
+
+import android.content.Intent
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.taktfahrplan.core.testing.FakeClock
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.Headers.Companion.headersOf
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The whole updater with a local server, real files and an installer that only pretends. */
+@RunWith(RobolectricTestRunner::class)
+class GithubAppUpdatesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val server = MockWebServer()
+    private val client = releaseClient(version = "0.0.5") { it.port == server.port }
+    private val clock = FakeClock()
+    private val installer = FakeApkInstaller()
+    private var verdict: UpdateFailure? = null
+    private var metered = false
+    private var installedVersion = 5L
+    private var process = Job()
+    private lateinit var updates: GithubAppUpdates
+
+    private val apkFolder: File by lazy { folder.root.resolve("cache") }
+    private val files: List<String>
+        get() = apkFolder.list().orEmpty().sorted()
+
+    @Before
+    fun start() {
+        server.start()
+        startProcess()
+    }
+
+    @After
+    fun stop() {
+        runBlocking { process.cancelAndJoin() }
+        server.close()
+        client.dispatcher.executorService.shutdown()
+        client.connectionPool.evictAll()
+    }
+
+    /** Everything in memory is new, everything on the disk stays. */
+    private fun startProcess() {
+        runBlocking { process.cancelAndJoin() }
+        process = Job()
+        val scope = CoroutineScope(Dispatchers.Default + process)
+        updates = GithubAppUpdates(
+            releases = GithubReleases({ client }, server.url("/releases"), Dispatchers.IO),
+            store = UpdateStore(PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("update.preferences_pb") }),
+            files = ApkFiles(apkFolder, Dispatchers.IO),
+            verify = { _, _ -> verdict },
+            installer = installer,
+            isMetered = { metered },
+            installedVersionCode = installedVersion,
+            sdk = 37,
+            scope = scope,
+            clock = clock,
+            downloadPage = "https://example.org/releases",
+        )
+    }
+
+    private fun stateWhen(condition: (UpdateState) -> Boolean): UpdateState =
+        runBlocking { withTimeout(10_000) { updates.state.first(condition) } }
+
+    private inline fun <reified T : UpdateStep> stepWhen(): T = stateWhen { it.step is T }.step as T
+
+    private fun check() {
+        updates.checkIfDue()
+        runBlocking { updates.awaitIdle() }
+    }
+
+    private fun offered(manifest: String = manifest()): Offer {
+        server.enqueue(MockResponse(body = manifest))
+        check()
+        return checkNotNull(stateWhen { it.offer != null }.offer)
+    }
+
+    private fun enqueueApk(bytes: ByteArray = apkBytes) =
+        server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
+
+    @Test
+    fun check_newVersion_isOffered() {
+        val offer = offered()
+
+        assertEquals("0.0.6", offer.versionName)
+        assertEquals(apkBytes.size.toLong(), offer.size)
+        assertEquals("Schneller", offer.notes.resolve("de"))
+        assertFalse(offer.isHidden)
+        assertEquals(UpdateStep.Idle, stateWhen { true }.step)
+    }
+
+    @Test
+    fun check_sameOldOrTooNewForTheDevice_isNotOffered() {
+        listOf(manifest("5", "0.0.5"), manifest("4", "0.0.4"), manifest(minSdk = "38")).forEach {
+            server.enqueue(MockResponse(body = it))
+            check()
+            assertNull(stateWhen { true }.offer)
+            clock.advanceBy(13.hours)
+        }
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun check_withinTwelveHours_asksOnlyOnceAndKeepsTheOffer() {
+        offered()
+
+        clock.advanceBy(11.hours)
+        startProcess()
+        check()
+
+        assertEquals(1, server.requestCount)
+        assertNotNull(stateWhen { true }.offer)
+
+        clock.advanceBy(1.hours + 1.minutes)
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
+        check()
+        assertEquals("0.0.7", stateWhen { true }.offer?.versionName)
+    }
+
+    @Test
+    fun check_clockSetBack_asksAgain() {
+        offered()
+        clock.advanceBy((-1).hours)
+
+        server.enqueue(MockResponse(404))
+        check()
+
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun check_noRepository_staysSilentForTwelveHours() {
+        server.enqueue(MockResponse(404))
+        check()
+        check()
+
+        assertEquals(UpdateState(enabled = true, offer = null), stateWhen { true })
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun check_noConnection_staysSilentAndTriesNextTime() {
+        server.enqueue(MockResponse(302, headersOf("Location", "https://login.example.org/")))
+        check()
+        assertEquals(UpdateState(enabled = true, offer = null), stateWhen { true })
+
+        offered()
+    }
+
+    @Test
+    fun setEnabled_off_contactsNobodyAndOffersNothing() {
+        offered()
+        updates.setEnabled(false)
+        assertEquals(UpdateState(enabled = false, offer = null), stateWhen { !it.enabled })
+
+        clock.advanceBy(13.hours)
+        check()
+        updates.update()
+
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun setEnabled_onAgain_looksForUpdates() {
+        updates.setEnabled(false)
+        stateWhen { !it.enabled }
+        server.enqueue(MockResponse(body = manifest()))
+
+        updates.setEnabled(true)
+
+        assertNotNull(stateWhen { it.offer != null }.offer)
+    }
+
+    @Test
+    fun hideOffer_staysHiddenUntilTheNextVersion() {
+        offered()
+        updates.hideOffer()
+        assertTrue(checkNotNull(stateWhen { it.offer?.isHidden == true }.offer).isHidden)
+
+        startProcess()
+        assertTrue(checkNotNull(stateWhen { it.offer != null }.offer).isHidden)
+
+        clock.advanceBy(13.hours)
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
+        check()
+        assertFalse(checkNotNull(stateWhen { it.offer?.versionName == "0.0.7" }.offer).isHidden)
+    }
+
+    @Test
+    fun update_everythingRight_installsTheCheckedFile() {
+        offered()
+        enqueueApk()
+
+        updates.update()
+
+        assertEquals(UpdateStep.Installing, stepWhen<UpdateStep.Installing>())
+        assertArrayEquals(apkBytes, installer.received())
+        installer.finish(null)
+        stateWhen { it.step == UpdateStep.Idle }
+        runBlocking { updates.awaitIdle() }
+        assertEquals(emptyList<String>(), files)
+    }
+
+    @Test
+    fun update_afterTheInstallation_offerAndFilesAreGone() {
+        offered()
+        enqueueApk()
+        updates.update()
+        installer.received()
+
+        // Android ends the process while it installs.
+        installedVersion = 6
+        startProcess()
+        check()
+
+        assertNull(stateWhen { true }.offer)
+        assertEquals(emptyList<String>(), files)
+    }
+
+    @Test
+    fun update_mayNotInstall_asksBeforeLoadingAnything() {
+        offered()
+        installer.isAllowed = false
+
+        updates.update()
+        stepWhen<UpdateStep.NeedsPermission>()
+        assertEquals(1, server.requestCount)
+
+        updates.onReturnToApp()
+        runBlocking { updates.awaitIdle() }
+        assertEquals(UpdateStep.NeedsPermission, stateWhen { true }.step)
+
+        installer.isAllowed = true
+        enqueueApk()
+        updates.onReturnToApp()
+        stepWhen<UpdateStep.Installing>()
+    }
+
+    @Test
+    fun onReturnToApp_nothingAsked_startsNothing() {
+        offered()
+
+        updates.onReturnToApp()
+
+        runBlocking { updates.awaitIdle() }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun update_meteredNetwork_asksFirst() {
+        offered()
+        metered = true
+
+        updates.update()
+        stepWhen<UpdateStep.NeedsMeteredConsent>()
+        assertEquals(1, server.requestCount)
+
+        enqueueApk()
+        updates.update(allowMetered = true)
+        stepWhen<UpdateStep.Installing>()
+    }
+
+    @Test
+    fun update_androidAsks_handsTheQuestionOnAndWaits() {
+        offered()
+        enqueueApk()
+        updates.update()
+        installer.received()
+
+        val question = Intent("confirm")
+        installer.confirm(question)
+        assertEquals(UpdateStep.Confirm(question), stepWhen<UpdateStep.Confirm>())
+
+        updates.onSystemScreenOpened(true)
+        assertEquals(UpdateStep.Confirm(question, isOpened = true), stateWhen { (it.step as? UpdateStep.Confirm)?.isOpened == true }.step)
+    }
+
+    @Test
+    fun update_confirmationCannotOpen_isBlocked() {
+        offered()
+        enqueueApk()
+        updates.update()
+        installer.received()
+        installer.confirm(Intent("confirm"))
+        stepWhen<UpdateStep.Confirm>()
+
+        updates.onSystemScreenOpened(false)
+
+        assertEquals(UpdateFailure.Blocked, stepWhen<UpdateStep.Failed>().reason)
+        assertTrue(installer.wasCancelled)
+    }
+
+    @Test
+    fun update_visitorDeclines_canTryAgainWithoutAnotherDownload() {
+        offered()
+        enqueueApk()
+        updates.update()
+        installer.received()
+        installer.finish(UpdateFailure.Declined)
+        assertEquals(UpdateFailure.Declined, stepWhen<UpdateStep.Failed>().reason)
+        assertEquals(listOf("6.apk"), files)
+
+        updates.update()
+        assertArrayEquals(apkBytes, installer.received())
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun update_keptFileChanged_isLoadedAgain() {
+        offered()
+        enqueueApk()
+        updates.update()
+        installer.received()
+        installer.finish(UpdateFailure.Declined)
+        stepWhen<UpdateStep.Failed>()
+        apkFolder.resolve("6.apk").writeBytes(apkBytes.copyOf().also { it[5]++ })
+
+        enqueueApk()
+        updates.update()
+
+        assertArrayEquals(apkBytes, installer.received())
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun update_untrustedFile_isDeletedAndNeverInstalled() {
+        offered()
+        verdict = UpdateFailure.Untrusted
+        enqueueApk()
+
+        updates.update()
+
+        assertEquals(UpdateFailure.Untrusted, stepWhen<UpdateStep.Failed>().reason)
+        assertEquals(0, installer.installs)
+        assertEquals(emptyList<String>(), files)
+    }
+
+    @Test
+    fun update_wrongHash_isNeverInstalledAndTheManifestIsReadAgain() {
+        offered()
+        enqueueApk(apkBytes.copyOf().also { it[5]++ })
+
+        updates.update()
+
+        assertEquals(UpdateFailure.Damaged, stepWhen<UpdateStep.Failed>().reason)
+        assertEquals(0, installer.installs)
+        assertEquals(emptyList<String>(), files)
+        // The release can have been replaced.
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
+        check()
+        assertEquals("0.0.7", stateWhen { true }.offer?.versionName)
+    }
+
+    @Test
+    fun cancel_whileLoading_returnsToTheOfferWithoutAFile() {
+        offered()
+        server.enqueue(MockResponse.Builder().body(Buffer().write(apkBytes)).throttleBody(100_000, 1, TimeUnit.HOURS).build())
+        updates.update()
+        stateWhen { (it.step as? UpdateStep.Downloading)?.let { step -> step.received > 0 } == true }
+
+        updates.cancel()
+
+        runBlocking { updates.awaitIdle() }
+        val state = stateWhen { it.step == UpdateStep.Idle }
+        assertNotNull(state.offer)
+        assertEquals(emptyList<String>(), files)
+    }
+
+    @Test
+    fun cancel_whileAndroidAsks_endsTheSession() {
+        offered()
+        enqueueApk()
+        updates.update()
+        installer.received()
+        installer.confirm(Intent("confirm"))
+        stepWhen<UpdateStep.Confirm>()
+
+        updates.cancel()
+
+        runBlocking { updates.awaitIdle() }
+        stateWhen { it.step == UpdateStep.Idle }
+        assertTrue(installer.wasCancelled)
+    }
+
+    @Test
+    fun cancel_afterAFailure_returnsToTheOffer() {
+        offered()
+        server.enqueue(MockResponse(404))
+        updates.update()
+        assertEquals(UpdateFailure.Server, stepWhen<UpdateStep.Failed>().reason)
+
+        updates.cancel()
+
+        assertEquals(UpdateStep.Idle, stateWhen { true }.step)
+    }
+
+    @Test
+    fun check_afterTheProcessDied_deletesHalfFilesAndSessions() {
+        offered()
+        apkFolder.mkdirs()
+        apkFolder.resolve("6.apk.part").writeText("half")
+        apkFolder.resolve("5.apk").writeText("old")
+        apkFolder.resolve("6.apk").writeText("kept until it is checked")
+
+        startProcess()
+        check()
+
+        assertEquals(listOf("6.apk"), files)
+        assertTrue(installer.abandoned > 0)
+    }
+
+    @Test
+    fun check_whileAnUpdateRuns_leavesItAlone() {
+        offered()
+        enqueueApk()
+        updates.update()
+        installer.received()
+        val abandoned = installer.abandoned
+
+        updates.checkIfDue()
+
+        assertEquals(listOf("6.apk"), files)
+        assertEquals(abandoned, installer.abandoned)
+        stepWhen<UpdateStep.Installing>()
+    }
+}
+
+/** Takes a file and answers only when the test says so. */
+internal class FakeApkInstaller : ApkInstaller {
+    override var isAllowed: Boolean = true
+
+    var installs = 0
+        private set
+    var abandoned = 0
+        private set
+    var wasCancelled = false
+        private set
+
+    private var file = CompletableDeferred<ByteArray>()
+    private var result = CompletableDeferred<UpdateFailure?>()
+    private lateinit var onConfirm: (Intent) -> Unit
+
+    override suspend fun install(apk: File, onConfirm: (Intent) -> Unit): UpdateFailure? {
+        installs++
+        this.onConfirm = onConfirm
+        val result = CompletableDeferred<UpdateFailure?>().also { result = it }
+        file.complete(apk.readBytes())
+        var isAnswered = false
+        try {
+            return result.await().also { isAnswered = true }
+        } finally {
+            wasCancelled = !isAnswered
+        }
+    }
+
+    override suspend fun abandonIncomplete() {
+        abandoned++
+    }
+
+    /** Waits for the next installation to start. */
+    fun received(): ByteArray = runBlocking { withTimeout(10_000) { file.await() } }.also { file = CompletableDeferred() }
+
+    fun confirm(intent: Intent) = onConfirm(intent)
+
+    fun finish(failure: UpdateFailure?) {
+        result.complete(failure)
+    }
+}

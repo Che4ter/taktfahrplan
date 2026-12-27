@@ -14,7 +14,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             configureAndroid(this)
             lint.targetSdk = libs.intVersion("targetSdk")
             testOptions.targetSdk = libs.intVersion("targetSdk")
-            configureComposeWhenApplied(this)
+            configureComposeWhenApplied(this, testedVariant = "Debug")
         }
         configureKotlin()
     }
