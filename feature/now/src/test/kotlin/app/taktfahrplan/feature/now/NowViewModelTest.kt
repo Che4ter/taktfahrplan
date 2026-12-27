@@ -13,6 +13,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -69,7 +70,7 @@ class NowViewModelTest {
         val plan = FakePlanRepository(schedule)
         val position = FakePositionRepository()
         val viewModel =
-            NowViewModel(schedule, plan, position, FakeSettingsRepository(), { walking }, clock, savedState, dispatcher)
+            NowViewModel(schedule, plan, position, FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, savedState, dispatcher)
 
         init {
             scope.backgroundScope.launch {
@@ -144,7 +145,7 @@ class NowViewModelTest {
         val clock = clockAt("27T14:04")
         val viewModel = NowViewModel(
             FakeScheduleRepository(sessions, rooms, clock), FakePlanRepository(), FakePositionRepository(),
-            FakeSettingsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
         )
         val screen = backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
@@ -162,7 +163,7 @@ class NowViewModelTest {
         val schedule = FakeScheduleRepository(sessions, rooms, clock)
         val plan = FakePlanRepository(schedule).apply { setPick(planned.id, PickState.Going) }
         val viewModel = NowViewModel(
-            schedule, plan, RoomUntil(at("27T14:30"), clock), FakeSettingsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            schedule, plan, RoomUntil(at("27T14:30"), clock), FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
         )
         val states = mutableListOf<NowUiState>()
         val screen = backgroundScope.launch { viewModel.uiState.toList(states) }

@@ -42,12 +42,11 @@ internal data class Programme(
  */
 internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
     val recordedRooms = rooms.filter { it.features?.recording == "RECORD_BY_DEFAULT" }.map { it.guid }.toSet()
-    val roomNames = rooms.associate { it.guid to it.name }
-    val namedByEvents = events.mapNotNull { it.room?.toNamedRoom() }.filter { (guid, _) -> guid !in roomNames }
-    val rooms = (roomNames + namedByEvents).entries.associate { (guid, name) ->
-        val id = RoomId(guid)
-        id to Room(id, name, places.hallOf(id), places.pointOf(id))
-    }
+    val listed = rooms.map { places.room(RoomId(it.guid), it.name, it.statedPlace()) }
+    val namedByEvents = events.mapNotNull { event -> event.room?.toNamedRoom() }
+        .map { (guid, name) -> places.room(RoomId(guid), name, stated = null) }
+    // The later ones win.
+    val rooms = (namedByEvents + listed).associateBy { it.id }
     return Programme(
         sessions = events.map { it.toSession(rooms, recordedRooms) },
         rooms = rooms,

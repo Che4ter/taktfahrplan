@@ -2,9 +2,12 @@ package app.taktfahrplan.feature.plan
 
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,6 +32,7 @@ import androidx.compose.ui.test.performTextReplacement
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -71,6 +75,7 @@ class PlanScreenTest {
     private val club = session("club", "27T20:35", "27T20:55", SessionKind.SelfOrganized, "Chess club").copy(roomId = lab.id)
 
     private val rooms = listOf(fork, lab)
+    private val media = Media(emptyMap(), null, mapOf(over.id to "https://media.ccc.de/v/40c3-over"))
     private val picks = mapOf(
         over to PickState.Going,
         next to PickState.Going,
@@ -116,7 +121,7 @@ class PlanScreenTest {
         composeRule.onNodeWithContentDescription("Shortlist, 2 open events").performClick()
         assertEquals(listOf<Any?>(CongressDay.Day1), events)
         composeRule.onNodeWithContentDescription("2 conflicts").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Watch later, 1 event").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Watch later, 2 events").assertIsDisplayed()
     }
 
     @Test
@@ -129,8 +134,33 @@ class PlanScreenTest {
         composeRule.onNodeWithText(fab.title).assertIsDisplayed()
 
         scrollToTop()
-        composeRule.onNodeWithContentDescription("Watch later, 1 event").performClick()
+        composeRule.onNodeWithContentDescription("Watch later, 2 events").performClick()
         composeRule.onNodeWithText(later.title).assertIsDisplayed()
+    }
+
+    @Test
+    fun planScreen_watchLater_opensRecording() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides browser) { Screen(content) } }
+
+        composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").performScrollTo().performClick()
+        assertEquals(listOf("https://media.ccc.de/v/40c3-over"), opened)
+    }
+
+    @Test
+    fun planScreen_noBrowser_saysSo() {
+        val noBrowser = object : UriHandler {
+            override fun openUri(uri: String) = throw IllegalArgumentException("No app for $uri")
+        }
+        composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides noBrowser) { Screen(content) } }
+
+        composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").performScrollTo().performClick()
+        composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
     }
 
     @Test
@@ -171,6 +201,33 @@ class PlanScreenTest {
 
         composeRule.onNodeWithText("9 min walk to fork · B7").assertIsDisplayed()
         composeRule.onNodeWithText("9 min walk, you only have 5 min").assertIsDisplayed()
+    }
+
+    private val estimatedWalk = content.rows.firstNotNullOf { it as? PlanRow.Walk }.copy(minutes = 9, isEstimate = true, isOver = false)
+
+    @Test
+    fun planScreen_estimatedWalk_saysThatItIsOne() {
+        show(
+            content.copy(
+                rows = listOf(
+                    estimatedWalk.copy(to = null, available = null, key = "one"),
+                    estimatedWalk.copy(to = lab, available = null, key = "two"),
+                    estimatedWalk.copy(to = lab, available = 5, key = "three"),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("about 9 min walk").assertIsDisplayed()
+        composeRule.onNodeWithText("about 9 min walk to Hall B1").assertIsDisplayed()
+        composeRule.onNodeWithText("about 9 min walk, you only have 5 min").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun planScreen_estimatedWalkInGerman_saysThatItIsOne() {
+        show(content.copy(rows = listOf(estimatedWalk.copy(to = null, available = null))))
+
+        composeRule.onNodeWithText("etwa 9 min laufen").assertIsDisplayed()
     }
 
     @Test
@@ -346,7 +403,7 @@ class PlanScreenTest {
             openCount = shortlistOf(CongressDay.Day1, sessions.toList(), plan, now).count { it.isOpen },
             conflictCount = rows.count { it is PlanRow.Conflict },
             rows = rows,
-            watchLater = watchLaterOf(sessions.toList(), roomsById, plan),
+            watchLater = watchLaterOf(sessions.toList(), roomsById, plan, media, now),
             rooms = rooms,
             newEntryStart = newEntryStart(CongressDay.Day1, now),
             colorMode = ColorMode.Kind,

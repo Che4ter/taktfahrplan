@@ -17,7 +17,10 @@ internal val modify = Room(RoomId("room-modify"), "modify", Hall.A1, point = nul
 internal val rooms = listOf(here, fork, modify).associateBy { it.id }
 
 /** 10 minutes from here to fork and 4 to modify. */
-internal val walking = WalkingTimes(mapOf(here.id to mapOf(fork.id to 10, modify.id to 4)))
+internal val walking = WalkingTimes(
+    minutes = mapOf(here.id to mapOf(fork.id to 10, modify.id to 4)),
+    halls = listOf(here, fork, modify).associate { it.id to it.hall },
+)
 
 /** A Berlin time of the first congress day, such as `14:20`. */
 internal fun at(time: String): Instant = Instant.parse("2026-12-27T$time:00+01:00")

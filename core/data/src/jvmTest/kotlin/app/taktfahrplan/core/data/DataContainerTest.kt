@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.data.network.HttpMediaFeed
 import app.taktfahrplan.core.data.network.ScheduleFeed
 import app.taktfahrplan.core.data.network.feedClient
 import app.taktfahrplan.core.data.network.realFeed
@@ -56,6 +57,7 @@ class DataContainerTest {
             settingsStore = preferencesStore(scope) { folder.root.resolve("settings.preferences_pb").toOkioPath() },
             positionStore = preferencesStore(scope) { folder.root.resolve("position.preferences_pb").toOkioPath() },
             fetchSchedule = ScheduleFeed(client, server.url("/"))::fetch,
+            mediaFeed = HttpMediaFeed({ client }, server.url("/streams"), server.url("/recordings")),
             scope = scope,
             clock = FakeClock(),
         )
@@ -69,6 +71,7 @@ class DataContainerTest {
         assertSame(container.planRepository, container.planRepository)
         assertSame(container.settingsRepository, container.settingsRepository)
         assertSame(container.positionRepository, container.positionRepository)
+        assertSame(container.mediaRepository, container.mediaRepository)
         assertSame(container.scheduleSync, container.scheduleSync)
         assertSame(container.walkingTimes, container.walkingTimes)
         job.cancelAndJoin()

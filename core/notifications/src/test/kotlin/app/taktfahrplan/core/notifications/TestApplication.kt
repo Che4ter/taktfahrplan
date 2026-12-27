@@ -4,8 +4,10 @@ import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Application
 import android.content.Intent
 import app.taktfahrplan.core.data.DataContainer
+import app.taktfahrplan.core.data.MediaSync
 import app.taktfahrplan.core.data.ScheduleSync
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -39,6 +41,8 @@ class InMemoryData(override val scheduleRepository: FakeScheduleRepository, scop
     override val planRepository = FakePlanRepository(scheduleRepository)
     override val settingsRepository = FakeSettingsRepository()
     override val positionRepository = FakePositionRepository()
+    override val mediaRepository = FakeMediaRepository(clock = clock)
     override val scheduleSync = ScheduleSync(scheduleRepository, scope, clock)
+    override val mediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
     override val walkingTimes = walking
 }

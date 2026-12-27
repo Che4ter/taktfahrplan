@@ -322,6 +322,20 @@ class ReachableTest {
     }
 
     @Test
+    fun reachable_newRoomInKnownHall_hasEstimatedWalk() {
+        val walking = WalkingTimes(
+            minutes = mapOf(RoomId("here") to mapOf(RoomId("near") to 5, RoomId("far") to 30)),
+            halls = mapOf(RoomId("here") to Hall.A1, RoomId("near") to Hall.B1, RoomId("far") to Hall.B1),
+        ).including(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
+        val tooLate = session("tooLate", "15:29", "16:00", room = "new")
+        val inTime = session("inTime", "15:30", "16:00", room = "new")
+
+        val found = reachable(listOf(tooLate, inTime), now, RoomId("here"), 3.hours, plan(), walking)
+
+        assertEquals(listOf(ReachableSession(inTime, 30.minutes, isWalkEstimate = true)), found.startingSoon)
+    }
+
+    @Test
     fun reachable_runningRepeats_keepsNearest() {
         val far = session("far", "14:50", "17:00", room = "mid").copy(repeatKey = "yoga")
         val near = session("near", "14:00", "17:00", room = "near").copy(repeatKey = "yoga")

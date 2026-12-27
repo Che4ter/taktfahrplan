@@ -3,6 +3,7 @@ package app.taktfahrplan.core.notifications
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SyncError
@@ -90,6 +91,26 @@ class LeaveRemindersTest {
         reminders.reschedule()
 
         assertEquals(mapOf("talk" to at("14:10")), alarms.times)
+    }
+
+    /** Without its place it would count as unknown, and the reminder would come too late for a long way. */
+    @Test
+    fun schedule_roomAddedDuringTheCongress_remindsWithAnEstimate() = runTest {
+        val added = Room(RoomId("room-added"), "added", fork.hall, point = null)
+        val inIt = session("in it", "14:20", added)
+        schedule = FakeScheduleRepository(listOf(inIt), rooms + (added.id to added), clock)
+        plan = FakePlanRepository(schedule)
+        val reminders = planned(inIt)
+
+        reminders.reschedule()
+
+        val reminder = alarms.reminders.single()
+        val estimate = checkNotNull(walking.including(listOf(added)).minutes(here.id, added.id)).minutes
+        assertTrue("Only $estimate", estimate >= 10.minutes)
+        assertEquals(inIt.start - estimate, reminder.leaveAt)
+        assertEquals(inIt.start - estimate - 15.minutes, reminder.showFrom)
+        assertTrue(reminder.isEstimate)
+        assertEquals("added", reminder.place)
     }
 
     @Test

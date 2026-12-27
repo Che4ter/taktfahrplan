@@ -289,6 +289,22 @@ class PlanTimelineTest {
     }
 
     @Test
+    fun timeline_newRoomInKnownHall_hasEstimatedWalk() {
+        val times = WalkingTimes(
+            minutes = mapOf(RoomId("one") to mapOf(RoomId("two") to 10, RoomId("side") to 5)),
+            halls = mapOf(RoomId("one") to Hall.A1, RoomId("two") to Hall.B1, RoomId("side") to Hall.B1),
+        ).including(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
+        val items = listOf(
+            going(session("a", "15:00", "16:00", room = "one")),
+            going(session("b", "16:09", "17:00", room = "new")),
+        )
+
+        val walk = buildTimeline(items, emptyList(), times, now = null).filterIsInstance<Walk>().single()
+
+        assertEquals(Walk(10, tooShort = true, isEstimate = true), walk)
+    }
+
+    @Test
     fun timeline_gapCandidateInTheSameRoom_needsNoWalk() {
         val sameRoomListed = WalkingTimes(mapOf(RoomId("one") to mapOf(RoomId("one") to 3)))
         val items = listOf(

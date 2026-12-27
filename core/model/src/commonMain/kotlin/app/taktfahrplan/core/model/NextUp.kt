@@ -14,6 +14,8 @@ public data class NextUp(
     val walk: Duration?,
     /** What else is planned at the same time and not over yet, ordered by start. */
     val overlapping: List<PlanItem>,
+    /** Whether [walk] is an estimate, see [WalkingTime.isEstimate]. Then [leaveAt] is one too. */
+    val isWalkEstimate: Boolean = false,
 ) {
     /** When to leave to arrive at the start. Without a known walk this is the start itself. */
     val leaveAt: Instant
@@ -62,10 +64,12 @@ public fun plannedAhead(
         .map { PlanItem.Picked(it, PickState.Going) }
     val planned = (going + plan.own).filter { it.end > now }.sortedWith(itemOrder)
     return planned.map { item ->
+        val walk = walking.between(from, item.roomId)
         NextUp(
             item = item,
-            walk = walking.minutes(from, item.roomId)?.minutes,
+            walk = walk?.minutes?.minutes,
             overlapping = planned.filter { it != item && it.start < item.end && it.end > item.start },
+            isWalkEstimate = walk?.isEstimate == true,
         )
     }
 }

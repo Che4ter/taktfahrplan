@@ -17,6 +17,8 @@
     <!-- Both arguments are times such as 14:20. -->
     <string name="time_range">%1$s to %2$s</string>
     <string name="time_until">until %1$s</string>
+    <!-- Before a time that is only an estimate, such as 9 min -->
+    <string name="about">about %1$s</string>
     <!-- A weekday such as Mon, then a time such as 13:00 or a time range such as 14:20 to 15:00 -->
     <string name="weekday_time">%1$s %2$s</string>
     <!-- Results of a search on one day, shown in the tab of that day -->
@@ -58,6 +60,14 @@
     <string name="pick_watch_later">Watch later</string>
     <string name="pick_none">Not planned</string>
     <string name="pick_remove">Remove from plan</string>
+    <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
+    <string name="stream_watch">Watch stream</string>
+    <string name="stream_from">Stream from %1$s</string>
+    <string name="recording_watch">Watch recording</string>
+    <!-- The session is over and will have a recording, but it is not out yet -->
+    <string name="recording_pending">Recording to follow</string>
+    <!-- Shown for a few seconds, usually because the device has no browser -->
+    <string name="no_app_for_link">No app can open this link</string>
     <string name="open_settings">Settings</string>
     <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
     <string name="pick_changed_going">Added to your plan</string>

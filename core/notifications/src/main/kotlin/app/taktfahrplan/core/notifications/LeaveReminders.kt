@@ -178,14 +178,15 @@ internal class LeaveReminders(
     }
 
     private fun Sources.On.reminders(now: Instant): List<Reminder> =
-        plannedAhead(sessions, now, from, plan, walkingTimes())
+        // The rooms come along, because some were added after the walking times were measured.
+        plannedAhead(sessions, now, rooms[from]?.id, plan, walkingTimes().including(rooms.values))
             .mapNotNull { it.toReminder(rooms) }
             .filter { it.start > now }
 }
 
 /** The position counts only for some time. A reminder that is already [shown] does not lose its way with it. */
 private fun Reminder.withKnownWay(shown: Reminder?): Reminder =
-    if (leaveAt == null && shown?.appointment == appointment) copy(leaveAt = shown.leaveAt) else this
+    if (leaveAt == null && shown?.appointment == appointment) copy(leaveAt = shown.leaveAt, isEstimate = shown.isEstimate) else this
 
 /** A schedule without a pick could not be read, or not yet: it lists every pick, also those that were cancelled. */
 private fun List<Session>.haveAllPicksOf(plan: Plan): Boolean {

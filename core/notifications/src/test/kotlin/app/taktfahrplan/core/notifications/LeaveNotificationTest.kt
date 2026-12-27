@@ -120,10 +120,29 @@ class LeaveNotificationTest {
     }
 
     @Test
+    fun notification_estimatedWay_saysAbout() {
+        val estimated = talk.copy(isEstimate = true)
+
+        val style = Notification.Builder.recoverBuilder(app, show(estimated, "13:55")).style as Notification.MetricStyle
+        val walk = style.metrics.last().value as Notification.Metric.FixedText
+        assertEquals("about 10", walk.value)
+        assertEquals("min", walk.unit)
+
+        val standard = show(estimated, "13:55", canPromote = false)
+        assertEquals("Leave at about 14:10 · fork · about 10 min walk", standard.text)
+        assertEquals("Leave at about 14:10", standard.publicVersion.text)
+        assertEquals(listOf(estimated), notifications().shown())
+    }
+
+    @Test
     @Config(qualifiers = "de")
     fun notification_german_isGerman() {
         assertEquals("Los um 14:10 · fork · 10 min Weg", show(talk, "13:55", canPromote = false).text)
         assertEquals("Jetzt los · Beginn um 14:20 · fork", show(talk, "14:12", canPromote = false).text)
+        assertEquals(
+            "Los etwa um 14:10 · fork · etwa 10 min Weg",
+            show(talk.copy(isEstimate = true), "13:55", canPromote = false).text,
+        )
         assertEquals("Auslassen", show(talk, "14:12").actions.single().title)
     }
 

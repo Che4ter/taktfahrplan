@@ -20,6 +20,8 @@ internal data class Reminder(
     val start: Instant,
     /** When to leave, the start itself for a visitor who is already there, or `null` if the way is not known. */
     val leaveAt: Instant?,
+    /** Whether [leaveAt] is an estimate, because nobody has measured the way. */
+    val isEstimate: Boolean = false,
 ) {
     val showFrom: Instant
         get() = leaveAt?.minus(beforeLeaving) ?: (start - beforeStart)
@@ -53,5 +55,6 @@ internal fun NextUp.toReminder(rooms: Map<RoomId, Room>): Reminder? {
         place = session.roomId?.let(rooms::get)?.name ?: session.locationText?.takeIf { it.isNotBlank() },
         start = session.start,
         leaveAt = leaveAt.takeIf { walk != null },
+        isEstimate = isWalkEstimate,
     )
 }

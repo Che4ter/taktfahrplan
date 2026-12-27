@@ -112,19 +112,28 @@ internal class SystemReminderNotifications(
             style.addMetric(Metric(Metric.FixedText(it), context.getString(R.string.reminder_metric_room)))
         }
         reminder.walkMinutes?.let {
-            val minutes = Metric.FixedInt(it, context.getString(R.string.reminder_metric_minutes))
+            val unit = context.getString(R.string.reminder_metric_minutes)
+            val minutes = if (reminder.isEstimate) {
+                Metric.FixedText(context.getString(R.string.reminder_metric_about, it), unit)
+            } else {
+                Metric.FixedInt(it, unit)
+            }
             style.addMetric(Metric(minutes, context.getString(R.string.reminder_metric_walk)))
         }
         return style
     }
 
     private fun Reminder.text(phase: Phase): String {
-        val walk = walkMinutes?.takeIf { phase == Phase.LeaveLater }?.let { context.getString(R.string.reminder_walk, it) }
+        val walk = walkMinutes?.takeIf { phase == Phase.LeaveLater }
+            ?.let { context.getString(if (isEstimate) R.string.reminder_walk_about else R.string.reminder_walk, it) }
         return listOfNotNull(headline(phase), place, walk).joinToString(" · ")
     }
 
     private fun Reminder.headline(phase: Phase): String = when (phase) {
-        Phase.LeaveLater -> context.getString(R.string.reminder_leave_at, clockTime.format((leaveAt ?: start).toJavaInstant()))
+        Phase.LeaveLater -> context.getString(
+            if (isEstimate) R.string.reminder_leave_at_about else R.string.reminder_leave_at,
+            clockTime.format((leaveAt ?: start).toJavaInstant()),
+        )
         Phase.LeaveNow -> context.getString(R.string.reminder_leave_now_starts_at, clockTime.format(start.toJavaInstant()))
         Phase.StartsSoon -> context.getString(R.string.reminder_starts_at, clockTime.format(start.toJavaInstant()))
     }

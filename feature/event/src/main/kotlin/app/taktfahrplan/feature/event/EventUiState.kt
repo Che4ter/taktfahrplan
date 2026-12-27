@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.event
 
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
@@ -26,6 +27,8 @@ sealed interface EventUiState {
         val englishTexts: EventTexts,
         /** `null` if the session is not in the plan. */
         val pick: PickState?,
+        /** How to watch the session from elsewhere. */
+        val media: MediaState,
         val colorMode: ColorMode,
         /** What else the visitor has planned for that time, ordered by start. */
         val overlaps: List<Overlap>,

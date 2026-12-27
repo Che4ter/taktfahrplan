@@ -47,6 +47,8 @@
         <item quantity="one">Overlaps with “%2$s” and %1$d more</item>
         <item quantity="other">Overlaps with “%2$s” and %1$d more</item>
     </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">On now in your plan</string>
     <string name="nothing_left">Nothing else is planned for today.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Next in your plan is “%1$s” on %2$s at %3$s.</string>

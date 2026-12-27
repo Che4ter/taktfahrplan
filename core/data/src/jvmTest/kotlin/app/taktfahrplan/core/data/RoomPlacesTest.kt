@@ -2,7 +2,6 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.RoomId
-import app.taktfahrplan.core.model.floor
 import app.taktfahrplan.core.testing.congressRooms
 import kotlin.test.Test
 import kotlin.test.assertEquals

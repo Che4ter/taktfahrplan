@@ -155,6 +155,22 @@ class NextUpTest {
         assertEquals(expected.first(), nextUp(sessions, now, RoomId("here"), plan, walking))
     }
 
+    @Test
+    fun plannedAhead_walkByTheHalls_isAnEstimate() {
+        val times = WalkingTimes(
+            minutes = mapOf(RoomId("here") to mapOf(RoomId("near") to 6)),
+            halls = mapOf(RoomId("here") to Hall.B1, RoomId("near") to Hall.B7, RoomId("new") to Hall.B7),
+        )
+        val sessions = listOf(session("known", "15:00", "16:00", room = "near"), session("added", "16:00", "17:00", room = "new"))
+        val plan = Plan(sessions.associate { it.id to PlanFixtures.planned(it) }, emptyList(), emptySet())
+
+        val (known, added) = plannedAhead(sessions, now, RoomId("here"), plan, times)
+
+        assertEquals(false, known.isWalkEstimate)
+        assertEquals(true, added.isWalkEstimate)
+        assertEquals(times.minutes(RoomId("here"), RoomId("new"))?.minutes, added.walk)
+    }
+
     private fun next(
         vararg going: Session,
         own: List<PlanItem.Own> = emptyList(),
