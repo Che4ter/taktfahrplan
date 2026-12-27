@@ -153,20 +153,32 @@ class ScheduleSyncTest {
         assertEquals(2, loaded.syncCount)
     }
 
+    /** Without a network an attempt costs nothing, and without a schedule there is nothing else to look at. */
     @Test
-    fun keepCurrent_firstStartOffline_loadsSoonAfterTheNetworkIsBack() = runTest {
+    fun keepCurrent_firstStartOffline_loadsAMinuteAfterTheNetworkIsBack() = runTest {
         val empty = FakeScheduleRepository(clock = clock).apply { syncError = SyncError.Offline }
         val sync = ScheduleSync(empty, backgroundScope, clock)
         sync.start()
         backgroundScope.launch { sync.keepCurrent() }
-        advanceBothBy(2.minutes)
-        assertEquals(2, empty.syncCount)
+        repeat(9) { advanceBothBy(1.minutes) }
 
         empty.syncError = null
         empty.serve(listOf(session("a")))
         advanceBothBy(1.minutes + 1.seconds)
 
         assertEquals(clock.now(), empty.syncState.first().lastSuccess)
+    }
+
+    @Test
+    fun keepCurrent_firstStartServerInTrouble_waitsLongerEachTime() = runTest {
+        val empty = FakeScheduleRepository(clock = clock).apply { syncError = SyncError.Server }
+        val sync = ScheduleSync(empty, backgroundScope, clock)
+        sync.start()
+        backgroundScope.launch { sync.keepCurrent() }
+
+        repeat(9) { advanceBothBy(1.minutes) }
+
+        assertEquals(4, empty.syncCount)
     }
 
     /** The system can have cut off the connection of an attempt in the background. */

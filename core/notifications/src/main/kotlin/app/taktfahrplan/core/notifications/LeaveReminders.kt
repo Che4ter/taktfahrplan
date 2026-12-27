@@ -105,6 +105,9 @@ internal class LeaveReminders(
     /** The start of the sessions that were cancelled with their reminder on screen, until [takeCancelled] returns them. */
     private val cancelledOnScreen = mutableMapOf<SessionId, Instant>()
 
+    /** When the schedule was loaded, if the reminders on screen say so because it is old. */
+    private var scheduleFrom: Instant? = null
+
     /** The last moment that a load now is for, or `null` if none comes so soon. */
     private var refreshedFor: Instant? = null
 
@@ -206,7 +209,7 @@ internal class LeaveReminders(
         } catch (_: StorageException) {
             oneAtATime.withLock {
                 val stays = notifications.shown().find { it.sessionId == id } ?: return
-                notifications.show(stays, clock.now() + tolerance, alert = false, skipFailed = true)
+                notifications.show(stays, clock.now() + tolerance, alert = false, skipFailed = true, scheduleFrom = scheduleFrom)
             }
             return
         }
@@ -250,8 +253,8 @@ internal class LeaveReminders(
         cancelledOnScreen.keys.retainAll(cancelled)
 
         (shown.keys - wanted.mapTo(HashSet()) { it.sessionId }).forEach(notifications::cancel)
-        val scheduleFrom = (sources as? Sources.On)?.loadedAt?.takeIf { now - it > scheduleOldAfter }
-        remember(wanted.filter { show(it, now, before = shown[it.sessionId], scheduleFrom) }.mapTo(HashSet()) { it.sessionId })
+        scheduleFrom = (sources as? Sources.On)?.loadedAt?.takeIf { now - it > scheduleOldAfter }
+        remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
         // One that comes back later, for example because the clock was wrong, is news again.
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
         val leaving = wanted.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
@@ -264,7 +267,7 @@ internal class LeaveReminders(
     }
 
     /** Says `false` if the visitor does not allow it. */
-    private fun show(reminder: Reminder, now: Instant, before: Reminder?, scheduleFrom: Instant? = null): Boolean {
+    private fun show(reminder: Reminder, now: Instant, before: Reminder?): Boolean {
         val isNews = reminder.appointment != before?.appointment && reminder.appointment !in alerted
         val isShown = notifications.show(reminder, now, alert = isNews, scheduleFrom = scheduleFrom)
         if (isShown) alerted += reminder.appointment

@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -18,6 +19,9 @@ private val currentForOnMetered = 30.minutes
 
 /** How long an open app waits after failures in a row, because the network can be back soon and a server in trouble needs time. */
 private val pausesAfterFailures = listOf(1.minutes, 2.minutes, 5.minutes, 15.minutes)
+
+/** The longest pause without a schedule and without a network, because then an attempt costs nobody anything. */
+private val pauseForFirstSchedule = 1.minutes
 
 /** Keeps the schedule current while the app is in use. */
 public class ScheduleSync(
@@ -67,8 +71,9 @@ public class ScheduleSync(
         } else {
             // While another one runs there is nothing to do, and its success makes the schedule current.
             withTimeoutOrNull(currentFor) {
-                repository.syncState.first { it.error != null && !it.running }
-                delay(afterFailure)
+                val failed = repository.syncState.first { it.error != null && !it.running }
+                val isFirstOffline = failed.lastSuccess == null && failed.error == SyncError.Offline
+                delay(if (isFirstOffline) minOf(afterFailure, pauseForFirstSchedule) else afterFailure)
             }
         }
     }

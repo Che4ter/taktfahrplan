@@ -821,6 +821,20 @@ class LeaveRemindersTest {
     }
 
     @Test
+    fun skip_planCannotBeStoredAndOldSchedule_stillSaysFromWhen() = runTest {
+        schedule.syncError = SyncError.Offline
+        val reminders = planned(talk)
+        moveTo("14:10")
+        reminders.onAlarm(null)
+        plan.failing = true
+
+        reminders.skip(talk.id)
+
+        assertEquals(setOf("talk"), notifications.notSkipped)
+        assertEquals(at("12:00"), notifications.schedulesFrom["talk"])
+    }
+
+    @Test
     fun skip_planCannotBeStored_keepsBothAndSaysSo() = runTest {
         val reminders = shown(talk)
         plan.failing = true
