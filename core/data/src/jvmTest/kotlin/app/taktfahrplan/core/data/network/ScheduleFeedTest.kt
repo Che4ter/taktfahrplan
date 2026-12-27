@@ -100,8 +100,8 @@ class ScheduleFeedTest {
 
     @Test
     fun fetch_answerSize_isLimitedFarAboveTheRealFeed() = runTest {
-        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(31 * 1024 * 1024)))
-        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(32 * 1024 * 1024)))
+        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(15 * 1024 * 1024)))
+        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(16 * 1024 * 1024)))
 
         assertIs<FeedResult.Fresh>(fetch())
         assertEquals(FeedResult.Failed(FeedError.Format), fetch())

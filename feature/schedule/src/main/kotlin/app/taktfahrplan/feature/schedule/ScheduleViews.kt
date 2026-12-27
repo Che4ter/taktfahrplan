@@ -46,6 +46,8 @@ internal fun ScheduleViews(state: ScheduleUiState.Content, content: @Composable 
         modifier = Modifier.fillMaxSize(),
         transitionSpec = { change(motion) },
         label = "view and day",
+        // A text, because the hash of an enum is another one after the end of the process. What is saved needs the same.
+        contentKey = { "${it.view} ${it.day}" },
     ) { page ->
         DisposableEffect(page) { onDispose { states -= page } }
         content(if (page == state.page) state else states[page] ?: state)

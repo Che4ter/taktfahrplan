@@ -181,7 +181,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     // What the pane tells
 
-    /** Shows the same part of the calendar as [other], which shows another day. */
+    /** Shows the same part of the calendar as [other], which shows another day, or the part to which [other] zooms. */
     fun continueFrom(other: CalendarZoomState) {
         stop()
         zoom = other.zoom
@@ -193,6 +193,10 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         foldProgress = 1f
         pendingFold = null
         day = other.day
+        if (other.motion == Motion.Zoom) {
+            zoom = other.zoomTarget.zoom()
+            other.zoomAnchor?.let { hold(it, other.zoomShift) }
+        }
     }
 
     /** What the constructor takes. */
@@ -255,9 +259,12 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** Runs for as long as the calendar is shown. */
     suspend fun springIntoCards(spec: AnimationSpec<Float>) =
         snapshotFlow { showsBars }.drop(1).collectLatest { bars ->
-            blockScale = 1f
             // Inwards, because there is no room for more between the blocks.
-            if (!bars) animate(1f, 1f, -CARD_IMPULSE, spec) { value, _ -> blockScale = value.coerceAtMost(1f) }
+            try {
+                if (!bars) animate(1f, 1f, -CARD_IMPULSE, spec) { value, _ -> blockScale = value.coerceAtMost(1f) }
+            } finally {
+                blockScale = 1f
+            }
         }
 
     /** A hall that unfolds comes to the left edge, so that as many of its rooms as possible are in view. */

@@ -24,6 +24,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -70,7 +77,7 @@ internal fun ScheduleListPane(
     onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nudged = if (nudges) state.firstToSwipe else null
+    val nudged = if (nudges) rowToNudge(state, listState) else null
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -123,9 +130,23 @@ private fun LazyListScope.group(
     }
 }
 
-/** The first session that a swipe can plan. */
-private val ScheduleUiState.Content.firstToSwipe: SessionId?
-    get() = listGroups.firstNotNullOfOrNull { group -> group.rows.firstOrNull { !it.cancelled } }?.id
+/** The first row in view that a swipe can plan. It stays the same until it is out of view. */
+@Composable
+private fun rowToNudge(state: ScheduleUiState.Content, listState: LazyListState): SessionId? {
+    val currentGroups by rememberUpdatedState(state.listGroups)
+    var nudged by remember(listState) { mutableStateOf<SessionId?>(null) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo }.collect { items ->
+            if (items.any { it.key == nudged?.value }) return@collect
+            // The header lies on top of the rows.
+            val top = items.firstOrNull { it.contentType == ItemType.Header }?.let { it.offset + it.size } ?: 0
+            val keys = items.filter { it.contentType == ItemType.Session && it.offset >= top }.map { it.key }
+            val swipeable = currentGroups.asSequence().flatMap { it.rows }.filter { !it.cancelled }.associateBy { it.id.value }
+            nudged = keys.firstNotNullOfOrNull { swipeable[it] }?.id
+        }
+    }
+    return nudged
+}
 
 private val SessionGroup.itemCount: Int
     get() = 1 + rows.size + if (hiddenCount > 0) 1 else 0

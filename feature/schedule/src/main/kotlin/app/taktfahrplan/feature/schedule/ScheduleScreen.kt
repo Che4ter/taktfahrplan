@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.schedule
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,7 @@ import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
+import app.taktfahrplan.core.ui.ScheduleRefreshing
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.feature.schedule.calendar.CalendarPane
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
@@ -115,6 +117,8 @@ internal fun ScheduleScreen(
                 },
             )
             val showBars = {
+                // Else a fling of the list that leaves would hide them again.
+                scope.launch { listState.stopScroll() }
                 scrollBehavior.state.heightOffset = 0f
                 toolbar.state.offset = 0f
             }
@@ -291,7 +295,7 @@ private fun Refreshable(isRefreshing: Boolean, onRefresh: () -> Unit, content: @
         state = pull,
         indicator = {
             if (isRefreshing) {
-                ScheduleLoading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                ScheduleRefreshing(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             } else {
                 PullToRefreshDefaults.LoadingIndicator(pull, isRefreshing = false, Modifier.align(Alignment.TopCenter))
             }

@@ -50,6 +50,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.FirstStartFailed
+import app.taktfahrplan.core.ui.FirstStartFailedLine
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionRow
@@ -203,14 +204,19 @@ private fun Day(
                 onShowWatchLater = { scope.launch { listState.animateScrollToItem(watchLaterIndex(content)) } },
                 modifier = Modifier.padding(bottom = 12.dp),
             )
+            val noSchedule = content.noSchedule
+            if (noSchedule is NoSchedule.Failed && content.rows.isNotEmpty()) {
+                FirstStartFailedLine(noSchedule.error, noSchedule.retrying, onRetry, Modifier.padding(start = 4.dp, bottom = 8.dp))
+            }
         }
         if (content.rows.isEmpty()) {
             item(key = "empty", contentType = "empty") {
-                val noSchedule = content.noSchedule
-                if (noSchedule == null) {
-                    EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist)
-                } else {
-                    FirstStartFailed(noSchedule.error, noSchedule.retrying, onRetry, Modifier.fillMaxWidth())
+                when (val noSchedule = content.noSchedule) {
+                    null -> EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist)
+                    NoSchedule.Loading ->
+                        Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), Alignment.Center) { ScheduleLoading() }
+                    is NoSchedule.Failed ->
+                        FirstStartFailed(noSchedule.error, noSchedule.retrying, onRetry, Modifier.fillMaxWidth())
                 }
             }
         }

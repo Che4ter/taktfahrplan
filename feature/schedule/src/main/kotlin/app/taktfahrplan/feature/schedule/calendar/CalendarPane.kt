@@ -55,7 +55,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.PickMenu
-import app.taktfahrplan.core.ui.ScheduleLoading
+import app.taktfahrplan.core.ui.ScheduleRefreshing
 import app.taktfahrplan.feature.schedule.EmptyResult
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import app.taktfahrplan.feature.schedule.ToolbarClearance
@@ -150,7 +150,7 @@ internal fun CalendarPane(
                     )
                 }
             }
-            if (state.refreshing) ScheduleLoading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            if (state.refreshing) ScheduleRefreshing(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         }
     }
 

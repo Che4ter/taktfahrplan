@@ -106,7 +106,9 @@ class PlanScreenTest {
     )
     private val content = contentOf(picks, listOf(dinner))
     private val neverLoaded = contentOf(emptyMap(), emptyList())
-        .copy(openCount = 0, noSchedule = NoSchedule(SyncError.Offline, retrying = false))
+        .copy(openCount = 0, noSchedule = NoSchedule.Failed(SyncError.Offline, retrying = false))
+
+    private val ownNeverLoaded = contentOf(emptyMap(), listOf(dinner)).copy(openCount = 0, noSchedule = neverLoaded.noSchedule)
 
     @Test
     fun planScreen_light() = capture(content)
@@ -142,7 +144,32 @@ class PlanScreenTest {
     fun planScreen_loading_saysSo() {
         show(PlanUiState.Loading)
 
+        composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+    }
+
+    @Test
+    fun planScreen_firstScheduleLoads_offersOwnEntries() {
+        show(neverLoaded.copy(noSchedule = NoSchedule.Loading))
+
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Title").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h900dp-420dpi")
+    fun planScreen_ownEntriesNeverLoaded_german() = capture(ownNeverLoaded)
+
+    @Test
+    fun planScreen_ownEntriesNeverLoaded_sayWhyAndOfferRetry() {
+        show(ownNeverLoaded)
+
+        composeRule.onNodeWithText(dinner.title).assertIsDisplayed()
+        composeRule.onNodeWithText("No connection").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").performClick()
+        assertEquals(listOf<Any?>("retry"), events)
     }
 
     @Test
