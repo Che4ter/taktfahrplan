@@ -118,6 +118,7 @@ class PlanNewsNotificationsTest {
             moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.newStart)) to "Now 15:00 to 15:40, fork",
             moved("a").copy(isTakenBack = true) to "Back to 15:00",
             moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.oldStart - 1.days), isTakenBack = true) to "Back to Sun 15:00",
+            moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.newStart), isTakenBack = true) to "Ends at 15:40 again",
             UnseenChange(PlanChange.RoomChanged(SessionId("a"), "Title of a", place), here, "fork") to "Other place, now fork",
             UnseenChange(back, oldRoom = null, place = "fork") to "Back in the schedule, 15:00, fork",
         )

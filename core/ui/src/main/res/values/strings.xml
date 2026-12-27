@@ -89,6 +89,8 @@
     <string name="change_place_from">Other place, was %1$s</string>
     <!-- The session was moved for a while. The argument is a time such as 14:00. -->
     <string name="change_moved_back">Back to %1$s</string>
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <string name="change_end_back">Ends at %1$s again</string>
     <string name="change_place_back">Back in the old place</string>
     <!-- The session was cancelled for a while -->
     <string name="change_reinstated">Back in the schedule</string>
