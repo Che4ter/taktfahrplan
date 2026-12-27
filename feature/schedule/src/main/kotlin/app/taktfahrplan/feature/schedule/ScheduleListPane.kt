@@ -64,7 +64,7 @@ internal fun ScheduleListPane(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = ToolbarClearance),
     ) {
         // Changes here have to match itemCount and firstGroupIndex below.
         if (state.earlier != null) {

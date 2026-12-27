@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,10 +25,15 @@ import app.taktfahrplan.AppContainer
 import app.taktfahrplan.FakeDataContainer
 import app.taktfahrplan.MainActivity
 import app.taktfahrplan.TestApplication
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.isScreen
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,6 +45,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.util.TimeZone
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** The start screen in the whole app, with the schedule of the congress. */
@@ -59,7 +66,7 @@ class NowNavigationTest {
         ApplicationProvider.getApplicationContext<TestApplication>().container = container
         val activity = Robolectric.buildActivity(MainActivity::class.java)
         return (if (savedState == null) activity.setup() else activity.setup(savedState))
-            .also { waitFor(hasText("Now") and isHeading()) }
+            .also { waitFor(isScreen("Now")) }
     }
 
     @Test
@@ -74,7 +81,7 @@ class NowNavigationTest {
             .removeSurrounding("Plan “", "”")
 
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
-        waitFor(hasText(title) and isHeading())
+        waitFor(isScreen(title))
         composeRule.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
         waitFor(hasText("On now"))
         assertTrue(position > 0)
@@ -100,15 +107,48 @@ class NowNavigationTest {
         composeRule.onNodeWithContentDescription("Choose your room").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("access")
         composeRule.onNode(hasText("access") and !hasSetTextAction()).performClick()
-        waitFor(hasText("access · Hall A4"))
+        waitFor(hasText("access · A4"))
 
         val saved = Bundle()
         activity.pause().stop().saveInstanceState(saved).destroy()
         launch(saved)
 
-        waitFor(hasText("access · Hall A4"))
+        waitFor(hasText("access · A4"))
         composeRule.onNodeWithText("1 h").assertIsSelected()
     }
+
+    /** The timers of the phone stand still while it sleeps, so they are still in the minute in which the screen went off. */
+    @Test
+    fun now_phoneSlept_countsFromTheCurrentMinute() {
+        val talk = congressSessions().filter { it.start > Instant.parse("2026-12-27T15:30:00+01:00") }.minBy { it.start }
+        runBlocking { container.data.planRepository.setPick(talk.id, PickState.Going) }
+        val zone = TimeZone.getDefault()
+        val activity = launch()
+        val startsIn = { duration: Duration -> hasContentDescription("Starts in", substring = true) and hasText(talk.title) and inMinutes(duration) }
+        waitFor(startsIn(talk.start - clock.now()))
+
+        try {
+            activity.pause().stop()
+            clock.advanceBy(50.minutes)
+            // Also on arrival from far away the times are those of the congress.
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+            activity.restart().start().resume()
+
+            waitFor(startsIn(talk.start - clock.now()) and hasText(formatTime(talk.start), substring = true))
+        } finally {
+            TimeZone.setDefault(zone)
+        }
+    }
+
+    private fun inMinutes(duration: Duration) = hasContentDescription(
+        duration.toComponents { hours, minutes, _, _ ->
+            listOfNotNull(
+                hours.takeIf { it > 0 }?.let { if (it == 1L) "1 hour" else "$it hours" },
+                minutes.takeIf { it > 0 }?.let { if (it == 1) "1 minute" else "$it minutes" },
+            ).joinToString()
+        },
+        substring = true,
+    )
 
     @Test
     fun now_nothingPlanned_leadsToTheShortlistAndBack() {
@@ -116,10 +156,10 @@ class NowNavigationTest {
         waitFor(hasText("Shortlist"))
 
         composeRule.onNodeWithText("Shortlist").performClick()
-        waitFor(hasText("Shortlist") and isHeading())
+        waitFor(isScreen("Shortlist"))
         composeRule.onNodeWithContentDescription("Close").performClick()
 
-        waitFor(hasText("Now") and isHeading())
+        waitFor(isScreen("Now"))
     }
 
     @Test
@@ -130,7 +170,7 @@ class NowNavigationTest {
 
         composeRule.onNode(hasText("Schedule") and hasClickAction() and !isSelectable()).performClick()
 
-        waitFor(hasText("Schedule") and isHeading())
+        waitFor(isScreen("Schedule"))
     }
 
     @Test
@@ -141,8 +181,8 @@ class NowNavigationTest {
 
         composeRule.onNodeWithText("CDC Assemblies Intro").performScrollTo().performClick()
 
-        waitFor(hasText("CDC Assemblies Intro") and isHeading())
-        composeRule.onNode(hasText("Now") and isHeading()).assertIsDisplayed()
+        waitFor(isScreen("CDC Assemblies Intro"))
+        composeRule.onNode(isScreen("Now")).assertIsDisplayed()
     }
 
     private fun list() = composeRule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))

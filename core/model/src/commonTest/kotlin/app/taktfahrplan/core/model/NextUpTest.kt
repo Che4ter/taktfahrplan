@@ -13,7 +13,7 @@ import kotlin.time.Instant
 class NextUpTest {
     private val now = at("14:04")
 
-    private val walking = WalkingTimes(mapOf(RoomId("here") to mapOf(RoomId("near") to 2, RoomId("far") to 10)))
+    private val walking = MeasuredWalks(mapOf(RoomId("here") to mapOf(RoomId("near") to 2, RoomId("far") to 10))).among(emptyList())
 
     @Test
     fun nextUp_goingPick_isLeftForInTimeToWalk() {
@@ -126,6 +126,21 @@ class NextUpTest {
         val lunch = own(1, "14:30", "15:00", room = "far")
 
         assertEquals(NextUp(lunch, 10.minutes, emptyList()), next(own = listOf(lunch)))
+    }
+
+    @Test
+    fun nextUp_newRoomInKnownHall_isLeftForByAnEstimate() {
+        val times = MeasuredWalks(
+            minutes = mapOf(RoomId("here") to mapOf(RoomId("far") to 10)),
+            halls = mapOf(RoomId("here") to Hall.A1, RoomId("far") to Hall.B1),
+        ).among(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
+        val talk = session("talk", "14:20", "15:00", room = "new")
+        val plan = Plan(mapOf(talk.id to PlanFixtures.planned(talk)), emptyList(), emptySet())
+
+        val next = nextUp(listOf(talk), now, RoomId("here"), plan, times)
+
+        assertEquals(NextUp(going(talk), 12.minutes, emptyList(), isWalkEstimate = true), next)
+        assertEquals(Departure.LeaveIn(4.minutes), next?.departureAt(now))
     }
 
     @Test

@@ -29,6 +29,8 @@ sealed interface ShortlistUiState {
         /** The last decision, if it could not be stored. */
         val failure: PickChange.Failed?,
         val colorMode: ColorMode,
+        /** Goes up with everything the visitor does here and with every decision that could not be stored. */
+        val turn: Int = 0,
     ) : ShortlistUiState
 }
 

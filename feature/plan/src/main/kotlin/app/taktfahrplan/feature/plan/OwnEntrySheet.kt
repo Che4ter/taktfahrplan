@@ -60,6 +60,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Instant
 
 /** The ID of an own entry that is not stored yet. */
@@ -283,7 +284,10 @@ private fun PlaceField(rooms: List<Room>, selected: Room?, onSelect: (Room?) -> 
         ExposedDropdownMenu(isOpen, onDismissRequest = { isOpen = false }) {
             (listOf(null) + rooms).forEach { room ->
                 DropdownMenuItem(
-                    text = { Text(room?.let { placeText(it, locationText = null) } ?: noPlace) },
+                    text = {
+                        val place = room?.let { placeText(it, locationText = null) }
+                        if (place == null) Text(noPlace) else Text(withStrongPlace(place, place))
+                    },
                     onClick = {
                         isOpen = false
                         onSelect(room)

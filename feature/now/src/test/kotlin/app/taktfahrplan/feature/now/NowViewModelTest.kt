@@ -3,20 +3,27 @@ package app.taktfahrplan.feature.now
 import android.os.Bundle
 import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
+import app.taktfahrplan.core.data.PositionRepository
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Position
+import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.setPick
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -34,6 +41,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control of virtual time has no stable API
 @RunWith(RobolectricTestRunner::class) // For the real Bundle behind the saved state.
@@ -61,7 +70,7 @@ class NowViewModelTest {
         val plan = FakePlanRepository(schedule)
         val position = FakePositionRepository()
         val viewModel =
-            NowViewModel(schedule, plan, position, FakeSettingsRepository(), { walking }, clock, savedState, dispatcher)
+            NowViewModel(schedule, plan, position, FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, savedState, dispatcher)
 
         init {
             scope.backgroundScope.launch {
@@ -136,7 +145,7 @@ class NowViewModelTest {
         val clock = clockAt("27T14:04")
         val viewModel = NowViewModel(
             FakeScheduleRepository(sessions, rooms, clock), FakePlanRepository(), FakePositionRepository(),
-            FakeSettingsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
         )
         val screen = backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
@@ -146,6 +155,48 @@ class NowViewModelTest {
         advanceTimeBy(10.minutes)
 
         assertEquals(at("27T14:04"), (viewModel.uiState.value as NowUiState.Content).now)
+    }
+
+    @Test
+    fun clock_phoneSlept_isReadAgainAtOnce() = runTest(dispatcher) {
+        val clock = clockAt("27T14:04")
+        val schedule = FakeScheduleRepository(sessions, rooms, clock)
+        val plan = FakePlanRepository(schedule).apply { setPick(planned.id, PickState.Going) }
+        val viewModel = NowViewModel(
+            schedule, plan, RoomUntil(at("27T14:30"), clock), FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+        )
+        val states = mutableListOf<NowUiState>()
+        val screen = backgroundScope.launch { viewModel.uiState.toList(states) }
+        runCurrent()
+        assertEquals(Departure.LeaveIn(106.minutes), viewModel.content.next?.departure)
+
+        // The timers of the phone stand still while it sleeps, so only two seconds pass for them.
+        screen.cancel()
+        advanceTimeBy(2.seconds)
+        clock.advanceBy(50.minutes)
+        clock.onAppVisible()
+        val again = backgroundScope.launch { viewModel.uiState.toList(states) }
+        runCurrent()
+        assertEquals(at("27T14:54"), viewModel.content.now)
+        assertEquals(Departure.StartsIn(66.minutes), viewModel.content.next?.departure)
+        // The room was never there at the new time, not even in between.
+        val rooms = states.filterIsInstance<NowUiState.Content>().filter { it.now == viewModel.content.now }.map { it.spontaneous?.room }
+        assertEquals(setOf(null), rooms.toSet())
+
+        again.cancel()
+        clock.advanceBy((-45).minutes)
+        clock.onAppVisible()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(at("27T14:09"), viewModel.content.now)
+        assertEquals(Departure.LeaveIn(101.minutes), viewModel.content.next?.departure)
+    }
+
+    /** The visitor is in access until [end]. */
+    private class RoomUntil(end: Instant, clock: FakeClock) : PositionRepository by FakePositionRepository() {
+        override val position = clock.everyMinute().map { now ->
+            Position(access.id, PositionSource.Manual, precisionMeters = null).takeIf { now < end }
+        }
     }
 
     @Test

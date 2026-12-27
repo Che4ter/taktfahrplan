@@ -53,7 +53,7 @@ class SessionRowTest {
         title = "Key Knowledge for Model Citizens (Lockpicking)",
         speakers = "Cameron, mh, Ray",
         timeText = "14:20 to 15:00",
-        placeText = "distribute · Hall B7",
+        placeText = "distribute · B7",
         languages = listOf("en"),
         kind = SessionKind.MainStage,
         track = Track.Hardware,
@@ -85,7 +85,7 @@ class SessionRowTest {
         talk.copy(
             title = "CDC Assemblies Intro",
             speakers = null,
-            placeText = "CDC Square · Hall A1",
+            placeText = "CDC Square · A1",
             kind = SessionKind.Community,
             track = null,
             pick = PickState.WatchLater,

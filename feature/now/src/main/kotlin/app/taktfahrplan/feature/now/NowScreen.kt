@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,10 +47,13 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.R as UiR
 import app.taktfahrplan.core.ui.SettingsButton
+import app.taktfahrplan.core.ui.rememberReportingUriHandler
 
 @Composable
 internal fun NowScreen(
     uiState: NowUiState,
+    /** Whether the content is of the current minute. If not, its place stays empty. Read only while drawing. */
+    showsContent: () -> Boolean,
     onOpenSession: (SessionId) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSchedule: () -> Unit,
@@ -81,7 +87,7 @@ internal fun NowScreen(
 
             is NowUiState.Offline -> Centered(Modifier.padding(padding)) { FirstStartFailed(uiState, onRetry) }
 
-            is NowUiState.Content -> {
+            is NowUiState.Content -> CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbars)) {
                 var choosesRoom by rememberSaveable { mutableStateOf(false) }
                 NowPane(
                     state = uiState,
@@ -95,7 +101,7 @@ internal fun NowScreen(
                     onResetKinds = onResetKinds,
                     onTogglePick = onTogglePick,
                     onSetPick = onSetPick,
-                    modifier = Modifier.padding(padding),
+                    modifier = Modifier.padding(padding).drawWithContent { if (showsContent()) drawContent() },
                 )
                 if (choosesRoom && uiState.spontaneous != null) {
                     RoomSheet(uiState.spontaneous.rooms, uiState.spontaneous.room, onSetRoom, onDismiss = { choosesRoom = false })
@@ -116,7 +122,7 @@ private fun RoomNotSaved(snackbars: SnackbarHostState, onShown: () -> Unit) {
     }
 }
 
-private enum class ItemType { Next, Where, Choices, Header, Session, More, Empty }
+private enum class ItemType { Next, Stream, Where, Choices, Header, Session, More, Empty }
 
 @Composable
 private fun NowPane(
@@ -148,6 +154,9 @@ private fun NowPane(
         val margin = Modifier.padding(horizontal = ScreenMargin)
         item(key = "next", contentType = ItemType.Next) {
             NextUpSection(state, onOpenSession, onOpenSchedule, onOpenPlan, onOpenShortlist, margin)
+        }
+        items(state.streams, key = { "stream ${it.id.value}" }, contentType = { ItemType.Stream }) {
+            LiveStreamCard(it, onOpenSession, Modifier.animatedIn(this).then(margin).padding(top = 8.dp))
         }
         val spontaneous = state.spontaneous ?: return@LazyColumn
         item(key = "where", contentType = ItemType.Where) {

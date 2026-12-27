@@ -19,6 +19,8 @@
     <!-- The badge with the countdown to the next event has three short lines, such as "leave in", "6", "min".
          The middle one is a number of minutes, or hours and minutes such as 3 h 05. -->
     <string name="badge_leave_before">leave in</string>
+    <!-- Instead of the one before if the walking time is only an estimate -->
+    <string name="badge_leave_about_before">leave in\nabout</string>
     <string name="badge_leave_after">min</string>
     <string name="badge_leave_now">Leave\nnow</string>
     <string name="badge_start_before">starts in</string>
@@ -47,6 +49,8 @@
         <item quantity="one">Overlaps with “%2$s” and %1$d more</item>
         <item quantity="other">Overlaps with “%2$s” and %1$d more</item>
     </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">On now in your plan</string>
     <string name="nothing_left">Nothing else is planned for today.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Next in your plan is “%1$s” on %2$s at %3$s.</string>

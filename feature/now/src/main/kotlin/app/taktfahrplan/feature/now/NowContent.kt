@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.now
 
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.NextUp
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -43,18 +44,20 @@ internal fun contentOf(
     schedule: Schedule,
     plan: Plan,
     whereabouts: Whereabouts,
-    walking: WalkingTimes,
+    measured: MeasuredWalks,
     colorMode: ColorMode,
     time: Instant,
     input: NowInput,
 ): NowUiState.Content {
     // The clock of the phone shows full minutes too, and the numbers have to match it.
-    val now = Instant.fromEpochSeconds(time.epochSeconds - time.epochSeconds.mod(60))
+    val now = time.startOfMinute()
     val today = congressDayOf(now)
     val endOfDay = endOfDay(now)
     val room = schedule.rooms[whereabouts.room]
+    val walking = measured.among(schedule.rooms.values)
     val planned = nextUp(schedule.sessions, now, room?.id, plan, walking)
-    val next = planned?.takeIf { it.item.start < endOfDay }
+    // Early in the morning it can be time to leave for the next day while this one is not over yet.
+    val next = planned?.takeIf { it.leaveAt < endOfDay }
 
     return NowUiState.Content(
         now = now,
@@ -81,6 +84,8 @@ internal fun contentOf(
     )
 }
 
+internal fun Instant.startOfMinute(): Instant = Instant.fromEpochSeconds(epochSeconds - epochSeconds.mod(60))
+
 /** Days start at the same time as those of the congress, also around it. */
 private fun endOfDay(now: Instant): Instant =
     CongressDay.Day1.start + (floor((now - CongressDay.Day1.start) / 1.days) + 1).days
@@ -102,6 +107,7 @@ private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>): NextEven
         locationText = session?.locationText,
         departure = departureAt(now),
         walk = walk,
+        isWalkEstimate = isWalkEstimate,
         overlapping = overlapping.map { it.title },
     )
 }
@@ -169,6 +175,7 @@ private class Search(
             room = schedule.rooms[session.roomId],
             locationText = session.locationText,
             walk = found.walk,
+            isWalkEstimate = found.isWalkEstimate,
             languages = session.languages,
             kind = session.kind,
             track = session.track,

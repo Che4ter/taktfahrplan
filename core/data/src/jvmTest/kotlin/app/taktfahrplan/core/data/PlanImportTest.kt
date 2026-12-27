@@ -2,15 +2,12 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,6 +15,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 class PlanImportTest {
     private val a = session("a")
@@ -33,14 +36,14 @@ class PlanImportTest {
         repository.setPick(a.id, PickState.Going)
         repository.dismiss("lego")
         repository.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours))
-        val before = repository.snapshot()
+        val before = repository.plan.first()
 
         planImport.add(all, PickState.Maybe)
         assertEquals(all, repository.plan.first().picks.keys)
         assertEquals(ImportedPicks(1, count = 2, undoFailed = false), planImport.lastImport.first())
 
         planImport.undo()
-        assertEquals(before, repository.snapshot())
+        assertEquals(before, repository.plan.first())
         assertNull(planImport.lastImport.first())
     }
 
@@ -48,12 +51,12 @@ class PlanImportTest {
     fun undo_planChangedElsewhere_keepsEverything() = runTest {
         planImport.add(setOf(a.id, b.id), PickState.Maybe)
         repository.setPick(a.id, PickState.Going)
-        val changed = repository.snapshot()
+        val changed = repository.plan.first()
 
         assertNull(planImport.lastImport.first())
         planImport.undo()
 
-        assertEquals(changed, repository.snapshot())
+        assertEquals(changed, repository.plan.first())
     }
 
     @Test
@@ -103,11 +106,12 @@ class PlanImportTest {
     fun add_cancelledOnceStored_canStillBeUndone() = runTest {
         val stored = CompletableDeferred<Unit>()
         val slow = object : PlanRepository by repository {
-            override suspend fun addPicks(ids: Set<SessionId>, state: PickState): Set<SessionId> {
-                val added = repository.addPicks(ids, state)
+            override suspend fun change(
+                known: Collection<PlannedSession>,
+                next: (PlanDecisions) -> PlanDecisions,
+            ): PlanChange = repository.change(known, next).also {
                 stored.complete(Unit)
                 yield()
-                return added
             }
         }
         val planImport = PlanImport(slow)

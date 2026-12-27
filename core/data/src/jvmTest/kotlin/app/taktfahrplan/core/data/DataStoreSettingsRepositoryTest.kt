@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -56,9 +57,20 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
-    fun settings_unknownColorMode_isDefault() = runTest {
+    fun settings_unknownAppearance_followsTheSystem() = runTest {
         val store = store()
-        store.edit { it[stringPreferencesKey("color_mode")] = "Mood" }
+        store.edit { it[stringPreferencesKey("appearance")] = "Sepia" }
+
+        assertEquals(Appearance.System, DataStoreSettingsRepository(store).settings.first().appearance)
+    }
+
+    @Test
+    fun settings_unknownNames_areDefaults() = runTest {
+        val store = store()
+        store.edit {
+            it[stringPreferencesKey("color_mode")] = "Mood"
+            it[stringPreferencesKey("schedule_view")] = "Map"
+        }
 
         assertEquals(Settings(), DataStoreSettingsRepository(store).settings.first())
     }

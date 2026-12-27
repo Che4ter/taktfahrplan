@@ -11,8 +11,10 @@ import app.taktfahrplan.core.model.SharedSessions
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +34,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class ImportViewModelTest {

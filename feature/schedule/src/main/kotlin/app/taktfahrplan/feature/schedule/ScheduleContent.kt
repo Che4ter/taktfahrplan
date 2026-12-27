@@ -1,18 +1,22 @@
 package app.taktfahrplan.feature.schedule
 
 import app.taktfahrplan.core.model.CalendarGroup
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.filteredBy
+import app.taktfahrplan.core.model.isMainStage
+import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
@@ -20,6 +24,9 @@ import kotlin.time.Instant
 
 private const val LARGEST_WHOLE_GROUP = 7
 private const val ROWS_OF_LARGE_GROUP = 5
+
+/** What is only noted to watch later takes no time of the day. */
+internal val timedPicks = setOf(PickState.Going, PickState.Maybe)
 
 /** What the visitor chose on the schedule screen. */
 internal data class ScheduleInput(
@@ -30,17 +37,17 @@ internal data class ScheduleInput(
     val followsNow: Boolean = false,
     val expandedGroups: Set<String> = emptySet(),
     val showEarlier: Boolean = false,
-    val view: ScheduleView = ScheduleView.Calendar,
     /** The halls that the visitor unfolded in the calendar. */
     val unfolded: Set<CalendarGroup> = emptySet(),
 )
 
-/** How the visitor wants to see the schedule. The results of a search are always a list. */
-internal enum class ScheduleView { Calendar, List }
-
 /** The whole schedule with what the list looks up in it. */
 internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
-    val halls: List<Hall> = rooms.values.map { it.hall }.distinct().filter { it != Hall.Unknown }.sorted()
+    val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
+
+    /** Where the other rooms are. */
+    val halls: List<Hall> =
+        rooms.values.filter { !it.isMainStage && it.hall != Hall.Unknown }.map { it.hall }.distinct().sorted()
 
     private val startsByRepeatKey: Map<String, List<Instant>> = sessions
         .filter { !it.cancelled }
@@ -52,11 +59,11 @@ internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room
         startsByRepeatKey[session.repeatKey]?.filter { it > session.start && it > now }?.minOrNull()
 }
 
-/** Everything the screen shows at [now]. Slow with a new query, so call it off the main thread. */
+/** Everything the screen shows at [now]. The results of a search are always a list. Slow with a new query, so call it off the main thread. */
 internal fun contentOf(
     schedule: Schedule,
     plan: Plan,
-    colorMode: ColorMode,
+    settings: Settings,
     sync: SyncState,
     now: Instant,
     input: ScheduleInput,
@@ -82,12 +89,14 @@ internal fun contentOf(
     val grouping = Grouping(schedule, plan, now, input, showsAll = searching)
     val parts = if (!searching && day == today) grouping.around(now, day, listed) else Parts(upcoming = grouping.byStart(listed))
 
-    fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, colorMode, grouping::row)
+    fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, settings.colorMode, grouping::row)
         .build(schedule.sessions.listed(), listed, input.unfolded)
 
     return ScheduleUiState.Content(
         day = day,
         today = today,
+        plannedDays = (plan.picks.values.filter { it.state in timedPicks }.map { it.start } + plan.own.map { it.start })
+            .mapTo(HashSet()) { nearestCongressDay(it) },
         listGroups = parts.past.takeIf { input.showEarlier }.orEmpty() + listOfNotNull(parts.running) + parts.upcoming,
         earlier = parts.past.sumOf { it.count }.takeIf { it > 0 }?.let { Earlier(it, input.showEarlier) },
         nowGroupId = (parts.running ?: parts.upcoming.firstOrNull() ?: parts.past.lastOrNull())
@@ -102,19 +111,18 @@ internal fun contentOf(
         filter = filter,
         nextTwoHours = nextTwoHours,
         followsNow = input.followsNow && nextTwoHours != null,
+        stages = schedule.stages,
         halls = schedule.halls,
-        colorMode = colorMode,
-        sync = oldScheduleOf(sync, now),
-        calendar = if (searching || input.view == ScheduleView.List) null else calendar(),
+        colorMode = settings.colorMode,
+        lastUpdate = lastUpdateOf(sync, now),
+        calendar = if (searching || settings.scheduleView == ScheduleView.List) null else calendar(),
     )
 }
 
 private fun Session.isRunning(now: Instant) = !cancelled && start <= now && now < end
 
-private fun oldScheduleOf(sync: SyncState, now: Instant): OldSchedule? {
-    val error = sync.error ?: return null
-    val lastSuccess = sync.lastSuccess ?: return null
-    return OldSchedule(lastSuccess, isToday = lastSuccess.berlinDate() == now.berlinDate(), error)
+private fun lastUpdateOf(sync: SyncState, now: Instant): LastUpdate? = sync.lastSuccess?.let {
+    LastUpdate(it, isToday = it.berlinDate() == now.berlinDate(), sync.error)
 }
 
 /** The list of the current day in the order of time. */

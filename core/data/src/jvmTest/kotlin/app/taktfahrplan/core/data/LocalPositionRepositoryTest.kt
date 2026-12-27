@@ -24,6 +24,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class LocalPositionRepositoryTest {
@@ -92,6 +93,21 @@ class LocalPositionRepositoryTest {
 
         clock.advanceBy(3.hours)
         delay(1.minutes)
+
+        assertEquals(listOf(chosen("one"), null), seen)
+    }
+
+    @Test
+    fun position_visibleAfterSleep_endsAtOnce() = runTest {
+        val repository = LocalPositionRepository(store(), clock)
+        repository.setRoom(RoomId("one"))
+        val seen = mutableListOf<Position?>()
+        backgroundScope.launch { repository.position.toList(seen) }
+        delay(2.seconds)
+
+        clock.advanceBy(3.hours)
+        clock.onAppVisible()
+        delay(1.seconds)
 
         assertEquals(listOf(chosen("one"), null), seen)
     }

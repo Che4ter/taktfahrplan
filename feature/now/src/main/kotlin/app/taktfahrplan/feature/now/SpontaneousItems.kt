@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionId
@@ -77,7 +78,7 @@ internal fun WhereAmI(room: Room?, onClick: () -> Unit, modifier: Modifier = Mod
                 } else {
                     Text(stringResource(R.string.room_current), color = variant, style = MaterialTheme.typography.bodySmall)
                     Text(placeText(room, locationText = null), style = MaterialTheme.typography.titleSmall)
-                    if (room.point == null) {
+                    if (room.hall == Hall.Unknown) {
                         Text(stringResource(R.string.room_no_walks), color = variant, style = MaterialTheme.typography.bodySmall)
                     }
                 }

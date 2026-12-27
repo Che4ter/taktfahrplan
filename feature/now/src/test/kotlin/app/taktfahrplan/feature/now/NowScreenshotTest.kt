@@ -12,11 +12,12 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.MediaState
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -41,7 +42,7 @@ class NowScreenshotTest {
     private val sessions = congressSessions()
 
     /** 2 minutes within a hall and 9 to every other one. */
-    private val walking = WalkingTimes(
+    private val walking = MeasuredWalks(
         rooms.mapValues { (_, from) -> rooms.mapValues { (_, to) -> if (from.hall == to.hall) 2 else 9 } },
     )
 
@@ -53,6 +54,36 @@ class NowScreenshotTest {
 
     @Test
     fun nowScreen_timeToLeave() = capture { Now(content("27T14:12", planOf(talks[0]))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_startsNow() = capture { Now(content("27T14:20", planOf(talks[0]))) }
+
+    /** The next talk and what else is on are in a hall of which only the longest ways are known. */
+    @Test
+    fun nowScreen_estimatedWalk() {
+        val content = content()
+        val spontaneous = checkNotNull(content.spontaneous)
+        fun NowList.estimated() = copy(rows = rows.map { it.copy(isWalkEstimate = true) })
+        val estimated = spontaneous.copy(startingSoon = spontaneous.startingSoon.estimated(), running = spontaneous.running.estimated())
+        capture { Now(content.copy(next = content.next?.copy(isWalkEstimate = true), spontaneous = estimated)) }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_stream() {
+        val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
+        capture { Now(content("27T14:40", planOf(talks[1])).withStreams(listOf(live))) }
+    }
+
+    @Test
+    fun nowScreen_streamOfTheNextEvent() {
+        val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
+        capture { Now(content("27T14:24", planOf(talks[0])).withStreams(listOf(live))) }
+    }
+
+    @Test
+    fun nowScreen_justStarted() = capture { Now(content("27T14:24", planOf(talks[0]))) }
 
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
@@ -149,6 +180,7 @@ class NowScreenshotTest {
 @Composable
 internal fun Now(state: NowUiState) = NowScreen(
     uiState = state,
+    showsContent = { true },
     onOpenSession = {},
     onOpenSettings = {},
     onOpenSchedule = {},

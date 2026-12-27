@@ -1,49 +1,75 @@
 package app.taktfahrplan.feature.now
 
+import android.content.Intent
 import android.os.Looper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 
@@ -59,18 +85,22 @@ class NowRouteTest {
     private val sessions = soon + planned + running
     private val opened = mutableListOf<Any>()
     private val position = FakePositionRepository()
+    private val media = FakeMediaRepository()
+    private var planColor = Color.Unspecified
 
     private fun show(
         clock: FakeClock = clockAt("27T14:01"),
         plan: FakePlanRepository = FakePlanRepository(FakeScheduleRepository(sessions, rooms, clock)),
         schedule: FakeScheduleRepository = FakeScheduleRepository(sessions, rooms, clock),
+        dispatcher: CoroutineDispatcher = Dispatchers.Main,
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel = NowViewModel(
-            schedule, plan, position, FakeSettingsRepository(), { walking }, clock, SavedStateHandle(), Dispatchers.Main,
+            schedule, plan, position, FakeSettingsRepository(), media, { walking }, clock, SavedStateHandle(), dispatcher,
         )
         setContent {
             TaktfahrplanTheme {
+                planColor = TaktfahrplanTheme.colors.plan
                 NowRoute(
                     viewModel = viewModel,
                     onOpenSession = { opened += it },
@@ -113,6 +143,109 @@ class NowRouteTest {
         assertEquals(listOf<Any>(planned.id), opened)
     }
 
+    @Test
+    fun runningSessionOfThePlan_offersItsStream() {
+        val page = "https://streaming.media.ccc.de/40c3/fork"
+        media.serve(Media(mapOf(fork.id to StreamRoom(page, isStreaming = true, onAir = null)), streamsLoaded = null, emptyMap()))
+        runBlocking { media.refreshStreams() }
+        showPlanned(clockAt("27T15:00"))
+
+        // The card at the top already shows the session, so there is no second one for the stream.
+        composeRule.onAllNodesWithText("Planned talk").assertCountEquals(1)
+        composeRule.onNodeWithContentDescription("Watch stream, Planned talk").performClick()
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(page, intent.dataString)
+        assertEquals(emptyList<Any>(), opened)
+    }
+
+    @Test
+    fun card_newRoomInKnownHall_saysThatTheTimeIsAnEstimate() {
+        val clock = clockAt("27T14:34")
+        val inDome = planned.copy(roomId = dome.id)
+        val schedule = FakeScheduleRepository(listOf(inDome), rooms + (dome.id to dome), clock)
+        show(clock, planOnly(schedule), schedule)
+        chooseRoom("access")
+
+        composeRule.onNodeWithText("Planned talk").assert(hasContentDescription("Leave in about 4 minutes"))
+        composeRule.onNodeWithText("about 12\u00A0min walk").assertExists()
+    }
+
+    @Test
+    fun room_withoutPoint_hasUnknownWalksOnlyWithoutHall() {
+        val clock = clockAt("27T14:34")
+        show(clock, schedule = FakeScheduleRepository(sessions, rooms + (dome.id to dome), clock))
+
+        composeRule.onNodeWithContentDescription("Choose your room").performClick()
+        val inList = hasText("Walking times unknown")
+        composeRule.onNodeWithText("Dome").performScrollTo().assert(!inList).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Walking times unknown", substring = true).assertDoesNotExist()
+        chooseRoom("Art Stage")
+        composeRule.onNodeWithText("Walking times unknown", substring = true).assertExists()
+    }
+
+    /** A new state takes a moment. Until then nothing is there, instead of a time that has passed. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun content_visibleAgain_neverShowsAnOldMinute() {
+        val clock = clockAt("27T14:34")
+        val background = StandardTestDispatcher()
+        val screen = TestLifecycleOwner()
+        var tabIsOpen by mutableStateOf(true)
+        val schedule = FakeScheduleRepository(sessions, rooms, clock)
+        show(clock, planOnly(schedule), schedule, background) { content ->
+            composeRule.setContent {
+                if (tabIsOpen) CompositionLocalProvider(LocalLifecycleOwner provides screen, content)
+            }
+        }
+        screen.currentState = Lifecycle.State.RESUMED
+        val settle = {
+            composeRule.waitForIdle()
+            background.scheduler.runCurrent()
+            composeRule.waitForIdle()
+        }
+        settle()
+        assertTrue(showsCard())
+        composeRule.onNodeWithText("Planned talk").assert(hasContentDescription("Starts in 16 minutes"))
+
+        // Only for a look at something else.
+        screen.currentState = Lifecycle.State.CREATED
+        composeRule.waitForIdle()
+        assertFalse(showsCard())
+        screen.currentState = Lifecycle.State.RESUMED
+        composeRule.waitForIdle()
+        assertTrue(showsCard())
+
+        listOf(10.minutes to "6 minutes", (-7).minutes to "13 minutes").forEach { (slept, left) ->
+            screen.currentState = Lifecycle.State.CREATED
+            composeRule.waitForIdle()
+            clock.advanceBy(slept)
+            clock.onAppVisible()
+            screen.currentState = Lifecycle.State.RESUMED
+            composeRule.waitForIdle()
+            assertFalse(showsCard())
+
+            settle()
+            assertTrue(showsCard())
+            composeRule.onNodeWithText("Planned talk").assert(hasContentDescription("Starts in $left"))
+        }
+
+        // Another tab leaves nothing of the screen but its last state.
+        tabIsOpen = false
+        composeRule.waitForIdle()
+        clock.advanceBy(3.minutes)
+        tabIsOpen = true
+        composeRule.waitForIdle()
+        assertFalse(showsCard())
+    }
+
+    /** Whether the card is painted, whatever the semantics say. */
+    private fun showsCard(): Boolean {
+        val image = composeRule.onRoot().captureToImage().toPixelMap()
+        return (0 until image.height step 8).any { y -> (0 until image.width step 8).any { x -> image[x, y] == planColor } }
+    }
+
     private fun chooseRoom(name: String) {
         composeRule.onNodeWithContentDescription("Choose your room").performClick()
         composeRule.onNodeWithText(name).performScrollTo().performClick()
@@ -130,7 +263,7 @@ class NowRouteTest {
         composeRule.onNodeWithText("Lounge").assertDoesNotExist()
         composeRule.onNodeWithText("fork").performClick()
 
-        composeRule.onNodeWithContentDescription("Choose your room").assert(hasText("fork · Hall B7"))
+        composeRule.onNodeWithContentDescription("Choose your room").assert(hasText("fork · B7"))
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
@@ -248,4 +381,9 @@ class NowRouteTest {
 
         assertEquals(listOf<Any>("schedule"), opened)
     }
+}
+
+private class TestLifecycleOwner : LifecycleOwner {
+    override val lifecycle = LifecycleRegistry(this)
+    var currentState by lifecycle::currentState
 }

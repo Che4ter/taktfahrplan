@@ -2,12 +2,15 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.pluralStringResource
@@ -33,16 +36,19 @@ import app.taktfahrplan.feature.schedule.R
 @Composable
 internal fun HourBlock(
     item: HourItem,
+    colorMode: ColorMode,
     state: CalendarZoomState,
     style: CalendarStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val kinds = item.kinds.map { KindLine(it.kind, stringResource(kindName(it.kind)), it.count, sessionColors(it.kind, null, ColorMode.Kind)) }
-    val painter = remember(item, kinds, style) { HourPainter(item, kinds, style) }
-    val starting = pluralStringResource(R.plurals.calendar_starting, item.starting.size, item.starting.size)
-    val description = listOf(formatTime(item.start), groupName(item.group), starting).joinToString() +
-        kinds.joinToString(prefix = ", ") { "${it.count} ${it.name}" }
+    val accent = sessionColors(item.mainKind, item.mainTrack, colorMode).accent
+    val painter = remember(item, kinds, accent, style) {
+        HourPainter(item, kinds, CrowdColors(accent, item.count, item.isPast, style.scheme), style)
+    }
+    val starting = pluralStringResource(R.plurals.calendar_starting, item.count, item.count)
+    val description = (listOf(formatTime(item.start), groupName(item.group), starting) + kinds.map { "${it.count} ${it.name}" }).joinToString()
     Spacer(
         modifier
             .clickable(onClickLabel = stringResource(R.string.calendar_show_hour), role = Role.Button, onClick = onClick)
@@ -60,32 +66,68 @@ internal fun groupName(group: CalendarGroup): String = when (group) {
         stringResource(hallName(group.hall) ?: R.string.calendar_other_rooms)
 }
 
-private data class KindLine(val kind: SessionKind, val name: String, val count: Int, val colors: SessionColors)
+internal data class KindLine(val kind: SessionKind, val name: String, val count: Int, val colors: SessionColors)
 
-private class HourPainter(private val item: HourItem, private val kinds: List<KindLine>, private val style: CalendarStyle) {
-    private val total = style.measure(item.starting.size.toString(), style.count)
+/** The colours of an hour. They are those of its most frequent topic, which has [accent], and stronger with a larger [count]. */
+internal class CrowdColors(accent: Color, count: Int, isPast: Boolean, scheme: ColorScheme) {
+    private val strength = (LEAST_STRENGTH + count * STRENGTH_PER_SESSION).coerceAtMost(HIGHEST_STRENGTH)
+    private val fading = if (isPast) PAST else 0f
+
+    /** Below [number] alone. */
+    val bar: Color = lerp(lerp(scheme.surface, accent, strength), scheme.surface, fading)
+
+    /** Paler, because the icons of the kinds lie on it. */
+    val card: Color = lerp(lerp(scheme.surface, accent, strength * SHARE_OF_CARDS), scheme.surface, fading)
+    val number: Color = if (isPast) scheme.onSurfaceVariant else scheme.onSurface
+
+    private companion object {
+        const val LEAST_STRENGTH = 0.14f
+        const val STRENGTH_PER_SESSION = 0.05f
+        const val HIGHEST_STRENGTH = 0.5f
+        const val SHARE_OF_CARDS = 0.4f
+    }
+}
+
+internal class HourPainter(
+    private val item: HourItem,
+    private val kinds: List<KindLine>,
+    private val colors: CrowdColors,
+    private val style: CalendarStyle,
+) {
+    private val total = style.measure(item.count.toString(), style.count)
     private val counts = kinds.map { style.measure(it.count.toString(), style.body) }
     private var names: List<TextLayoutResult> = emptyList()
     private var width = 0
-
-    /** Darker with more sessions. */
-    private val crowd = (item.starting.size.toFloat() / CROWDED).coerceAtMost(1f)
-    private val bar = lerp(style.scheme.surfaceContainer, style.scheme.outline, 0.15f + 0.6f * crowd)
-    private val card = lerp(style.scheme.surfaceContainer, style.scheme.surfaceContainerHighest, crowd)
-    private val bars = if (item.isPast) lerp(bar, style.scheme.surface, PAST) else bar
-    private val cards = if (item.isPast) lerp(card, style.scheme.surface, PAST) else card
-    private val text = if (item.isPast) style.scheme.onSurfaceVariant else style.scheme.onSurface
+    private val totalOfBar = style.narrow.map { style.measure(item.count.toString(), it) }
 
     fun DrawScope.draw(cardness: Float) {
-        drawRoundRect(lerp(bars, cards, cardness), cornerRadius = CornerRadius(style.radius))
-        if (cardness > 0f) drawTexts(cardness)
+        // In a wide pane the columns are as wide as cards while the hours are still as low as bars.
+        val asCard = if (fitsCard(size, cardness)) cardness else 0f
+        drawRoundRect(lerp(colors.bar, colors.card, asCard), cornerRadius = CornerRadius(style.radius))
+        // Only cancelled sessions are not worth a number.
+        if (item.count == 0) return
+        if (asCard < 1f) drawTotalOfBar(cardness, 1 - asCard)
+        if (asCard > 0f) drawTexts(cardness)
+    }
+
+    /** What picks leave free in a cell of [size]. */
+    private fun freeWidth(size: Size, cardness: Float) = if (item.isCovered) size.width * overlayStart(cardness) else size.width
+
+    internal fun fitsCard(size: Size, cardness: Float): Boolean =
+        total.size.width <= freeWidth(size, cardness) - 2 * style.padding.x && total.size.height + style.padding.y <= size.height
+
+    /** The number that stands alone in a cell of [size] which is no card. `null` if even the smallest one is too large. */
+    internal fun totalOfBar(size: Size, cardness: Float): TextLayoutResult? =
+        totalOfBar.firstOrNull { it.size.width <= freeWidth(size, cardness) + style.metrics.gap && it.size.height * SHARE_OF_DIGITS <= size.height }
+
+    private fun DrawScope.drawTotalOfBar(cardness: Float, alpha: Float) {
+        val text = totalOfBar(size, cardness) ?: return
+        drawText(text, colors.number, Offset((freeWidth(size, cardness) - text.size.width) / 2, (size.height - text.size.height) / 2), alpha)
     }
 
     private fun DrawScope.drawTexts(alpha: Float) {
-        // Picks lie on the other part of the cell.
-        val inner = (if (item.isCovered) size.width * OVERLAY_START else size.width) - 2 * style.padding.x
-        if (total.size.width > inner || total.size.height + style.padding.y > size.height) return
-        drawText(total, text, style.padding, alpha)
+        val inner = freeWidth(size, alpha) - 2 * style.padding.x
+        drawText(total, colors.number, style.padding, alpha)
         val gap = 4.dp.toPx()
         val nameWidth = style.steppedWidth(inner - style.iconSize - 2 * gap - counts.maxOf { it.size.width })
         val showsNames = nameWidth >= style.lineHeight * SHORTEST_NAME_IN_LINES
@@ -100,17 +142,17 @@ private class HourPainter(private val item: HourItem, private val kinds: List<Ki
             val start = style.padding.x + style.iconSize + gap
             if (showsNames) {
                 drawText(names[index], style.scheme.onSurfaceVariant, Offset(start, y), alpha)
-                drawText(counts[index], text, Offset(style.padding.x + inner - counts[index].size.width, y), alpha)
+                drawText(counts[index], colors.number, Offset(style.padding.x + inner - counts[index].size.width, y), alpha)
             } else if (start + counts[index].size.width <= style.padding.x * 2 + inner) {
-                drawText(counts[index], text, Offset(start, y), alpha)
+                drawText(counts[index], colors.number, Offset(start, y), alpha)
             }
             y += style.lineHeight
         }
     }
 
     private companion object {
-        /** From this many on a cell gets no darker. */
-        const val CROWDED = 16f
+        /** The rest of a line is above and below its digits. */
+        const val SHARE_OF_DIGITS = 0.7f
         const val SHORTEST_NAME_IN_LINES = 3f
     }
 }

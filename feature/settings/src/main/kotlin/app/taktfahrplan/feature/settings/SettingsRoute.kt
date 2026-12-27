@@ -24,6 +24,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Mo
         version = version,
         onChooseLanguage = viewModel::chooseLanguage,
         onSetColorMode = viewModel::setColorMode,
+        onSetAppearance = viewModel::setAppearance,
         onSaveFailedShown = viewModel::onSaveFailedShown,
         onBack = onBack,
         modifier = modifier,

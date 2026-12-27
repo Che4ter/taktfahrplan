@@ -27,7 +27,7 @@ class CongressCalendarTest {
 
     @Test
     fun layout_eachDay_collapsesToExpectedColumns() {
-        assertEquals(listOf(15, 16, 17, 14), CongressDay.entries.map { layout(on(it)).columns })
+        assertEquals(listOf(14, 14, 15, 14), CongressDay.entries.map { layout(on(it)).columns })
     }
 
     @Test

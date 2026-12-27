@@ -41,7 +41,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
@@ -88,7 +87,9 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.fork
+import app.taktfahrplan.isScreen
 import app.taktfahrplan.session
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
@@ -199,6 +200,7 @@ class AppNavigationTest {
         waitFor(hasContentDescription("Shortlist, 2 open events"))
         composeRule.onNodeWithContentDescription("Shortlist, 2 open events").performClick()
         assertScreen("Shortlist")
+        waitFor(hasText("Workshop"))
         composeRule.onNodeWithText("Workshop").performClick()
         waitFor(hasText("Event"))
         composeRule.onNodeWithText("Going").performClick()
@@ -219,6 +221,7 @@ class AppNavigationTest {
         open(from = PlanKey, to = event)
         open(from = PlanKey, to = ShortlistKey(CongressDay.Day1))
         assertScreen("Shortlist")
+        waitFor(hasText("Workshop"))
         composeRule.onNodeWithText("Workshop").performClick()
         waitFor(hasText("Event") and hasClickAction())
         composeRule.onNodeWithText("Event").performClick()
@@ -257,7 +260,7 @@ class AppNavigationTest {
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         val list = composeRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         list.performTouchInput { swipeUp() }
-        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
         val position = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
         open(from = ScheduleKey, to = EventKey(congressSessions()[0].id))
@@ -416,6 +419,8 @@ class AppNavigationTest {
         waitFor(tile)
         composeRule.onNode(tile).performClick()
         assertScreen("Shortlist")
+        // The title is there before the content.
+        waitFor(hasText("Main stage") and isSelected())
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Security"))
         composeRule.onNodeWithText("Security").performClick()
         waitFor(hasText("Security") and isSelected())
@@ -430,11 +435,13 @@ class AppNavigationTest {
         assertScreen(title)
         back()
         assertScreen("Shortlist")
+        waitFor(card)
         composeRule.onNode(card).assertIsDisplayed()
         assertEquals(position, text.scrollPosition())
 
         rotate(activity)
         assertScreen("Shortlist")
+        waitFor(card)
         composeRule.onNode(card).assertIsDisplayed()
         composeRule.onNodeWithText("Going").assertIsDisplayed()
     }
@@ -667,7 +674,7 @@ class AppNavigationTest {
         val edge = 300.dp
         open(from = ScheduleKey, to = event)
 
-        assertInset(SIDE_INSET, screen("Schedule").getBoundsInRoot().left - BAR_TITLE_START)
+        assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Sunday, December 27").getBoundsInRoot().left)
         assertInset(0.dp, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
         assertScreen("Event")
         assertInset(0.dp, screen("Event").getBoundsInRoot().left - BAR_TITLE_START - edge)
@@ -679,7 +686,7 @@ class AppNavigationTest {
         composeRule.setContent { WithSideInsets { App() } }
         tab("Schedule").performClick()
         val edge = 411.dp
-        assertInset(SIDE_INSET, screen("Schedule").getBoundsInRoot().left - BAR_TITLE_START)
+        assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Sunday, December 27").getBoundsInRoot().left)
         assertInset(SIDE_INSET, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
     }
 
@@ -780,11 +787,16 @@ class AppNavigationTest {
 
     private fun tab(label: String) = composeRule.onNode(hasText(label) and hasClickAction())
 
-    private fun screen(title: String) = composeRule.onNode(hasText(title) and isHeading())
+    /** A list behind a sheet can have the title of its event as a heading too. */
+    private fun screen(title: String): SemanticsNodeInteraction {
+        val isSheet = isScreen(title) and hasAnyAncestor(isDialog())
+        val hasSheet = composeRule.onAllNodes(isSheet).fetchSemanticsNodes().isNotEmpty()
+        return composeRule.onNode(if (hasSheet) isSheet else isScreen(title))
+    }
 
     /** Screens read their data in the background, so their title can take a moment. */
     private fun assertScreen(title: String) {
-        waitFor(hasText(title) and isHeading())
+        waitFor(isScreen(title))
         screen(title).assertIsDisplayed()
     }
 

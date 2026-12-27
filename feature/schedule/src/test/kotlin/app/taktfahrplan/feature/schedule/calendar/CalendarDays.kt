@@ -8,7 +8,9 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlannedSession
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
@@ -38,9 +40,10 @@ internal fun congressContent(
     plan: Plan = planOf(),
     now: String = "28T14:05",
     colorMode: ColorMode = ColorMode.Kind,
+    view: ScheduleView = ScheduleView.Calendar,
 ): ScheduleUiState.Content {
     val sync = SyncState(at(now), running = false, error = null)
-    return contentOf(Schedule(congressSessions(), congressRooms()), plan, colorMode, sync, at(now), input)
+    return contentOf(Schedule(congressSessions(), congressRooms()), plan, Settings(colorMode, scheduleView = view), sync, at(now), input)
 }
 
 internal fun congressDay(vararg unfolded: CalendarGroup, now: String = "28T14:05"): CalendarDay =

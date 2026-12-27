@@ -75,7 +75,8 @@ Model tier: mid, reine Logik.
   - `data class LocalizedText(de: String?, en: String?)` mit `fun resolve(language: String): String?`, fällt auf die andere Sprache zurück
   - `enum Hall { A1, A4, A4Upper, B1, B2, B3, B4, B7, FoyerEast, Entrance, Unknown }`, das sind alle Hallen in den Raumdaten
   - `data class Room(id, name, hall: Hall, point: MapPoint?)`, `data class MapPoint(level: Int, x: Double, y: Double)`
-  - `class WalkingTimes(minutes: Map<RoomId, Map<RoomId, Int>>)` mit `fun minutes(from: RoomId?, to: RoomId?): Int?`, unbekannt ergibt `null`
+  - `class MeasuredWalks(minutes: Map<RoomId, Map<RoomId, Int>>, halls: Map<RoomId, Hall>)` mit `fun among(rooms: Collection<Room>): WalkingTimes`, nur damit gibt es Gehzeiten
+  - `class WalkingTimes` mit `fun between(from: RoomId?, to: RoomId?): WalkingTime?` und `minutes(from, to): Int?`, unbekannt ergibt `null`, für neue Räume eine Schätzung nach Halle
   - `enum CongressDay { Day1, Day2, Day3, Day4 }`, `fun congressDayOf(instant: Instant): CongressDay?`
   - `sealed interface PlanItem` mit `Picked(session, state: PickState)` und `Own(id: Long, title, start, end)`, `enum PickState { Going, Maybe, WatchLater }`
   - `fun repeatKeyOf(id: SessionId, kind: SessionKind, title: String): String`, im Hauptprogramm die ID
@@ -131,10 +132,10 @@ Model tier: strongest, Speichern und Zusammenführen.
 - Consumes: `ScheduleFeed` aus Task 3
 - Produces:
   - `interface ScheduleRepository { val sessions: Flow<List<Session>>; val rooms: Flow<Map<RoomId, Room>>; val syncState: Flow<SyncState>; fun session(id: SessionId): Flow<Session?>; suspend fun sync(): SyncResult }`
-  - `interface PlanRepository { val plan: Flow<Plan>; suspend fun setPick(id: SessionId, state: PickState?); suspend fun dismiss(repeatKey: String); suspend fun restore(snapshot: PlanSnapshot); suspend fun snapshot(): PlanSnapshot; suspend fun apply(suggestion: PlanSuggestion); suspend fun saveOwn(item: PlanItem.Own); suspend fun deleteOwn(id: Long) }`
-  - `data class PlanSnapshot(plan: Plan)`
+  - `interface PlanRepository { val plan: Flow<Plan>; suspend fun change(known: Collection<PlannedSession> = emptyList(), next: (PlanDecisions) -> PlanDecisions): PlanChange }`, eine Transaktion pro Änderung
+  - `data class PlanDecisions(picks: Map<SessionId, PickState>, own: List<PlanItem.Own>, dismissed: Set<String>)` und `data class PlanChange(before: Plan, after: Plan)`, aus dem `PlanRepository.undo(change)` die Änderung zurücknimmt
   - `class ScheduleSync(repository, scope, clock)` mit `fun start()`, einmal von der Application gestartet
-  - `class DataContainer` gibt die Repositories, `WalkingTimes` und `ScheduleSync` heraus
+  - `class DataContainer` gibt die Repositories, `MeasuredWalks` und `ScheduleSync` heraus
   - `interface SettingsRepository { val settings: Flow<Settings>; suspend fun update(transform: (Settings) -> Settings) }`
 
 - [ ] Tests schreiben, Room in-memory mit `BundledSQLiteDriver` als jvmTest:

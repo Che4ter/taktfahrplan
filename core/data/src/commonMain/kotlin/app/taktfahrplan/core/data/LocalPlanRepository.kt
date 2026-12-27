@@ -1,9 +1,9 @@
 package app.taktfahrplan.core.data
 
+import androidx.room3.withWriteTransaction
 import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.OwnItemEntity
 import app.taktfahrplan.core.data.db.PickEntity
-import app.taktfahrplan.core.data.db.PlanDao
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.PlanRows
 import app.taktfahrplan.core.data.db.ScheduleDao
@@ -11,15 +11,16 @@ import app.taktfahrplan.core.data.db.SessionCopy
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps the plan in its own database. [scheduleDao] is only read, to copy the data of picked and dismissed sessions.
@@ -28,7 +29,7 @@ import kotlinx.coroutines.sync.withLock
  * the schedule in between would leave the old time in the plan.
  */
 internal class LocalPlanRepository(
-    database: PlanDatabase,
+    private val database: PlanDatabase,
     private val scheduleDao: ScheduleDao,
     private val copying: Mutex,
 ) : PlanRepository {
@@ -40,67 +41,59 @@ internal class LocalPlanRepository(
         .retryStorage(Plan(emptyMap(), emptyList(), emptySet()))
         .distinctUntilChanged()
 
-    override suspend fun setPick(id: SessionId, state: PickState?): Unit = write {
-        val ids = listOf(id.value)
-        if (state == null) {
-            dao.deletePicks(ids)
-            return
+    override suspend fun change(
+        known: Collection<PlannedSession>,
+        next: (PlanDecisions) -> PlanDecisions,
+    ): PlanChange = copying.withLock {
+        // Room tells the readers of the plan only after the commit. Cancelled in between, they would keep the old plan.
+        withContext(NonCancellable) {
+            storage { database.withWriteTransaction { changeInTransaction(known, next) } }
         }
-        val copies = fromSchedule { copiesOf(ids) }
-        val copy = copies.getOrDefault(emptyList()).firstOrNull()
-        if (copy != null) {
-            dao.upsertPick(copy.toPick(state))
-        } else {
-            val known = dao.setStates(ids, state) > 0
-            // Without the schedule nobody knows what a new pick is.
-            if (!known) copies.exceptionOrNull()?.let { throw it }
+    }.getOrThrow()
+
+    /** A failure of [next] is a result, because everything thrown in here counts as a failure of the storage. */
+    private suspend fun changeInTransaction(
+        known: Collection<PlannedSession>,
+        next: (PlanDecisions) -> PlanDecisions,
+    ): Result<PlanChange> {
+        val before = dao.read().toPlan()
+        val wanted = runCatching { next(before.decisions()) }.getOrElse { return Result.failure(it) }
+        if (wanted == before.decisions()) return Result.success(PlanChange(before, before))
+        storePicks(before, wanted.picks, known)
+        storeOwn(before.own, wanted.own)
+        storeDismissed(before.dismissed, wanted.dismissed)
+        return Result.success(PlanChange(before, dao.read().toPlan()))
+    }
+
+    private suspend fun storePicks(before: Plan, wanted: Map<SessionId, PickState>, known: Collection<PlannedSession>) {
+        dao.deletePicks((before.picks.keys - wanted.keys).map { it.value })
+        val changed = wanted.filter { (id, state) -> before.picks[id]?.state != state }
+        if (changed.isEmpty()) return
+        val copies = fromSchedule { copiesOf(changed.keys.map { it.value }) }
+        val current = copies.getOrDefault(emptyList()).associateBy { it.id }
+        val remembered = known.associateBy { it.id } + before.picks
+        val picks = changed.mapNotNull { (id, state) ->
+            current[id.value]?.toPick(state) ?: remembered[id]?.copy(state = state)?.toEntity()
         }
+        // Without the schedule nobody knows what the others are.
+        if (picks.size < changed.size) copies.exceptionOrNull()?.let { throw it }
+        dao.upsertPicks(picks)
     }
 
-    override suspend fun dismiss(repeatKey: String) = write {
-        dao.insertDismissed(DismissedEntity(repeatKey, titlesOf(setOf(repeatKey))[repeatKey]))
+    private suspend fun storeOwn(before: List<PlanItem.Own>, wanted: List<PlanItem.Own>) {
+        dao.deleteOwnItems(before.map { it.id } - wanted.mapTo(HashSet()) { it.id })
+        dao.upsertOwnItems((wanted - before.toSet()).map { it.toEntity() })
     }
 
-    override suspend fun undismiss(repeatKey: String) = storage { dao.deleteDismissed(repeatKey) }
-
-    override suspend fun apply(suggestion: PlanSuggestion) = write {
-        dao.setStatesAndDelete(
-            state = PickState.WatchLater,
-            ids = suggestion.watchLater.map { it.value },
-            deleted = suggestion.drop.map { it.value },
-        )
+    private suspend fun storeDismissed(before: Set<String>, wanted: Set<String>) {
+        dao.deleteDismissed((before - wanted).toList())
+        val new = wanted - before
+        if (new.isEmpty()) return
+        val titles = fromSchedule { titlesOf(new.toList()) }.getOrDefault(emptyList())
+            .distinctBy { it.repeatKey }
+            .associate { it.repeatKey to it.title }
+        dao.insertDismissed(new.map { DismissedEntity(it, titles[it]) })
     }
-
-    override suspend fun saveOwn(item: PlanItem.Own) = storage { dao.upsertOwnItem(item.toEntity()) }
-
-    override suspend fun deleteOwn(id: Long) = storage { dao.deleteOwnItem(id) }
-
-    override suspend fun addPicks(ids: Set<SessionId>, state: PickState): Set<SessionId> = write {
-        val picks = scheduleDao.copiesOf(ids.map { it.value }).map { it.toPick(state) }
-        val rowIds = dao.insertNewPicks(picks)
-        picks.zip(rowIds).filter { (_, rowId) -> rowId != PlanDao.NOT_INSERTED }.mapTo(HashSet()) { (pick) -> SessionId(pick.id) }
-    }
-
-    override suspend fun snapshot(): PlanSnapshot = storage { PlanSnapshot(dao.read().toPlan()) }
-
-    override suspend fun restore(snapshot: PlanSnapshot): Unit = write {
-        val picks = snapshot.plan.picks.values
-        // A session can have changed since. The plan takes back the decision, not the old time.
-        val current = fromSchedule { copiesOf(picks.map { it.id.value }) }
-            .getOrDefault(emptyList())
-            .associateBy { it.id }
-        val storedTitles = dao.dismissed().filter { it.title != null }.associate { it.repeatKey to it.title }
-        val titles = titlesOf(snapshot.plan.dismissed) + storedTitles
-        dao.replace(
-            PlanRows(
-                picks = picks.map { current[it.id.value]?.toPick(it.state) ?: it.toEntity() },
-                own = snapshot.plan.own.map { it.toEntity() },
-                dismissed = snapshot.plan.dismissed.map { DismissedEntity(it, titles[it]) },
-            ),
-        )
-    }
-
-    private suspend inline fun <T> write(block: suspend () -> T): T = copying.withLock { storage(block) }
 
     /** Reads from the schedule. The visitor's change must not fail just because that does. */
     private suspend inline fun <T> fromSchedule(query: suspend ScheduleDao.() -> T): Result<T> = try {
@@ -108,12 +101,6 @@ internal class LocalPlanRepository(
     } catch (e: StorageException) {
         Result.failure(e)
     }
-
-    private suspend fun titlesOf(repeatKeys: Set<String>): Map<String, String?> =
-        fromSchedule { titlesOf(repeatKeys.toList()) }
-            .getOrDefault(emptyList())
-            .distinctBy { it.repeatKey }
-            .associate { it.repeatKey to it.title }
 }
 
 private fun PlanRows.toPlan() = Plan(

@@ -50,7 +50,9 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.fork
+import app.taktfahrplan.isScreen
 import app.taktfahrplan.session
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
@@ -59,6 +61,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import kotlin.math.abs
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -354,7 +357,7 @@ class EventSheetTest {
         rotate(activity, LANDSCAPE)
         waitFor(hasText(title) and isHeading())
         assertNoSheet()
-        composeRule.onNode(hasText("Now") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Now")).assertIsDisplayed()
 
         rotate(activity, PORTRAIT)
         assertSheet(title)
@@ -485,13 +488,13 @@ class EventSheetTest {
 
     private fun plan(id: String) = runBlocking { data.planRepository.setPick(SessionId(id), PickState.Going) }
 
-    private fun pickOf(id: String) = runBlocking { data.planRepository.snapshot().plan.picks[SessionId(id)]?.state }
+    private fun pickOf(id: String) = runBlocking { data.planRepository.plan.first().picks[SessionId(id)]?.state }
 
     private fun launch(savedState: Bundle? = null, start: String = "Now"): ActivityController<MainActivity> {
         ApplicationProvider.getApplicationContext<TestApplication>().container = AppContainer(data, clock)
         val activity = Robolectric.buildActivity(MainActivity::class.java)
         return (if (savedState == null) activity.setup() else activity.setup(savedState))
-            .also { waitFor(hasText(start) and isHeading()) }
+            .also { waitFor(isScreen(start)) }
     }
 
     private fun rotate(activity: ActivityController<MainActivity>, qualifiers: String) {
@@ -577,7 +580,7 @@ class EventSheetTest {
         waitUntil { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
 
     private fun assertBehind(title: String) =
-        composeRule.onNode(!inSheet and hasText(title) and isHeading()).assertIsDisplayed()
+        composeRule.onNode(!inSheet and isScreen(title)).assertIsDisplayed()
 
     private fun assertBottomOfPickBarInView() {
         val going = composeRule.onNodeWithText("Going").getBoundsInRoot()

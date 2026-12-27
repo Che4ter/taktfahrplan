@@ -19,6 +19,8 @@
     <!-- The badge with the countdown to the next event has three short lines, such as "leave in", "6", "min".
          The middle one is a number of minutes, or hours and minutes such as 3 h 05. -->
     <string name="badge_leave_before">in</string>
+    <!-- Instead of the one before if the walking time is only an estimate -->
+    <string name="badge_leave_about_before">in etwa</string>
     <string name="badge_leave_after">min los</string>
     <string name="badge_leave_now">Jetzt\nlos</string>
     <string name="badge_start_before">beginnt in</string>
@@ -47,6 +49,8 @@
         <item quantity="one">Überschneidet sich mit «%2$s» und %1$d weiteren</item>
         <item quantity="other">Überschneidet sich mit «%2$s» und %1$d weiteren</item>
     </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">Läuft gerade in deinem Plan</string>
     <string name="nothing_left">Für heute ist nichts mehr geplant.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Als Nächstes geplant ist «%1$s» am %2$s um %3$s.</string>

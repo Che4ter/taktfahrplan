@@ -24,6 +24,8 @@ internal sealed interface ScheduleUiState {
         val day: CongressDay,
         /** `null` outside the congress. */
         val today: CongressDay?,
+        /** The days with picks or own entries. */
+        val plannedDays: Set<CongressDay>,
         /** The sessions of [day], or of all days while searching. */
         val listGroups: List<SessionGroup>,
         /** What is over on [today], or `null` if there is nothing. */
@@ -36,11 +38,12 @@ internal sealed interface ScheduleUiState {
         val nextTwoHours: StartWindow?,
         /** Whether [nextTwoHours] is in [filter], which then changes with the time. */
         val followsNow: Boolean,
-        /** The halls to filter by. */
+        /** The main stages to filter by. */
+        val stages: List<Room>,
+        /** The halls to filter the other rooms by. */
         val halls: List<Hall>,
         val colorMode: ColorMode,
-        /** Set if the last update failed. */
-        val sync: OldSchedule?,
+        val lastUpdate: LastUpdate?,
         /** `null` for the list. */
         val calendar: CalendarDay?,
         val refreshing: Boolean = false,
@@ -97,9 +100,11 @@ internal data class ScheduleCounts(
     val dismissed: Int,
 )
 
-internal data class OldSchedule(
-    val lastSuccess: Instant,
-    /** Whether [lastSuccess] is today, so that its time alone is clear. */
+/** How old the schedule is. */
+internal data class LastUpdate(
+    val time: Instant,
+    /** Whether [time] is today, so that the hour alone is clear. */
     val isToday: Boolean,
-    val error: SyncError,
+    /** Why there is no newer schedule, or `null` if the last try succeeded. */
+    val error: SyncError?,
 )

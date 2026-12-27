@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -46,7 +45,7 @@ class SettingsNavigationTest {
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        composeRule.onNode(hasText("Schedule") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Schedule")).assertIsDisplayed()
         waitFor(hasStateDescription("Track"))
     }
 
@@ -66,10 +65,10 @@ class SettingsNavigationTest {
         composeRule.waitForIdle()
 
         assertEquals(true, first.isDestroyed)
-        composeRule.onNode(hasText("Einstellungen") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Einstellungen")).assertIsDisplayed()
         composeRule.onNodeWithText("Deutsch").assertIsSelected()
         composeRule.onNodeWithContentDescription("Zurück").performClick()
-        composeRule.onNode(hasText("Jetzt") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Jetzt")).assertIsDisplayed()
     }
 
     private fun launch(): ActivityController<MainActivity> {

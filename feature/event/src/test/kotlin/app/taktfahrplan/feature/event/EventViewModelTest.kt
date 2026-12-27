@@ -2,25 +2,34 @@ package app.taktfahrplan.feature.event
 
 import androidx.compose.ui.text.AnnotatedString
 import app.taktfahrplan.core.data.KnownSession
+import app.taktfahrplan.core.data.PlanChange
+import app.taktfahrplan.core.data.PlanDecisions
 import app.taktfahrplan.core.data.PlanRepository
-import app.taktfahrplan.core.data.PlanSnapshot
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
+import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -46,6 +55,8 @@ class EventViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = FakeClock()
     private val talk = session("talk", "27T14:00", "27T15:00", SessionKind.MainStage).copy(recordingPlanned = true)
+
+    private val media = FakeMediaRepository(clock = clock)
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
@@ -377,6 +388,40 @@ class EventViewModelTest {
         assertFalse(viewModel.content.session.cancelled)
     }
 
+    @Test
+    fun media_duringSession_isLive() = runTest {
+        given(talk)
+        val page = "https://streaming.media.ccc.de/40c3/fork"
+        media.serve(Media(mapOf(fork.id to StreamRoom(page, isStreaming = true, onAir = talk.id)), streamsLoaded = null, emptyMap()))
+        val viewModel = open("talk")
+        assertEquals(MediaState.None, viewModel.content.media)
+
+        media.refreshStreams()
+        runCurrent()
+        assertEquals(MediaState.StreamFrom(talk.start), viewModel.content.media)
+
+        clock.advanceBy(talk.start - clock.now())
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertEquals(MediaState.Live(page), viewModel.content.media)
+    }
+
+    @Test
+    fun media_loadedBetweenTwoMinutes_countsAtOnce() = runTest {
+        given(talk)
+        clock.advanceBy(talk.start + 10.minutes - clock.now())
+        val stream = StreamRoom("https://streaming.media.ccc.de/40c3/fork", isStreaming = true, onAir = null)
+        media.serve(Media(mapOf(fork.id to stream), streamsLoaded = null, emptyMap()))
+        val viewModel = open("talk")
+
+        // The screen still has the time of the last full minute.
+        clock.advanceBy(45.seconds)
+        media.refreshStreams()
+        runCurrent()
+
+        assertEquals(MediaState.RecordingPending, viewModel.content.media)
+    }
+
     private fun given(vararg sessions: Session) {
         schedule = FakeScheduleRepository(sessions.toList(), mapOf(fork.id to fork), clock)
         plan = FakePlanRepository(schedule)
@@ -388,6 +433,7 @@ class EventViewModelTest {
         scheduleRepository = schedule,
         planRepository = storage,
         settingsRepository = FakeSettingsRepository(Settings(colorMode = ColorMode.Track)),
+        mediaRepository = media,
         clock = clock,
         known = known,
         dispatcher = dispatcher,
@@ -407,17 +453,11 @@ class EventViewModelTest {
 private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
     var isFailing = false
 
-    override suspend fun setPick(id: SessionId, state: PickState?) {
-        failIfAsked()
-        delegate.setPick(id, state)
-    }
-
-    override suspend fun restore(snapshot: PlanSnapshot) {
-        failIfAsked()
-        delegate.restore(snapshot)
-    }
-
-    private fun failIfAsked() {
+    override suspend fun change(
+        known: Collection<PlannedSession>,
+        next: (PlanDecisions) -> PlanDecisions,
+    ): PlanChange {
         if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
+        return delegate.change(known, next)
     }
 }

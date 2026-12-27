@@ -12,13 +12,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
-import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
@@ -27,21 +28,24 @@ import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.markdown
 import app.taktfahrplan.feature.plan.ShortlistItem
 import app.taktfahrplan.feature.plan.shortlistOf
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
-import kotlin.time.Instant
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Goes through the open sessions of one [day], one after the other. */
 class ShortlistViewModel(
@@ -50,70 +54,67 @@ class ShortlistViewModel(
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
-    clock: Clock,
+    clock: ScreenClock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val editor = PickEditor(planRepository)
 
-    /** What the visitor has voted on since the screen was opened, so that undo can return there. */
-    private val voted = ArrayDeque<Position>()
+    private val progress = MutableStateFlow(Progress(savedState.get<ArrayList<String?>>(POSITION)?.let(::positionOf) ?: Position.Start))
 
-    /** The undo under way, or the vote until the plan shows it. */
-    private var changing: Job? = null
+    /** Votes and undos reach the plan one after the other, in the order the visitor made them. */
+    private val oneAtATime = Mutex()
+
+    /** The votes that [editor] can take back, in its order. */
+    private val stored = ArrayDeque<CastVote>()
 
     /** The texts as last formatted, because the state is derived far more often than they change. */
     @Volatile
     private var lastTexts: CardTexts? = null
 
+    @OptIn(ExperimentalCoroutinesApi::class) // reason: flatMapLatest, a new read makes the one before worthless
+    private val plan: Flow<ReadPlan> = progress.map { it.reads }.distinctUntilChanged()
+        .flatMapLatest { read -> planRepository.plan.map { ReadPlan(it, read) } }
+
     val uiState: StateFlow<ShortlistUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
-        planRepository.plan,
-        combine(
-            settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
-            editor.lastChange,
-            editor.canUndo,
-            ::EditState,
-        ),
-        savedState.getStateFlow(PLACE, Place(Position.Start).toSaved()).map(::placeOf),
+        plan,
+        combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::EditState),
+        progress,
         clock.everyMinute(),
-    ) { schedule, plan, edit, place, now -> derive(schedule, plan, edit, place, now) }
+    ) { schedule, plan, edit, progress, now -> derive(schedule, plan, edit, progress, now) }
         .flowOn(dispatcher)
-        .onEach { if (it.from == place) place = it.shown }
+        .onEach { derived -> if (derived.from === progress.value) change { derived.next } }
         .map { it.content }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShortlistUiState.Loading)
 
-    /** Where the visitor is. In one piece, so that no state is derived from half of a change. */
-    private var place: Place
-        get() = savedState.get<ArrayList<String?>>(PLACE)?.let(::placeOf) ?: Place(Position.Start)
-        set(value) {
-            savedState[PLACE] = value.toSaved()
-        }
+    private fun change(next: (Progress) -> Progress) {
+        progress.value = next(progress.value)
+        savedState[POSITION] = progress.value.position.toSaved()
+    }
 
-    /** Goes to the card to return to as soon as [plan] has it open again, and stays at the current one until then. */
     private fun derive(
         schedule: Pair<List<Session>, Map<RoomId, Room>>,
-        plan: Plan,
+        plan: ReadPlan,
         edit: EditState,
-        place: Place,
+        progress: Progress,
         now: Instant,
     ): Derived {
-        fun contentAt(position: Position) = contentOf(schedule, plan, edit, position, now)
-        val returned = place.returnTo?.let { target -> contentAt(target).takeIf { it.card?.session?.id == target.card } }
-        if (returned != null) return Derived(place, Place(place.returnTo), returned)
-        val content = contentAt(place.current)
+        val unread = progress.unread.filter { it.read == null || it.read > plan.read }
+        val content = contentOf(schedule, plan.plan.with(unread), edit, progress, now)
         // Kept from now on, so that an update of the schedule does not put another card in its place.
-        val current = content.card?.let { place.current.copy(card = it.session.id) } ?: place.current
-        return Derived(place, place.copy(current = current), content)
+        val position = content.card?.let { progress.position.copy(card = it.session.id) } ?: progress.position
+        return Derived(progress, progress.copy(position = position, unread = unread), content)
     }
 
     private fun contentOf(
         schedule: Pair<List<Session>, Map<RoomId, Room>>,
         plan: Plan,
         edit: EditState,
-        position: Position,
+        progress: Progress,
         now: Instant,
     ): ShortlistUiState.Content {
         val (sessions, rooms) = schedule
+        val position = progress.position
         val shortlist = shortlistOf(day, sessions, plan, now, shown = position.card)
         val ofTopic = shortlist.filter { it.session in position.topic }
         val open = ofTopic.filter { it.isOpen }.map { it.session }
@@ -125,9 +126,10 @@ class ShortlistViewModel(
             totalCount = ofTopic.size,
             card = card?.let { cardOf(it, sessions, rooms, plan, now) },
             nextTopic = if (card == null) nextTopicWithOpen(position.topic, shortlist) else null,
-            canUndo = edit.canUndo,
+            canUndo = progress.votes.isNotEmpty(),
             failure = edit.lastChange as? PickChange.Failed,
             colorMode = edit.colorMode,
+            turn = progress.turn,
         )
     }
 
@@ -152,37 +154,64 @@ class ShortlistViewModel(
         )
     }
 
-    fun selectTopic(topic: Topic) {
-        place = Place(Position(topic, card = null))
-    }
+    fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
 
-    /** Decides about the session with this [id]. Nothing happens if it is no longer on the card, as after a double tap. */
+    /** Decides about the session with this [id]. It does not count if it is no longer on the card, as after a double tap. */
     fun vote(id: SessionId, vote: Vote) {
         val content = uiState.value as? ShortlistUiState.Content ?: return
-        val session = content.card?.session?.takeIf { it.id == id } ?: return
-        if (changing?.isActive == true) return
-        place = place.copy(returnTo = null)
-        changing = viewModelScope.launch {
-            val changed = when (vote) {
+        val turn = progress.value.turn + 1
+        val session = content.card?.session?.takeIf { it.id == id && content.turn == progress.value.turn }
+        if (session == null) {
+            change { it.copy(turn = turn) }
+            return
+        }
+        val cast = CastVote(Position(content.topic, id), session, vote, turn)
+        val decision = Decision(cast, isUndone = false)
+        change { it.copy(turn = turn, votes = it.votes + cast, unread = it.unread + decision) }
+        inOrder {
+            val isStored = when (vote) {
                 Vote.No -> editor.dismiss(session.repeatKey)
                 Vote.Maybe -> editor.set(id, PickState.Maybe)
                 Vote.Going -> editor.set(id, PickState.Going)
             }
-            if (changed) {
-                voted += Position(content.topic, id)
-                // The plan can still have it open for a moment.
-                uiState.first { it !is ShortlistUiState.Content || it.card?.session?.id != id }
+            if (isStored) {
+                stored += cast
+                change { it.readAgainFor(decision) }
+            } else {
+                change { it.copy(votes = it.votes - cast).without(decision, returnTo = cast.position) }
             }
         }
     }
 
-    /** Takes back the last vote and returns to its card, after the vote or undo that is still under way. */
+    /** Takes back the last vote and returns to its card. */
     fun undo() {
-        val previous = changing
-        changing = viewModelScope.launch {
-            previous?.join()
-            if (editor.undo()) voted.removeLastOrNull()?.let { place = place.copy(returnTo = it) }
+        val cast = progress.value.votes.lastOrNull() ?: return
+        val before = progress.value.position
+        val decision = Decision(cast, isUndone = true)
+        change {
+            it.copy(position = cast.position, turn = it.turn + 1, votes = it.votes - cast, unread = it.unread + decision)
         }
+        inOrder {
+            val isUndone = when {
+                // It could not be stored.
+                cast !in stored -> true
+                // A later one could not be undone.
+                stored.last() != cast -> false
+                else -> editor.undo().also { if (it) stored -= cast }
+            }
+            if (isUndone) {
+                change { it.readAgainFor(decision) }
+            } else {
+                change {
+                    it.copy(votes = (it.votes + cast).sortedBy(CastVote::turn))
+                        .without(decision, returnTo = if (it.position == cast.position) before else it.position)
+                }
+            }
+        }
+    }
+
+    private fun inOrder(block: suspend () -> Unit) {
+        viewModelScope.launch { oneAtATime.withLock { block() } }
     }
 
     fun onFailureShown(failure: PickChange.Failed) = editor.forget(failure)
@@ -193,13 +222,41 @@ class ShortlistViewModel(
         }
     }
 
-    /** [returnTo] is what an undo brings back, until the plan has it open and it was shown. */
-    private data class Place(val current: Position, val returnTo: Position? = null)
+    /** What the visitor did. In one piece, so that no state is derived from half of a change. */
+    private data class Progress(
+        val position: Position,
+        /** See [ShortlistUiState.Content.turn]. */
+        val turn: Int = 0,
+        /** What undo can take back, in order. */
+        val votes: List<CastVote> = emptyList(),
+        /** What the plan may not contain yet, in order. */
+        val unread: List<Decision> = emptyList(),
+        /** How often the plan has to be read again. Only a new read is sure to contain what was stored before. */
+        val reads: Int = 0,
+    ) {
+        fun readAgainFor(decision: Decision) =
+            copy(unread = unread.map { if (it == decision) it.copy(read = reads + 1) else it }, reads = reads + 1)
 
-    /** The [content] for the place it was derived [from], and the place that is then on screen. */
-    private class Derived(val from: Place, val shown: Place, val content: ShortlistUiState.Content)
+        /** After [decision] could not be stored. Another topic chosen since then stays. */
+        fun without(decision: Decision, returnTo: Position) = copy(
+            position = if (returnTo.topic == position.topic || decision.isUndone) returnTo else position,
+            turn = turn + 1,
+            unread = unread - decision,
+        )
+    }
 
-    private class EditState(val colorMode: ColorMode, val lastChange: PickChange?, val canUndo: Boolean)
+    /** A vote on the card at [position]. The [turn] tells votes apart and puts them in order. */
+    private data class CastVote(val position: Position, val session: Session, val vote: Vote, val turn: Int)
+
+    /** A vote or its undo. From the [read] with this number on, the plan contains it. `null` until it is stored. */
+    private data class Decision(val cast: CastVote, val isUndone: Boolean, val read: Int? = null)
+
+    private class ReadPlan(val plan: Plan, val read: Int)
+
+    /** The [content] for the progress it was derived [from], and the progress once that is on screen. */
+    private class Derived(val from: Progress, val next: Progress, val content: ShortlistUiState.Content)
+
+    private class EditState(val colorMode: ColorMode, val lastChange: PickChange?)
 
     private class CardTexts(session: Session) {
         val abstract = session.abstract
@@ -209,25 +266,35 @@ class ShortlistViewModel(
     }
 
     companion object {
-        private const val PLACE = "place"
+        private const val POSITION = "position"
 
-        private fun Place.toSaved(): ArrayList<String?> =
-            arrayListOf(current.topic.id, current.card?.value, returnTo?.topic?.id, returnTo?.card?.value)
+        private fun Position.toSaved(): ArrayList<String?> = arrayListOf(topic.id, card?.value)
 
-        private fun placeOf(saved: List<String?>): Place {
-            val (topic, card, returnTopic, returnCard) = saved
-            return Place(positionOf(topic, card) ?: Position.Start, positionOf(returnTopic, returnCard))
+        private fun positionOf(saved: List<String?>): Position? {
+            val (topicId, card) = saved
+            return Topic.all.find { it.id == topicId }?.let { Position(it, card?.let(::SessionId)) }
         }
 
-        private fun positionOf(topicId: String?, card: String?): Position? =
-            Topic.all.find { it.id == topicId }?.let { Position(it, card?.let(::SessionId)) }
+        /** This plan as it will be once it contains [decisions]. */
+        private fun Plan.with(decisions: List<Decision>): Plan = decisions.fold(this) { plan, decision ->
+            val session = decision.cast.session
+            when {
+                decision.isUndone -> plan.copy(picks = plan.picks - session.id, dismissed = plan.dismissed - session.repeatKey)
+                decision.cast.vote == Vote.No -> plan.copy(dismissed = plan.dismissed + session.repeatKey)
+                else -> {
+                    val state = if (decision.cast.vote == Vote.Going) PickState.Going else PickState.Maybe
+                    val pick = PlannedSession(session.id, state, session.title, session.start, session.end, place = null)
+                    plan.copy(picks = plan.picks + (session.id to pick))
+                }
+            }
+        }
 
         fun factory(
             day: CongressDay,
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
-            clock: Clock,
+            clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ShortlistViewModel(day, createSavedStateHandle(), scheduleRepository, planRepository, settingsRepository, clock)

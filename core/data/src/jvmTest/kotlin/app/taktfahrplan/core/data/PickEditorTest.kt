@@ -5,20 +5,14 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
+import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressSessions
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +22,15 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PickEditorTest {
@@ -156,6 +159,25 @@ class PickEditorTest {
         editor.undo()
 
         assertEquals(PickState.Maybe, stateOf(talk))
+    }
+
+    @Test
+    fun undo_anotherWriterAtTheSameTime_losesNothing() = runTest {
+        editor.toggle(talk, PickState.Going)
+
+        listOf(launch { editor.undo() }, launch { repository.setPick(other, PickState.Going) }).joinAll()
+
+        assertNull(stateOf(talk))
+        assertEquals(PickState.Going, stateOf(other))
+    }
+
+    @Test
+    fun set_anotherWriterAtTheSameTime_isNotPartOfTheUndo() = runTest {
+        listOf(launch { editor.set(talk, PickState.Going) }, launch { repository.setPick(other, PickState.Going) }).joinAll()
+        editor.undo()
+
+        assertNull(stateOf(talk))
+        assertEquals(PickState.Going, stateOf(other))
     }
 
     @Test
@@ -318,15 +340,6 @@ class PickEditorTest {
     }
 
     @Test
-    fun toggle_onlyReadingBackFails_isNoFailureButHasNoUndo() = runTest {
-        repository.failsAfterWrite = true
-        editor.toggle(talk, PickState.Going)
-
-        assertEquals(PickState.Going, stateOf(talk))
-        assertNull(editor.lastChange.first())
-    }
-
-    @Test
     fun undo_storageFails_canBeTriedAgain() = runTest {
         editor.toggle(talk, PickState.Going)
         repository.isFailing = true
@@ -375,26 +388,21 @@ class PickEditorTest {
 /** Passes everything on to [delegate], unless the device is told to fail or to take forever. */
 private class FailingPlanRepository(private val delegate: PlanRepository) : PlanRepository by delegate {
     var isFailing = false
-    var failsAfterWrite = false
     var isHanging = false
     var writes = 0
         private set
 
-    override suspend fun setPick(id: SessionId, state: PickState?) {
-        act { delegate.setPick(id, state) }
-        writes++
-        if (failsAfterWrite) isFailing = true
-    }
-
-    override suspend fun snapshot() = act { delegate.snapshot() }
-
-    override suspend fun restore(snapshot: PlanSnapshot) = act { delegate.restore(snapshot) }
-
-    private suspend fun <T> act(block: suspend () -> T): T {
+    override suspend fun change(
+        known: Collection<PlannedSession>,
+        next: (PlanDecisions) -> PlanDecisions,
+    ): PlanChange {
         if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
         if (isHanging) awaitCancellation()
         // A real device takes its time, so other calls get in between.
         yield()
-        return block()
+        return delegate.change(known, next).also {
+            if (!it.isEmpty) writes++
+            yield()
+        }
     }
 }

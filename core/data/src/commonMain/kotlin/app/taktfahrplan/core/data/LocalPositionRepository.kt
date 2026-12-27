@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import okio.IOException
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -34,7 +33,7 @@ private val recent = stringPreferencesKey("recent_rooms")
 /** Keeps the position in a preferences file of its own, which a transfer to a new phone leaves out. */
 internal class LocalPositionRepository(
     private val store: DataStore<Preferences>,
-    private val clock: Clock,
+    private val clock: ScreenClock,
 ) : PositionRepository {
     private val stored: Flow<Preferences> = store.data.retryStorage(emptyPreferences())
 

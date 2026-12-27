@@ -52,12 +52,15 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.buildingText
 import app.taktfahrplan.core.ui.hallName
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -69,6 +72,7 @@ import kotlin.math.roundToInt
 internal fun FilterSheet(
     state: ScheduleUiState.Content,
     onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
+    onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -78,6 +82,7 @@ internal fun FilterSheet(
         FilterSheetContent(
             state = state,
             onSetFilter = onSetFilter,
+            onRefresh = onRefresh,
             onShow = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
         )
     }
@@ -87,6 +92,7 @@ internal fun FilterSheet(
 internal fun FilterSheetContent(
     state: ScheduleUiState.Content,
     onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
+    onRefresh: () -> Unit,
     onShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -155,7 +161,16 @@ internal fun FilterSheetContent(
                     )
                 }
             }
-            Section(R.string.hall) {
+            Section(R.string.stage) {
+                state.stages.forEach { stage ->
+                    StageChip(
+                        stage = stage,
+                        selected = stage.name in filter.stages,
+                        onClick = { change(filter.copy(stages = filter.stages.toggled(stage.name))) },
+                    )
+                }
+            }
+            Section(R.string.other_rooms) {
                 state.halls.forEach { hall ->
                     ChoiceChip(
                         label = hallName(hall)?.let { stringResource(it) } ?: hall.name,
@@ -164,6 +179,7 @@ internal fun FilterSheetContent(
                     )
                 }
             }
+            state.lastUpdate?.let { LastUpdateLine(it, isRefreshing = state.refreshing, onRefresh, Modifier.padding(top = 16.dp)) }
         }
         // Two rows if the texts do not fit side by side. The intrinsic width tells the row what they need.
         FlowRow(
@@ -186,6 +202,17 @@ internal fun FilterSheetContent(
             ) { Text(pluralStringResource(R.plurals.show_hits, state.counts.hits, state.counts.hits), textAlign = TextAlign.Center) }
         }
     }
+}
+
+@Composable
+private fun StageChip(stage: Room, selected: Boolean, onClick: () -> Unit) {
+    val building = buildingText(stage)
+    ChoiceChip(
+        label = stage.name,
+        selected = selected,
+        onClick = onClick,
+        trailingIcon = building?.let { { Text(it, fontWeight = FontWeight.Normal, style = MaterialTheme.typography.labelMedium) } },
+    )
 }
 
 /** The languages nearly all sessions are held in, by their code in the schedule. */
