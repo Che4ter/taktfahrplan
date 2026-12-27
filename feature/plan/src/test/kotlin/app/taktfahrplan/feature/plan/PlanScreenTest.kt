@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -42,11 +43,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -84,13 +87,16 @@ class PlanScreenTest {
     private val events = mutableListOf<Any?>()
 
     private val over = talk("over", "27T11:00", "27T11:40", "End-to-End Encryption is not the End of the Story")
+        .copy(speakers = listOf("Alice"))
     private val next = talk("next", "27T14:20", "27T15:00", "Celestial navigation with lots of math")
         .copy(speakers = listOf("Trammell Hudson"), recordingPlanned = false)
     private val fab = talk("fab", "27T15:40", "27T16:20", "Building Open Chips in a Closed Fab")
+        .copy(speakers = listOf("Alice", "Bob", "Carol from the chip lab", "Dave from the other chip lab"))
     private val quantum = session("quantum", "27T16:10", "27T17:00", title = "Calculating on Real Quantum Computers").copy(roomId = lab.id)
     private val yoga = session("yoga", "27T19:00", "27T20:00", title = "Yoga")
     private val lego = session("lego", "27T19:10", "27T20:10", SessionKind.Community, "Building with Lego")
-    private val film = talk("film", "27T19:30", "27T20:30", "A SpaceX Odyssey").copy(track = Track.Hardware)
+    private val film = talk("film", "27T19:30", "27T20:30", "A SpaceX Odyssey")
+        .copy(speakers = listOf("Carol"), track = Track.Hardware)
     private val gone = session("gone", "27T21:00", "27T22:00", SessionKind.Community, "CDC Assemblies Intro").copy(cancelled = true)
     private val fits = talk("fits", "27T12:30", "27T13:30", "Hacking washing machines").copy(recordingPlanned = false)
     private val later = talk("later", "29T11:00", "29T12:00", "Lessons learned")
@@ -320,6 +326,20 @@ class PlanScreenTest {
 
         composeRule.onNodeWithText(next.title).assert(hasStateDescription("14:20 to 15:00")).performClick()
         assertEquals(listOf<Any?>(next.id), events)
+    }
+
+    @Test
+    fun planScreen_card_namesTheSpeakersOnOneLine() {
+        show(content)
+
+        composeRule.onNodeWithText(next.title).assert(hasText("Trammell Hudson"))
+        val names = "Alice, Bob, Carol from the chip lab, Dave from the other chip lab"
+        composeRule.onNodeWithText(fab.title).assert(hasText(names))
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(names, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout -> assertTrue(getLayout(layouts)) }
+        assertEquals(1, layouts.single().lineCount)
+        assertTrue(layouts.single().isLineEllipsized(0))
     }
 
     @Test

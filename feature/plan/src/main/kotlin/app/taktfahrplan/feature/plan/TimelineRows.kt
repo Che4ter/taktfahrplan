@@ -44,6 +44,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -231,6 +232,15 @@ private fun EntryTexts(entry: PlanEntry, look: EntryLook, colorMode: ColorMode, 
             style = if (entry.isNext) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             textDecoration = if (isCancelled) TextDecoration.LineThrough else null,
         )
+        if (!session?.speakers.isNullOrEmpty()) {
+            Text(
+                text = session.speakers.joinToString(),
+                color = look.title,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         if (isCancelled) {
             Detail(stringResource(UiR.string.session_cancelled), MaterialTheme.colorScheme.error, TaktfahrplanIcons.Cancelled, isBold = true)
         }
