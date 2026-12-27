@@ -1,18 +1,25 @@
 package app.taktfahrplan.core.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** The state of a modal sheet that can be closed from within. */
+/** The state of a [ContentSheet] that can be closed from within. */
 @OptIn(ExperimentalMaterial3Api::class) // reason: the only modal sheet of Material 3
-public class ClosableSheet internal constructor(public val state: SheetState, private val scope: CoroutineScope) {
+public class ClosableSheet internal constructor(internal val state: SheetState, private val scope: CoroutineScope) {
     private var isClosing = false
 
     /**
@@ -34,4 +41,17 @@ public fun rememberClosableSheet(stopsHalfway: Boolean = false): ClosableSheet {
     val state = rememberBottomSheetState(SheetValue.Hidden, enabledValues = values)
     val scope = rememberCoroutineScope()
     return remember(state, scope) { ClosableSheet(state, scope) }
+}
+
+/** A sheet over the screen, which looks the same everywhere. Starts with a [SheetTitle]. [onClosed] has to remove it. */
+@OptIn(ExperimentalMaterial3Api::class) // reason: the only modal sheet of Material 3
+@Composable
+public fun ContentSheet(sheet: ClosableSheet, onClosed: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(onClosed, sheetState = sheet.state, containerColor = MaterialTheme.colorScheme.surface, content = content)
+}
+
+/** What a [ContentSheet] is about, above its content and in line with it. */
+@Composable
+public fun SheetTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
 }

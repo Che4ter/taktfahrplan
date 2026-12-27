@@ -14,18 +14,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -40,22 +35,22 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.ui.ContentSheet
+import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.hallName
-import kotlinx.coroutines.launch
+import app.taktfahrplan.core.ui.rememberClosableSheet
 
 /** All rooms to choose from. Closes itself after a choice. */
-@OptIn(ExperimentalMaterial3Api::class) // reason: Material has no stable bottom sheet yet
 @Composable
 internal fun RoomSheet(rooms: RoomChoice, selected: Room?, onSelect: (RoomId) -> Unit, onDismiss: () -> Unit) {
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
+    val sheet = rememberClosableSheet()
+    ContentSheet(sheet, onDismiss) {
         RoomSheetContent(
             rooms = rooms,
             selected = selected,
             onSelect = { room ->
                 onSelect(room)
-                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                sheet.close(onDismiss)
             },
         )
     }
@@ -73,11 +68,7 @@ internal fun RoomSheetContent(rooms: RoomChoice, selected: Room?, onSelect: (Roo
     }
 
     Column(modifier.padding(horizontal = 12.dp)) {
-        Text(
-            text = stringResource(R.string.room_unknown),
-            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-        )
+        SheetTitle(stringResource(R.string.room_unknown), Modifier.padding(horizontal = 4.dp))
         TextField(
             state = search,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

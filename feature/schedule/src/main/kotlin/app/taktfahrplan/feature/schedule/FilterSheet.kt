@@ -17,24 +17,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RangeSliderState
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberRangeSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -60,31 +55,25 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.ContentSheet
+import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.buildingText
 import app.taktfahrplan.core.ui.hallName
-import kotlinx.coroutines.launch
+import app.taktfahrplan.core.ui.rememberClosableSheet
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /** All filters. Every change applies at once, so the button can tell how much is left. */
-@OptIn(ExperimentalMaterial3Api::class) // reason: Material has no stable bottom sheet yet
 @Composable
 internal fun FilterSheet(
     state: ScheduleUiState.Content,
     onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismiss, modifier, sheetState, containerColor = MaterialTheme.colorScheme.surface) {
-        FilterSheetContent(
-            state = state,
-            onSetFilter = onSetFilter,
-            onRefresh = onRefresh,
-            onShow = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
-        )
+    val sheet = rememberClosableSheet()
+    ContentSheet(sheet, onDismiss) {
+        FilterSheetContent(state, onSetFilter, onRefresh, onShow = { sheet.close(onDismiss) })
     }
 }
 
@@ -106,13 +95,9 @@ internal fun FilterSheetContent(
 
     Column(modifier) {
         Column(
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         ) {
-            Text(
-                text = stringResource(R.string.filter),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
+            SheetTitle(stringResource(R.string.filter))
             StartWindowFilter(
                 window = if (followsNow) state.nextTwoHours ?: StartWindow.Any else filter.startWindow,
                 nextTwoHours = state.nextTwoHours,
@@ -191,7 +176,7 @@ internal fun FilterSheetContent(
         }
         // Two rows if the texts do not fit side by side. The intrinsic width tells the row what they need.
         FlowRow(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
