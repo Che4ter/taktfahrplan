@@ -2,6 +2,8 @@ package app.taktfahrplan.core.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -32,6 +34,13 @@ class EmptyStateTest {
         composeRule.onNodeWithText("Monday").performClick()
 
         assertEquals(listOf("Reset", "Monday"), clicks)
+    }
+
+    @Test
+    fun emptyState_text_isAHeading() {
+        show()
+
+        composeRule.onNode(isHeading()).assertTextEquals("Nothing matches these filters.")
     }
 
     @Test

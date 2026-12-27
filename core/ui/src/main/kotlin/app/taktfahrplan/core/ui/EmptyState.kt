@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -39,7 +41,7 @@ public fun EmptyState(
     ) {
         val variant = MaterialTheme.colorScheme.onSurfaceVariant
         Icon(painterResource(icon), contentDescription = null, Modifier.size(48.dp), tint = variant)
-        Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+        Text(text, Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
         if (hint != null) Text(hint, color = variant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         actions()
     }

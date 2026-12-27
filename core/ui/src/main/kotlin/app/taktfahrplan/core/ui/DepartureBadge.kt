@@ -82,7 +82,8 @@ private fun Badge(departure: Departure, isWalkEstimate: Boolean, small: Boolean)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             text.before?.let { BadgeLine(it, line, lineModifier) }
-            BadgeLine(text.value, if (text.before == null) typography.titleMedium else number)
+            // Without the lines around it, the value is a text of its own, and as wide as they are.
+            if (text.before == null) BadgeLine(text.value, typography.titleMedium, lineModifier) else BadgeLine(text.value, number)
             text.after?.let { BadgeLine(it, line, lineModifier) }
         }
     }

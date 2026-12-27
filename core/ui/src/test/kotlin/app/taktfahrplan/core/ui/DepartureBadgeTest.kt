@@ -38,7 +38,7 @@ class DepartureBadgeTest {
     fun badge_small() = capture()
 
     @Test
-    @Config(qualifiers = "de")
+    @Config(qualifiers = "de-w411dp-h1000dp-420dpi")
     fun badge_small_german() = capture()
 
     @Test
