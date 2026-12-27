@@ -16,6 +16,7 @@ import app.taktfahrplan.core.model.Way
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -33,14 +34,28 @@ class NowContentTest {
     }
 
     @Test
-    fun way_isThereUnlessTheVisitorIsToo() {
+    fun way_visitorSeemsToBeThere_isStillShown() {
+        val known = rooms + (fork.id to fork.copy(slug = "fork"))
+        val next = contentAt("27T14:04", listOf(talk), planOf(talk), room = fork, allRooms = known).next
+
+        assertEquals(Duration.ZERO, next?.walk)
+        assertEquals(Way("fork", talk.start), next?.way)
+    }
+
+    @Test
+    fun way_roomWithoutTarget_isNone() {
+        val known = rooms + (fork.id to fork.copy(slug = null, point = null))
+
+        assertNull(contentAt("27T14:04", listOf(talk), planOf(talk), room = access, allRooms = known).next?.way)
+    }
+
+    @Test
+    fun way_startingSoon_isShown() {
         val known = rooms + (fork.id to fork.copy(slug = "fork"))
         val soon = session("soon", "27T14:40", "27T15:00", fork)
-        val content = contentAt("27T14:04", listOf(talk, soon), planOf(talk), room = access, allRooms = known)
+        val content = contentAt("27T14:04", listOf(soon), planOf(), allRooms = known)
 
-        assertEquals(Way("fork", talk.start), content.next?.way)
-        assertEquals(null, contentAt("27T14:04", listOf(talk), planOf(talk), room = fork, allRooms = known).next?.way)
-        assertEquals(listOf(Way("fork", soon.start)), contentAt("27T14:04", listOf(soon), planOf(), allRooms = known).soon.rows.map { it.way })
+        assertEquals(listOf(Way("fork", soon.start)), content.soon.rows.map { it.way })
     }
 
     @Test

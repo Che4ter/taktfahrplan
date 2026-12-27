@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 (2026-12-27)
+
+- Now: “Show the way” stays, also when the app thinks you are already there
+
 ## 0.3.1 (2026-12-27)
 
 - Widget: times stay in one line in a larger font

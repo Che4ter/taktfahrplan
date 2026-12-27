@@ -46,6 +46,8 @@ class WayActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val from = withTimeoutOrNull(placeLimit) { chosenPlace() }
+                // Whoever asks for the way to the room they chose is no longer there.
+                ?.takeIf { it != way.target }
             if (!showWay(way, from)) Toast.makeText(this@WayActivity, UiR.string.no_app_for_link, Toast.LENGTH_LONG).show()
             finish()
         }

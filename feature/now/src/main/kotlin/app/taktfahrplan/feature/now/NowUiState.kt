@@ -69,7 +69,7 @@ internal data class NextEvent(
     val overlapping: List<String>,
     /** The stream, once it has started. */
     val stream: MediaState.Live? = null,
-    /** The way there, unless there is none to go or nobody knows where to. */
+    /** The way there, or `null` if nobody knows where to. */
     val way: Way? = null,
     val languages: List<String> = emptyList(),
     /** What the visitor does not know yet about it. */

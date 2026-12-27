@@ -1,6 +1,5 @@
 package app.taktfahrplan.core.model
 
-import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** The way to a place, for whatever can show it. */
@@ -29,12 +28,10 @@ public data class Way(
 }
 
 /**
- * The way to what is next, which takes place in [room], or `null` if nobody needs one or knows where to. Only those who are
- * surely there already need none.
+ * The way to this item, which takes place in [room], or `null` if nobody needs one or knows where to. Those who seem to be
+ * there already get one too, because the place the app knows can be long out of date.
  */
-public fun NextUp.wayTo(room: Room?): Way? = item.wayTo(room).takeUnless { walk == Duration.ZERO && !isWalkEstimate }
-
-internal fun PlanItem.wayTo(room: Room?): Way? = when (this) {
+public fun PlanItem.wayTo(room: Room?): Way? = when (this) {
     is PlanItem.Picked -> session.wayTo(room)
     is PlanItem.Own -> room?.mapTarget?.let { Way(it, start) }
 }

@@ -428,7 +428,9 @@ Model tier: strongest, Review über alles.
 
 ## Danach, eigene Pläne
 
-Plan als Datei exportieren und importieren, Suche mit on-device AI (ML Kit Embeddings, heute Alpha), Orte mit Karte und Navigation.
+**Ab dem 31.12.:** [Aufräumen, Teil B](2026-12-27-aufraeumen.md#teil-b-ab-dem-3112) mit Task 3 bis 6. Doppelte Bedingungen nach `:core:model`, Texte zum Losgehen nach `:core:ui`, Farben, Uhr und Zurück-Button an je einen Ort, der laufende Zoom als ein Wert.
+
+**Danach:** Plan als Datei exportieren und importieren, Suche mit on-device AI (ML Kit Embeddings, heute Alpha), Orte mit Karte und Navigation.
 
 ### Task 34: Widget (nach 1.0, vor den Orten)
 

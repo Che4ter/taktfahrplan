@@ -68,6 +68,15 @@ class WayActivityTest {
         assertEquals("congressnavi://to/one?from=fork&start=1798381200", open())
     }
 
+    /** Whoever asks for the way to the room they chose is no longer there. */
+    @Test
+    fun way_toTheRoomChosenByHand_leavesTheStartToNavi() {
+        installNavi()
+        runBlocking { data.positionRepository.setRoom(fork.id) }
+
+        assertEquals("congressnavi://to/fork?start=1798381200", open(wayIntent(application, way.copy(target = "fork"))))
+    }
+
     @Test
     fun way_roomFromNaviOrNone_leavesTheStartToNavi() {
         installNavi()

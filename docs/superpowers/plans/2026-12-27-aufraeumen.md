@@ -1,4 +1,4 @@
-> **Status (2026-12-27):** Entwurf, wartet auf Freigabe
+> **Status (2026-12-27):** freigegeben. Teil A in Arbeit, Teil B auf der Roadmap ab dem 31.12.
 
 # Aufräumen nach 0.3.1 Implementation Plan
 
@@ -69,7 +69,7 @@
 **Interfaces:**
 - Produces: `public fun PlanItem.wayTo(room: Room?): Way?` (bisher `internal`). `NextUp.wayTo` entfällt.
 
-- [ ] **Step 1: Tests anpassen.** In `NowContentTest` `way_isThereUnlessTheVisitorIsToo` ersetzen, die Zeile für `soon` bleibt als eigener Test `way_startingSoon_isShown`.
+- [x] **Step 1: Tests anpassen.** In `NowContentTest` `way_isThereUnlessTheVisitorIsToo` ersetzen, die Zeile für `soon` bleibt als eigener Test `way_startingSoon_isShown`.
 
 ```kotlin
 @Test
@@ -89,19 +89,21 @@ fun way_roomWithoutTarget_isNone() {
 }
 ```
 
-- [ ] **Step 2: Rot sehen.** `./gradlew :feature:now:testDebugUnitTest --tests '*NowContentTest*'`. Erwartet: nur `way_visitorSeemsToBeThere_isStillShown` schlägt fehl, `null` statt `Way`.
-- [ ] **Step 3: Umsetzen.** `NextUp.wayTo` löschen, `PlanItem.wayTo` mit KDoc öffentlich machen, in `NowContent.kt` `item.wayTo(rooms[item.roomId])` aufrufen. `wayTo_whatIsNext_isNoneForThoseWhoAreSurelyThere` in `WayTest` löschen, weil es die alte Regel prüft.
-- [ ] **Step 4: Bilder prüfen.** `./gradlew :feature:now:verifyRoborazziDebug`. Bei einer Abweichung neu aufnehmen und ansehen. Nur der zusätzliche Button darf anders sein.
-- [ ] **Step 5: Changelog.** `## 0.3.2` mit `- Now: “Show the way” stays, also when the app thinks you are already there`
-- [ ] **Step 6: Gate.** `./gradlew :core:model:check :core:notifications:check :feature:now:check :app:check --max-workers=2`. Erwartet: `BUILD SUCCESSFUL`.
-- [ ] **Step 7: Commit und Push auf `main`.** `fix(now): show the way also to those who seem to be there`
+- [x] **Step 2: Rot sehen.** `./gradlew :feature:now:testDebugUnitTest --tests '*NowContentTest*'`. Erwartet: nur `way_visitorSeemsToBeThere_isStillShown` schlägt fehl, `null` statt `Way`.
+- [x] **Step 3: Umsetzen.** `NextUp.wayTo` löschen, `PlanItem.wayTo` mit KDoc öffentlich machen, in `NowContent.kt` `item.wayTo(rooms[item.roomId])` aufrufen. `wayTo_whatIsNext_isNoneForThoseWhoAreSurelyThere` in `WayTest` löschen, weil es die alte Regel prüft.
+- [x] **Step 4: Bilder prüfen.** `./gradlew :feature:now:verifyRoborazziDebug`. Bei einer Abweichung neu aufnehmen und ansehen. Nur der zusätzliche Button darf anders sein.
+- [x] **Step 5: Changelog.** `## 0.3.2` mit `- Now: “Show the way” stays, also when the app thinks you are already there`
+- [x] **Step 6: Gate.** `./gradlew :core:model:check :core:notifications:check :feature:now:check :app:check --max-workers=2`. Erwartet: `BUILD SUCCESSFUL`.
+- [x] **Step 7: Commit und Push auf `main`.** `fix(now): show the way also to those who seem to be there`
+
+- [x] **Step 8: Fund aus dem Review.** Wer den Raum des Events selbst gewählt hat, bekam `from` gleich dem Ziel, also einen Weg von 0 Metern. `WayActivity` lässt `from` dann weg, und Congress Navi nimmt den Ort, den es kennt. Test: `way_toTheRoomChosenByHand_leavesTheStartToNavi`.
 
 ### Task 2: Alter der Position mit Congress Navi klären
 
 **Files:**
 - Modify: `docs/congress-navi.md`, Tabelle unter «Read the position from Congress Navi»
 
-- [ ] **Step 1: Der Session von Congress Navi schreiben**, was Taktfahrplan braucht: `measured_at` ist der Zeitpunkt, an dem der Ort wirklich bekannt war, auch nach einem Neustart der App. Fehlt er, gibt es keine Zeile. `accuracy_m` gilt für diesen Zeitpunkt.
+- [x] **Step 1: Der Session von Congress Navi schreiben**, was Taktfahrplan braucht: `measured_at` ist der Zeitpunkt, an dem der Ort wirklich bekannt war, auch nach einem Neustart der App. Fehlt er, gibt es keine Zeile. `accuracy_m` gilt für diesen Zeitpunkt.
 - [ ] **Step 2: Nach dem Fix dort die Tabelle anpassen**, weil beide Seiten zusammen geändert werden.
   - `accuracy_m`: `radius in metres at measured_at, it does not grow with age`
   - `measured_at`: `epoch milliseconds, when the place was really known, also after a restart of Congress Navi`
