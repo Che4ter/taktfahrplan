@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -412,8 +413,19 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         if (!snaps) return
         val width = scale.columnWidth
         val end = snappedColumn(target / width, lastLeft) * width
-        animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) }
+        snapEnd = end
+        try {
+            animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) }
+        } finally {
+            snapEnd = null
+        }
     }
+
+    private var snapEnd: Float? = null
+
+    /** Whether the last bit of a column is left, which hardly anybody sees. The calendar looks as if it were at rest. */
+    val isArriving: Boolean
+        get() = snapEnd?.let { abs(it - scrollX) < scale.columnWidth * ARRIVED } == true
 
     /** Scrolls without a finger. */
     suspend fun animateScrollBy(distance: Offset) = move(Motion.Scroll) {
@@ -571,6 +583,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         private const val ZOOM_TOLERANCE = 0.05f
         private const val ALMOST_OVERVIEW = 0.12f
         private const val COMPOSED_AHEAD = 0.5f
+
+        /** The part of a column. */
+        private const val ARRIVED = 0.1f
 
         /** Springs end a hundredth before their target, which must not be seen. */
         private const val PROGRESS_STEPS = 1000f

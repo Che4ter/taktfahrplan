@@ -163,20 +163,51 @@ class CalendarPaneTest {
 
     private fun blockOf(item: SessionItem) = composeRule.onNode(hasContentDescription(item.row.title, substring = true))
 
-    private fun waitForNoSecondTap() = composeRule.mainClock.advanceTimeBy(300)
+    /** A place in view without a session, in the coordinates of the calendar. */
+    private fun CalendarZoomState.freeSpot(): Offset {
+        val blocks = checkNotNull(day).items.map { boundsOf(it).translate(-scrollX, -scrollY).inflate(20f) }
+        val spots = (100..700 step 20).flatMap { x -> (150..1300 step 20).map { y -> Offset(x.toFloat(), y.toFloat()) } }
+        val rail = scrollX - columnAt(0f) * scale.columnWidth
+        return spots.first { spot -> blocks.none { spot in it } } + Offset(rail, headerHeight)
+    }
 
     private fun CalendarZoomState.leftColumn() = scrollX / scale.columnWidth
 
     @Test
-    fun tap_atTitles_opensTheSession() {
+    fun tap_atTitles_opensTheSessionAtOnce() {
         val state = CalendarZoomState()
         show(state)
         val block = state.someBlock()
+        composeRule.mainClock.autoAdvance = false
 
         blockOf(block).performClick()
-        waitForNoSecondTap()
 
         assertEquals(listOf(block.row.id), opened)
+    }
+
+    @Test
+    fun tap_whileAColumnSettles_opensTheSession() {
+        val state = CalendarZoomState()
+        show(state)
+        composeRule.mainClock.autoAdvance = false
+        touch {
+            down(Offset(800f, 1000f))
+            repeat(50) { moveBy(Offset(-6f, 0f), delayMillis = 8) }
+            advanceEventTime(200)
+            move(0)
+            up()
+        }
+        composeRule.mainClock.advanceTimeBy(200)
+        assertEquals(CalendarZoomState.Motion.Scroll, state.motion)
+        val block = state.someBlock()
+
+        blockOf(block).performClick()
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(block.row.id), opened)
+            assertEquals(state.leftColumn().roundToInt().toFloat(), state.leftColumn(), 0.01f)
+        }
     }
 
     @Test
@@ -197,11 +228,26 @@ class CalendarPaneTest {
     }
 
     @Test
-    fun doubleTap_atTitles_zoomsInAndOpensNothing() {
+    fun doubleTap_onASession_opensItAndDoesNotZoom() {
         val state = CalendarZoomState()
         show(state)
+        val block = state.someBlock()
 
-        blockOf(state.someBlock()).performTouchInput { doubleClick() }
+        blockOf(block).performTouchInput { doubleClick() }
+
+        composeRule.runOnIdle {
+            assertEquals(ZoomLevel.Titles, state.level)
+            assertEquals(block.row.id, opened.first())
+        }
+    }
+
+    @Test
+    fun doubleTap_betweenSessions_zoomsIn() {
+        val state = CalendarZoomState()
+        show(state)
+        val free = state.freeSpot() + Offset(0f, stripHeight().toFloat())
+
+        touch { doubleClick(free) }
 
         composeRule.runOnIdle {
             assertEquals(ZoomLevel.Details, state.level)
@@ -495,7 +541,6 @@ class CalendarPaneTest {
         composeRule.runOnIdle { state.scrollBy(Offset(state.boundsOf(hour).left - state.scrollX, 0f)) }
 
         composeRule.onNodeWithContentDescription("${formatTime(hour.start)}, Hall B1", substring = true).performClick()
-        waitForNoSecondTap()
 
         composeRule.onNodeWithText(hour.starting.first().title).assertIsDisplayed()
     }

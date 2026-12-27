@@ -121,8 +121,6 @@ class CalendarRouteTest {
         composeRule.onRoot().performTouchInput { swipe(Offset(1000f, 1200f), Offset(100f, 1200f)) }
 
         composeRule.onAllNodes(hasClickLabel("Show these events")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-        // Until then it could be a double tap.
-        composeRule.mainClock.advanceTimeBy(300)
         val stars = composeRule.onAllNodes(hasContentDescription("Plan “", substring = true))
         stars.onFirst().performTouchInput { longClick() }
         composeRule.onNodeWithText("No").performClick()

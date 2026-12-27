@@ -236,7 +236,7 @@ private fun CalendarGrid(
     val currentOnSetPick by rememberUpdatedState(onSetPick)
     val currentOnSetTurnedDown by rememberUpdatedState(onSetTurnedDown)
     val currentOnShare by rememberUpdatedState(onShare)
-    val items = remember(day, colorMode, state, style, gestures) {
+    val items = remember(day, colorMode, state, style) {
         CalendarItems(day) { index, item ->
             val order = Modifier.semantics { traversalIndex = index.toFloat() }
             when (item) {
@@ -245,7 +245,7 @@ private fun CalendarGrid(
                     colorMode = colorMode,
                     state = state,
                     style = style,
-                    onClick = { gestures.click { currentOnOpenSession(item.row.id) } },
+                    onClick = { currentOnOpenSession(item.row.id) },
                     onOpenMenu = { currentOnOpenMenu(item) },
                     onSetPick = { currentOnSetPick(item.row.id, it) },
                     onSetTurnedDown = { currentOnSetTurnedDown(item.row.id, it) },
@@ -257,7 +257,7 @@ private fun CalendarGrid(
                     colorMode = colorMode,
                     state = state,
                     style = style,
-                    onClick = { gestures.click { currentOnOpenHour(item) } },
+                    onClick = { currentOnOpenHour(item) },
                     modifier = order,
                 )
             }

@@ -27,19 +27,14 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState.Motion
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.exp
 import kotlin.math.sign
-
-/** Shorter than usual, because a tap on a session has to wait for a second one. */
-private const val DOUBLE_TAP_MILLIS = 220L
 
 /** Movements this much steeper than wide, or the other way round, only go in that direction. */
 private const val LOCK_RATIO = 1.8f
@@ -67,7 +62,8 @@ internal fun directionOf(x: Float, y: Float): Direction = when {
 
 /**
  * Everything fingers do to the calendar, except tapping and holding a session. One finger moves it, two zoom it.
- * A double tap zooms in, and so does a single one while the sessions are too small to be hit.
+ * A double tap between the sessions zooms in, and so does a single one while the sessions are too small to be hit.
+ * A tap on a session never waits for a second one.
  */
 internal class CalendarGestures(
     private val state: CalendarZoomState,
@@ -80,25 +76,16 @@ internal class CalendarGestures(
     private class Tap(val time: Long, val position: Offset)
 
     private var lastTap: Tap? = null
-    private var waitingClick: Job? = null
 
-    /** Runs [action] for a tap on something in the calendar, unless this is the first half of a double tap. */
-    fun click(action: () -> Unit) {
-        if (!state.canZoomIn) return action()
-        waitingClick?.cancel()
-        waitingClick = scope.launch {
-            delay(DOUBLE_TAP_MILLIS)
-            action()
-        }
-    }
+    /** Whether the hours still run after a finger has left. */
+    private var isFlingingHours = false
 
     suspend fun PointerInputScope.detect() = awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val stopsFling = state.motion == Motion.Scroll
+        val stopsFling = state.motion == Motion.Scroll && (isFlingingHours || !state.isArriving)
         if (stopsFling) state.stop()
         val isSecond = lastTap?.let { isDoubleTap(it, down) } == true
         lastTap = null
-        if (isSecond) waitingClick?.cancel()
         // What lies below the finger must not take these for a tap.
         if (stopsFling || isSecond || state.showsBars) down.consume()
 
@@ -123,7 +110,7 @@ internal class CalendarGestures(
 
     private fun AwaitPointerEventScope.isDoubleTap(first: Tap, down: PointerInputChange): Boolean {
         val distance = (down.position - first.position).getDistance()
-        return down.uptimeMillis - first.time <= DOUBLE_TAP_MILLIS && distance <= viewConfiguration.minimumTouchTargetSize.width.toPx()
+        return down.uptimeMillis - first.time <= viewConfiguration.doubleTapTimeoutMillis && distance <= viewConfiguration.minimumTouchTargetSize.width.toPx()
     }
 
     private fun zoomIn(focus: Offset) {
@@ -153,11 +140,14 @@ internal class CalendarGestures(
                 val up = event.changes.first()
                 // The system took the finger away, for example to go back.
                 val isCancelled = event.changes.none { it.changedToUp() }
+                // A session or a header that reacts to the tap comes first.
+                awaitPointerEvent(PointerEventPass.Main)
+                val isTaken = up.isConsumed
                 return when {
                     zoomed -> End.Zoomed
                     isCancelled -> if (direction == null) End.Taken else End.Moved(Velocity.Zero)
                     direction != null -> End.Moved(direction.only(tracker.calculateVelocity()))
-                    up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis -> End.Taken
+                    isTaken || up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis -> End.Taken
                     else -> End.Tapped(up.uptimeMillis)
                 }
             }
@@ -231,12 +221,21 @@ internal class CalendarGestures(
             overscroll.applyToFling(Velocity(usable.x, usable.y)) { own ->
                 coroutineScope {
                     val x = async { flingX(own.x) }
-                    val y = async { flingFreely(own.y) { state.scrollBy(Offset(0f, it)).y } }
+                    val y = async { flingHours(own.y) }
                     left = Velocity(x.await(), y.await())
                 }
                 own - left
             }
             nestedScroll.dispatchPostFling(available - left, left)
+        }
+    }
+
+    private suspend fun flingHours(velocity: Float): Float {
+        isFlingingHours = true
+        try {
+            return flingFreely(velocity) { state.scrollBy(Offset(0f, it)).y }
+        } finally {
+            isFlingingHours = false
         }
     }
 
