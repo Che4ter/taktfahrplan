@@ -112,13 +112,16 @@ class StoredPlanNewsTest {
             assertEquals(SyncResult.Updated, trySync(*sessions, rooms = rooms))
 
         suspend fun trySync(vararg sessions: Session, rooms: List<Room> = listOf(fork, dive)): SyncResult {
+            val known = rooms.filter { room -> sessions.any { it.roomId == room.id } }.associateBy { it.id }
             answer = FeedResult.Fresh(
-                sessions.toList(), rooms.filter { room -> sessions.any { it.roomId == room.id } }.associateBy { it.id }, skipped = emptySet(), unlistedRooms = emptySet(), etag = null,
+                sessions.toList(), known, skipped = emptySet(), unlistedRooms = emptySet(), etag = null,
             )
             return schedule.sync()
         }
 
         suspend fun changes() = news.changes.first()
+
+        suspend fun edit(change: (List<KnownSession>) -> List<KnownSession>) = store.edit(change)
 
         /** Tells the visitor about these. */
         suspend fun announce(): List<UnseenChange> {
@@ -418,6 +421,65 @@ class StoredPlanNewsTest {
         app.sync(moved, b, other)
 
         assertEquals(listOf(a.movedTo(moved)), app.changes())
+    }
+
+    private val renamed = a.copy(title = "Another title")
+    private val renaming = UnseenChange(PlanChange.Renamed(a.id, renamed.title), oldRoom = null, place = "fork", oldTitle = a.title)
+
+    @Test
+    fun newTitle_isToldOnceWithTheOldOne() = runTest {
+        val app = app()
+
+        app.sync(renamed, b, other)
+
+        assertEquals(listOf(renaming), app.announce())
+        assertEquals(emptyList(), app.announce())
+        assertEquals(listOf(renaming), app.changes())
+        app.news.markSeen(app.changes())
+        assertEquals(emptyList(), app.changes())
+    }
+
+    @Test
+    fun newTitle_onlySpelledInAnotherWay_isSilent() = runTest {
+        val app = app()
+
+        app.sync(a.copy(title = " ${a.title.uppercase()}! "), b, other)
+
+        assertEquals(emptyList(), app.changes())
+    }
+
+    @Test
+    fun newTitle_takenBackBeforeAnybodyHeard_isGone() = runTest {
+        val app = app()
+        app.sync(renamed, b, other)
+
+        app.sync(a, b, other)
+
+        assertEquals(emptyList(), app.changes())
+    }
+
+    @Test
+    fun newTitle_togetherWithAnotherTime_isPartOfThatChange() = runTest {
+        val app = app()
+        val both = moved.copy(title = renamed.title)
+
+        app.sync(moved, b, other)
+        app.announce()
+        app.sync(both, b, other)
+
+        assertEquals(listOf(a.copy(title = both.title).movedTo(both).copy(oldTitle = a.title)), app.announce())
+    }
+
+    /** As the first releases stored it. The visitor saw the title since, but nobody wrote down which one. */
+    @Test
+    fun newTitle_knownStateWithoutATitle_isSilent() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.edit { known -> known.map { it.copy(title = null) } }
+
+        app.sync(moved.copy(title = renamed.title), b, other)
+
+        assertEquals(listOf(null), app.changes().map { it.oldTitle })
     }
 
     private val again = a.copy(id = SessionId("a again"))

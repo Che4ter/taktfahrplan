@@ -10,6 +10,8 @@
     <string name="plan_changes_seen">Got it</string>
     <!-- In that list: the host has deleted the event and created it anew, and it still takes place -->
     <string name="plan_change_entered_again">Entered again by the host</string>
+    <!-- %1$s: the new title of an event. The old one is above it -->
+    <string name="plan_change_renamed">Now called “%1$s”</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
     <string name="plan_shortlist">Shortlist</string>
     <plurals name="plan_conflicts">

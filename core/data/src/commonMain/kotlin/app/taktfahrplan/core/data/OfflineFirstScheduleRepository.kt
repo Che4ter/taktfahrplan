@@ -14,6 +14,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
@@ -334,12 +335,19 @@ private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows?): Schedul
     }
     val oldRooms = old.rooms.filter { (plan == null || it.id in stillNeeded) && RoomId(it.id) !in rooms }
 
-    val current = (sessions + fromPlan).mapIndexed { index, session -> session.toEntity(position = index) }
+    val before = old.sessions.associateBy { it.id }
+    val current = (sessions + fromPlan).mapIndexed { index, session ->
+        session.toEntity(position = index).keepingRepeatKeyOf(before[session.id.value])
+    }
     return ScheduleRows(
         sessions = current + missing.mapIndexed { index, row -> row.copy(position = current.size + index) },
         rooms = currentRooms + oldRooms,
     )
 }
+
+/** The title can be nothing but a note for a while, which does not say what the session repeats. */
+private fun SessionEntity.keepingRepeatKeyOf(old: SessionEntity?): SessionEntity =
+    if (old != null && repeatKey == id && kind != SessionKind.MainStage) copy(repeatKey = old.repeatKey) else this
 
 /** The new IDs of the [picks] that were entered again since [old]. */
 private fun FeedResult.Fresh.successorsOf(picks: List<PickEntity>, old: ScheduleRows): Map<String, String> {

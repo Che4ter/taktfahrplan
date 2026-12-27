@@ -19,6 +19,9 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.repeatKeyOf
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -132,5 +135,28 @@ internal fun RoomDatabase.Builder<PlanDatabase>.buildPlanDatabase(): PlanDatabas
 internal object PlanMigration2To3 : Migration(2, 3) {
     override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL("ALTER TABLE pick ADD COLUMN previousId TEXT")
+        connection.dismissedTitles().forEach { (key, title) ->
+            // The others belong to one session, whose ID they are.
+            if (key != keyBefore3(title)) return@forEach
+            val new = repeatKeyOf(SessionId(key), SessionKind.Community, title)
+            connection.prepare("UPDATE OR REPLACE dismissed SET repeatKey = ? WHERE repeatKey = ?").use {
+                it.bindText(1, new)
+                it.bindText(2, key)
+                it.step()
+            }
+        }
     }
+
+    private suspend fun SQLiteConnection.dismissedTitles(): Map<String, String> =
+        prepare("SELECT repeatKey, title FROM dismissed WHERE title IS NOT NULL").use {
+            buildMap { while (it.step()) put(it.getText(0), it.getText(1)) }
+        }
+
+    /** What `repeatKeyOf` made of a [title] until then, when notes about the state of a session were part of it. */
+    private fun keyBefore3(title: String): String = title.lowercase()
+        .replace(Regex("""\(?(?<![\p{L}\p{N}])(day|tag)\s*-?\s*\d\b\)?"""), "")
+        .replace(Regex("""#\d+"""), "")
+        .replace(Regex("""\s\d+\s*$"""), "")
+        .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+        .trim()
 }

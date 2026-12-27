@@ -49,6 +49,8 @@
     <!-- These two can have the time or the place after a comma. -->
     <string name="changes_place_back">Back in the old place</string>
     <string name="changes_reinstated">Back in the schedule</string>
+    <!-- %1$s: the new title of an event. The old one is beside it -->
+    <string name="changes_renamed">Now called “%1$s”</string>
 
     <string name="recordings_channel">Recordings</string>
     <string name="recordings_channel_description">Says at most once a day that events in your plan can be watched now</string>

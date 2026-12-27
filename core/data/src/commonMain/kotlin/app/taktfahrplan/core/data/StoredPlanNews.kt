@@ -18,6 +18,7 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.isAnotherTitle
 import app.taktfahrplan.core.model.oldPlace
 import app.taktfahrplan.core.model.planChanges
 import kotlinx.coroutines.flow.Flow
@@ -147,26 +148,35 @@ internal data class KnownSession(
     val takenBack: Boolean = false,
     /** Whether the host entered the session again since. The [id] is the new one. */
     val enteredAgain: Boolean = false,
+    /** `null` in what the first releases stored. Then no title is news. */
+    val title: String? = null,
 ) {
-    /** Tells one new state of a session from another. */
-    fun announcement(): String = if (cancelled) "cancelled" else "$start $end ${roomId ?: locationText?.trim()}"
+    /** Tells one new state of a session, which is [current], from another. */
+    fun announcementOf(current: KnownSession): String {
+        if (current.cancelled) return "cancelled"
+        val state = current.run { "$start $end ${roomId ?: locationText?.trim()}" }
+        return if (isRenamedTo(current.title)) "$state ${current.title}" else state
+    }
 
     fun saysTheSameAs(other: KnownSession): Boolean =
-        onlyState() == other.onlyState() || cancelled && other.cancelled
+        cancelled && other.cancelled || onlyState() == other.onlyState() && !isRenamedTo(other.title)
+
+    fun isRenamedTo(current: String?): Boolean = title != null && current != null && isAnotherTitle(title, current)
 
     /** Whether there is anything to tell the visitor about [current]. */
     fun isOutdatedBy(current: KnownSession): Boolean = enteredAgain || !saysTheSameAs(current)
 
     fun enteredAgainAs(newId: String): KnownSession = copy(id = newId, told = told?.copy(id = newId), enteredAgain = true)
 
-    private fun onlyState() = copy(roomName = null, announced = null, told = null, takenBack = false, enteredAgain = false)
+    private fun onlyState() =
+        copy(roomName = null, announced = null, told = null, takenBack = false, enteredAgain = false, title = null)
 }
 
 private fun SessionEntity.toKnown(roomNames: Map<String, String>) =
-    KnownSession(id, startTime, endTime, roomId, roomNames[roomId], locationText, cancelled)
+    KnownSession(id, startTime, endTime, roomId, roomNames[roomId], locationText, cancelled, title = title)
 
 private fun Session.toKnown() =
-    KnownSession(id.value, start, end, roomId?.value, roomName = null, locationText, cancelled)
+    KnownSession(id.value, start, end, roomId?.value, roomName = null, locationText, cancelled, title = title)
 
 /**
  * What the plan remembers, for a schedule that had to be loaded from scratch. It has only the name of the place, and
@@ -182,6 +192,7 @@ private fun PickEntity.toKnown(current: KnownSession, currentRoomName: String?):
         roomName = null,
         locationText = if (samePlace) current.locationText else place,
         cancelled = current.cancelled,
+        title = title,
     )
 }
 
@@ -220,19 +231,19 @@ internal class StoredPlanNewsRepository(
         val rows = storage { scheduleDao.read() }
         val picks = storage { planDao.picks() }.associate { SessionId(it.id) to it.toPlannedSession() }
         val sessions = rows.sessions.map { it.toSession() }
-        val current = sessions.associate { it.id.value to it.toKnown().announcement() }
+        val current = sessions.associate { it.id.value to it.toKnown() }
 
         val known = store.known.first()
         val changes = changesOf(known, sessions, roomsOf(rows), Plan(picks, own = emptyList(), dismissed = emptySet()))
             .filter { it.change !is PlanChange.EnteredAgain }
         val changed = changes.associate { it.id.value to it.change }
-        if (known.none { it.id in changed && it.announced != current[it.id] }) return@withLock
+        if (known.none { it.id in changed && it.announced != it.announcementOf(current.getValue(it.id)) }) return@withLock
 
         val told = show(changes)
         store.edit { entries ->
             entries.map { entry ->
                 val change = changed[entry.id]?.takeIf { it.id in told } ?: return@map entry
-                entry.copy(announced = current[entry.id], told = entry.after(change))
+                entry.copy(announced = entry.announcementOf(current.getValue(entry.id)), told = entry.after(change))
             }
         }
     }
@@ -260,6 +271,7 @@ internal class StoredPlanNewsRepository(
                     place = session.roomId?.let(rooms::get)?.name ?: session.locationText?.takeIf { it.isNotBlank() },
                     isTakenBack = entry.takenBack,
                     isEnteredAgain = entry.enteredAgain && change !is PlanChange.Cancelled,
+                    oldTitle = entry.title?.takeIf { change !is PlanChange.Cancelled && entry.isRenamedTo(session.title) },
                 )
             }
     }
@@ -269,6 +281,7 @@ internal class StoredPlanNewsRepository(
 private fun KnownSession.room(id: RoomId): Room? = roomName?.let { RoomPlaces.bundled.room(id, it, stated = null) }
 
 private fun Session.asIn(known: KnownSession) = copy(
+    title = known.title ?: title,
     start = known.start,
     end = known.end,
     roomId = known.roomId?.let(::RoomId),
@@ -282,8 +295,8 @@ private fun KnownSession.after(change: PlanChange): KnownSession = when (change)
     is PlanChange.Moved -> copy(start = change.newStart, end = change.newEnd).at(change.place?.new)
     is PlanChange.RoomChanged -> at(change.place.new)
     is PlanChange.Reinstated -> copy(cancelled = false, start = change.start, end = change.end).at(change.place)
-    is PlanChange.EnteredAgain -> this
-}.copy(announced = null, told = null, takenBack = false, enteredAgain = false)
+    is PlanChange.Renamed, is PlanChange.EnteredAgain -> this
+}.copy(title = change.title, announced = null, told = null, takenBack = false, enteredAgain = false)
 
 private fun KnownSession.at(place: SessionPlace?): KnownSession =
     if (place == null) this else copy(roomId = place.roomId?.value, roomName = null, locationText = place.locationText)

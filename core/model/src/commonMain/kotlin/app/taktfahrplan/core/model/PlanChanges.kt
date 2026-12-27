@@ -46,6 +46,9 @@ public sealed interface PlanChange {
         val place: SessionPlace,
     ) : PlanChange
 
+    /** Only the title is another one, see [isAnotherTitle]. */
+    public data class Renamed(override val id: SessionId, override val title: String) : PlanChange
+
     /** The host has deleted it and entered it again, and nothing else changed. The pick has moved to the new session. */
     public data class EnteredAgain(override val id: SessionId, override val title: String) : PlanChange
 }
@@ -61,6 +64,8 @@ public data class UnseenChange(
     val isTakenBack: Boolean = false,
     /** Whether the host entered the session again, apart from what else has changed. */
     val isEnteredAgain: Boolean = false,
+    /** The title before, if it is another one now, apart from what else has changed. */
+    val oldTitle: String? = null,
 ) {
     /** The changed session. */
     val id: SessionId get() = change.id
@@ -71,7 +76,7 @@ public val PlanChange.oldPlace: SessionPlace?
     get() = when (this) {
         is PlanChange.Moved -> place?.old
         is PlanChange.RoomChanged -> place.old
-        is PlanChange.Cancelled, is PlanChange.Reinstated, is PlanChange.EnteredAgain -> null
+        is PlanChange.Cancelled, is PlanChange.Reinstated, is PlanChange.Renamed, is PlanChange.EnteredAgain -> null
     }
 
 /**
@@ -111,6 +116,7 @@ private fun changeOf(old: Session, new: Session?, title: String): PlanChange? {
         old.start != new.start || old.end != new.end ->
             PlanChange.Moved(id, title, old.start, old.end, new.start, new.end, place)
         place != null -> PlanChange.RoomChanged(id, title, place)
+        isAnotherTitle(old.title, new.title) -> PlanChange.Renamed(id, new.title)
         else -> null
     }
 }

@@ -67,7 +67,8 @@ private fun ChangedEvent(event: PlannedEvent, onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(session.title, style = MaterialTheme.typography.titleSmall)
+        // The one that the visitor knows. A line below has the new one.
+        Text(event.change?.oldTitle ?: session.title, style = MaterialTheme.typography.titleSmall)
         val time = timeRangeText(session.start, session.end)
         val now = listOf(
             stringResource(UiR.string.weekday_time, weekdayText(session.start), time),
@@ -76,7 +77,8 @@ private fun ChangedEvent(event: PlannedEvent, onClick: () -> Unit) {
         Text(now, Modifier.speaksPlace(now), style = MaterialTheme.typography.bodySmall)
         val change = event.change ?: return@Column
         if (change.change is PlanChange.Cancelled) News(stringResource(UiR.string.session_cancelled), MaterialTheme.colorScheme.error)
-        changeText(change)?.let { News(it) }
+        if (change.change !is PlanChange.Renamed) changeText(change)?.let { News(it) }
+        if (change.oldTitle != null) News(stringResource(R.string.plan_change_renamed, session.title))
         if (change.isEnteredAgain) News(stringResource(R.string.plan_change_entered_again))
     }
 }

@@ -102,7 +102,8 @@ class DatabaseFileTest {
             val (start, end) = (0..1).map { (noon + it.hours).toEpochMilliseconds() }
             database.execSQL("INSERT INTO pick VALUES ('talk', 'Going', 'Lessons learned', $start, $end, 'fork')")
             database.execSQL("INSERT INTO own_item VALUES (7, 'Shift', $start, $end, 'room-fork')")
-            database.execSQL("INSERT INTO dismissed VALUES ('lego', 'Lego 2'), ('yoga', NULL)")
+            database.execSQL("INSERT INTO dismissed VALUES ('lego', 'Lego 2'), ('yoga full', NULL), ('talk id', 'Talk (FULL)')")
+            database.execSQL("INSERT INTO dismissed VALUES ('knots full', 'Knots (FULL)'), ('knots', 'Knots'), ('ropes ausgebucht', 'Ropes [ausgebucht] 1')")
             database.execSQL("PRAGMA user_version = 2")
         }
 
@@ -112,7 +113,8 @@ class DatabaseFileTest {
         val talk = PlannedSession(SessionId("talk"), PickState.Going, "Lessons learned", noon, noon + 1.hours, "fork", previousId = null)
         assertEquals(mapOf(talk.id to talk), plan.picks)
         assertEquals(listOf(PlanItem.Own(7, "Shift", noon, noon + 1.hours, RoomId("room-fork"))), plan.own)
-        assertEquals(setOf("lego", "yoga"), plan.dismissed)
+        // Without the words about the state in the brackets, and as they were where nobody knows how they were made.
+        assertEquals(setOf("lego", "yoga full", "talk id", "knots", "ropes"), plan.dismissed)
     }
 
     /** As the first release created it, with two picks, one own entry and one dismissed title. */

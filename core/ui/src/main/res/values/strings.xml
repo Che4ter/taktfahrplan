@@ -87,6 +87,8 @@
     <string name="change_place_back">Back in the old place</string>
     <!-- The session was cancelled for a while -->
     <string name="change_reinstated">Back in the schedule</string>
+    <!-- %1$s: the old title of an event -->
+    <string name="change_renamed">Was called “%1$s”</string>
     <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
     <string name="stream_watch">Watch stream</string>
     <string name="stream_from">Stream from %1$s</string>

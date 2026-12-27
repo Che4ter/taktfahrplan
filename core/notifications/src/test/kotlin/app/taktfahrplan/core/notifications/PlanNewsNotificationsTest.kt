@@ -133,6 +133,24 @@ class PlanNewsNotificationsTest {
     }
 
     @Test
+    fun announce_newTitle_isToldWithTheOldOne() = app.scope.runTest {
+        val renamed = UnseenChange(PlanChange.Renamed(SessionId("a"), "New"), oldRoom = null, place = "fork", oldTitle = "Old")
+        val expected = listOf(
+            renamed to "Now called “New”",
+            moved("a").copy(oldTitle = "Old") to "Now 15:00, fork · Now called “Title of a”",
+        )
+
+        for ((change, text) in expected) {
+            app.data.planNews.report(listOf(change))
+            news.announce()
+
+            assertEquals("Old", titles.single())
+            assertEquals(listOf(text), texts())
+        }
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+    }
+
+    @Test
     @Config(qualifiers = "de")
     fun announce_severalChanges_haveOneLineEach() = app.scope.runTest {
         app.data.planNews.report(listOf(cancelled("a"), moved("b"), moved("c").copy(isTakenBack = true)))

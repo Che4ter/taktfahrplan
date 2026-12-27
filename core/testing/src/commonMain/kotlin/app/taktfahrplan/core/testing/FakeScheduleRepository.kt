@@ -141,11 +141,15 @@ public class FakeScheduleRepository(
             val now = clock.now()
             val before = known.value.mapTo(HashSet()) { it.id }
             addedAt.update { added ->
-                added + (ids - before - moves.values).associateWith { now } + moves.filterKeys { it in added }.map { (old, new) -> new to added.getValue(old) }
+                val old = moves.mapNotNull { (old, new) -> added[old]?.let { new to it } }
+                added + (ids - before - moves.values).associateWith { now } + old
             }
         }
         plan.update { it.copy(picks = it.picks.values.map { pick -> pick.movedTo(moves[pick.id]) }.associateBy { pick -> pick.id }) }
-        known.update { old -> sessions + old.filter { it.id !in ids }.map { it.copy(cancelled = true) } }
+        known.update { old ->
+            val before = old.associateBy { it.id }
+            sessions.map { it.keepingRepeatKeyOf(before[it.id]) } + old.filter { it.id !in ids }.map { it.copy(cancelled = true) }
+        }
         val stillUsed = (known.value.filter { it.cancelled }.map { it.roomId } + plan.value.own.map { it.roomId }).toSet()
         _rooms.update { old -> rooms + old.filterKeys { it in stillUsed && it !in rooms } }
         plan.update {
@@ -153,6 +157,10 @@ public class FakeScheduleRepository(
         }
         return SyncResult.Updated
     }
+
+    /** A title that is only a note, such as `(moved event)`, does not say what the session repeats. */
+    private fun Session.keepingRepeatKeyOf(old: Session?): Session =
+        if (old != null && repeatKey == id.value && kind != SessionKind.MainStage) copy(repeatKey = old.repeatKey) else this
 
     /** The new IDs of the picks that were entered again in these [sessions]. */
     private fun successorsAmong(sessions: List<Session>): Map<SessionId, SessionId> {

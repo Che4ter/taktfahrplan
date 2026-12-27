@@ -32,8 +32,12 @@ internal data class NewsLine(
         get() = listOfNotNull(what, title).joinToString(" · ")
 }
 
-internal fun UnseenChange.toLine(context: Context) =
-    NewsLine(id, change.title, context.newsText(this), isCancelled = change is PlanChange.Cancelled)
+/** Under the title that the visitor knows. */
+internal fun UnseenChange.toLine(context: Context): NewsLine {
+    val newTitle = change.title.takeIf { oldTitle != null }?.let { context.getString(R.string.changes_renamed, it) }
+    val what = listOfNotNull(context.newsText(this), newTitle).joinToString(" · ").ifEmpty { null }
+    return NewsLine(id, oldTitle ?: change.title, what, isCancelled = change is PlanChange.Cancelled)
+}
 
 private fun Context.newsText(unseen: UnseenChange): String? = when (val change = unseen.change) {
     is PlanChange.Cancelled -> getString(R.string.changes_cancelled)
@@ -60,8 +64,8 @@ private fun Context.newsText(unseen: UnseenChange): String? = when (val change =
             else -> getString(R.string.changes_place_now, place)
         }
     }
-    // Only the app says so.
-    is PlanChange.EnteredAgain -> null
+    // The new title comes with every kind of change, and only the app says that a session was entered again.
+    is PlanChange.Renamed, is PlanChange.EnteredAgain -> null
 }
 
 private fun joined(vararg parts: String?): String = parts.filterNotNull().joinToString()

@@ -159,6 +159,19 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun sync_dismissedSessionGetsANote_staysDismissed() = runTest {
+        val subject = loaded(a, b, c)
+        subject.plan.dismiss(b.repeatKey)
+
+        for (title in listOf("${b.title} (FULL)", "(moved event)", "${b.title} (AUSGEBUCHT)", b.title)) {
+            subject.load(a, session(b.id.value, title), c)
+
+            val key = subject.schedule.sessions.first().single { it.id == b.id }.repeatKey
+            assertEquals(subject.plan.plan.first().dismissed, setOf(key), title)
+        }
+    }
+
+    @Test
     fun sync_plannedSessionEnteredAgain_movesThePick() = runTest {
         for (state in PickState.entries) {
             val subject = loaded(a, b, c)
