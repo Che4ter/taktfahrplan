@@ -2,9 +2,12 @@ package app.taktfahrplan.feature.schedule
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -12,12 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -26,8 +32,12 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
@@ -49,20 +59,21 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
-import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
-import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.formatTime
@@ -73,7 +84,13 @@ import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.math.roundToInt
 
-/** Title or search, days and filter chips. Only the days stay when [collapse] says that the list is scrolled. */
+/** Below this width the days and the buttons beside them would be too small for a finger. */
+private val NarrowestSharedRow = 360.dp
+
+/**
+ * Days, views and search, with the search field above them and the chips below. Only the days and the views stay when
+ * [collapse] says that the content is scrolled.
+ */
 @Composable
 internal fun ScheduleHeader(
     state: ScheduleUiState.Content,
@@ -87,8 +104,6 @@ internal fun ScheduleHeader(
     onSetView: (ScheduleView) -> Unit,
     onRefresh: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
-    onOpenFilter: () -> Unit,
-    onShowNow: () -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
@@ -100,48 +115,138 @@ internal fun ScheduleHeader(
 
     Surface(modifier, color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
-            Column(
+            Box(
                 Modifier.collapsing(collapse).onSizeChanged {
                     topHeight = it.height
                     updateLimit()
                 },
             ) {
-                if (searchOpen) {
-                    SearchBar(state.filter.query, onSearch, onCloseSearch)
-                } else {
-                    TaktfahrplanTopAppBar(
-                        title = stringResource(R.string.schedule),
-                        actions = {
-                            ViewButton(showsCalendar = state.calendar != null, onSetView)
-                            IconButton(onOpenSearch, shape = MaterialTheme.shapes.medium) {
-                                Icon(painterResource(TaktfahrplanIcons.Search), stringResource(R.string.search))
-                            }
-                            SettingsButton(onOpenSettings)
-                        },
-                    )
-                }
+                if (searchOpen) SearchBar(state.filter.query, onSearch, onCloseSearch)
             }
-            DayTabs(selectedDay, onSelectDay, hits = if (state.searching) state.counts.hitsPerDay else null)
+            DaysAndViews(state, selectedDay, onSelectDay, onSetView, onOpenSearch = if (searchOpen) null else onOpenSearch)
             Column(
                 Modifier.collapsing(collapse).onSizeChanged {
                     bottomHeight = it.height
                     updateLimit()
                 },
             ) {
-                ChipRow(state, onOpenFilter, onShowNow, onRefresh, onToggleKind, onToggleTrack, onSetColorMode)
-                state.sync?.let { OldScheduleLine(it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ChipRow(state, onToggleKind, onToggleTrack, onSetColorMode, Modifier.weight(1f))
+                    SettingsButton(onOpenSettings, Modifier.padding(end = 4.dp))
+                }
+                state.lastUpdate?.takeIf { it.error != null }?.let { LastUpdateLine(it, isRefreshing = state.refreshing, onRefresh) }
+            }
+        }
+    }
+}
+
+/** One row, or two in a pane that is narrower than any phone. */
+@Composable
+private fun DaysAndViews(
+    state: ScheduleUiState.Content,
+    selectedDay: CongressDay,
+    onSelectDay: (CongressDay) -> Unit,
+    onSetView: (ScheduleView) -> Unit,
+    onOpenSearch: (() -> Unit)?,
+) {
+    val days = @Composable { modifier: Modifier ->
+        DayTabs(
+            selected = selectedDay,
+            onSelect = onSelectDay,
+            modifier = modifier,
+            hits = if (state.searching) state.counts.hitsPerDay else null,
+            marked = state.plannedDays,
+        )
+    }
+    val view = if (state.calendar == null) ScheduleView.List else ScheduleView.Calendar
+    val namedSwitch = textWidth(stringResource(R.string.view_calendar)) + textWidth(stringResource(R.string.view_list)) + 120.dp
+    val row = Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)
+    BoxWithConstraints {
+        if (maxWidth >= NarrowestSharedRow) {
+            Row(row, verticalAlignment = Alignment.CenterVertically) {
+                days(Modifier.weight(1f))
+                if (onOpenSearch != null) SearchButton(onOpenSearch)
+                ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= NarrowestSharedRow + namedSwitch, onSetView)
+            }
+        } else {
+            Column {
+                days(Modifier.padding(start = 6.dp, top = 4.dp, end = 6.dp))
+                Row(row, verticalAlignment = Alignment.CenterVertically) {
+                    ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= namedSwitch + 60.dp, onSetView)
+                    Spacer(Modifier.weight(1f))
+                    if (onOpenSearch != null) SearchButton(onOpenSearch)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ViewButton(showsCalendar: Boolean, onSetView: (ScheduleView) -> Unit) {
-    IconButton({ onSetView(if (showsCalendar) ScheduleView.List else ScheduleView.Calendar) }, shape = MaterialTheme.shapes.medium) {
-        Icon(
-            painter = painterResource(if (showsCalendar) TaktfahrplanIcons.List else TaktfahrplanIcons.CalendarColumns),
-            contentDescription = stringResource(if (showsCalendar) R.string.show_list else R.string.show_calendar),
+private fun SearchButton(onClick: () -> Unit) {
+    IconButton(onClick, shape = MaterialTheme.shapes.medium) {
+        Icon(painterResource(TaktfahrplanIcons.Search), stringResource(R.string.search))
+    }
+}
+
+/** Two connected buttons, of which the one for the shown [view] is filled like the selected day. */
+@Composable
+private fun ViewSwitch(view: ScheduleView, hasNames: Boolean, onSetView: (ScheduleView) -> Unit) {
+    val outer = MaterialTheme.shapes.medium
+    val inner = MaterialTheme.shapes.extraSmall
+    Row(
+        modifier = Modifier.padding(horizontal = 2.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        ViewButton(
+            name = stringResource(R.string.view_calendar).takeIf { hasNames },
+            description = stringResource(R.string.show_calendar),
+            icon = TaktfahrplanIcons.CalendarColumns,
+            isActive = view == ScheduleView.Calendar,
+            shape = outer.copy(topEnd = inner.topEnd, bottomEnd = inner.bottomEnd),
+            onClick = { onSetView(ScheduleView.Calendar) },
         )
+        ViewButton(
+            name = stringResource(R.string.view_list).takeIf { hasNames },
+            description = stringResource(R.string.show_list),
+            icon = TaktfahrplanIcons.List,
+            isActive = view == ScheduleView.List,
+            shape = outer.copy(topStart = inner.topStart, bottomStart = inner.bottomStart),
+            onClick = { onSetView(ScheduleView.List) },
+        )
+    }
+}
+
+@Composable
+private fun ViewButton(
+    name: String?,
+    description: String,
+    @DrawableRes icon: Int,
+    isActive: Boolean,
+    shape: CornerBasedShape,
+    onClick: () -> Unit,
+) {
+    ToggleButton(
+        checked = isActive,
+        onCheckedChange = { onClick() },
+        modifier = Modifier
+            .then(if (name == null) Modifier.size(48.dp) else Modifier.heightIn(min = 48.dp))
+            .semantics {
+                contentDescription = description
+                role = Role.RadioButton
+            },
+        shapes = ToggleButtonShapes(shape, pressedShape = MaterialTheme.shapes.extraSmall, checkedShape = MaterialTheme.shapes.medium),
+        colors = with(MaterialTheme.colorScheme) {
+            ToggleButtonDefaults.colors(
+                containerColor = surfaceContainer,
+                contentColor = onSurface,
+                checkedContainerColor = primary,
+                checkedContentColor = onPrimary,
+            )
+        },
+        contentPadding = PaddingValues(horizontal = 12.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null)
+        if (name != null) Text(name, Modifier.padding(start = 8.dp).clearAndSetSemantics {}, maxLines = 1)
     }
 }
 
@@ -195,44 +300,17 @@ private fun SearchBar(query: String, onSearch: (String) -> Unit, onClose: () -> 
 @Composable
 private fun ChipRow(
     state: ScheduleUiState.Content,
-    onOpenFilter: () -> Unit,
-    onShowNow: () -> Unit,
-    onRefresh: () -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    // The list is pulled down for this. In the calendar that would be in the way of scrolling.
-    val refresh = @Composable {
-        AssistChip(
-            onClick = onRefresh,
-            label = { Text(stringResource(R.string.refresh)) },
-            enabled = !state.refreshing,
-            leadingIcon = { ChipIcon(TaktfahrplanIcons.Refresh) },
-            colors = AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.surfaceContainer),
-            border = null,
-        )
-    }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        item(key = "filter") { FilterButton(state.filter.activeCount, onOpenFilter) }
-        if (state.today != null) {
-            item(key = "now") {
-                val description = stringResource(R.string.now_description)
-                AssistChip(
-                    onClick = onShowNow,
-                    label = { Text(stringResource(R.string.now)) },
-                    modifier = Modifier.semantics { contentDescription = description },
-                    leadingIcon = { ChipIcon(TaktfahrplanIcons.Schedule) },
-                    colors = AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.surfaceContainer),
-                    border = null,
-                )
-            }
-        }
-        if (state.calendar != null && state.sync != null) item(key = "refresh") { refresh() }
         item(key = "colors") { ColorModeButton(state.colorMode, onSetColorMode) }
         when (state.colorMode) {
             ColorMode.Kind -> items(SessionKind.entries, key = { it.name }) { kind ->
@@ -242,32 +320,7 @@ private fun ChipRow(
                 TrackChip(track, track in state.filter.tracks, { onToggleTrack(track) }, count = state.counts.tracks[track] ?: 0)
             }
         }
-        if (state.calendar != null && state.sync == null) item(key = "refresh") { refresh() }
     }
-}
-
-@Composable
-private fun FilterButton(activeCount: Int, onClick: () -> Unit) {
-    val active = activeCount > 0
-    val description =
-        if (active) pluralStringResource(R.plurals.filter_active, activeCount, activeCount) else stringResource(R.string.filter)
-    AssistChip(
-        onClick = onClick,
-        label = { Text(stringResource(R.string.filter), Modifier.clearAndSetSemantics {}) },
-        modifier = Modifier.semantics { contentDescription = description },
-        leadingIcon = { ChipIcon(TaktfahrplanIcons.Filter) },
-        trailingIcon = if (active) {
-            { Text(activeCount.toString(), Modifier.clearAndSetSemantics {}) }
-        } else {
-            null
-        },
-        colors = if (active) {
-            with(MaterialTheme.colorScheme) { AssistChipDefaults.assistChipColors(primary, onPrimary, onPrimary, onPrimary) }
-        } else {
-            AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.surfaceContainer)
-        },
-        border = null,
-    )
 }
 
 @Composable
@@ -371,14 +424,24 @@ private fun ChipIcon(@DrawableRes icon: Int, tint: Color = LocalContentColor.cur
     Icon(painterResource(icon), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize), tint)
 }
 
+/** With a button, because only the list can be pulled down for a new try. In the calendar that would be in the way. */
 @Composable
-private fun OldScheduleLine(schedule: OldSchedule) {
-    val time = if (schedule.isToday) formatTime(schedule.lastSuccess) else weekdayTimeText(schedule.lastSuccess)
-    val text = if (schedule.error == SyncError.Offline) R.string.old_schedule_offline else R.string.old_schedule_failed
-    Text(
-        text = stringResource(text, time),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
-    )
+internal fun LastUpdateLine(update: LastUpdate, isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+    val time = if (update.isToday) formatTime(update.time) else weekdayTimeText(update.time)
+    val text = when (update.error) {
+        null -> R.string.schedule_as_of
+        SyncError.Offline -> R.string.old_schedule_offline
+        else -> R.string.old_schedule_failed
+    }
+    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(text, time),
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        TextButton(onRefresh, enabled = !isRefreshing, shape = MaterialTheme.shapes.medium) {
+            Text(stringResource(R.string.refresh))
+        }
+    }
 }

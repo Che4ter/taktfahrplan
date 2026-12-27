@@ -20,6 +20,16 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.setPick
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,14 +46,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 /** A full device, a damaged file or a database of another version must not end the app. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
@@ -62,7 +64,7 @@ class StorageFailureTest {
     fun closeDatabases() = databases.close()
 
     private fun fresh(sessions: List<Session>) =
-        FeedResult.Fresh(sessions, mapOf(fork.id to fork), skipped = emptySet(), etag = "one")
+        FeedResult.Fresh(sessions, mapOf(fork.id to fork), skipped = emptySet(), unlistedRooms = emptySet(), etag = "one")
 
     private fun TestScope.repository(
         dao: ScheduleDao,
@@ -197,26 +199,27 @@ class StorageFailureTest {
         repository(dao, planDatabase).sync()
         val plan = LocalPlanRepository(planDatabase, dao, copying)
         plan.setPick(a.id, PickState.Going)
-        val before = plan.snapshot()
         dao.readsFail = true
 
         plan.setPick(a.id, PickState.Maybe)
         assertEquals(mapOf(a.id to PickState.Maybe), plan.plan.first().picks.mapValues { it.value.state })
         assertEquals(a.start, plan.plan.first().picks[a.id]?.start)
 
-        plan.setPick(a.id, null)
-        plan.dismiss("lego")
+        val before = plan.plan.first()
+        val removal = plan.setPick(a.id, null)
+        val dismissal = plan.dismiss("lego")
         assertEquals(setOf("lego"), plan.plan.first().dismissed)
-        plan.restore(before)
-        assertEquals(before.plan, plan.plan.first())
+        plan.undo(dismissal)
+        plan.undo(removal)
+        assertEquals(before, plan.plan.first())
 
         // Nothing knows the time of a new pick, so it must not vanish in silence.
         assertFailsWith<StorageException> { plan.setPick(b.id, PickState.Going) }
-        assertEquals(before.plan, plan.plan.first())
+        assertEquals(before, plan.plan.first())
     }
 
     @Test
-    fun addPicks_oneFails_plansNone() = runTest {
+    fun change_onePickFails_plansNone() = runTest {
         val dao = failingDao()
         val planDatabase = with(databases) { planDatabase() }
         repository(dao, planDatabase).sync()
@@ -224,7 +227,7 @@ class StorageFailureTest {
         val both = setOf(a.id, b.id)
 
         dao.readsFail = true
-        assertFailsWith<StorageException> { plan.addPicks(both, PickState.Maybe) }
+        assertFailsWith<StorageException> { plan.change { it.withNewPicks(both, PickState.Maybe) } }
         dao.readsFail = false
 
         planDatabase.useWriterConnection { connection ->
@@ -233,25 +236,9 @@ class StorageFailureTest {
                     "BEGIN SELECT RAISE(ABORT, 'full'); END",
             ) { it.step() }
         }
-        assertFailsWith<StorageException> { plan.addPicks(both, PickState.Maybe) }
+        assertFailsWith<StorageException> { plan.change { it.withNewPicks(both, PickState.Maybe) } }
 
-        assertEquals(emptyMap(), plan.snapshot().plan.picks)
-    }
-
-    @Test
-    fun restore_titleUnknownBefore_isFilledIn() = runTest {
-        val dao = failingDao()
-        val planDatabase = with(databases) { planDatabase() }
-        repository(dao, planDatabase).sync()
-        val plan = LocalPlanRepository(planDatabase, dao, copying)
-        dao.readsFail = true
-        plan.dismiss(a.repeatKey)
-        assertEquals(listOf(DismissedEntity(a.repeatKey, title = null)), planDatabase.dao().dismissed())
-        dao.readsFail = false
-
-        plan.restore(plan.snapshot())
-
-        assertEquals(listOf(DismissedEntity(a.repeatKey, a.title)), planDatabase.dao().dismissed())
+        assertEquals(emptyMap(), plan.plan.first().picks)
     }
 
     @Test
@@ -339,7 +326,7 @@ class StorageFailureTest {
         assertEquals(Plan(emptyMap(), emptyList(), emptySet()), plan.plan.first())
         assertFailsWith<StorageException> { plan.setPick(a.id, PickState.Going) }
         assertFailsWith<StorageException> { plan.dismiss("lego") }
-        assertFailsWith<StorageException> { plan.snapshot() }
+        assertFailsWith<StorageException> { plan.change { it } }
         databases.close()
     }
 }

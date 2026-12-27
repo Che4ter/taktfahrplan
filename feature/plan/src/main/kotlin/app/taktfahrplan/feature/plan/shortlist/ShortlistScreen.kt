@@ -110,7 +110,7 @@ internal fun ShortlistScreen(
                 CardStack(
                     card = card,
                     colorMode = content.colorMode,
-                    failure = content.failure,
+                    turn = content.turn,
                     onVote = onVote,
                     onOpenSession = onOpenSession,
                     modifier = Modifier.weight(1f).widthIn(max = MaxCardWidth),

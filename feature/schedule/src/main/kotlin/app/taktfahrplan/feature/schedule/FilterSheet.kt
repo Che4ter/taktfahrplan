@@ -72,6 +72,7 @@ import kotlin.math.roundToInt
 internal fun FilterSheet(
     state: ScheduleUiState.Content,
     onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
+    onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -81,6 +82,7 @@ internal fun FilterSheet(
         FilterSheetContent(
             state = state,
             onSetFilter = onSetFilter,
+            onRefresh = onRefresh,
             onShow = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
         )
     }
@@ -90,6 +92,7 @@ internal fun FilterSheet(
 internal fun FilterSheetContent(
     state: ScheduleUiState.Content,
     onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
+    onRefresh: () -> Unit,
     onShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -176,6 +179,7 @@ internal fun FilterSheetContent(
                     )
                 }
             }
+            state.lastUpdate?.let { LastUpdateLine(it, isRefreshing = state.refreshing, onRefresh, Modifier.padding(top = 16.dp)) }
         }
         // Two rows if the texts do not fit side by side. The intrinsic width tells the row what they need.
         FlowRow(

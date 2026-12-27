@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 internal fun rememberCalendarZoomState(): CalendarZoomState =
     rememberSaveable(saver = CalendarZoomState.Saver) { CalendarZoomState() }
 
-/** The [day] as a calendar with rooms side by side, and the whole day in small below it. */
+/** The [day] as a calendar with rooms side by side, and the whole day in small above it. */
 @Composable
 internal fun CalendarPane(
     state: ScheduleUiState.Content,
@@ -90,6 +90,7 @@ internal fun CalendarPane(
     LaunchedEffect(zoomState) { zoomState.keepReadable() }
 
     Column(modifier.fillMaxSize()) {
+        if (day.items.isNotEmpty()) TimeScrubber(day, state.colorMode, zoomState, style)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (day.items.isEmpty()) {
                 EmptyResult(state, onResetFilter, Modifier.fillMaxSize())
@@ -127,7 +128,6 @@ internal fun CalendarPane(
                 LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = description })
             }
         }
-        if (day.items.isNotEmpty()) TimeScrubber(day, state.colorMode, zoomState, style)
     }
 
     val hour = day.items.firstOrNull { it.key == openHour } as? HourItem
@@ -216,7 +216,14 @@ private fun CalendarGrid(
                     onTurnDown = { currentOnTurnDown(item.row.id) },
                     modifier = order,
                 )
-                is HourItem -> HourBlock(item, state, style, onClick = { gestures.click { currentOnOpenHour(item) } }, modifier = order)
+                is HourItem -> HourBlock(
+                    item = item,
+                    colorMode = colorMode,
+                    state = state,
+                    style = style,
+                    onClick = { gestures.click { currentOnOpenHour(item) } },
+                    modifier = order,
+                )
             }
         }
     }

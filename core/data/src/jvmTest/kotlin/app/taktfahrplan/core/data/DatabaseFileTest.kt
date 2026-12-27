@@ -6,10 +6,23 @@ import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -19,14 +32,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.time.Duration.Companion.hours
 
 /** What the databases keep in their files. */
 class DatabaseFileTest {
@@ -45,7 +50,7 @@ class DatabaseFileTest {
     private fun File.setSchemaVersion(version: Int) =
         BundledSQLiteDriver().open(path).use { it.execSQL("PRAGMA user_version = $version") }
 
-    private suspend fun TestScope.writePlan(file: File): PlanSnapshot {
+    private suspend fun TestScope.writePlan(file: File): Plan {
         val schedule = openSchedule(folder.root.resolve("any.db")).dao()
         schedule.replace(
             ScheduleRows(listOf(session("a").toEntity(position = 0)), emptyList()),
@@ -55,7 +60,7 @@ class DatabaseFileTest {
         plan.setPick(session("a").id, PickState.WatchLater)
         plan.dismiss("lego")
         plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours))
-        return plan.snapshot().also { databases.close() }
+        return plan.plan.first().also { databases.close() }
     }
 
     @Test
@@ -65,8 +70,8 @@ class DatabaseFileTest {
 
         val reopened = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
 
-        assertEquals(1, written.plan.picks.size)
-        assertEquals(written, reopened.snapshot())
+        assertEquals(1, written.picks.size)
+        assertEquals(written, reopened.plan.first())
     }
 
     @Test
@@ -78,12 +83,12 @@ class DatabaseFileTest {
 
         val talk = PlannedSession(SessionId("talk"), PickState.Going, "Lessons learned", noon, noon + 1.hours, "fork")
         val yoga = PlannedSession(SessionId("yoga"), PickState.WatchLater, "Yoga", noon + 2.hours, noon + 3.hours, place = null)
-        assertEquals(mapOf(talk.id to talk, yoga.id to yoga), plan.snapshot().plan.picks)
+        assertEquals(mapOf(talk.id to talk, yoga.id to yoga), plan.plan.first().picks)
         val shift = PlanItem.Own(7, "Shift", noon, noon + 1.hours, roomId = null)
-        assertEquals(listOf(shift), plan.snapshot().plan.own)
-        assertEquals(setOf("lego"), plan.snapshot().plan.dismissed)
+        assertEquals(listOf(shift), plan.plan.first().own)
+        assertEquals(setOf("lego"), plan.plan.first().dismissed)
         plan.saveOwn(shift.copy(roomId = RoomId("fork")))
-        assertEquals(RoomId("fork"), plan.snapshot().plan.own.single().roomId)
+        assertEquals(RoomId("fork"), plan.plan.first().own.single().roomId)
     }
 
     /** As the first release created it, with two picks, one own entry and one dismissed title. */

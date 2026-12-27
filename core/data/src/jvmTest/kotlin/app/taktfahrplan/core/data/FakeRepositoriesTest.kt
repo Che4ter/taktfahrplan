@@ -5,18 +5,21 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.time.Duration
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 /** The fakes other modules test with behave like the real repositories. */
 class FakeRepositoriesTest : RepositoryContract() {
@@ -61,5 +64,10 @@ class FakeRepositoriesTest : RepositoryContract() {
     @Test
     fun fakeSettings_update_changesSettings() = runTest {
         checkSettings(FakeSettingsRepository())
+    }
+
+    @Test
+    fun fakePosition_changes_areKept() = runTest {
+        checkPosition(FakePositionRepository())
     }
 }

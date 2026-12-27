@@ -3,13 +3,15 @@ package app.taktfahrplan.feature.plan
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.SessionId
 
-/** The visitor's plan as the timeline of one day. Other messages about the plan can go to the [snackbarHostState]. */
+/**
+ * The visitor's plan as the timeline of one day. [otherMessages] can send more messages to the snackbar host of the
+ * screen, and is told while a sheet covers it.
+ */
 @Composable
 fun PlanRoute(
     viewModel: PlanViewModel,
@@ -17,7 +19,7 @@ fun PlanRoute(
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    otherMessages: @Composable (hostState: SnackbarHostState, isCovered: Boolean) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     PlanScreen(
@@ -35,6 +37,6 @@ fun PlanRoute(
         onOpenShortlist = onOpenShortlist,
         onOpenSettings = onOpenSettings,
         modifier = modifier,
-        snackbarHostState = snackbarHostState,
+        otherMessages = otherMessages,
     )
 }

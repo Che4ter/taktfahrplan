@@ -21,7 +21,9 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
@@ -55,12 +57,14 @@ class ScheduleScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    // With another height the lower edge would leave a line of pixels of a text, which the check takes for low contrast.
     @Test
-    fun scheduleScreen_list_light() = capture { Schedule(content()) }
+    @Config(qualifiers = "w411dp-h900dp-420dpi")
+    fun scheduleScreen_list_light() = capture { TestScreen(content()) }
 
     @Test
-    @Config(qualifiers = "de-w411dp-h891dp-night-420dpi")
-    fun scheduleScreen_list_dark() = capture { Schedule(content()) }
+    @Config(qualifiers = "de-w411dp-h900dp-night-420dpi")
+    fun scheduleScreen_list_dark() = capture { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
@@ -83,30 +87,57 @@ class ScheduleScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun scheduleScreen_smallPhone() = capture { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun scheduleScreen_smallPhone_fontScale200() = capture { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun scheduleScreen_smallPhone_fontScale200_activeFilters() = capture {
+        TestScreen(content(ScheduleInput(filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop), languages = setOf("de")))))
+    }
+
+    // The check mistakes the corners of the search field for its text.
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun scheduleScreen_smallPhoneSearch() = capture(except = TextContrastCheck::class.java) {
+        TestScreen(content(ScheduleInput(filter = ScheduleFilter(query = "hack"))))
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun scheduleScreen_smallPhoneSearch_fontScale200() = capture(except = TextContrastCheck::class.java) {
+        TestScreen(content(ScheduleInput(filter = ScheduleFilter(query = "hack"))))
+    }
+
+    @Test
     @Config(fontScale = 2f)
-    fun scheduleScreen_fontScale200_light() = capture { Schedule(content()) }
+    fun scheduleScreen_fontScale200_light() = capture { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-night-420dpi", fontScale = 2f)
-    fun scheduleScreen_fontScale200_dark() = capture { Schedule(content()) }
+    fun scheduleScreen_fontScale200_dark() = capture { TestScreen(content()) }
 
     // The header cuts off a button.
     @Test
     fun scheduleScreen_scrolled_leavesTheSpaceToTheList() = capture(
         except = TouchTargetSizeCheck::class.java,
-        before = { composeRule.onRoot().performTouchInput { swipeUp(startY = 1800f, endY = 600f) } },
-    ) { Schedule(content()) }
+        before = { composeRule.onRoot().performTouchInput { swipeUp(startY = 1800f, endY = 640f) } },
+    ) { TestScreen(content()) }
 
     @Test
     fun scheduleScreen_tracksAndOldSchedule() = capture {
         val filter = ScheduleFilter(tracks = setOf(Track.Hardware))
-        Schedule(content(ScheduleInput(filter = filter, view = ScheduleView.List), offline, ColorMode.Track))
+        TestScreen(content(ScheduleInput(filter = filter), offline, ColorMode.Track))
     }
 
     @Test
     fun scheduleScreen_nothingLeft_offersReset() = capture {
         val filter = ScheduleFilter(kinds = setOf(SessionKind.Tour), onlyWithoutRecording = true)
-        Schedule(content(ScheduleInput(filter = filter, view = ScheduleView.List)))
+        TestScreen(content(ScheduleInput(filter = filter)))
     }
 
     @Test
@@ -119,7 +150,7 @@ class ScheduleScreenshotTest {
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only way to capture a popup with what is below it
     private fun captureMenu() {
-        composeRule.setContent { TaktfahrplanTheme { Schedule(content()) } }
+        composeRule.setContent { TaktfahrplanTheme { TestScreen(content()) } }
         // Without a touch, whose ripple would look different every time.
         composeRule.onNodeWithContentDescription("«Glory Nails» einplanen").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
@@ -128,7 +159,7 @@ class ScheduleScreenshotTest {
 
     @Test
     fun scheduleScreen_firstStartOffline() = capture {
-        Schedule(ScheduleUiState.Offline(SyncError.Offline, retrying = false))
+        TestScreen(ScheduleUiState.Offline(SyncError.Offline, retrying = false))
     }
 
     @Test
@@ -158,37 +189,10 @@ class ScheduleScreenshotTest {
     private val offline = synced.copy(error = SyncError.Offline)
 
     private fun content(
-        input: ScheduleInput = ScheduleInput(view = ScheduleView.List),
+        input: ScheduleInput = ScheduleInput(),
         sync: SyncState = synced,
         colorMode: ColorMode = ColorMode.Kind,
-    ) = contentOf(Schedule(congressSessions(), congressRooms()), plan, colorMode, sync, at("27T14:05"), input)
-
-    @Composable
-    private fun Schedule(state: ScheduleUiState) {
-        ScheduleScreen(
-            uiState = state,
-            onOpenSession = {},
-            onOpenSettings = {},
-            onRefresh = {},
-            onSelectDay = {},
-            onShowNow = {},
-            onSearch = {},
-            onToggleKind = {},
-            onToggleTrack = {},
-            onSetColorMode = {},
-            onSetFilter = { _, _ -> },
-            onResetFilter = {},
-            onExpandGroup = {},
-            onSetView = {},
-            onToggleHall = {},
-            onToggleEarlier = {},
-            onSetPick = { _, _ -> },
-            onTurnDown = {},
-            onHintShown = {},
-            onUndo = {},
-            onChangeShown = {},
-        )
-    }
+    ) = contentOf(Schedule(congressSessions(), congressRooms()), plan, Settings(colorMode, scheduleView = ScheduleView.List), sync, at("27T14:05"), input)
 
     @Composable
     private fun ListBesideDetail(state: ScheduleUiState) {
@@ -197,7 +201,7 @@ class ScheduleScreenshotTest {
             sceneStrategies = listOf(rememberListDetailStrategy()),
             onBack = {},
             entryProvider = { key ->
-                NavEntry(key, metadata = listPane("schedule") { Surface(Modifier.fillMaxSize()) {} }) { Schedule(state) }
+                NavEntry(key, metadata = listPane("schedule") { Surface(Modifier.fillMaxSize()) {} }) { TestScreen(state) }
             },
         )
     }
@@ -205,7 +209,7 @@ class ScheduleScreenshotTest {
     @Composable
     private fun Sheet() {
         val filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop)).with(StartWindow.Evening)
-        Surface { FilterSheetContent(content(ScheduleInput(filter = filter)), onSetFilter = { _, _ -> }, onShow = {}) }
+        Surface { FilterSheetContent(content(ScheduleInput(filter = filter)), onSetFilter = { _, _ -> }, onRefresh = {}, onShow = {}) }
     }
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check

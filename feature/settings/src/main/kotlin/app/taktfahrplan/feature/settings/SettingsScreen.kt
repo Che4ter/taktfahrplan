@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
+import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.R as UiR
@@ -52,6 +53,7 @@ internal fun SettingsScreen(
     version: String,
     onChooseLanguage: (AppLanguage) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
+    onSetAppearance: (Appearance) -> Unit,
     onSaveFailedShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -85,6 +87,7 @@ internal fun SettingsScreen(
                     .padding(bottom = 16.dp),
             ) {
                 LanguageSection(content.language, onChooseLanguage)
+                AppearanceSection(content.appearance, onSetAppearance)
                 ColorSection(content.colorMode, onSetColorMode)
                 DataSection()
                 AboutSection(version)
@@ -169,7 +172,7 @@ private fun Paragraphs(vararg texts: String) {
 }
 
 @Composable
-private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
+internal fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
     Column {
         Text(
             text = stringResource(title),
@@ -183,7 +186,7 @@ private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
 
 /** One of several options. The whole row is the target, so the button itself takes no clicks. */
 @Composable
-private fun Choice(text: AnnotatedString, selected: Boolean, onClick: () -> Unit) {
+internal fun Choice(text: AnnotatedString, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

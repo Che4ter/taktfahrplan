@@ -50,7 +50,11 @@ class ImportViewModel(
 
     private val found: Flow<Found> = combine(scheduleRepository.sessions, scheduleRepository.rooms) { sessions, rooms ->
         val matches = shared.matchedWith(sessions)
-        Found(matches.copy(found = matches.found.sortedWith(compareBy({ it.start }, { it.end }, { it.id.value }))), rooms)
+        Found(
+            matches = matches.copy(found = matches.found.sortedWith(compareBy({ it.start }, { it.end }, { it.id.value }))),
+            rooms = rooms,
+            hasSessions = sessions.isNotEmpty(),
+        )
     }
 
     private val content: Flow<ImportUiState> = combine(
@@ -84,8 +88,8 @@ class ImportViewModel(
     ): ImportUiState {
         val error = sync.error
         return when {
-            // Without a schedule the sessions are at most what the plan remembers.
-            sync.lastSuccess != null -> ImportUiState.Content(
+            // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
+            sync.lastSuccess != null && found.hasSessions -> ImportUiState.Content(
                 rows = found.matches.found.map { it.toRow(found.rooms, plan, choice) },
                 missing = found.matches.missing.mapNotNull { it.title ?: it.slug ?: it.id?.value },
                 omitted = shared.omitted,
@@ -136,7 +140,7 @@ class ImportViewModel(
         progress.compareAndSet(ImportProgress.Failed, ImportProgress.Choosing)
     }
 
-    private class Found(val matches: SharedMatches, val rooms: Map<RoomId, Room>)
+    private class Found(val matches: SharedMatches, val rooms: Map<RoomId, Room>, val hasSessions: Boolean)
 
     companion object {
         /** Builds the ViewModel with the saved state of its navigation entry. */

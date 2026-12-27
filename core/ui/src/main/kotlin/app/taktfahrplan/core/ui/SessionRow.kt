@@ -96,6 +96,8 @@ private fun SessionRowState.toMenuState() =
  * maybe. Without [onTurnDown] the menu does not offer to turn it down.
  *
  * With [nudge] the row moves aside by itself once to show what a swipe does, and calls [onNudged].
+ *
+ * What matters most right now can stand above the time, as the [lead].
  */
 @Composable
 public fun SessionRow(
@@ -107,9 +109,10 @@ public fun SessionRow(
     onTurnDown: (() -> Unit)? = null,
     nudge: Boolean = false,
     onNudged: () -> Unit = {},
+    lead: @Composable (() -> Unit)? = null,
 ) {
     if (onSetPick == null) {
-        RowSurface(state, onClick, starAction = null, onStar = onPick, actions = emptyList(), modifier)
+        RowSurface(state, onClick, starAction = null, onStar = onPick, actions = emptyList(), modifier, lead)
         return
     }
     val menuState = state.toMenuState()
@@ -131,6 +134,7 @@ public fun SessionRow(
                     menuOpen = true
                 }
             },
+            lead = lead,
         ) { PickMenu(menuOpen, menuState, onSetPick, onTurnDown, onDismiss = { menuOpen = false }) }
     }
 }
@@ -143,6 +147,7 @@ private fun RowSurface(
     onStar: () -> Unit,
     actions: List<CustomAccessibilityAction>,
     modifier: Modifier = Modifier,
+    lead: @Composable (() -> Unit)? = null,
     menu: @Composable () -> Unit = {},
 ) {
     Surface(
@@ -164,7 +169,7 @@ private fun RowSurface(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CategoryTile(state)
-                SessionTexts(state, Modifier.weight(1f))
+                SessionTexts(state, lead, Modifier.weight(1f))
             }
             Box(Modifier.padding(top = 10.dp, end = 10.dp)) {
                 PickButton(title = state.title, pick = state.pick, action = starAction, onClick = onStar)
@@ -208,7 +213,7 @@ private fun CategoryTile(state: SessionRowState) {
 }
 
 @Composable
-private fun SessionTexts(state: SessionRowState, modifier: Modifier = Modifier) {
+private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = state.title,
@@ -226,6 +231,7 @@ private fun SessionTexts(state: SessionRowState, modifier: Modifier = Modifier) 
         if (state.speakers != null) {
             Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
         }
+        lead?.invoke()
         val timeAndPlace = state.timeText + SEPARATOR + state.placeText
         val spoken = spokenPlace(timeAndPlace)
         Detail(withStrongPlace(timeAndPlace, state.placeText), Modifier.semantics { contentDescription = spoken })

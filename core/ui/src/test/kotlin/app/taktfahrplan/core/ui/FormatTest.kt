@@ -58,6 +58,17 @@ class FormatTest {
     }
 
     @Test
+    fun shortBuildingText_buildingWithFloors_keepsTheFloor() {
+        assertEquals("B4 upper floor", textOf { shortBuildingText(room(Hall.B4, FIRST_FLOOR)).orEmpty() })
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun shortBuildingText_conferenceRooms_areUpperFloorsOfA4() {
+        assertEquals("A4 3. OG", textOf { shortBuildingText(room(Hall.A4Upper, THIRD_FLOOR)).orEmpty() })
+    }
+
+    @Test
     fun placeText_unknownFloor_isLeftOut() {
         assertEquals("fork · B4", textOf { placeText(room(Hall.B4), locationText = null) })
     }

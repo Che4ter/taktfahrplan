@@ -15,6 +15,8 @@ public data class ReachableSession(
     val session: Session,
     /** Walking time, or `null` if unknown. */
     val walk: Duration?,
+    /** Whether [walk] is an estimate, see [WalkingTime.isEstimate]. */
+    val isWalkEstimate: Boolean = false,
 )
 
 /** What the visitor can spontaneously attend. */
@@ -47,7 +49,10 @@ public fun reachable(
 ): ReachableSessions {
     val candidates = sessions
         .filter { it.isOpenTo(plan) && (kinds.isEmpty() || it.kind in kinds) }
-        .map { ReachableSession(it, walking.minutes(from, it.roomId)?.minutes) }
+        .map { session ->
+            val walk = walking.between(from, session.roomId)
+            ReachableSession(session, walk?.minutes?.minutes, isWalkEstimate = walk?.isEstimate == true)
+        }
     val commitments = Commitments(sessions, now, plan, walking)
 
     val startingSoon = candidates
@@ -73,6 +78,7 @@ public fun reachable(
                 .thenByDescending { it.session.start }
                 .thenBy { it.session.id.value },
         )
+        .distinctBy { it.session.repeatKey }
 
     return ReachableSessions(startingSoon, stillWorthJoining)
 }

@@ -8,13 +8,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.setPick
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -40,7 +42,8 @@ class PlanRouteTest {
             scheduleRepository = schedule,
             planRepository = plan,
             settingsRepository = FakeSettingsRepository(),
-            walkingTimes = { WalkingTimes(emptyMap()) },
+            mediaRepository = FakeMediaRepository(),
+            measuredWalks = { MeasuredWalks(emptyMap()) },
             clock = FakeClock(),
         )
     }
@@ -51,13 +54,13 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
         }
-        composeRule.waitUntil { viewModel.conflicts() == 1 }
+        waitForText("Apply", isThere = true)
         composeRule.onNodeWithText("Apply").performScrollTo().performClick()
         composeRule.waitUntil { viewModel.conflicts() == 0 }
 
         plan.failing = true
         composeRule.onNodeWithText("Undo").performClick()
-        composeRule.waitUntil { composeRule.onAllNodesWithText("Could not be saved").fetchSemanticsNodes().isNotEmpty() }
+        waitForText("Could not be saved", isThere = true)
 
         plan.failing = false
         composeRule.onNodeWithText("Undo").performClick()
@@ -73,19 +76,23 @@ class PlanRouteTest {
                 PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = { settingsOpened++ })
             }
         }
-        composeRule.waitUntil { viewModel.conflicts() == 1 }
+        waitForText("Apply", isThere = true)
 
         composeRule.onNodeWithText("Apply").performScrollTo().performClick()
         composeRule.waitUntil { viewModel.conflicts() == 0 }
-        composeRule.onNodeWithText("Film").assertDoesNotExist()
+        waitForText("Film", isThere = false)
 
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil { viewModel.conflicts() == 1 }
-        composeRule.onNodeWithText("Film").assertExists()
+        waitForText("Film", isThere = true)
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
         assertEquals(1, settingsOpened)
     }
+
+    /** The screen follows the state a little later. */
+    private fun waitForText(text: String, isThere: Boolean) =
+        composeRule.waitUntil { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() == isThere }
 
     private fun PlanViewModel.conflicts() = (uiState.value as? PlanUiState.Content)?.conflictCount
 }

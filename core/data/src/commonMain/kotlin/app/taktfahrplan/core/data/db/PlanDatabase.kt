@@ -7,7 +7,6 @@ import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
 import androidx.room3.Insert
-import androidx.room3.OnConflictStrategy
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.RoomDatabase
@@ -17,8 +16,8 @@ import androidx.room3.Update
 import androidx.room3.Upsert
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.taktfahrplan.core.model.PickState
-import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
 
 /** A planned session with a copy of its data, for the time when the schedule no longer has it. */
 @Entity(tableName = "pick")
@@ -75,15 +74,7 @@ internal interface PlanDao {
     suspend fun dismissed(): List<DismissedEntity>
 
     @Upsert
-    suspend fun upsertPick(pick: PickEntity)
-
-    /** In one transaction. Returns the row ID of each pick, or [NOT_INSERTED] if the session is already picked. */
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertNewPicks(picks: List<PickEntity>): List<Long>
-
-    /** Returns how many of [ids] are picked. */
-    @Query("UPDATE pick SET state = :state WHERE id IN (:ids)")
-    suspend fun setStates(ids: List<String>, state: PickState): Int
+    suspend fun upsertPicks(picks: List<PickEntity>)
 
     /** Leaves the state alone, and does not bring back a pick that was removed in the meantime. */
     @Update(entity = PickEntity::class)
@@ -92,55 +83,17 @@ internal interface PlanDao {
     @Query("DELETE FROM pick WHERE id IN (:ids)")
     suspend fun deletePicks(ids: List<String>)
 
-    @Transaction
-    suspend fun setStatesAndDelete(state: PickState, ids: List<String>, deleted: List<String>) {
-        setStates(ids, state)
-        deletePicks(deleted)
-    }
-
     @Upsert
-    suspend fun upsertOwnItem(item: OwnItemEntity)
+    suspend fun upsertOwnItems(items: List<OwnItemEntity>)
 
-    @Query("DELETE FROM own_item WHERE id = :id")
-    suspend fun deleteOwnItem(id: Long)
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertDismissed(dismissed: DismissedEntity)
-
-    @Query("DELETE FROM dismissed WHERE repeatKey = :repeatKey")
-    suspend fun deleteDismissed(repeatKey: String)
-
-    @Transaction
-    suspend fun replace(rows: PlanRows) {
-        deleteAllPicks()
-        deleteAllOwnItems()
-        deleteAllDismissed()
-        insertPicks(rows.picks)
-        insertOwnItems(rows.own)
-        insertAllDismissed(rows.dismissed)
-    }
-
-    @Query("DELETE FROM pick")
-    suspend fun deleteAllPicks()
-
-    @Query("DELETE FROM own_item")
-    suspend fun deleteAllOwnItems()
-
-    @Query("DELETE FROM dismissed")
-    suspend fun deleteAllDismissed()
+    @Query("DELETE FROM own_item WHERE id IN (:ids)")
+    suspend fun deleteOwnItems(ids: List<Long>)
 
     @Insert
-    suspend fun insertPicks(picks: List<PickEntity>)
+    suspend fun insertDismissed(dismissed: List<DismissedEntity>)
 
-    @Insert
-    suspend fun insertOwnItems(items: List<OwnItemEntity>)
-
-    @Insert
-    suspend fun insertAllDismissed(dismissed: List<DismissedEntity>)
-
-    companion object {
-        const val NOT_INSERTED = -1L
-    }
+    @Query("DELETE FROM dismissed WHERE repeatKey IN (:repeatKeys)")
+    suspend fun deleteDismissed(repeatKeys: List<String>)
 }
 
 /** What the visitor entered. It exists nowhere else, so every new version needs a migration. */

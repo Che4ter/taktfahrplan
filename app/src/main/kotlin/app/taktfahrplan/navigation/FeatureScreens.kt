@@ -1,7 +1,5 @@
 package app.taktfahrplan.navigation
 
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
@@ -9,6 +7,7 @@ import androidx.navigation3.runtime.NavKey
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.designsystem.showsTwoPanes
 import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
@@ -16,6 +15,8 @@ import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.feature.event.EventRoute
 import app.taktfahrplan.feature.event.EventViewModel
+import app.taktfahrplan.feature.now.NowRoute
+import app.taktfahrplan.feature.now.NowViewModel
 import app.taktfahrplan.feature.plan.PlanRoute
 import app.taktfahrplan.feature.plan.PlanViewModel
 import app.taktfahrplan.feature.plan.shortlist.ShortlistRoute
@@ -30,9 +31,30 @@ import app.taktfahrplan.feature.settings.SystemLanguageSettings
 internal fun EntryProviderScope<NavKey>.featureEntries(
     container: AppContainer,
     onNavigate: (from: TaktfahrplanKey, to: TaktfahrplanKey) -> Unit,
+    onClose: (TaktfahrplanKey) -> Unit,
     onBack: () -> Unit,
 ) {
     val data = container.data
+    entry<NowKey> { key ->
+        NowRoute(
+            viewModel = viewModel<NowViewModel>(
+                factory = NowViewModel.factory(
+                    scheduleRepository = data.scheduleRepository,
+                    planRepository = data.planRepository,
+                    positionRepository = data.positionRepository,
+                    settingsRepository = data.settingsRepository,
+                    mediaRepository = data.mediaRepository,
+                    measuredWalks = { data.measuredWalks },
+                    clock = container.clock,
+                ),
+            ),
+            onOpenSession = { onNavigate(key, EventKey(it)) },
+            onOpenSettings = { onNavigate(key, SettingsKey) },
+            onOpenSchedule = { onNavigate(key, ScheduleKey) },
+            onOpenPlan = { onNavigate(key, PlanKey) },
+            onOpenShortlist = { onNavigate(key, ShortlistKey(it)) },
+        )
+    }
     entry<ScheduleKey> { key ->
         ScheduleRoute(
             viewModel = viewModel<ScheduleViewModel>(
@@ -48,23 +70,22 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
         )
     }
     entry<PlanKey> { key ->
-        val snackbarHostState = remember { SnackbarHostState() }
         PlanRoute(
             viewModel = viewModel<PlanViewModel>(
                 factory = PlanViewModel.factory(
                     scheduleRepository = data.scheduleRepository,
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
-                    walkingTimes = { data.walkingTimes },
+                    mediaRepository = data.mediaRepository,
+                    measuredWalks = { data.measuredWalks },
                     clock = container.clock,
                 ),
             ),
             onOpenSession = { onNavigate(key, EventKey(it)) },
             onOpenShortlist = { onNavigate(key, ShortlistKey(it)) },
             onOpenSettings = { onNavigate(key, SettingsKey) },
-            snackbarHostState = snackbarHostState,
+            otherMessages = { hostState, isCovered -> ImportedPicksMessage(container, hostState, isCovered) },
         )
-        ImportedPicksMessage(container, snackbarHostState)
     }
     entry<ShortlistKey> { key ->
         ShortlistRoute(
@@ -78,7 +99,8 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                 ),
             ),
             onOpenSession = { onNavigate(key, EventKey(it)) },
-            onBack = onBack,
+            // An event can be open beside it, and going back would close only that.
+            onBack = { onClose(key) },
         )
     }
     entry<EventKey> { key ->
@@ -89,6 +111,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     scheduleRepository = data.scheduleRepository,
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
+                    mediaRepository = data.mediaRepository,
                     clock = container.clock,
                 ),
             ),

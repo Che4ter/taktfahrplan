@@ -3,7 +3,10 @@ package app.taktfahrplan.feature.plan.importing
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -178,11 +181,39 @@ class ImportScreenTest {
         assertEquals(1, undone)
     }
 
+    @Test
+    fun importedPicksSnackbar_coveredMeanwhile_comesBackForItsWholeTime() {
+        var isCovered by mutableStateOf(false)
+        var timesShown = 0
+        composeRule.setContent {
+            Snackbar(ImportedPicks(1, count = 23, undoFailed = false), onShown = { timesShown++ }, isCovered = isCovered)
+        }
+        composeRule.onNodeWithText("23 talks imported").assertIsDisplayed()
+
+        isCovered = true
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(11_000)
+        composeRule.onNodeWithText("23 talks imported").assertDoesNotExist()
+        assertEquals(0, timesShown)
+
+        isCovered = false
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(9_000)
+        composeRule.onNodeWithText("23 talks imported").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(2_000)
+        assertEquals(1, timesShown)
+    }
+
     @Composable
-    private fun Snackbar(lastImport: ImportedPicks, onUndo: () -> Unit = {}) = TaktfahrplanTheme {
+    private fun Snackbar(
+        lastImport: ImportedPicks,
+        onUndo: () -> Unit = {},
+        onShown: () -> Unit = {},
+        isCovered: Boolean = false,
+    ) = TaktfahrplanTheme {
         val hostState = remember { SnackbarHostState() }
         SnackbarHost(hostState)
-        ImportedPicksSnackbar(lastImport, onUndo, onShown = {}, hostState)
+        ImportedPicksSnackbar(lastImport, onUndo, onShown = { onShown() }, hostState, isCovered)
     }
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check

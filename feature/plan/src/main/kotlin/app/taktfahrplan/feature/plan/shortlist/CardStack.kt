@@ -71,7 +71,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
-import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.placeText
@@ -100,7 +99,7 @@ private const val MAX_TILT = 6f
 internal fun CardStack(
     card: ShortlistCard,
     colorMode: ColorMode,
-    failure: PickChange.Failed?,
+    turn: Int,
     onVote: (SessionId, Vote) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
@@ -121,7 +120,7 @@ internal fun CardStack(
             colorMode = colorMode,
             // The card on its way out has nothing to say any more.
             isActive = shown.session.id == card.session.id,
-            failure = failure,
+            turn = turn,
             onVote = { onVote(shown.session.id, it) },
             onOpen = { onOpenSession(shown.session.id) },
         )
@@ -133,15 +132,13 @@ private fun SwipeableCard(
     card: ShortlistCard,
     colorMode: ColorMode,
     isActive: Boolean,
-    failure: PickChange.Failed?,
+    turn: Int,
     onVote: (Vote) -> Unit,
     onOpen: () -> Unit,
 ) {
     val swipe = rememberSwipe(onVote)
-    // Undo can bring a card back while it is still leaving.
-    LaunchedEffect(isActive) { if (isActive) swipe.settle() }
-    // A vote that could not be stored brings it back too. Once the message is gone, nothing moves.
-    LaunchedEffect(failure) { if (isActive && failure != null) swipe.settle() }
+    // Undo and a vote that could not be stored bring back a card that is leaving, even before another one was there.
+    LaunchedEffect(isActive, turn) { if (isActive) swipe.settle() }
 
     val title = card.session.title
     Box(

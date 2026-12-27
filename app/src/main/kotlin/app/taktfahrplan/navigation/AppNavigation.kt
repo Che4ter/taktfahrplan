@@ -145,9 +145,8 @@ private fun Modifier.itemBackground(shape: Shape, color: Color) = drawBehind {
 @Composable
 private fun Screens(container: AppContainer, navigator: Navigator) {
     val screens = entryProvider<NavKey> {
-        featureEntries(container, navigator::navigate, navigator::goBack)
+        featureEntries(container, navigator::navigate, navigator::close, navigator::goBack)
         importEntries(container, navigator::goBack, navigator::finishImport)
-        placeholderEntries(navigator::navigate)
     }
     val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
         fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())

@@ -2,16 +2,22 @@ package app.taktfahrplan.feature.schedule
 
 import android.content.Context
 import android.os.Looper
-import android.provider.Settings
+import android.provider.Settings as SystemSettings
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties.IsTraversalGroup
+import androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -25,6 +31,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -39,9 +46,11 @@ import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
@@ -85,12 +94,11 @@ class ScheduleRouteTest {
         plan: PlanRepository = FakePlanRepository(schedule),
         clock: FakeClock = this.clock,
         view: ScheduleView = ScheduleView.List,
-        settings: FakeSettingsRepository = FakeSettingsRepository(),
+        settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view)),
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel =
             ScheduleViewModel(schedule, plan, settings, clock, SavedStateHandle(), Dispatchers.Main)
-        viewModel.setView(view)
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed
@@ -121,14 +129,14 @@ class ScheduleRouteTest {
         val restoration = StateRestorationTester(composeRule)
         show(FakeScheduleRepository(congressSessions(), congressRooms(), clock), setContent = restoration::setContent)
         list().performTouchInput { swipeUp() }
-        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
         val position = scrollPosition()
 
         restoration.emulateSavedInstanceStateRestore()
 
         assertTrue(position > 0)
         assertEquals(position, scrollPosition())
-        composeRule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
     }
 
     private fun lastOfDay(sessions: List<Session>) = sessions
@@ -224,7 +232,7 @@ class ScheduleRouteTest {
 
     @Test
     fun firstList_nudgesOnce() {
-        val settings = FakeSettingsRepository()
+        val settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.List))
         composeRule.mainClock.autoAdvance = false
         show(settings = settings)
 
@@ -262,7 +270,7 @@ class ScheduleRouteTest {
     @Test
     fun firstList_withoutAnimations_saysHowToSwipe() {
         val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
-        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        SystemSettings.Global.putFloat(resolver, SystemSettings.Global.ANIMATOR_DURATION_SCALE, 0f)
         show()
 
         composeRule.onNodeWithText("Swipe right for Going, left for Maybe").assertIsDisplayed()
@@ -436,6 +444,32 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun filterSheet_refresh_loadsTheSchedule() {
+        val schedule = FakeScheduleRepository(congressSessions(), congressRooms(), clock)
+        show(schedule)
+        clock.advanceBy(30.minutes)
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithText("As of 14:05").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText("Refresh").performClick()
+
+        composeRule.onNodeWithText("As of 14:35").assertIsDisplayed()
+    }
+
+    @Test
+    fun toolbar_forScreenReaders_isBetweenHeaderAndContent() {
+        show()
+
+        val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode()
+        val groups = generateSequence(toolbar.parent) { it.parent }.filter { it.config.getOrNull(IsTraversalGroup) == true }.toList()
+
+        val (own, content) = groups
+        assertEquals(-1f, own.config[TraversalIndex])
+        val days = composeRule.onNodeWithContentDescription("Sunday, December 27").fetchSemanticsNode()
+        assertTrue("The days are outside of the group", generateSequence(days.parent) { it.parent }.none { it.id == content.id })
+    }
+
+    @Test
     fun filterSheet_everyChange_updatesTheNumber() {
         show()
         composeRule.onNodeWithContentDescription("Filter").performClick()
@@ -493,6 +527,106 @@ class ScheduleRouteTest {
 
         composeRule.onNodeWithContentDescription("Show as calendar").performClick()
         composeRule.onNodeWithText("Running now").assertDoesNotExist()
+    }
+
+    @Test
+    fun views_scrolledList_switchStaysAndLeadsToTheCalendar() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        list().performTouchInput { swipeUp() }
+        composeRule.onNodeWithText("Workshop").assertIsNotDisplayed()
+
+        composeRule.onNodeWithContentDescription("Show as list").assertIsDisplayed().assertIsOn()
+        composeRule.onNodeWithContentDescription("Show as calendar").assertIsDisplayed().assertIsOff().performClick()
+
+        composeRule.onNodeWithContentDescription("Time of day").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Show as calendar").assertIsOn()
+    }
+
+    @Test
+    fun views_openSearch_switchStays() {
+        show(view = ScheduleView.Calendar)
+        composeRule.onNodeWithContentDescription("Search").performClick()
+
+        composeRule.onNodeWithContentDescription("Show as calendar").assertIsDisplayed().assertIsOn()
+        composeRule.onNodeWithContentDescription("Show as list").assertIsDisplayed().performClick()
+
+        composeRule.onNodeWithText("Running now").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
+
+    /** Results are always a list, so the calendar can only be shown without the search. */
+    @Test
+    fun views_searchResults_calendarEndsTheSearch() {
+        show()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("talk")
+        composeRule.onNodeWithContentDescription("Show as list").assertIsOn()
+
+        composeRule.onNodeWithContentDescription("Show as calendar").assertIsDisplayed().performClick()
+
+        composeRule.onNodeWithContentDescription("Time of day").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun toolbar_scrolledDown_leavesAndComesBackAtRest() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.onNodeWithText("Now").assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        list().performTouchInput { swipeUp() }
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.onNodeWithText("Now").assertIsNotDisplayed()
+
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithText("Now").assertIsDisplayed()
+    }
+
+    @Test
+    fun toolbar_scrolledUp_comesBackAtOnce() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.mainClock.autoAdvance = false
+        list().performTouchInput { swipeUp() }
+        composeRule.mainClock.advanceTimeBy(400)
+
+        list().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 60f)) }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText("Now").assertIsDisplayed()
+    }
+
+    @Test
+    fun toolbar_endOfTheList_leavesTheLastEntryFree() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        val last = lastOfDay(congressSessions())
+        list().performScrollToNode(hasText(last.title))
+        repeat(3) { list().performTouchInput { swipeUp() } }
+        composeRule.mainClock.advanceTimeBy(5_000)
+
+        val entry = composeRule.onNodeWithText(last.title).fetchSemanticsNode().boundsInRoot
+        val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot
+        assertTrue("$entry is below $toolbar", entry.bottom < toolbar.top)
+    }
+
+    @Test
+    fun toolbar_list_hasNoZoom() {
+        show()
+
+        composeRule.onNodeWithContentDescription("Zoom in").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Filter").assertIsDisplayed()
+    }
+
+    @Test
+    fun snackbar_newPick_isAboveTheToolbar() {
+        show()
+        composeRule.onNodeWithContentDescription("Plan “Running talk”").performClick()
+
+        val message = composeRule.onNodeWithText("Undo").fetchSemanticsNode().boundsInRoot
+        val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot
+        assertTrue("$message covers $toolbar", message.bottom <= toolbar.top)
     }
 
     @Test

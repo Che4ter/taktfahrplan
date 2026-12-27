@@ -35,11 +35,12 @@ internal fun EntryProviderScope<NavKey>.importEntries(
     }
 }
 
-/** Reports the last import on the screen with this [hostState]. */
+/** Reports the last import on the screen with this [hostState], once that is no longer covered. */
 @Composable
-internal fun ImportedPicksMessage(container: AppContainer, hostState: SnackbarHostState) {
+internal fun ImportedPicksMessage(container: AppContainer, hostState: SnackbarHostState, isCovered: Boolean) {
     ImportedPicksRoute(
         viewModel = viewModel<ImportedPicksViewModel>(factory = ImportedPicksViewModel.factory(container.planImport)),
         hostState = hostState,
+        isCovered = isCovered,
     )
 }

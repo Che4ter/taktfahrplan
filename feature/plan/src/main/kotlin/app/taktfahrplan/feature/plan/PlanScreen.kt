@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,11 +52,9 @@ import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.placeText
-import app.taktfahrplan.core.ui.timeRangeText
-import app.taktfahrplan.core.ui.weekdayText
+import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun PlanScreen(
@@ -72,8 +72,9 @@ internal fun PlanScreen(
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    otherMessages: @Composable (hostState: SnackbarHostState, isCovered: Boolean) -> Unit = { _, _ -> },
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
     val content = uiState as? PlanUiState.Content
     // Up here, so that the positions outlive the moment without content after a restart.
     val listStates = CongressDay.entries.associateWith { day -> key(day) { rememberLazyListState() } }
@@ -88,12 +89,13 @@ internal fun PlanScreen(
                     title = stringResource(R.string.plan_title),
                     actions = { SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings)) },
                 )
-                if (content != null) DayTabs(content.day, onSelectDay)
+                if (content != null) DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp))
             }
         },
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },
     ) { padding ->
-        if (content != null) {
+        if (content == null) return@Scaffold
+        CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbarHostState)) {
             Day(
                 content = content,
                 listState = listStates.getValue(content.day),
@@ -110,6 +112,9 @@ internal fun PlanScreen(
 
     if (content == null) return
     val gap = content.rows.firstNotNullOfOrNull { row -> (row as? PlanRow.Gap)?.takeIf { it.key == openGap } }
+    // Filled in the meantime, for example by an import. Undoing that must not open the sheet again.
+    LaunchedEffect(gap == null) { if (gap == null) openGap = null }
+    otherMessages(snackbarHostState, gap != null || openOwnEntry != null)
     if (gap != null) {
         GapSheet(
             gap = gap,
@@ -203,16 +208,9 @@ private fun Day(
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
-            items(content.watchLater, key = { "watch later ${it.session.id.value}" }, contentType = { "event" }) { event ->
-                val time = timeRangeText(event.session.start, event.session.end)
-                EventRow(
-                    event = event,
-                    colorMode = content.colorMode,
-                    timeText = stringResource(UiR.string.weekday_time, weekdayText(event.session.start), time),
-                    onClick = dropUnlessResumed { onOpenSession(event.session.id) },
-                    onPick = { onRemovePick(event.session.id) },
-                    modifier = Modifier.animateItem().padding(bottom = 3.dp),
-                )
+            items(content.watchLater, { "watch later ${it.event.session.id.value}" }, { "event" }) { item ->
+                val modifier = Modifier.animateItem().padding(bottom = 3.dp)
+                WatchLaterRow(item, content.colorMode, onOpenSession, onRemovePick, modifier)
             }
         }
     }
@@ -273,6 +271,7 @@ internal fun EventRow(
     modifier: Modifier = Modifier,
     onSetPick: ((PickState?) -> Unit)? = null,
     onTurnDown: (() -> Unit)? = null,
+    lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
     SessionRow(
@@ -295,5 +294,6 @@ internal fun EventRow(
         modifier = modifier,
         onSetPick = onSetPick,
         onTurnDown = onTurnDown,
+        lead = lead,
     )
 }

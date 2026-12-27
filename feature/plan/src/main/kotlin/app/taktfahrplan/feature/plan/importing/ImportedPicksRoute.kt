@@ -19,12 +19,12 @@ import app.taktfahrplan.core.ui.R as UiR
 
 /**
  * Says how many sessions were imported and offers to undo it. It shows nothing itself but sends its message to the
- * [hostState] of the screen, where messages wait for each other.
+ * [hostState] of the screen, where messages wait for each other. While the screen [isCovered] the message waits too.
  */
 @Composable
-fun ImportedPicksRoute(viewModel: ImportedPicksViewModel, hostState: SnackbarHostState) {
+fun ImportedPicksRoute(viewModel: ImportedPicksViewModel, hostState: SnackbarHostState, isCovered: Boolean) {
     val lastImport by viewModel.lastImport.collectAsStateWithLifecycle()
-    ImportedPicksSnackbar(lastImport, viewModel::undo, viewModel::onShown, hostState)
+    ImportedPicksSnackbar(lastImport, viewModel::undo, viewModel::onShown, hostState, isCovered)
 }
 
 @Composable
@@ -33,6 +33,7 @@ internal fun ImportedPicksSnackbar(
     onUndo: () -> Unit,
     onShown: (ImportedPicks) -> Unit,
     hostState: SnackbarHostState,
+    isCovered: Boolean,
 ) {
     if (lastImport != null) {
         val message = if (lastImport.undoFailed) {
@@ -43,7 +44,8 @@ internal fun ImportedPicksSnackbar(
         val undo = stringResource(UiR.string.undo)
         val currentOnUndo by rememberUpdatedState(onUndo)
         val currentOnShown by rememberUpdatedState(onShown)
-        LaunchedEffect(lastImport) {
+        LaunchedEffect(lastImport, isCovered) {
+            if (isCovered) return@LaunchedEffect
             // Many sessions take longer to look at than one.
             when (hostState.showSnackbar(message, undo, duration = SnackbarDuration.Long)) {
                 SnackbarResult.ActionPerformed -> currentOnUndo()
