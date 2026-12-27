@@ -10,6 +10,9 @@ internal interface ReminderAlarms {
      * first few. [updateAt] is when to look at the plan and the schedule again before that.
      */
     fun set(reminders: List<Reminder>, updateAt: Instant?)
+
+    /** Adds one alarm for looking [at] a later time at what could not be read now. The next [set] takes it back. */
+    fun retry(at: Instant)
 }
 
 /** The reminders on screen. The system keeps them when the process ends. */
@@ -20,9 +23,10 @@ internal interface ReminderNotifications {
      * Shows [reminder] as it is at [now], in the place of an earlier one of the same session.
      *
      * @param alert whether it may make a sound
+     * @param skipFailed whether to say that the session is still in the plan although the visitor wanted to skip it
      * @return `false` if the visitor does not allow notifications
      */
-    fun show(reminder: Reminder, now: Instant, alert: Boolean): Boolean
+    fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean = false): Boolean
 
     fun cancel(id: SessionId)
 }
@@ -34,4 +38,13 @@ internal interface ReminderMemory {
 
     /** Remembers that the visitor has dismissed [reminder], and forgets those that were over [now]. */
     suspend fun dismiss(reminder: Reminder, now: Instant)
+
+    /** The ways that the reminders followed from last, by [Reminder.appointment]. */
+    suspend fun knownWays(): Map<String, KnownWay>
+
+    /** Remembers these [ways] instead of the ones before. */
+    suspend fun rememberWays(ways: Map<String, KnownWay>)
 }
+
+/** When to leave for a session, from where the visitor was last. */
+internal data class KnownWay(val leaveAt: Instant, val isEstimate: Boolean)

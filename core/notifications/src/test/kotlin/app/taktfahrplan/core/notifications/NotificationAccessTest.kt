@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.provider.Settings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +38,18 @@ class NotificationAccessTest {
     @Config(sdk = [34])
     fun current_api34_hasNoLiveUpdates() {
         assertNull(access.current().liveUpdates)
+    }
+
+    /** The first Android 16 knows the setting, but shows no Live Update of this app. */
+    @Test
+    @Config(sdk = [36])
+    fun current_firstAndroid16_hasNoLiveUpdates() {
+        assertNull(access.current().liveUpdates)
+    }
+
+    @Test
+    fun current_api37_knowsWhetherLiveUpdatesAreAllowed() {
+        assertNotNull(access.current().liveUpdates)
     }
 
     @Test

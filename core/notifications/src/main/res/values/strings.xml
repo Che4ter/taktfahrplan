@@ -12,6 +12,8 @@
     <string name="reminder_walk">%1$d min walk</string>
     <string name="reminder_walk_about">about %1$d min walk</string>
     <string name="reminder_skip">Skip</string>
+    <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
+    <string name="reminder_skip_failed">Skip not saved</string>
     <!-- Instead of the title on a locked screen. -->
     <string name="reminder_public_title">An event in your plan</string>
 

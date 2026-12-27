@@ -147,6 +147,16 @@ class LeaveNotificationTest {
     }
 
     @Test
+    fun notification_skipFailed_saysSo() {
+        val standard = show(talk, "13:55", canPromote = false, skipFailed = true)
+        assertEquals("Skip not saved · Leave at 14:10 · fork · 10 min walk", standard.text)
+
+        val live = { time: String -> show(talk, time, skipFailed = true).extras.getCharSequence(Notification.EXTRA_SUB_TEXT) }
+        assertEquals("Skip not saved", live("13:55"))
+        assertEquals("Skip not saved · Leave now", live("14:10"))
+    }
+
+    @Test
     fun notification_lockedScreen_doesNotNameTheEvent() {
         val shown = show(talk, "13:55")
 
@@ -213,13 +223,20 @@ class LeaveNotificationTest {
         val channel = manager.notificationChannels.single()
         assertEquals("Time to leave", channel.name)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertTrue(channel.shouldVibrate())
     }
 
     private fun notifications(canPromote: Boolean = true) =
         SystemReminderNotifications(app, canPromote = { canPromote }) { Intent("open").putExtra("id", it.value) }
 
-    private fun show(reminder: Reminder, time: String, alert: Boolean = true, canPromote: Boolean = true): Notification {
-        assertTrue(notifications(canPromote).show(reminder, at(time), alert))
+    private fun show(
+        reminder: Reminder,
+        time: String,
+        alert: Boolean = true,
+        canPromote: Boolean = true,
+        skipFailed: Boolean = false,
+    ): Notification {
+        assertTrue(notifications(canPromote).show(reminder, at(time), alert, skipFailed))
         return manager.activeNotifications.single { it.id == reminder.sessionId.value.hashCode() }.notification
     }
 
