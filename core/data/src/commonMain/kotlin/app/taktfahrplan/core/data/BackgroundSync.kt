@@ -17,10 +17,13 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private val mediaCurrentFor = 5.minutes
+private val streamsCurrentFor = 5.minutes
 
-/** On a network that may cost something. A bit less than three hours, else the third hourly run would often be too early. */
-private val currentForOnMetered = 3.hours - 10.minutes
+/**
+ * For what every third hourly run loads: the schedule on a network that may cost something, and the recordings, whose list
+ * is large and changes with every view. A bit less than three hours, else that run would often be too early.
+ */
+private val currentForLonger = 3.hours - 10.minutes
 
 /** The hours in Berlin in which hardly anything takes place and nobody looks. */
 private val quietHours = 3..<8
@@ -65,14 +68,14 @@ public class BackgroundSync(
         val phase = BackgroundPhase.at(clock.now())
         if (phase == BackgroundPhase.Over) return true
         val isCurrent = phase != BackgroundPhase.Congress || refreshCongress()
-        val hasRecordings = !isWaitingForRecording() || mediaRepository.refreshRecordings(mediaCurrentFor)
+        val hasRecordings = !isWaitingForRecording() || mediaRepository.refreshRecordings(currentForLonger)
         return isCurrent && hasRecordings
     }
 
     private suspend fun refreshCongress(): Boolean = coroutineScope {
         listOf(
             async { refreshSchedule() },
-            async { mediaRepository.refreshStreams(mediaCurrentFor) },
+            async { mediaRepository.refreshStreams(streamsCurrentFor) },
         ).awaitAll().all { it }
     }
 
@@ -80,7 +83,7 @@ public class BackgroundSync(
         !isMetered() -> scheduleSync.syncIfOutdated()
         // Without any schedule it loads the first one all the same.
         clock.now().toLocalDateTime(berlin).hour in quietHours -> scheduleSync.syncIfOutdated(Duration.INFINITE)
-        else -> scheduleSync.syncIfOutdated(currentForOnMetered)
+        else -> scheduleSync.syncIfOutdated(currentForLonger)
     }
 
     /** Whether a recording of the plan is still to come. Without one the server has nothing new to say. */

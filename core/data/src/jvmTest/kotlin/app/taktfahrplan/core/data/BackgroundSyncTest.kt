@@ -124,6 +124,19 @@ class BackgroundSyncTest {
     }
 
     @Test
+    fun run_recordingIsMissing_asksEveryThreeHours() = runTest {
+        plan.setPick(talk.id, PickState.Going)
+        goTo(talk.end + 1.hours)
+
+        repeat(7) {
+            sync().run()
+            clock.advanceBy(1.hours)
+        }
+
+        assertEquals(3, media.recordingsRequests)
+    }
+
+    @Test
     fun run_afterTheCongress_onlyAsksForRecordings() = runTest {
         plan.setPick(talk.id, PickState.WatchLater)
         goTo(congressEnd + 1.minutes)
