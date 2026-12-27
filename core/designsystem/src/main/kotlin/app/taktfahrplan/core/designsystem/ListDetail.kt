@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
@@ -33,22 +35,26 @@ private val ListWidthOnMedium = 300.dp
 @Composable
 public fun <T : Any> rememberListDetailStrategy(): SceneStrategy<T> {
     val windowInfo = currentWindowAdaptiveInfoV2()
-    val directive = remember(windowInfo) {
-        val material = calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(windowInfo)
-        material.copy(
-            // Screens bring their own margins.
-            horizontalPartitionSpacerSize = 0.dp,
-            defaultPanePreferredWidth =
-                if (windowInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND)) {
-                    material.defaultPanePreferredWidth
-                } else {
-                    ListWidthOnMedium
-                },
-        )
-    }
+    val directive = remember(windowInfo) { paneDirective(windowInfo) }
     return rememberListDetailSceneStrategy(
         directive = directive,
         backNavigationBehavior = BackNavigationBehavior.PopLatest,
+    )
+}
+
+/** How many panes fit into the window, and how wide they are. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class) // reason: Material has no stable list-detail scene yet
+internal fun paneDirective(windowInfo: WindowAdaptiveInfo): PaneScaffoldDirective {
+    val material = calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(windowInfo)
+    return material.copy(
+        // Screens bring their own margins.
+        horizontalPartitionSpacerSize = 0.dp,
+        defaultPanePreferredWidth =
+            if (windowInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND)) {
+                material.defaultPanePreferredWidth
+            } else {
+                ListWidthOnMedium
+            },
     )
 }
 

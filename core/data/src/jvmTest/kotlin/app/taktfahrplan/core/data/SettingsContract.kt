@@ -28,6 +28,7 @@ internal suspend fun checkSettings(repository: SettingsRepository) {
     repository.update { it.copy(pickHintShown = true) }
 
     assertEquals(changedSettings, repository.settings.first())
+    assertEquals(changedSettings, repository.knownSettings)
 }
 
 /** What [checkSettings] leaves behind. */

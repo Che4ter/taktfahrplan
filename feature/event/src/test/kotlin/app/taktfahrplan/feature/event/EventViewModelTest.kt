@@ -31,6 +31,7 @@ import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.core.data.PlanChange as StoredChange
+import app.taktfahrplan.core.data.SessionWithRoom
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -78,6 +79,25 @@ class EventViewModelTest {
         given(talk)
 
         assertEquals(EventUiState.Loading, viewModel().uiState.value)
+    }
+
+    @Test
+    fun uiState_openedFromAListWithTheSession_showsItAtOnce() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Going)
+
+        backgroundScope.launch { schedule.sessions.collect {} }
+        runCurrent()
+
+        val viewModel = viewModel(known = schedule.knownSession(talk.id))
+        assertEquals(talk, viewModel.content.session)
+        assertEquals(ColorMode.Track, viewModel.content.colorMode)
+        assertEquals(fork, viewModel.content.room)
+
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(PickState.Going, viewModel.content.pick)
+        assertEquals(ColorMode.Track, viewModel.content.colorMode)
     }
 
     @Test
@@ -300,7 +320,7 @@ class EventViewModelTest {
         schedule.sync()
         runCurrent()
 
-        assertEquals(listOf(Overlap(moved.title, nowHere.start, nowHere.end)), viewModel.content.overlaps)
+        assertEquals(listOf(Overlap(moved.id, moved.title, nowHere.start, nowHere.end)), viewModel.content.overlaps)
     }
 
     @Test
@@ -441,7 +461,7 @@ class EventViewModelTest {
         storage = FailingPlanRepository(plan)
     }
 
-    private fun viewModel(id: String = "talk") = EventViewModel(
+    private fun viewModel(id: String = "talk", known: SessionWithRoom? = null) = EventViewModel(
         sessionId = SessionId(id),
         scheduleRepository = schedule,
         planRepository = storage,
@@ -449,6 +469,7 @@ class EventViewModelTest {
         mediaRepository = media,
         planNews = news,
         clock = clock,
+        known = known,
         dispatcher = dispatcher,
     )
 

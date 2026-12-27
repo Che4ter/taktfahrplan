@@ -1,24 +1,33 @@
 package app.taktfahrplan.feature.event
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +51,8 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -53,6 +64,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
+import app.taktfahrplan.core.designsystem.LocalSheet
+import app.taktfahrplan.core.designsystem.SheetHandle
+import app.taktfahrplan.core.designsystem.SheetScaffold
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
@@ -63,6 +77,7 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.ui.MediaButton
+import app.taktfahrplan.core.ui.PickReport
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.changeText
@@ -97,12 +112,39 @@ internal fun EventScreen(
     onShare: (title: String, text: String) -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    report: PickReport? = null,
 ) {
     val content = uiState as? EventUiState.Content
     // Up here, so that the position outlives the moment without content after a restart.
     val scrollState = rememberScrollState()
     val snackbars = remember { SnackbarHostState() }
     val uriHandler = rememberReportingUriHandler(snackbars)
+    val sheet = LocalSheet.current
+    if (sheet != null) {
+        val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+        val hasPickBar = content != null && pickOptions(content).isNotEmpty()
+        SheetScaffold(
+            title = content?.session?.title,
+            header = { EventSheetHead(content, sides, onShare, onBack.takeIf { sheet.hasPrevious }) },
+            bottomBar = { if (content != null) EventPickBar(content, onPick) },
+            snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbars, report = report) },
+            modifier = modifier,
+        ) {
+            val below = if (hasPickBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            when (uiState) {
+                EventUiState.Loading -> Box(below.fillMaxWidth().height(SheetNoticeHeight), contentAlignment = Alignment.Center) {
+                    val description = stringResource(R.string.event_loading)
+                    CircularProgressIndicator(Modifier.semantics { contentDescription = description })
+                }
+                is EventUiState.NotLoaded -> Notice(notLoadedText(uiState), below.height(SheetNoticeHeight))
+                EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), below.height(SheetNoticeHeight))
+                is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+                    EventContent(uiState, sides, onOpenSession, below.verticalScroll(scrollState), isInSheet = true)
+                }
+            }
+        }
+        return
+    }
     Scaffold(
         modifier = modifier,
         topBar = { EventTopBar(content, onShare, onBack) },
@@ -111,15 +153,62 @@ internal fun EventScreen(
     ) { padding ->
         when (uiState) {
             EventUiState.Loading -> Unit
-            is EventUiState.NotLoaded -> {
-                val text = if (uiState.isOffline) R.string.event_not_loaded_offline else R.string.event_not_loaded
-                Notice(stringResource(text), Modifier.padding(padding))
-            }
+            is EventUiState.NotLoaded -> Notice(notLoadedText(uiState), Modifier.padding(padding))
             EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), Modifier.padding(padding))
             is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                EventContent(uiState, scrollState, padding, onOpenSession)
+                EventContent(uiState, padding, onOpenSession, Modifier.fillMaxSize().padding(VerticalPadding(padding)).verticalScroll(scrollState))
             }
         }
+    }
+}
+
+private val SheetNoticeHeight = 240.dp
+
+@Composable
+private fun notLoadedText(uiState: EventUiState.NotLoaded): String =
+    stringResource(if (uiState.isOffline) R.string.event_not_loaded_offline else R.string.event_not_loaded)
+
+/** Stays at the top of the sheet, so that its handle and the kind of the session are always in view. */
+@Composable
+private fun EventSheetHead(
+    content: EventUiState.Content?,
+    sides: PaddingValues,
+    onShare: (title: String, text: String) -> Unit,
+    onBack: (() -> Unit)?,
+) {
+    val colors = content?.let { sessionColors(it.session, it.colorMode) }
+    val container = colors?.container ?: MaterialTheme.colorScheme.surface
+    val onContainer = colors?.onContainer ?: MaterialTheme.colorScheme.onSurface
+    Box(Modifier.fillMaxWidth().background(container)) {
+        CompositionLocalProvider(LocalContentColor provides onContainer) {
+            Row(
+                modifier = Modifier.padding(sides).padding(top = 12.dp).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onBack != null) BackButton(onBack)
+                if (content != null) {
+                    val icon = sessionIcon(content.session.kind, content.session.track, content.colorMode)
+                    Category(content.session, icon, onContainer, Modifier.weight(1f).padding(start = if (onBack == null) 16.dp else 4.dp))
+                    ShareButton(content, onShare)
+                }
+            }
+        }
+        SheetHandle(onContainer.copy(alpha = 0.6f), Modifier.align(Alignment.TopCenter))
+    }
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = dropUnlessResumed(block = onBack), shape = MaterialTheme.shapes.medium) {
+        Icon(painterResource(TaktfahrplanIcons.ArrowBack), stringResource(R.string.event_back))
+    }
+}
+
+@Composable
+private fun ShareButton(content: EventUiState.Content, onShare: (title: String, text: String) -> Unit) {
+    val text = shareText(content.session, content.room)
+    IconButton(onClick = dropUnlessResumed { onShare(content.session.title, text) }, shape = MaterialTheme.shapes.medium) {
+        Icon(painterResource(TaktfahrplanIcons.Share), stringResource(R.string.event_share))
     }
 }
 
@@ -135,24 +224,8 @@ private fun EventTopBar(
     TopAppBar(
         // The title is part of the content, where it has room for several lines.
         title = {},
-        navigationIcon = {
-            if (onBack != null) {
-                IconButton(onClick = dropUnlessResumed(block = onBack), shape = MaterialTheme.shapes.medium) {
-                    Icon(painterResource(TaktfahrplanIcons.ArrowBack), stringResource(R.string.event_back))
-                }
-            }
-        },
-        actions = {
-            if (content != null) {
-                val text = shareText(content.session, content.room)
-                IconButton(
-                    onClick = dropUnlessResumed { onShare(content.session.title, text) },
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Icon(painterResource(TaktfahrplanIcons.Share), stringResource(R.string.event_share))
-                }
-            }
-        },
+        navigationIcon = { if (onBack != null) BackButton(onBack) },
+        actions = { if (content != null) ShareButton(content, onShare) },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = container,
             scrolledContainerColor = container,
@@ -164,16 +237,17 @@ private fun EventTopBar(
 
 @Composable
 private fun EventPickBar(content: EventUiState.Content, onPick: (PickState) -> Unit) {
-    val session = content.session
+    val options = pickOptions(content)
+    if (options.isNotEmpty()) PickBar(content.pick, options, onPick)
+}
+
+private fun pickOptions(content: EventUiState.Content): List<PickState> {
     val pick = content.pick
-    val options = when {
-        // Nobody can plan a cancelled session, but whoever has can take it out.
-        session.cancelled -> listOfNotNull(pick)
-        else -> PickState.entries.filter {
-            it != PickState.WatchLater || session.recordingPlanned || pick == PickState.WatchLater
-        }
+    // Nobody can plan a cancelled session, but whoever has can take it out.
+    if (content.session.cancelled) return listOfNotNull(pick)
+    return PickState.entries.filter {
+        it != PickState.WatchLater || content.session.recordingPlanned || pick == PickState.WatchLater
     }
-    if (options.isNotEmpty()) PickBar(pick, options, onPick)
 }
 
 @Composable
@@ -190,9 +264,10 @@ private fun Notice(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun EventContent(
     content: EventUiState.Content,
-    scrollState: ScrollState,
     padding: PaddingValues,
     onOpenSession: (SessionId) -> Unit,
+    modifier: Modifier = Modifier,
+    isInSheet: Boolean = false,
 ) {
     val session = content.session
     val direction = LocalLayoutDirection.current
@@ -200,21 +275,25 @@ private fun EventContent(
         start = padding.calculateStartPadding(direction) + 16.dp,
         end = padding.calculateEndPadding(direction) + 16.dp,
     )
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(VerticalPadding(padding))
-            .verticalScroll(scrollState),
-    ) {
-        if (session.cancelled) CancelledBanner(sides)
-        Header(session, sessionColors(session, content.colorMode), sessionIcon(session.kind, session.track, content.colorMode), sides)
+    val colors = sessionColors(session, content.colorMode)
+    Column(modifier) {
+        if (isInSheet) {
+            // The category is in the head of the sheet, and the title belongs right below it.
+            Header(session, colors, sides)
+            if (session.cancelled) CancelledBanner(sides)
+        } else {
+            if (session.cancelled) CancelledBanner(sides)
+            Header(session, colors, sides) {
+                Category(session, sessionIcon(session.kind, session.track, content.colorMode), colors.onContainer)
+            }
+        }
         Column(
             modifier = Modifier.padding(sides).padding(vertical = 16.dp).widthIn(max = MaxTextWidth),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             MediaButton(content.media)
             Facts(content, onOpenSession)
-            if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps)
+            if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps, onOpenSession)
             Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
             if (isWebUrl(session.hubUrl)) HubLink(session.hubUrl)
         }
@@ -241,17 +320,13 @@ private fun CancelledBanner(sides: PaddingValues) {
 }
 
 @Composable
-private fun Header(session: Session, colors: SessionColors, @DrawableRes icon: Int, sides: PaddingValues) {
+private fun Header(session: Session, colors: SessionColors, sides: PaddingValues, category: (@Composable () -> Unit)? = null) {
     Box(Modifier.fillMaxWidth().background(colors.container)) {
         Column(
-            modifier = Modifier.padding(sides).padding(top = if (session.cancelled) 12.dp else 4.dp, bottom = 16.dp).widthIn(max = MaxTextWidth),
+            modifier = Modifier.padding(sides).padding(top = if (session.cancelled && category != null) 12.dp else 4.dp, bottom = 16.dp).widthIn(max = MaxTextWidth),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val category = listOfNotNull(
-                stringResource(kindName(session.kind)),
-                session.track?.let { stringResource(trackName(it)) },
-            ).joinToString(" · ")
-            IconLine(icon, color = colors.onContainer) { Text(category, style = MaterialTheme.typography.labelMedium) }
+            category?.invoke()
             Text(
                 // The feed does not name the language of the title. The first one of the session is the best guess.
                 text = AnnotatedString(session.title).inLanguage(session.languages.firstOrNull()),
@@ -265,6 +340,15 @@ private fun Header(session: Session, colors: SessionColors, @DrawableRes icon: I
             }
         }
     }
+}
+
+@Composable
+private fun Category(session: Session, @DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier) {
+    val text = listOfNotNull(
+        stringResource(kindName(session.kind)),
+        session.track?.let { stringResource(trackName(it)) },
+    ).joinToString(" · ")
+    IconLine(icon, modifier, color) { Text(text, style = MaterialTheme.typography.labelMedium) }
 }
 
 @Composable
@@ -372,19 +456,39 @@ private fun Repeats(repeats: List<Session>, onOpenSession: (SessionId) -> Unit) 
 }
 
 @Composable
-private fun Overlaps(overlaps: List<Overlap>) {
+private fun Overlaps(overlaps: List<Overlap>, onOpenSession: (SessionId) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.errorContainer,
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.event_overlaps), style = MaterialTheme.typography.titleSmall)
-            overlaps.forEach {
-                Text(
-                    text = stringResource(R.string.event_overlap, timeRangeText(it.start, it.end), it.title),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Text(
+                text = stringResource(R.string.event_overlaps),
+                modifier = Modifier.padding(horizontal = 12.dp),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            overlaps.forEach { overlap ->
+                val open = overlap.id?.let { id -> dropUnlessResumed { onOpenSession(id) } }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (open == null) {
+                                Modifier
+                            } else {
+                                Modifier.clickable(onClickLabel = stringResource(UiR.string.session_open), role = Role.Button, onClick = open)
+                            },
+                        )
+                        .heightIn(min = if (open == null) 0.dp else 48.dp)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.event_overlap, timeRangeText(overlap.start, overlap.end), overlap.title),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
     }
