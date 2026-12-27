@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Easier with a screen reader, a keyboard and large text: whole events at once, the calendar in the order of time
+- Kinds and tracks differ more for people who do not see red or green
+- Shows and filters events that promise an interpretation into German Sign Language
+- Undo in the shortlist is beside the answers
+
 ## 0.0.6 (2026-12-27)
 
 - My day is yellow now, and the next event counts down
