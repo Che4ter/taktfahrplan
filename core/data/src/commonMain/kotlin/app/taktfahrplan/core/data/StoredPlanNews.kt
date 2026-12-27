@@ -71,8 +71,9 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
             val changed = (picksById ?: before).keys - known.mapTo(HashSet()) { it.id }
             known + changed.mapNotNull { id ->
                 val current = after[id]?.toKnown(newRoomNames) ?: return@mapNotNull null
-                val previous = before[id]?.toKnown(roomNames)
-                    ?: before[previousIds[id]]?.toKnown(roomNames)?.enteredAgainAs(id)
+                // First, because the old schedule can still have the new one too, as cancelled a while ago.
+                val previous = before[previousIds[id]]?.toKnown(roomNames)?.enteredAgainAs(id)
+                    ?: before[id]?.toKnown(roomNames)
                     ?: picksById?.getValue(id)?.toKnown(current, newRoomNames[current.roomId])
                 previous?.takeIf { it.isOutdatedBy(current) && !isOver(it, current) }
             }
@@ -168,7 +169,9 @@ internal data class KnownSession(
     /** Whether there is anything to tell the visitor about [current]. */
     fun isOutdatedBy(current: KnownSession): Boolean = enteredAgain || !saysTheSameAs(current)
 
-    fun enteredAgainAs(newId: String): KnownSession = copy(id = newId, told = told?.copy(id = newId), enteredAgain = true)
+    /** Whatever was announced has to be so once more, because the notification with the old ID goes. */
+    fun enteredAgainAs(newId: String): KnownSession =
+        copy(id = newId, announced = null, told = told?.copy(id = newId), enteredAgain = true)
 
     private fun onlyState() =
         copy(roomName = null, announced = null, told = null, takenBack = false, enteredAgain = false, title = null)

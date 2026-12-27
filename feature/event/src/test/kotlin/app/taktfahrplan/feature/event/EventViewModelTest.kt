@@ -147,6 +147,20 @@ class EventViewModelTest {
     }
 
     @Test
+    fun uiState_enteredAgainButListedToo_showsTheOneThatWasTapped() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Going)
+        val again = talk.copy(id = SessionId("again"))
+        schedule.serve(listOf(again))
+        schedule.sync()
+        schedule.serve(listOf(talk, again))
+        schedule.sync()
+
+        assertEquals(talk, open("talk").content.session)
+        assertEquals(again, open("again").content.session)
+    }
+
+    @Test
     fun uiState_unknownId_showsNotFound() = runTest {
         given(talk)
 

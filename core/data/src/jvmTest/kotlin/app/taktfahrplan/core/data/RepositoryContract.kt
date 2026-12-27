@@ -211,6 +211,22 @@ abstract class RepositoryContract {
         assertEquals(listOf(b.copy(cancelled = true)), subject.schedule.sessions.first().filter { it.cancelled })
     }
 
+    /** The first one is back at another time, so it is not the one that the visitor picked. */
+    @Test
+    fun sync_enteredAgainThenGoneWhileTheFirstIsBack_showsBoth() = runTest {
+        val again = b.copy(id = SessionId("b again"))
+        val back = b.copy(start = b.start + 3.hours, end = b.end + 3.hours)
+        val subject = loaded(a, b, c)
+        subject.plan.setPick(b.id, PickState.Going)
+        subject.load(a, again, c)
+        subject.load(a, again, back, c)
+
+        subject.load(a, back, c)
+
+        assertEquals(setOf(a, back, c, again.copy(cancelled = true)), subject.schedule.sessions.first().toSet())
+        assertEquals(setOf(again.id), subject.plan.plan.first().picks.keys)
+    }
+
     @Test
     fun setPick_enteredAgainBefore_keepsThePreviousId() = runTest {
         val subject = loaded(a, b, c)

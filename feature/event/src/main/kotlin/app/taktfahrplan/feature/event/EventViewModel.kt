@@ -116,7 +116,10 @@ class EventViewModel(
         now: Instant,
     ): EventUiState {
         val (plan, changes) = planWithChanges
-        plan.picks.values.find { it.previousId == currentId }?.let { currentId = it.id }
+        // Both can take place, if the host brings back the first one too.
+        if (schedule.sessions.none { it.id == currentId && !it.cancelled }) {
+            plan.picks.values.find { it.previousId == currentId }?.let { currentId = it.id }
+        }
         val session = schedule.sessions.find { it.id == currentId }?.also { lastSeen = it }
             ?: lastSeen?.copy(cancelled = true)
             ?: return schedule.unloaded ?: EventUiState.NotFound

@@ -503,14 +503,16 @@ class StoredPlanNewsTest {
     }
 
     @Test
-    fun enteredAgain_changeNotSeenYet_staysToldAndUnseen() = runTest {
+    fun enteredAgain_changeNotSeenYet_isToldUnderTheNewId() = runTest {
         val app = app()
         app.sync(moved, b, other)
         assertEquals(1, app.announce().size)
 
         app.sync(moved.copy(id = again.id), b, other)
 
-        assertEquals(listOf(again.movedTo(moved.copy(id = again.id)).copy(isEnteredAgain = true)), app.changes())
+        val change = again.movedTo(moved.copy(id = again.id)).copy(isEnteredAgain = true)
+        assertEquals(listOf(change), app.changes())
+        assertEquals(listOf(change), app.announce())
         assertEquals(emptyList(), app.announce())
     }
 
@@ -531,6 +533,20 @@ class StoredPlanNewsTest {
         assertEquals(emptyList(), app.announce())
         app.news.markSeen(app.changes())
         assertEquals(emptyList(), app.changes())
+    }
+
+    /** The schedule still has the first one as cancelled then. */
+    @Test
+    fun enteredAgain_underTheFirstIdAgain_isNoReturn() = runTest {
+        val app = app()
+        app.sync(again, b, other)
+        app.news.markSeen(app.changes())
+        app.sync(again, b, other)
+
+        app.sync(a, b, other)
+
+        assertEquals(listOf(PlanChange.EnteredAgain(a.id, a.title)), app.changes().map { it.change })
+        assertEquals(emptyList(), app.announce())
     }
 
     @Test

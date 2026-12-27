@@ -398,13 +398,26 @@ private class StoredSchedule(rows: ScheduleRows) {
     fun sessionsWith(picks: List<PickEntity>): List<Session> {
         val missing = picks.filter { it.id !in listedById }
         if (missing.isEmpty()) return listed
-        val moved = missing.mapNotNullTo(HashSet()) { pick -> pick.previousId?.takeIf { it in listedById } }
+        val moved = HashSet<SessionId>()
         val others = missing.map { pick ->
-            listedById[pick.previousId]?.copy(id = SessionId(pick.id))
+            sessionBeforeMoveOf(pick)?.also { moved += it.id }?.copy(id = SessionId(pick.id))
                 ?: cancelled[pick.id]
                 // Only a schedule can show that a session is gone.
                 ?: pick.toSession(cancelled = listed.isNotEmpty())
         }
-        return (if (moved.isEmpty()) listed else listed.filter { it.id.value !in moved }) + others
+        return (if (moved.isEmpty()) listed else listed.filter { it.id !in moved }) + others
     }
+
+    /**
+     * What [pick] has just moved away from, or `null` if it is where it was. The previous session can also be listed
+     * because the host brought it back, and then deleted the one of the pick.
+     */
+    private fun sessionBeforeMoveOf(pick: PickEntity): Session? {
+        val previous = listedById[pick.previousId]?.takeIf { pick.isCopyOf(it) } ?: return null
+        // With several that fit, the pick has stayed with the cancelled one.
+        return previous.takeIf { pick.id !in cancelled || listed.count { pick.isCopyOf(it) } == 1 }
+    }
+
+    private fun PickEntity.isCopyOf(session: Session) =
+        startTime == session.start && title.trim().equals(session.title.trim(), ignoreCase = true)
 }
