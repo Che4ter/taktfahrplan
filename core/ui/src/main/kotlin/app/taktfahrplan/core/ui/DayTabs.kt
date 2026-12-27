@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerSize
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -73,6 +75,21 @@ public fun DayTabs(
             )
         }
     }
+}
+
+/** Where the [DayTabs] are in a pane, so that they do not jump from one screen to the next. */
+public object DayTabsDefaults {
+    /** In a narrower pane the days and the buttons beside them would be too small for a finger. */
+    public val NarrowestSharedRow: Dp = 360.dp
+
+    /** The room for the buttons beside the days. Without buttons it stays free. */
+    public val ButtonsWidth: Dp = 150.dp
+
+    /** Around the days and the buttons beside them. */
+    public val SharedRowPadding: PaddingValues = PaddingValues(start = 6.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)
+
+    /** Around the days in a row of their own. */
+    public val OwnRowPadding: PaddingValues = PaddingValues(start = 6.dp, top = 4.dp, end = 6.dp)
 }
 
 @Composable

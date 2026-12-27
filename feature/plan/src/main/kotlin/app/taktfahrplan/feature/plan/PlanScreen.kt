@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.plan
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +50,7 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.DayTabs
+import app.taktfahrplan.core.ui.DayTabsDefaults
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.FirstStartFailedLine
 import app.taktfahrplan.core.ui.PickSnackbarHost
@@ -97,9 +99,7 @@ internal fun PlanScreen(
                     title = stringResource(R.string.plan_title),
                     actions = { SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings)) },
                 )
-                if (content != null) {
-                    DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp), marked = content.plannedDays)
-                }
+                if (content != null) Days(content.day, onSelectDay, content.plannedDays)
             }
         },
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },
@@ -154,6 +154,18 @@ internal fun PlanScreen(
             onDelete = onDeleteOwn,
             onClosed = { openOwnEntry = null },
         )
+    }
+}
+
+@Composable
+private fun Days(selected: CongressDay, onSelect: (CongressDay) -> Unit, marked: Set<CongressDay>) {
+    BoxWithConstraints {
+        val place = if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
+            Modifier.padding(DayTabsDefaults.SharedRowPadding).padding(end = DayTabsDefaults.ButtonsWidth)
+        } else {
+            Modifier.padding(DayTabsDefaults.OwnRowPadding)
+        }
+        DayTabs(selected, onSelect, place, marked = marked)
     }
 }
 
