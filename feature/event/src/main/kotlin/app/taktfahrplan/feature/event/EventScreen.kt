@@ -74,6 +74,7 @@ import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayText
@@ -270,7 +271,9 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Fact(TaktfahrplanIcons.Schedule, whenText(session))
         val place = placeText(content.room, session.locationText)
-        IconLine(TaktfahrplanIcons.Place) { Text(withStrongPlace(place, place), style = MaterialTheme.typography.bodyLarge) }
+        IconLine(TaktfahrplanIcons.Place) {
+            Text(withStrongPlace(place, place), Modifier.speaksPlace(place), style = MaterialTheme.typography.bodyLarge)
+        }
         when {
             session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> Unit
             session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(R.string.event_recording_planned))

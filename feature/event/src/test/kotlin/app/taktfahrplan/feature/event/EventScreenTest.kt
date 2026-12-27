@@ -219,6 +219,13 @@ class EventScreenTest {
     }
 
     @Test
+    fun eventScreen_place_isSpokenWithAComma() {
+        show(content)
+
+        composeRule.onNodeWithContentDescription("fork, B7").assertIsDisplayed()
+    }
+
+    @Test
     fun eventScreen_live_showsStreamButton() {
         val page = "https://streaming.media.ccc.de/40c3/fork"
         val opened = mutableListOf<String>()

@@ -192,8 +192,9 @@ internal fun Now(state: NowUiState) = NowScreen(
     onSetFreeTime = {},
     onToggleKind = {},
     onResetKinds = {},
-    onTogglePick = {},
     onSetPick = { _, _ -> },
+    onTurnDown = {},
+    onGestureKnown = {},
     onUndo = {},
     onChangeShown = {},
 )

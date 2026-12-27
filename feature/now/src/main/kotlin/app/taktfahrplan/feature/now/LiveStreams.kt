@@ -25,6 +25,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.untilText
 import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
@@ -75,8 +76,8 @@ internal fun LiveStreamCard(stream: LiveStream, onOpenSession: (SessionId) -> Un
             ) {
                 Text(stringResource(R.string.live_in_plan), color = variant, style = MaterialTheme.typography.labelMedium)
                 Text(stream.title, style = MaterialTheme.typography.titleSmall)
-                val place = placeText(stream.room, locationText = null)
-                Text(place + " · " + untilText(stream.end), color = variant, style = MaterialTheme.typography.bodySmall)
+                val placeAndEnd = placeText(stream.room, locationText = null) + " · " + untilText(stream.end)
+                Text(placeAndEnd, Modifier.speaksPlace(placeAndEnd), color = variant, style = MaterialTheme.typography.bodySmall)
             }
             MediaButton(
                 state = stream.media,

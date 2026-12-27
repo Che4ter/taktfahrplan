@@ -7,6 +7,7 @@ import app.taktfahrplan.core.data.PositionRepository
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.Position
 import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.SessionId
@@ -225,10 +226,10 @@ class NowViewModelTest {
     }
 
     @Test
-    fun togglePick_thenUndo_leavesThePlanAsItWas() = runTest(dispatcher) {
+    fun setPick_thenUndo_leavesThePlanAsItWas() = runTest(dispatcher) {
         val screen = Screen(this)
 
-        screen.act { togglePick(inFork.id) }
+        screen.act { setPick(inFork.id, PickState.Going) }
         assertEquals(PickState.Going, screen.pickOf(inFork.id))
         assertEquals(inFork.id, screen.content.next?.id)
         assertEquals(PickState.Going, (screen.content.lastChange as PickChange.Saved).state)
@@ -250,16 +251,28 @@ class NowViewModelTest {
     }
 
     @Test
-    fun togglePick_cannotBeStored_saysSo() = runTest(dispatcher) {
+    fun setPick_cannotBeStored_saysSo() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.plan.failing = true
 
-        screen.act { togglePick(inFork.id) }
+        screen.act { setPick(inFork.id, PickState.Going) }
 
         assertTrue(screen.content.lastChange is PickChange.Failed)
         assertEquals(planned.id, screen.content.next?.id)
         screen.act { onChangeShown(checkNotNull(content.lastChange)) }
         assertNull(screen.content.lastChange)
+    }
+
+    @Test
+    fun turnDown_leavesTheListUntilUndone() = runTest(dispatcher) {
+        val screen = Screen(this)
+
+        screen.act { turnDown(inFork.id) }
+        assertTrue(screen.spontaneous.startingSoon.rows.none { it.id == inFork.id })
+        assertEquals(PlanEdit.Dismissed, (screen.content.lastChange as PickChange.Edited).edit)
+
+        screen.act { undo() }
+        assertTrue(screen.spontaneous.startingSoon.rows.any { it.id == inFork.id })
     }
 
     private val NowViewModel.content: NowUiState.Content

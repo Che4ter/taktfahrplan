@@ -9,7 +9,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -103,6 +102,7 @@ class SessionRowTest {
             speakers = "willscott",
             track = Track.Society,
             colorMode = ColorMode.Track,
+            turnedDown = true,
         ),
     )
 

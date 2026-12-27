@@ -30,6 +30,7 @@ import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.setPick
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,7 +58,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control of virtual time has no stable API
 @RunWith(RobolectricTestRunner::class) // For the real Bundle behind the saved state.
@@ -260,7 +261,7 @@ class ScheduleViewModelTest {
         val id = SessionId("d2")
         screen.act { setPick(id, PickState.Maybe) }
 
-        screen.act { turnDown(id) }
+        screen.act { setTurnedDown(id, true) }
         assertTrue(screen.plan.plan.first().picks.isEmpty())
         assertTrue("d2" !in screen.ids)
 
@@ -269,18 +270,49 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun hint_ofEachView_isGivenOnce() = runTest(dispatcher) {
+    fun setTurnedDown_false_bringsTheSessionBackUntilUndone() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setTurnedDown(id, true) }
+        screen.act { setFilter(ScheduleFilter(showDismissed = true)) }
+        assertTrue(screen.content.row(id).turnedDown)
+
+        screen.act { setTurnedDown(id, false) }
+        assertFalse(screen.content.row(id).turnedDown)
+        assertTrue(screen.plan.plan.first().dismissed.isEmpty())
+
+        screen.act { undo() }
+        assertTrue(screen.content.row(id).turnedDown)
+    }
+
+    @Test
+    fun setPick_turnedDownSession_bringsItBack() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setTurnedDown(id, true) }
+
+        screen.act { setPick(id, PickState.Maybe) }
+        assertTrue(screen.plan.plan.first().dismissed.isEmpty())
+
+        screen.act { setPick(id, null) }
+        assertFalse(screen.content.row(id).turnedDown)
+    }
+
+    private fun ScheduleUiState.Content.row(id: SessionId) = listGroups.flatMap { it.rows }.single { it.id == id }
+
+    @Test
+    fun hint_seenInOneView_isGoneInBoth() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.act { setView(ScheduleView.List) }
         assertEquals(PickHint.Swipe, screen.content.hint)
-        screen.act { onHintShown(PickHint.Swipe) }
-        assertNull(screen.content.hint)
-
         screen.act { setView(ScheduleView.Calendar) }
         assertEquals(PickHint.LongPress, screen.content.hint)
-        screen.act { onHintShown(PickHint.LongPress) }
+
+        screen.act { endPickHint() }
         assertNull(screen.content.hint)
-        assertTrue(screen.settings.settings.first().run { swipeHintShown && longPressHintShown })
+        screen.act { setView(ScheduleView.List) }
+        assertNull(screen.content.hint)
+        assertTrue(screen.settings.settings.first().pickHintShown)
     }
 
     @Test
@@ -288,7 +320,7 @@ class ScheduleViewModelTest {
         val screen = Screen(this)
         screen.settings.failing = true
 
-        screen.act { onHintShown(checkNotNull(screen.content.hint)) }
+        screen.act { endPickHint() }
 
         assertNotNull(screen.content.hint)
     }

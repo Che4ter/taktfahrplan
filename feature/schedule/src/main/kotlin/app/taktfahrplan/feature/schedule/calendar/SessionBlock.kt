@@ -45,12 +45,11 @@ import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.spokenPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
-import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import kotlin.math.max
 import app.taktfahrplan.core.ui.R as CoreUiR
 
-/** One session in the calendar. A tap opens it, a long press puts it into the plan or takes it out. */
+/** One session in the calendar. A tap opens it, a long press offers what the visitor can decide about it. */
 @Composable
 internal fun SessionBlock(
     item: SessionItem,
@@ -60,7 +59,7 @@ internal fun SessionBlock(
     onClick: () -> Unit,
     onOpenMenu: () -> Unit,
     onSetPick: (PickState?) -> Unit,
-    onTurnDown: () -> Unit,
+    onSetTurnedDown: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val row = item.row
@@ -75,7 +74,7 @@ internal fun SessionBlock(
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
     val description = spokenText(row, time)
     val pick = stringResource(pickName(row.pick))
-    val actions = pickActions(row.pickMenuState, onSetPick, onTurnDown)
+    val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown)
     Spacer(
         modifier
             .combinedClickable(
@@ -102,6 +101,7 @@ internal val ScheduleRow.pickMenuState: PickMenuState
 private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
     row.title,
     stringResource(CoreUiR.string.session_cancelled).takeIf { row.cancelled },
+    stringResource(CoreUiR.string.session_dismissed).takeIf { row.turnedDown },
     row.speakers,
     time,
     spokenPlace(placeText(row.room, row.locationText)),
@@ -133,6 +133,7 @@ internal class SessionPainter(
 ) {
     /** The symbol before the title. */
     private val mark: Int? = when {
+        row.turnedDown -> TaktfahrplanIcons.Close
         row.pick == PickState.WatchLater -> TaktfahrplanIcons.Play
         row.notRecorded -> TaktfahrplanIcons.NotRecorded
         else -> null

@@ -15,13 +15,15 @@ import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.ColorMode
-import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncState
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -55,7 +58,7 @@ class NowViewModel(
     private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     private val positionRepository: PositionRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     mediaRepository: MediaRepository,
     private val measuredWalks: () -> MeasuredWalks,
     private val clock: ScreenClock,
@@ -139,14 +142,18 @@ class NowViewModel(
         }
     }
 
-    /** Plans the session, or removes it from the plan whatever its pick was. */
-    internal fun togglePick(id: SessionId) {
-        viewModelScope.launch { picks.toggle(id) }
+    /** Plans the session as [pick], or removes it from the plan if that is `null`. */
+    internal fun setPick(id: SessionId, pick: PickState?) = edit(id) { set(it, pick) }
+
+    /** Turns down the session and its repeats, which also takes it out of the plan. */
+    internal fun turnDown(id: SessionId) = edit(id) { turnDown(it) }
+
+    private fun edit(id: SessionId, change: suspend PickEditor.(Session) -> Unit) {
+        viewModelScope.launch { scheduleRepository.session(id).first()?.let { picks.change(it) } }
     }
 
-    /** Plans the session as [pick], or removes it from the plan if that is `null`. */
-    internal fun setPick(id: SessionId, pick: PickState?) {
-        viewModelScope.launch { picks.set(id, pick) }
+    internal fun endPickHint() {
+        viewModelScope.launch { settingsRepository.endPickHint() }
     }
 
     internal fun undo() {

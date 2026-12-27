@@ -29,7 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +39,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -47,21 +46,25 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.sign
 
 /**
  * Lets the visitor swipe [content] to the right for [PickState.Going] and to the left for [PickState.Maybe]. It always
  * springs back. Behind it stands what the swipe does. Unless [enabled] it stays where it is.
  *
- * With [nudge] it moves aside by itself once to show both, and calls [onNudged].
+ * With [nudge] it moves aside by itself once to show both. [onGestureKnown] is called as soon as that was to be seen for
+ * a moment, or the visitor swipes.
  */
 @Composable
 internal fun SwipeToPick(
@@ -69,32 +72,39 @@ internal fun SwipeToPick(
     enabled: Boolean,
     onSetPick: (PickState) -> Unit,
     nudge: Boolean,
-    onNudged: () -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val motion by rememberUpdatedState(MaterialTheme.motionScheme)
-    val swipe = remember(scope) { RowSwipe(scope) { motion.defaultSpatialSpec() } }
+    val currentWidthOf by rememberUpdatedState(actionWidths(pick))
+    val swipe = remember(scope) { RowSwipe(scope, { motion.defaultSpatialSpec() }, { currentWidthOf(it) }) }
     val currentPick by rememberUpdatedState(pick)
     val currentOnSetPick by rememberUpdatedState(onSetPick)
-    val currentOnNudged by rememberUpdatedState(onNudged)
+    val currentNudge by rememberUpdatedState(nudge)
+    val currentOnGestureKnown by rememberUpdatedState(onGestureKnown)
     val haptics = LocalHapticFeedback.current
 
-    LaunchedEffect(swipe.reached) {
+    LaunchedEffect(swipe) {
+        // Once begun it goes on to its end, also when nobody asks for it any more.
+        snapshotFlow { currentNudge }.first { it }
+        // Whoever swipes needs no hint.
+        if (swipe.isGrabbed) return@LaunchedEffect
+        launch {
+            delay(HINT_SEEN_MILLIS)
+            currentOnGestureKnown()
+        }
+        swipe.nudge()
+    }
+    val gesture = Modifier.swipeable(
+        swipe = swipe,
+        enabled = enabled,
+        onStart = { currentOnGestureKnown() },
         // Without a change there is nothing to feel.
-        if (swipe.reached != null && swipe.reached != currentPick) {
-            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-        }
-    }
-    LaunchedEffect(nudge, swipe.isGrabbed) {
-        if (nudge) {
-            // Whoever swipes needs no hint.
-            if (!swipe.isGrabbed) swipe.nudge()
-            currentOnNudged()
-        }
-    }
-    val gesture = Modifier.swipeable(swipe, enabled) { if (it != currentPick) currentOnSetPick(it) }
+        onReach = { if (it != currentPick) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
+        onChoose = { if (it != currentPick) currentOnSetPick(it) },
+    )
     Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).then(gesture)) {
         val side = swipe.side
         if (side != null) SwipeAction(side, isSet = side == pick, swipe)
@@ -102,29 +112,34 @@ internal fun SwipeToPick(
     }
 }
 
-/** How far a row is moved and what that means. */
-private class RowSwipe(private val scope: CoroutineScope, private val animation: () -> FiniteAnimationSpec<Float>) {
+/** How long a hint has to be on the screen until it counts as seen. */
+public const val HINT_SEEN_MILLIS: Long = 2_000
+
+/** How far a row is moved and what that means. It has to go as far as [widthOf] what is behind it. */
+private class RowSwipe(
+    private val scope: CoroutineScope,
+    private val animation: () -> FiniteAnimationSpec<Float>,
+    private val widthOf: (PickState) -> Float,
+) {
     private val position = Animatable(0f)
 
     /** Where the finger would have the row, which resists behind the threshold. */
-    private var pulled = 0f
-
-    /** How far the row has to go. As far as it takes to read what is behind it. */
-    var threshold by mutableFloatStateOf(0f)
+    private var pulled by mutableFloatStateOf(0f)
+    private var threshold by mutableFloatStateOf(0f)
 
     /** What the side behind the row stands for, or `null` while the row is in its place. */
     var side by mutableStateOf<PickState?>(null)
         private set
 
     /** Whether the visitor has ever moved the row. */
-    var isGrabbed by mutableStateOf(false)
+    var isGrabbed = false
         private set
 
     val offset: Float
         get() = position.value
 
     /** What letting go now would choose. */
-    val reached: PickState? by derivedStateOf { side.takeIf { threshold > 0 && offset * it.direction >= threshold } }
+    val reached: PickState? by derivedStateOf { side.takeIf { threshold > 0 && abs(pulled) >= threshold } }
 
     fun grab() {
         isGrabbed = true
@@ -133,13 +148,14 @@ private class RowSwipe(private val scope: CoroutineScope, private val animation:
 
     fun moveBy(distance: Float) {
         pulled += distance
-        side = if (pulled < 0) PickState.Maybe else PickState.Going
+        show(if (pulled < 0) PickState.Maybe else PickState.Going)
         val beyond = (abs(pulled) - threshold).coerceAtLeast(0f)
-        val resisted = if (threshold > 0) pulled - pulled.sign * beyond * (1 - RESISTANCE) else pulled
+        val resisted = pulled - pulled.sign * beyond * (1 - RESISTANCE)
         scope.launch { position.snapTo(resisted) }
     }
 
     fun settle() {
+        pulled = 0f
         scope.launch {
             position.animateTo(0f, animation())
             side = null
@@ -150,18 +166,20 @@ private class RowSwipe(private val scope: CoroutineScope, private val animation:
     suspend fun nudge() {
         delay(NUDGE_PAUSE_MILLIS)
         for (shown in listOf(PickState.Going, PickState.Maybe)) {
-            side = shown
-            // The next frame knows the width of what is behind.
-            repeat(2) { withFrameNanos {} }
-            position.animateTo(threshold * NUDGE_REACH * shown.direction, animation())
+            show(shown)
+            val direction = if (shown == PickState.Maybe) -1 else 1
+            position.animateTo(threshold * NUDGE_REACH * direction, animation())
             delay(NUDGE_PAUSE_MILLIS)
             position.animateTo(0f, animation())
         }
         side = null
     }
 
-    private val PickState?.direction: Int
-        get() = if (this == PickState.Maybe) -1 else 1
+    private fun show(newSide: PickState) {
+        if (newSide == side) return
+        side = newSide
+        threshold = widthOf(newSide)
+    }
 
     private companion object {
         const val RESISTANCE = 0.25f
@@ -175,12 +193,20 @@ private class RowSwipe(private val scope: CoroutineScope, private val animation:
  * move, but the swipe is no tap either.
  */
 @Composable
-private fun Modifier.swipeable(swipe: RowSwipe, enabled: Boolean, onReach: (PickState) -> Unit): Modifier {
+private fun Modifier.swipeable(
+    swipe: RowSwipe,
+    enabled: Boolean,
+    onStart: () -> Unit,
+    onReach: (PickState) -> Unit,
+    onChoose: (PickState) -> Unit,
+): Modifier {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val edges = WindowInsets.systemGestures
     val windowWidth = LocalWindowInfo.current.containerSize.width
+    val currentOnStart by rememberUpdatedState(onStart)
     val currentOnReach by rememberUpdatedState(onReach)
+    val currentOnChoose by rememberUpdatedState(onChoose)
     val currentEnabled by rememberUpdatedState(enabled)
     val row = remember { arrayOfNulls<LayoutCoordinates>(1) }
     return this
@@ -194,24 +220,49 @@ private fun Modifier.swipeable(swipe: RowSwipe, enabled: Boolean, onReach: (Pick
                     val x = left + down.position.x
                     isFollowing = currentEnabled && x >= edges.getLeft(density, direction) &&
                         x <= windowWidth - edges.getRight(density, direction)
-                    if (isFollowing) swipe.grab()
+                    if (isFollowing) {
+                        swipe.grab()
+                        currentOnStart()
+                    }
                 },
                 onDragEnd = {
                     if (isFollowing) {
-                        swipe.reached?.let(currentOnReach)
+                        swipe.reached?.let(currentOnChoose)
                         swipe.settle()
                     }
                 },
                 // The system took over, for example for its back gesture. That is no choice.
-                onDragCancel = { swipe.settle() },
+                onDragCancel = { if (isFollowing) swipe.settle() },
             ) { change, amount ->
                 if (isFollowing) {
                     change.consume()
+                    val before = swipe.reached
                     swipe.moveBy(amount.x)
+                    swipe.reached?.takeIf { it != before }?.let(currentOnReach)
                 }
             }
         }
 }
+
+/**
+ * The width of [SwipeAction] on each side of a session that is planned as [pick]. It is needed before anything is there
+ * to be measured, because a quick swipe is over by then.
+ */
+@Composable
+private fun actionWidths(pick: PickState?): (PickState) -> Float {
+    val texts = rememberTextMeasurer(cacheSize = 2)
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.labelLarge
+    val going = stringResource(actionName(PickState.Going, isSet = pick == PickState.Going))
+    val maybe = stringResource(actionName(PickState.Maybe, isSet = pick == PickState.Maybe))
+    return { side ->
+        val text = texts.measure(if (side == PickState.Going) going else maybe, style)
+        with(density) { max(ActionMinWidth.toPx(), text.size.width + 2 * ActionPadding.toPx()) }
+    }
+}
+
+private val ActionMinWidth = 80.dp
+private val ActionPadding = 14.dp
 
 /** Names what the swipe does, and stands out as soon as letting go would do it. */
 @Composable
@@ -236,9 +287,8 @@ private fun BoxScope.SwipeAction(side: PickState, isSet: Boolean, swipe: RowSwip
             Column(
                 modifier = Modifier
                     .align(if (side == PickState.Going) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-                    .onSizeChanged { swipe.threshold = it.width.toFloat() }
-                    .widthIn(min = 80.dp)
-                    .padding(horizontal = 14.dp),
+                    .widthIn(min = ActionMinWidth)
+                    .padding(horizontal = ActionPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // The empty star fills when the swipe counts.

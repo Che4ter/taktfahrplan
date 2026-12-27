@@ -7,7 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -81,7 +81,7 @@ public data class SessionRowState(
     /** When the session runs again. */
     val repeatHint: String?,
     val cancelled: Boolean,
-    /** Whether the visitor turned the session down, and the list shows it all the same. */
+    /** Whether the visitor turned the session down and it is not in the plan either, but the list shows it all the same. */
     val turnedDown: Boolean = false,
 )
 
@@ -93,9 +93,10 @@ private fun SessionRowState.toMenuState() =
  *
  * With [onSetPick] there are more choices, each of them with its name: a menu after a long press or a tap on a star that
  * is set, and the actions of screen readers. A swipe to the right plans the session and one to the left marks it as a
- * maybe. Without [onTurnDown] the menu does not offer to turn it down.
+ * maybe. Without [onSetTurnedDown] the menu does not offer to turn it down, or to show it again.
  *
- * With [nudge] the row moves aside by itself once to show what a swipe does, and calls [onNudged].
+ * With [nudge] the row moves aside by itself once to show what a swipe does. [onGestureKnown] is called when the visitor
+ * has seen that, and with every swipe or long press.
  *
  * What matters most right now can stand above the time, as the [lead].
  */
@@ -106,36 +107,33 @@ public fun SessionRow(
     onPick: () -> Unit,
     modifier: Modifier = Modifier,
     onSetPick: ((PickState?) -> Unit)? = null,
-    onTurnDown: (() -> Unit)? = null,
+    onSetTurnedDown: ((Boolean) -> Unit)? = null,
     nudge: Boolean = false,
-    onNudged: () -> Unit = {},
+    onGestureKnown: () -> Unit = {},
     lead: @Composable (() -> Unit)? = null,
 ) {
     if (onSetPick == null) {
-        RowSurface(state, onClick, starAction = null, onStar = onPick, actions = emptyList(), modifier, lead)
+        RowSurface(state, onClick, starAction = null, onStar = onPick, lead = lead, modifier = modifier)
         return
     }
     val menuState = state.toMenuState()
-    val actions = pickActions(menuState, onSetPick, onTurnDown)
     var menuOpen by remember { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
     // A pick is not lost by accident, and a cancelled session cannot be planned.
-    val opensMenu = state.pick != null || state.cancelled && actions.isNotEmpty()
-    SwipeToPick(state.pick, enabled = !state.cancelled, onSetPick, nudge, onNudged, modifier) {
+    val opensMenu = state.pick != null || state.cancelled
+    val onLongPress = {
+        menuOpen = true
+        onGestureKnown()
+    }
+    SwipeToPick(state.pick, enabled = !state.cancelled, onSetPick, nudge, onGestureKnown, modifier) {
         RowSurface(
             state = state,
             onClick = onClick,
             starAction = stringResource(if (opensMenu) R.string.pick_action_choose else R.string.pick_action_plan),
             onStar = { if (opensMenu) menuOpen = true else onPick() },
-            actions = actions,
-            modifier = Modifier.onLongPress {
-                if (actions.isNotEmpty()) {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    menuOpen = true
-                }
-            },
+            onLongPress = onLongPress,
+            actions = pickActions(menuState, onSetPick, onSetTurnedDown),
             lead = lead,
-        ) { PickMenu(menuOpen, menuState, onSetPick, onTurnDown, onDismiss = { menuOpen = false }) }
+        ) { PickMenu(menuOpen, menuState, onSetPick, onSetTurnedDown, onDismiss = { menuOpen = false }) }
     }
 }
 
@@ -145,8 +143,9 @@ private fun RowSurface(
     onClick: () -> Unit,
     starAction: String?,
     onStar: () -> Unit,
-    actions: List<CustomAccessibilityAction>,
     modifier: Modifier = Modifier,
+    onLongPress: (() -> Unit)? = null,
+    actions: List<CustomAccessibilityAction> = emptyList(),
     lead: @Composable (() -> Unit)? = null,
     menu: @Composable () -> Unit = {},
 ) {
@@ -159,9 +158,11 @@ private fun RowSurface(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(
+                    .combinedClickable(
                         onClickLabel = stringResource(R.string.session_open),
                         role = Role.Button,
+                        onLongClickLabel = stringResource(R.string.pick_action_choose),
+                        onLongClick = onLongPress,
                         onClick = onClick,
                     )
                     .semantics { customActions = actions }
@@ -171,7 +172,7 @@ private fun RowSurface(
                 CategoryTile(state)
                 SessionTexts(state, lead, Modifier.weight(1f))
             }
-            Box(Modifier.padding(top = 10.dp, end = 10.dp)) {
+            Box(Modifier.padding(top = 10.dp, end = 10.dp).onLongPressOfChild(onLongPress)) {
                 PickButton(title = state.title, pick = state.pick, action = starAction, onClick = onStar)
                 menu()
             }
@@ -179,14 +180,17 @@ private fun RowSurface(
     }
 }
 
-/** Also reacts to a press on a child that is clickable itself, which then gets no click. */
+/** For a press on a child that is clickable itself, which then gets no click. */
 @Composable
-private fun Modifier.onLongPress(action: () -> Unit): Modifier {
+private fun Modifier.onLongPressOfChild(action: (() -> Unit)?): Modifier {
+    if (action == null) return this
     val currentAction by rememberUpdatedState(action)
-    return pointerInput(Unit) {
+    val haptics = LocalHapticFeedback.current
+    return pointerInput(haptics) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             currentAction()
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -228,13 +232,20 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
                 weight = FontWeight.SemiBold,
             )
         }
+        if (state.turnedDown) {
+            Detail(
+                text = stringResource(R.string.session_dismissed),
+                icon = TaktfahrplanIcons.Close,
+                color = MaterialTheme.colorScheme.onSurface,
+                weight = FontWeight.SemiBold,
+            )
+        }
         if (state.speakers != null) {
             Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
         }
         lead?.invoke()
         val timeAndPlace = state.timeText + SEPARATOR + state.placeText
-        val spoken = spokenPlace(timeAndPlace)
-        Detail(withStrongPlace(timeAndPlace, state.placeText), Modifier.semantics { contentDescription = spoken })
+        Detail(withStrongPlace(timeAndPlace, state.placeText), Modifier.speaksPlace(timeAndPlace))
         CategoryDetail(state)
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }

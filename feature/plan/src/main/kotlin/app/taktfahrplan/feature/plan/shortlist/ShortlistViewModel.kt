@@ -171,8 +171,8 @@ class ShortlistViewModel(
         inOrder {
             val isStored = when (vote) {
                 Vote.No -> editor.dismiss(session.repeatKey)
-                Vote.Maybe -> editor.set(id, PickState.Maybe)
-                Vote.Going -> editor.set(id, PickState.Going)
+                Vote.Maybe -> editor.set(session, PickState.Maybe)
+                Vote.Going -> editor.set(session, PickState.Going)
             }
             if (isStored) {
                 stored += cast

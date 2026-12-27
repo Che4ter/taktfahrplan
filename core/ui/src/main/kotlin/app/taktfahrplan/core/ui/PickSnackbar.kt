@@ -64,6 +64,7 @@ private fun messageOf(change: PickChange): Int = when (change) {
     is PickChange.Edited -> when (change.edit) {
         PlanEdit.Resolved -> R.string.plan_resolved
         PlanEdit.Dismissed -> R.string.plan_dismissed
+        PlanEdit.ShownAgain -> R.string.plan_shown_again
         PlanEdit.OwnSaved -> R.string.plan_own_saved
         PlanEdit.OwnDeleted -> R.string.plan_own_deleted
     }

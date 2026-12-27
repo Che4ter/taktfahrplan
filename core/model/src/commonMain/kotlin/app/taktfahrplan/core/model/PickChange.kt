@@ -31,6 +31,9 @@ public enum class PlanEdit {
     /** A session was turned down, together with its repetitions. */
     Dismissed,
 
+    /** The same was taken back later than an undo can. */
+    ShownAgain,
+
     /** An own entry was added or changed. */
     OwnSaved,
     OwnDeleted,

@@ -6,6 +6,7 @@ import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,29 +33,32 @@ public class PickEditor(private val repository: PlanRepository) {
     /** Whether there is a change that [undo] can take back. */
     public val canUndo: Flow<Boolean> = history.map { it.steps.isNotEmpty() }.distinctUntilChanged()
 
-    /** Plans the session with this [id] as [state], or removes it from the plan if that is `null`. */
-    public suspend fun set(id: SessionId, state: PickState?): Boolean = changePick(id) { state }
+    /**
+     * Plans [session] as [state], or removes it from the plan if that is `null`. If the visitor had turned it down, a
+     * [state] also brings back its repeats.
+     */
+    public suspend fun set(session: Session, state: PickState?): Boolean = changePick(session.id) {
+        if (state == null) it.withPick(session.id, null) else it.withPick(session, state)
+    }
 
-    /** Plans the session with this [id], or removes it from the plan whatever its state is. */
-    public suspend fun toggle(id: SessionId): Boolean =
-        changePick(id) { current -> PickState.Going.takeIf { current == null } }
-
-    /** Plans the session with this [id] as [state], or removes it from the plan if it already is. */
-    public suspend fun toggle(id: SessionId, state: PickState): Boolean =
-        changePick(id) { current -> state.takeIf { it != current } }
+    /** Plans [session] as [state] like [set], or removes it from the plan if it already is. */
+    public suspend fun toggle(session: Session, state: PickState): Boolean = changePick(session.id) {
+        if (it.picks[session.id] == state) it.withPick(session.id, null) else it.withPick(session, state)
+    }
 
     /** Removes the session with this [id] from the plan. */
-    public suspend fun remove(id: SessionId): Boolean = changePick(id) { null }
+    public suspend fun remove(id: SessionId): Boolean = changePick(id) { it.withPick(id, null) }
 
     /** Turns down all sessions with this [repeatKey]. The ones already picked stay in the plan. */
     public suspend fun dismiss(repeatKey: String): Boolean = edit(PlanEdit.Dismissed) { it.withDismissed(repeatKey) }
 
-    /**
-     * Turns down the session with this [id] and its repeats, which share [repeatKey]. It leaves the plan, but repeats
-     * that are picked themselves stay in it.
-     */
-    public suspend fun turnDown(id: SessionId, repeatKey: String): Boolean =
-        edit(PlanEdit.Dismissed) { it.withPick(id, null).withDismissed(repeatKey) }
+    /** Turns down [session] and its repeats. It leaves the plan, but repeats that are picked themselves stay in it. */
+    public suspend fun turnDown(session: Session): Boolean =
+        edit(PlanEdit.Dismissed) { it.withPick(session.id, null).withDismissed(session.repeatKey) }
+
+    /** Shows [session] and its repeats again after they were turned down. */
+    public suspend fun showAgain(session: Session): Boolean =
+        edit(PlanEdit.ShownAgain) { it.withoutDismissed(session.repeatKey) }
 
     /** Applies [suggestion] as a whole to the sessions that are still picked. */
     public suspend fun apply(suggestion: PlanSuggestion): Boolean = edit(PlanEdit.Resolved) { it.with(suggestion) }
@@ -65,8 +69,8 @@ public class PickEditor(private val repository: PlanRepository) {
     /** Deletes the own entry with this [id]. */
     public suspend fun deleteOwn(id: Long): Boolean = edit(PlanEdit.OwnDeleted) { it.withoutOwn(id) }
 
-    private suspend fun changePick(id: SessionId, next: (PickState?) -> PickState?): Boolean = change(
-        next = { it.withPick(id, next(it.picks[id])) },
+    private suspend fun changePick(id: SessionId, next: (PlanDecisions) -> PlanDecisions): Boolean = change(
+        next = next,
         report = { number, after -> PickChange.Saved(number, after.picks[id]?.state) },
     )
 

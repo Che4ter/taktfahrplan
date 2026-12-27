@@ -24,8 +24,6 @@ public data class Settings(
     val assistant: Boolean = false,
     /** The view of the schedule that was used last. */
     val scheduleView: ScheduleView = ScheduleView.Calendar,
-    /** Whether the app has once shown that a session in a list can be swiped. */
-    val swipeHintShown: Boolean = false,
-    /** The same for the long press on a session in the calendar. */
-    val longPressHintShown: Boolean = false,
+    /** Whether the visitor has seen or used the gestures that plan a session. */
+    val pickHintShown: Boolean = false,
 )

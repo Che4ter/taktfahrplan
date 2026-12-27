@@ -35,8 +35,9 @@ import kotlinx.coroutines.launch
 internal fun GapSheet(
     gap: PlanRow.Gap,
     colorMode: ColorMode,
-    onSetPick: (SessionId, PickState?) -> Unit,
+    onSetPick: (Session, PickState?) -> Unit,
     onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onClosed: () -> Unit,
 ) {
@@ -45,10 +46,10 @@ internal fun GapSheet(
         GapSheetContent(
             gap = gap,
             colorMode = colorMode,
-            onSetPick = { id, pick ->
+            onSetPick = { session, pick ->
                 sheet.close {
                     onClosed()
-                    onSetPick(id, pick)
+                    onSetPick(session, pick)
                 }
             },
             onTurnDown = { session ->
@@ -57,6 +58,7 @@ internal fun GapSheet(
                     onTurnDown(session)
                 }
             },
+            onGestureKnown = onGestureKnown,
             onOpenSession = { id ->
                 onClosed()
                 onOpenSession(id)
@@ -69,8 +71,9 @@ internal fun GapSheet(
 internal fun GapSheetContent(
     gap: PlanRow.Gap,
     colorMode: ColorMode,
-    onSetPick: (SessionId, PickState?) -> Unit,
+    onSetPick: (Session, PickState?) -> Unit,
     onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
     onOpenSession: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -92,9 +95,10 @@ internal fun GapSheetContent(
                 colorMode = colorMode,
                 timeText = timeRangeText(event.session.start, event.session.end),
                 onClick = dropUnlessResumed { onOpenSession(event.session.id) },
-                onPick = { onSetPick(event.session.id, PickState.Going) },
-                onSetPick = { onSetPick(event.session.id, it) },
-                onTurnDown = { onTurnDown(event.session) },
+                onPick = { onSetPick(event.session, PickState.Going) },
+                onSetPick = { onSetPick(event.session, it) },
+                onSetTurnedDown = { onTurnDown(event.session) },
+                onGestureKnown = onGestureKnown,
             )
         }
     }

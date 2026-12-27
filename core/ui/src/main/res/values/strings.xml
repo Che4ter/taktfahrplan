@@ -52,6 +52,8 @@
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Show details</string>
     <string name="session_cancelled">Cancelled</string>
+    <!-- The visitor turned it down, and it is shown all the same -->
+    <string name="session_dismissed">Dismissed</string>
     <string name="session_not_recorded">Not recorded</string>
     <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
     <string name="session_pick">Plan “%1$s”</string>
@@ -62,6 +64,8 @@
     <string name="pick_remove">Remove from plan</string>
     <!-- In the menu of a session: turns it down, so that the schedule hides it and its repeats -->
     <string name="pick_no">No</string>
+    <!-- In the menu of a session that was turned down -->
+    <string name="pick_show_again">Show again</string>
     <!-- In the menu, for sessions that will be recorded -->
     <string name="pick_menu_watch_later">Watch later</string>
     <!-- Behind a row that is swiped to the state it already has -->
@@ -86,7 +90,8 @@
     <string name="pick_changed_none">Removed from your plan</string>
     <!-- The same for sessions that overlapped, a session the visitor does not want to see, and an entry of their own -->
     <string name="plan_resolved">Conflict resolved</string>
-    <string name="plan_dismissed">Dropped</string>
+    <string name="plan_dismissed">Dismissed</string>
+    <string name="plan_shown_again">Shown again</string>
     <string name="plan_own_saved">Entry saved</string>
     <string name="plan_own_deleted">Entry deleted</string>
     <!-- Shown instead when the device could not store the change, for example because it is full -->

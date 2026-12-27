@@ -60,8 +60,9 @@ import kotlinx.coroutines.launch
 internal fun PlanScreen(
     uiState: PlanUiState,
     onSelectDay: (CongressDay) -> Unit,
-    onSetPick: (SessionId, PickState?) -> Unit,
+    onSetPick: (Session, PickState?) -> Unit,
     onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
     onApply: (PlanSuggestion) -> Unit,
     onSaveOwn: (PlanItem.Own) -> Unit,
@@ -121,6 +122,7 @@ internal fun PlanScreen(
             colorMode = content.colorMode,
             onSetPick = onSetPick,
             onTurnDown = onTurnDown,
+            onGestureKnown = onGestureKnown,
             onOpenSession = onOpenSession,
             onClosed = { openGap = null },
         )
@@ -270,7 +272,8 @@ internal fun EventRow(
     onPick: () -> Unit,
     modifier: Modifier = Modifier,
     onSetPick: ((PickState?) -> Unit)? = null,
-    onTurnDown: (() -> Unit)? = null,
+    onSetTurnedDown: ((Boolean) -> Unit)? = null,
+    onGestureKnown: () -> Unit = {},
     lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
@@ -293,7 +296,8 @@ internal fun EventRow(
         onPick = onPick,
         modifier = modifier,
         onSetPick = onSetPick,
-        onTurnDown = onTurnDown,
+        onSetTurnedDown = onSetTurnedDown,
+        onGestureKnown = onGestureKnown,
         lead = lead,
     )
 }

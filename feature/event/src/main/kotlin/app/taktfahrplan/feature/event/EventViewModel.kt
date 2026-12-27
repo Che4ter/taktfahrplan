@@ -100,7 +100,8 @@ class EventViewModel(
 
     /** Plans the session as [state], or takes it out of the plan if it already is. */
     fun togglePick(state: PickState) {
-        viewModelScope.launch { picks.toggle(sessionId, state) }
+        val session = lastSeen ?: return
+        viewModelScope.launch { picks.toggle(session, state) }
     }
 
     fun undo() {

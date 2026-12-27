@@ -13,6 +13,7 @@ import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -21,6 +22,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
@@ -156,31 +158,17 @@ class ScheduleViewModel(
     }
 
     /** Plans the session as [pick], or removes it from the plan if that is `null`. */
-    internal fun setPick(id: SessionId, pick: PickState?) {
-        viewModelScope.launch { picks.set(id, pick) }
+    internal fun setPick(id: SessionId, pick: PickState?) = edit(id) { set(it, pick) }
+
+    /** Turns down the session and its repeats, which also takes it out of the plan, or shows them again. */
+    internal fun setTurnedDown(id: SessionId, turnedDown: Boolean) = edit(id) { if (turnedDown) turnDown(it) else showAgain(it) }
+
+    private fun edit(id: SessionId, change: suspend PickEditor.(Session) -> Unit) {
+        viewModelScope.launch { scheduleRepository.session(id).first()?.let { picks.change(it) } }
     }
 
-    /** Turns down the session and its repeats, which also takes it out of the plan. */
-    internal fun turnDown(id: SessionId) {
-        viewModelScope.launch {
-            val session = scheduleRepository.sessions.first().find { it.id == id } ?: return@launch
-            picks.turnDown(id, session.repeatKey)
-        }
-    }
-
-    internal fun onHintShown(hint: PickHint) {
-        viewModelScope.launch {
-            try {
-                settingsRepository.update {
-                    when (hint) {
-                        PickHint.Swipe -> it.copy(swipeHintShown = true)
-                        PickHint.LongPress -> it.copy(longPressHintShown = true)
-                    }
-                }
-            } catch (_: StorageException) {
-                // The hint comes again next time, which does no harm.
-            }
-        }
+    internal fun endPickHint() {
+        viewModelScope.launch { settingsRepository.endPickHint() }
     }
 
     internal fun undo() {
@@ -213,8 +201,9 @@ class ScheduleViewModel(
 }
 
 private fun Settings.hintFor(state: ScheduleUiState.Content): PickHint? = when {
-    state.calendar == null -> PickHint.Swipe.takeIf { !swipeHintShown }
-    else -> PickHint.LongPress.takeIf { !longPressHintShown }
+    pickHintShown -> null
+    state.calendar == null -> PickHint.Swipe
+    else -> PickHint.LongPress
 }
 
 private class Sources(

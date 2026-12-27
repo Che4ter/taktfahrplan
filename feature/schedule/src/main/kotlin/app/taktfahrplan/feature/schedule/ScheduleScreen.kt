@@ -83,8 +83,9 @@ internal fun ScheduleScreen(
     onToggleHall: (CalendarGroup) -> Unit,
     onToggleEarlier: () -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onTurnDown: (SessionId) -> Unit,
-    onHintShown: (PickHint) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    /** The visitor has seen or used the gestures that plan a session. */
+    onGestureKnown: () -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
@@ -127,7 +128,7 @@ internal fun ScheduleScreen(
             }
 
             // A message about the plan goes first.
-            if (hint != null && !nudges && uiState.lastChange == null) HintMessage(hint, snackbars, onHintShown)
+            HintLine(hint, canShow = !nudges && uiState.lastChange == null, snackbars, onSeen = onGestureKnown)
             BackHandler(enabled = searchOpen, onBack = closeSearch)
             LaunchedEffect(nowRequested, uiState) {
                 // The list for today may arrive later than the tap.
@@ -195,7 +196,8 @@ internal fun ScheduleScreen(
                             zoomState = calendarState,
                             onOpenSession = onOpenSession,
                             onSetPick = onSetPick,
-                            onTurnDown = onTurnDown,
+                            onSetTurnedDown = onSetTurnedDown,
+                            onGestureKnown = onGestureKnown,
                             onToggleHall = onToggleHall,
                             onResetFilter = onResetFilter,
                         )
@@ -208,10 +210,10 @@ internal fun ScheduleScreen(
                                 onExpandGroup = onExpandGroup,
                                 onToggleEarlier = onToggleEarlier,
                                 onSetPick = onSetPick,
-                                onTurnDown = onTurnDown,
+                                onSetTurnedDown = onSetTurnedDown,
                                 onResetFilter = onResetFilter,
                                 nudges = nudges,
-                                onNudged = { onHintShown(PickHint.Swipe) },
+                                onGestureKnown = onGestureKnown,
                                 modifier = Modifier.nestedScroll(dayInView),
                             )
                         }

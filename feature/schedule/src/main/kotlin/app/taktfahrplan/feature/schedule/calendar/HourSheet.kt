@@ -33,7 +33,7 @@ import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.rowState
 import kotlinx.coroutines.launch
 
-/** What a folded hall offers within one hour. */
+/** What a folded hall offers within one hour. Any choice for a session closes the sheet, which would cover the way to undo it. */
 @OptIn(ExperimentalMaterial3Api::class) // reason: bottom sheets have no stable API yet
 @Composable
 internal fun HourSheet(
@@ -41,7 +41,8 @@ internal fun HourSheet(
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onTurnDown: (SessionId) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onGestureKnown: () -> Unit,
     onUnfold: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -56,7 +57,15 @@ internal fun HourSheet(
         Unit
     }
     ModalBottomSheet(onDismiss, sheetState = sheet, shape = MaterialTheme.shapes.large) {
-        HourSheetContent(hour, colorMode, { leaveWith { onOpenSession(it) } }, onSetPick, onTurnDown, { leaveWith(onUnfold) })
+        HourSheetContent(
+            hour = hour,
+            colorMode = colorMode,
+            onOpenSession = { leaveWith { onOpenSession(it) } },
+            onSetPick = { id, pick -> leaveWith { onSetPick(id, pick) } },
+            onSetTurnedDown = { id, turnedDown -> leaveWith { onSetTurnedDown(id, turnedDown) } },
+            onGestureKnown = onGestureKnown,
+            onUnfold = { leaveWith(onUnfold) },
+        )
     }
 }
 
@@ -66,7 +75,8 @@ internal fun HourSheetContent(
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onTurnDown: (SessionId) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onGestureKnown: () -> Unit,
     onUnfold: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -81,7 +91,8 @@ internal fun HourSheetContent(
                 onClick = { onOpenSession(row.id) },
                 onPick = { onSetPick(row.id, PickState.Going) },
                 onSetPick = { onSetPick(row.id, it) },
-                onTurnDown = { onTurnDown(row.id) },
+                onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+                onGestureKnown = onGestureKnown,
             )
         }
         item(key = "title") {

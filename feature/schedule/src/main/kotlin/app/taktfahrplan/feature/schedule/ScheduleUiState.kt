@@ -90,7 +90,7 @@ internal data class ScheduleRow(
     /** The next start of a repetition. */
     val nextRepeat: Instant?,
     val cancelled: Boolean,
-    /** Whether the visitor turned it down. It is shown all the same if it is picked or searched for. */
+    /** Whether the visitor turned it down and did not pick it. The filter and the search can show it all the same. */
     val turnedDown: Boolean,
 )
 

@@ -27,6 +27,7 @@ fun PlanRoute(
         onSelectDay = viewModel::selectDay,
         onSetPick = viewModel::setPick,
         onTurnDown = viewModel::turnDown,
+        onGestureKnown = viewModel::endPickHint,
         onRemovePick = viewModel::removePick,
         onApply = viewModel::applySuggestion,
         onSaveOwn = viewModel::saveOwn,

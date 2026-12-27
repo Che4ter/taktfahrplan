@@ -45,9 +45,11 @@ import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
@@ -84,6 +86,8 @@ class CalendarPaneTest {
     private val hallB1 = CalendarGroup.InHall(Hall.B1)
     private val opened = mutableListOf<SessionId>()
     private val turnedDown = mutableListOf<SessionId>()
+    private val shownAgain = mutableListOf<SessionId>()
+    private var timesKnown = 0
     private val picked = mutableListOf<PickState?>()
     private val haptics = mutableListOf<HapticFeedbackType>()
 
@@ -110,7 +114,8 @@ class CalendarPaneTest {
                             zoomState = state.value,
                             onOpenSession = { opened += it },
                             onSetPick = { _, pick -> picked += pick },
-                            onTurnDown = { turnedDown += it },
+                            onSetTurnedDown = { id, isDown -> if (isDown) turnedDown += id else shownAgain += id },
+                            onGestureKnown = { timesKnown++ },
                             onToggleHall = { content.value = congressContent(ScheduleInput(unfolded = setOf(it))) },
                             onResetFilter = {},
                             modifier = Modifier.fillMaxSize().testTag(PANE),
@@ -196,6 +201,7 @@ class CalendarPaneTest {
 
         blockOf(state.someBlock()).performTouchInput { longClick() }
         assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertEquals(1, timesKnown)
         assertTrue(picked.isEmpty())
 
         composeRule.onNodeWithText("Maybe").performClick()
@@ -214,6 +220,69 @@ class CalendarPaneTest {
         composeRule.onNodeWithText("No").performClick()
 
         assertEquals(listOf(block.row.id), turnedDown)
+    }
+
+    @Test
+    fun longPressMenu_turnedDownSession_offersToShowItAgain() {
+        val state = CalendarZoomState()
+        val dismissed = Plan(emptyMap(), emptyList(), congressSessions().map { it.repeatKey }.toSet())
+        show(state, mutableStateOf(congressContent(ScheduleInput(filter = ScheduleFilter(showDismissed = true)), dismissed)))
+        val block = state.someBlock()
+
+        blockOf(block).assertContentDescriptionContains("Dismissed", substring = true).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Show again").performClick()
+
+        assertEquals(listOf(block.row.id), shownAgain)
+    }
+
+    @Test
+    fun menu_sessionGoneForAWhile_doesNotOpenByItself() {
+        val state = CalendarZoomState()
+        val full = congressContent()
+        val content = mutableStateOf(full)
+        show(state, content)
+        val block = state.someBlock()
+        blockOf(block).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Maybe").assertIsDisplayed()
+
+        val otherKinds = SessionKind.entries.toSet() - block.row.kind
+        composeRule.runOnIdle { content.value = congressContent(ScheduleInput(filter = ScheduleFilter(kinds = otherKinds))) }
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+        composeRule.runOnIdle { content.value = full }
+
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+    }
+
+    @Test
+    fun longHold_whileDraggingOrPinching_opensNoMenu() {
+        val state = CalendarZoomState()
+        show(state)
+        val focus = blockOf(state.someBlock()).fetchSemanticsNode().boundsInRoot.center
+
+        touch {
+            down(focus)
+            moveBy(Offset(0f, -100f))
+            repeat(8) { moveBy(Offset(0f, 1f), delayMillis = 100) }
+            up()
+        }
+        touch {
+            down(0, focus)
+            down(1, focus + Offset(0f, 200f))
+            updatePointerBy(1, Offset(0f, 100f))
+            repeat(8) {
+                updatePointerBy(1, Offset(0f, 1f))
+                move(delayMillis = 100)
+            }
+            up(1)
+            up(0)
+        }
+
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+        assertEquals(0, timesKnown)
+        assertTrue(opened.isEmpty())
+
+        blockOf(state.someBlock()).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Maybe").assertIsDisplayed()
     }
 
     @OptIn(ExperimentalTestApi::class) // reason: the only way to run a custom action

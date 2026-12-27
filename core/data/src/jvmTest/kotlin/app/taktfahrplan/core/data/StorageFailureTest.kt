@@ -224,7 +224,7 @@ class StorageFailureTest {
         val planDatabase = with(databases) { planDatabase() }
         repository(dao, planDatabase).sync()
         val plan = LocalPlanRepository(planDatabase, dao, copying)
-        val both = setOf(a.id, b.id)
+        val both = listOf(a, b)
 
         dao.readsFail = true
         assertFailsWith<StorageException> { plan.change { it.withNewPicks(both, PickState.Maybe) } }

@@ -16,23 +16,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -75,6 +84,8 @@ class SessionRowPickTest {
 
     private var state by mutableStateOf(talk)
     private val events = mutableListOf<String>()
+    private var timesKnown = 0
+    private lateinit var inputMode: InputModeManager
     private val haptics = mutableListOf<HapticFeedbackType>()
 
     private val star get() = composeRule.onNodeWithContentDescription("Plan “${talk.title}”")
@@ -155,11 +166,42 @@ class SessionRowPickTest {
     }
 
     @Test
-    fun menu_turnedDownSession_marksNo() {
+    fun star_cancelledSession_neverPlansIt() {
+        show(talk.copy(cancelled = true, turnedDown = true))
+        star.performClick()
+
+        composeRule.onNodeWithText("No").assertIsSelected()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun menu_turnedDownSession_marksNoAndOffersToShowItAgain() {
         show(talk.copy(turnedDown = true))
         row.performTouchInput { longClick() }
 
         composeRule.onNodeWithText("No").assertIsSelected()
+        composeRule.onNodeWithText("Show again").performClick()
+        assertEquals(listOf("show again"), events)
+    }
+
+    @Test
+    fun turnedDownSession_saysSoAndOffersTheWayBackToScreenReaders() {
+        show(talk.copy(turnedDown = true))
+
+        row.assert(hasText("Dismissed"))
+        val actions = row.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Going", "Maybe", "Watch later", "Show again"), actions.map { it.label })
+    }
+
+    @Test
+    fun keyboard_heldEnter_opensTheMenu() {
+        show(talk)
+        composeRule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        row.requestFocus()
+        row.performKeyInput { pressKey(Key.Enter, pressDurationMillis = 1_000) }
+
+        composeRule.onNodeWithText("Maybe").assertIsDisplayed()
+        assertTrue(events.isEmpty())
     }
 
     @Test
@@ -178,6 +220,21 @@ class SessionRowPickTest {
         swipe(0.8f, 0.3f)
 
         assertEquals(listOf("set Maybe"), events)
+    }
+
+    /** The finger is gone before the first frame shows anything behind the row. */
+    @Test
+    fun swipe_quickFlick_counts() {
+        show(talk)
+        row.performTouchInput {
+            down(center)
+            moveBy(Offset(400f, 0f), delayMillis = 8)
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("set Going"), events)
+        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), haptics)
     }
 
     @Test
@@ -277,7 +334,29 @@ class SessionRowPickTest {
         }
 
         assertEquals(setOf("Going", "Maybe"), seen)
-        assertEquals(listOf("nudged"), events)
+        assertEquals(1, timesKnown)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun nudge_barelySeen_isNotKnownYet() {
+        composeRule.mainClock.autoAdvance = false
+        show(talk, nudge = true)
+
+        composeRule.mainClock.advanceTimeBy(1_500)
+        assertEquals(0, timesKnown)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        assertEquals(1, timesKnown)
+    }
+
+    @Test
+    fun gestures_used_areKnown() {
+        show(talk)
+        swipe(0.4f, 0.5f)
+        assertEquals(1, timesKnown)
+
+        star.performTouchInput { longClick() }
+        assertEquals(2, timesKnown)
     }
 
     @Test
@@ -302,6 +381,9 @@ class SessionRowPickTest {
     @Test
     @Config(qualifiers = "de-w360dp-h700dp-night-420dpi")
     fun menu_germanDark() = captureMenu(talk.copy(pick = PickState.Going))
+
+    @Test
+    fun menu_turnedDown() = captureMenu(talk.copy(cancelled = true, turnedDown = true))
 
     @Test
     @Config(qualifiers = "de-w360dp-h640dp-420dpi", fontScale = 2f)
@@ -346,6 +428,7 @@ class SessionRowPickTest {
             }
         }
         composeRule.setContent {
+            inputMode = LocalInputModeManager.current
             TaktfahrplanTheme {
                 CompositionLocalProvider(LocalHapticFeedback provides feedback) {
                     wrap { Rows(nudge) }
@@ -368,9 +451,9 @@ class SessionRowPickTest {
                 onClick = { events += "open" },
                 onPick = { events += "pick" },
                 onSetPick = { events += "set $it" },
-                onTurnDown = { events += "no" },
+                onSetTurnedDown = { events += if (it) "no" else "show again" },
                 nudge = nudge,
-                onNudged = { events += "nudged" },
+                onGestureKnown = { timesKnown++ },
             )
         }
     }

@@ -33,7 +33,7 @@ public data class PickMenuState(
     val cancelled: Boolean,
     /** Without a recording there is nothing to watch later. */
     val hasRecording: Boolean,
-    /** Whether the visitor turned the session down. */
+    /** Whether the visitor turned the session down and it is not in the plan either. */
     val turnedDown: Boolean = false,
 )
 
@@ -46,39 +46,41 @@ private class Choice(
     val choose: () -> Unit,
 )
 
-private fun PickMenuState.choices(onSetPick: (PickState?) -> Unit, onTurnDown: (() -> Unit)?): List<Choice> {
+private fun PickMenuState.choices(onSetPick: (PickState?) -> Unit, onSetTurnedDown: ((Boolean) -> Unit)?): List<Choice> {
     val picks = PickState.entries.filter {
         it == pick || !cancelled && (it != PickState.WatchLater || hasRecording)
     }.map {
         val name = if (it == PickState.WatchLater) R.string.pick_menu_watch_later else pickName(it)
         Choice(name, pickIcon(it), it, isActive = it == pick, choose = { onSetPick(it) })
     }
-    val no = onTurnDown?.let {
-        Choice(R.string.pick_no, TaktfahrplanIcons.Close, pick = null, isActive = turnedDown && pick == null, choose = it)
+    val no = onSetTurnedDown?.let {
+        Choice(R.string.pick_no, TaktfahrplanIcons.Close, pick = null, isActive = turnedDown, choose = { it(true) })
     }
     return picks + listOfNotNull(no)
 }
 
-private fun PickMenuState.removal(onSetPick: (PickState?) -> Unit): Choice? = if (pick == null) {
-    null
-} else {
-    Choice(R.string.pick_remove, pickIcon(null), pick = null, isActive = false, choose = { onSetPick(null) })
+/** What takes the session out of the state it is in, or `null` if it is in none. */
+private fun PickMenuState.wayBack(onSetPick: (PickState?) -> Unit, onSetTurnedDown: ((Boolean) -> Unit)?): Choice? = when {
+    pick != null -> Choice(R.string.pick_remove, pickIcon(null), pick = null, isActive = false, choose = { onSetPick(null) })
+    turnedDown && onSetTurnedDown != null ->
+        Choice(R.string.pick_show_again, TaktfahrplanIcons.Undo, pick = null, isActive = false, choose = { onSetTurnedDown(false) })
+    else -> null
 }
 
 /**
  * Every choice for a session with its name, the active one marked. It opens at the layout it is in.
- * Without [onTurnDown] it does not offer to turn the session down.
+ * Without [onSetTurnedDown] it does not offer to turn the session down, or to show it again.
  */
 @Composable
 public fun PickMenu(
     expanded: Boolean,
     state: PickMenuState,
     onSetPick: (PickState?) -> Unit,
-    onTurnDown: (() -> Unit)?,
+    onSetTurnedDown: ((Boolean) -> Unit)?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val groups = listOf(state.choices(onSetPick, onTurnDown), listOfNotNull(state.removal(onSetPick)))
+    val groups = listOf(state.choices(onSetPick, onSetTurnedDown), listOfNotNull(state.wayBack(onSetPick, onSetTurnedDown)))
         .filter { it.isNotEmpty() }
     DropdownMenuPopup(expanded, onDismissRequest = onDismiss, modifier = modifier.verticalScroll(rememberScrollState())) {
         groups.forEachIndexed { index, choices ->
@@ -149,9 +151,9 @@ private fun CornerBasedShape.joined(isFirst: Boolean, isLast: Boolean): CornerBa
 public fun pickActions(
     state: PickMenuState,
     onSetPick: (PickState?) -> Unit,
-    onTurnDown: (() -> Unit)?,
+    onSetTurnedDown: ((Boolean) -> Unit)?,
 ): List<CustomAccessibilityAction> {
-    val choices = state.choices(onSetPick, onTurnDown).filter { !it.isActive } + listOfNotNull(state.removal(onSetPick))
+    val choices = state.choices(onSetPick, onSetTurnedDown).filter { !it.isActive } + listOfNotNull(state.wayBack(onSetPick, onSetTurnedDown))
     return choices.map { choice ->
         CustomAccessibilityAction(stringResource(choice.name)) {
             choice.choose()

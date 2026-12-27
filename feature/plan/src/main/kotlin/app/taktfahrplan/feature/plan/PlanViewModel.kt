@@ -13,10 +13,11 @@ import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -45,7 +46,7 @@ class PlanViewModel(
     private val savedState: SavedStateHandle,
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     mediaRepository: MediaRepository,
     /** Reads a file the first time, so it is only called in the background. */
     private val measuredWalks: () -> MeasuredWalks,
@@ -93,12 +94,11 @@ class PlanViewModel(
         savedState[DAY] = day
     }
 
-    /** Plans a session that fits a gap. */
-    /** Plans the session as [pick], or removes it from the plan if that is `null`. */
-    fun setPick(id: SessionId, pick: PickState?) = edit { set(id, pick) }
+    /** Plans [session] as [pick], or removes it from the plan if that is `null`. */
+    fun setPick(session: Session, pick: PickState?) = edit { set(session, pick) }
 
     /** Turns down [session] and its repeats. */
-    fun turnDown(session: Session) = edit { turnDown(session.id, session.repeatKey) }
+    fun turnDown(session: Session) = edit { turnDown(session) }
 
     fun removePick(id: SessionId) = edit { remove(id) }
 
@@ -113,6 +113,10 @@ class PlanViewModel(
 
     private fun edit(change: suspend PickEditor.() -> Unit) {
         viewModelScope.launch { editor.change() }
+    }
+
+    fun endPickHint() {
+        viewModelScope.launch { settingsRepository.endPickHint() }
     }
 
     fun onChangeShown(change: PickChange) = editor.forget(change)

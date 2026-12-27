@@ -224,16 +224,13 @@ class PlanViewModelTest {
 
     @Test
     fun setPick_sessionOfAGap_fillsItAndCanBeUndone() = runTest {
-        given(
-            session("before", "27T13:00", "27T14:00"),
-            session("fits", "27T14:10", "27T14:50"),
-            session("after", "27T15:00", "27T16:00"),
-        )
+        val fits = session("fits", "27T14:10", "27T14:50")
+        given(session("before", "27T13:00", "27T14:00"), fits, session("after", "27T15:00", "27T16:00"))
         pick(PickState.Going, "before", "after")
         val viewModel = open()
         assertEquals(listOf("fits"), viewModel.content.rows.filterIsInstance<PlanRow.Gap>().single().events.map { it.session.id.value })
 
-        viewModel.setPick(SessionId("fits"), PickState.Going)
+        viewModel.setPick(fits, PickState.Going)
         settle()
         assertEquals(PickState.Going, states()["fits"])
 
@@ -280,7 +277,7 @@ class PlanViewModelTest {
         val before = plan.plan.first()
         val changes = listOf<PlanViewModel.() -> Unit>(
             { removePick(SessionId("live")) },
-            { setPick(SessionId("other"), PickState.Going) },
+            { setPick(session("other"), PickState.Going) },
             { turnDown(session("other")) },
             { applySuggestion(suggestion()) },
             { saveOwn(PlanItem.Own(0, "Dinner", berlin("27T18:00"), berlin("27T19:00"))) },

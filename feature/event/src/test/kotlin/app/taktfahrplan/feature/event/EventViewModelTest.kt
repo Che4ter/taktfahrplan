@@ -24,6 +24,7 @@ import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.hours
@@ -195,6 +196,18 @@ class EventViewModelTest {
 
         assertEquals(PickState.Maybe, viewModel.content.pick)
         assertNull(viewModel.content.lastChange)
+    }
+
+    @Test
+    fun togglePick_sessionThatWasTurnedDown_bringsItBack() = runTest {
+        given(talk)
+        plan.dismiss(talk.repeatKey)
+        val viewModel = open("talk")
+        viewModel.togglePick(PickState.Maybe)
+        runCurrent()
+
+        assertEquals(PickState.Maybe, viewModel.content.pick)
+        assertTrue(plan.plan.first().dismissed.isEmpty())
     }
 
     @Test

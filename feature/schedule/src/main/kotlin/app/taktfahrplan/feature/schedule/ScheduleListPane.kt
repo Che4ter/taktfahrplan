@@ -57,10 +57,10 @@ internal fun ScheduleListPane(
     onExpandGroup: (String) -> Unit,
     onToggleEarlier: () -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onTurnDown: (SessionId) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
     onResetFilter: () -> Unit,
     nudges: Boolean,
-    onNudged: () -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val nudged = if (nudges) state.firstToSwipe else null
@@ -74,7 +74,7 @@ internal fun ScheduleListPane(
             item(key = "earlier", contentType = ItemType.Earlier) { EarlierButton(state.earlier, onToggleEarlier) }
         }
         state.listGroups.forEach { group ->
-            group(group, state, onOpenSession, onExpandGroup, onSetPick, onTurnDown, nudged, onNudged)
+            group(group, state, onOpenSession, onExpandGroup, onSetPick, onSetTurnedDown, nudged, onGestureKnown)
         }
         if (state.counts.hits == 0) {
             item(key = "empty", contentType = ItemType.Empty) {
@@ -90,9 +90,9 @@ private fun LazyListScope.group(
     onOpenSession: (SessionId) -> Unit,
     onExpandGroup: (String) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onTurnDown: (SessionId) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
     nudged: SessionId?,
-    onNudged: () -> Unit,
+    onGestureKnown: () -> Unit,
 ) {
     stickyHeader(key = "header ${group.id}", contentType = ItemType.Header) {
         GroupHeader(group, showDay = state.searching)
@@ -104,9 +104,9 @@ private fun LazyListScope.group(
             onPick = { onSetPick(row.id, PickState.Going) },
             modifier = Modifier.animatedIn(this).padding(bottom = 3.dp),
             onSetPick = { onSetPick(row.id, it) },
-            onTurnDown = { onTurnDown(row.id) },
+            onSetTurnedDown = { onSetTurnedDown(row.id, it) },
             nudge = row.id == nudged,
-            onNudged = onNudged,
+            onGestureKnown = onGestureKnown,
         )
     }
     if (group.hiddenCount > 0) {

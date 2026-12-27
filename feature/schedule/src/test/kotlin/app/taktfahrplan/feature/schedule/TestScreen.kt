@@ -23,8 +23,8 @@ internal fun TestScreen(state: ScheduleUiState) {
         onToggleHall = {},
         onToggleEarlier = {},
         onSetPick = { _, _ -> },
-        onTurnDown = {},
-        onHintShown = {},
+        onSetTurnedDown = { _, _ -> },
+        onGestureKnown = {},
         onUndo = {},
         onChangeShown = {},
     )

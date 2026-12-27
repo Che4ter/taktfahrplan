@@ -72,7 +72,8 @@ internal fun CalendarPane(
     zoomState: CalendarZoomState,
     onOpenSession: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onTurnDown: (SessionId) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onGestureKnown: () -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     onResetFilter: () -> Unit,
     modifier: Modifier = Modifier,
@@ -105,20 +106,25 @@ internal fun CalendarPane(
                     onOpenMenu = {
                         menuKey = it.key
                         isMenuOpen = true
+                        onGestureKnown()
                     },
                     onSetPick = onSetPick,
-                    onTurnDown = onTurnDown,
+                    onSetTurnedDown = onSetTurnedDown,
                     onToggleHall = onToggleHall,
                 )
             }
             val touched = day.items.firstOrNull { it.key == menuKey } as? SessionItem
+            LaunchedEffect(touched == null) {
+                // Else the menu would open by itself when the session is back.
+                if (touched == null) isMenuOpen = false
+            }
             if (touched != null) {
                 AtBlock(touched, zoomState, style) {
                     PickMenu(
                         expanded = isMenuOpen,
                         state = touched.row.pickMenuState,
                         onSetPick = { onSetPick(touched.row.id, it) },
-                        onTurnDown = { onTurnDown(touched.row.id) },
+                        onSetTurnedDown = { onSetTurnedDown(touched.row.id, it) },
                         onDismiss = { isMenuOpen = false },
                     )
                 }
@@ -137,7 +143,8 @@ internal fun CalendarPane(
             colorMode = state.colorMode,
             onOpenSession = onOpenSession,
             onSetPick = onSetPick,
-            onTurnDown = onTurnDown,
+            onSetTurnedDown = onSetTurnedDown,
+            onGestureKnown = onGestureKnown,
             onUnfold = { onToggleHall(hour.group) },
             onDismiss = { openHour = null },
         )
@@ -182,7 +189,7 @@ private fun CalendarGrid(
     onOpenHour: (HourItem) -> Unit,
     onOpenMenu: (SessionItem) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
-    onTurnDown: (SessionId) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -200,7 +207,7 @@ private fun CalendarGrid(
     val currentOnOpenHour by rememberUpdatedState(onOpenHour)
     val currentOnOpenMenu by rememberUpdatedState(onOpenMenu)
     val currentOnSetPick by rememberUpdatedState(onSetPick)
-    val currentOnTurnDown by rememberUpdatedState(onTurnDown)
+    val currentOnSetTurnedDown by rememberUpdatedState(onSetTurnedDown)
     val items = remember(day, colorMode, state, style, gestures) {
         CalendarItems(day) { index, item ->
             val order = Modifier.semantics { traversalIndex = index.toFloat() }
@@ -213,7 +220,7 @@ private fun CalendarGrid(
                     onClick = { gestures.click { currentOnOpenSession(item.row.id) } },
                     onOpenMenu = { currentOnOpenMenu(item) },
                     onSetPick = { currentOnSetPick(item.row.id, it) },
-                    onTurnDown = { currentOnTurnDown(item.row.id) },
+                    onSetTurnedDown = { currentOnSetTurnedDown(item.row.id, it) },
                     modifier = order,
                 )
                 is HourItem -> HourBlock(

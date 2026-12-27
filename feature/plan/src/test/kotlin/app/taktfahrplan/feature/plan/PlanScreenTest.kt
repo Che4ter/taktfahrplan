@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,8 +39,8 @@ import androidx.compose.ui.test.swipeRight
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -114,7 +116,17 @@ class PlanScreenTest {
     @Config(qualifiers = "w411dp-h500dp-420dpi")
     fun gapSheet_light() {
         composeRule.setContent {
-            TaktfahrplanTheme { Surface { GapSheetContent(firstGap(), ColorMode.Kind, onSetPick = { _, _ -> }, onTurnDown = {}, onOpenSession = {}) } }
+            TaktfahrplanTheme {
+                Surface {
+                    GapSheetContent(
+                        firstGap(), ColorMode.Kind,
+                        onSetPick = { _, _ -> },
+                        onTurnDown = {},
+                        onGestureKnown = {},
+                        onOpenSession = {},
+                    )
+                }
+            }
         }
         composeRule.capture()
     }
@@ -249,6 +261,15 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_places_areSpokenWithAComma() {
+        show(content)
+        scrollToTop()
+
+        composeRule.onAllNodes(hasContentDescription("fork, B7", substring = true)).onFirst().assertExists()
+        composeRule.onAllNodes(hasContentDescription(" · ", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
     fun planScreen_gap_opensWhatFitsAndPicksIt() {
         show(content)
         composeRule.onAllNodes(hasText("No event fits")).assertCountEquals(2)
@@ -258,7 +279,7 @@ class PlanScreenTest {
         composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf<Any?>(fits.id to PickState.Going), events)
+        assertEquals(listOf<Any?>(fits to PickState.Going), events)
         composeRule.onNodeWithText(fits.title).assertDoesNotExist()
     }
 
@@ -275,7 +296,8 @@ class PlanScreenTest {
         composeRule.onNodeWithText("No").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf<Any?>(fits.id to PickState.Maybe, fits.id to PickState.Going, fits), events)
+        assertEquals(listOf<Any?>(fits to PickState.Maybe, fits to PickState.Going, fits), events)
+        assertEquals(3, timesKnown)
     }
 
     @Test
@@ -371,6 +393,7 @@ class PlanScreenTest {
         composeRule.onNodeWithText("Shift").assertExists()
     }
 
+    private var timesKnown = 0
     private var state by mutableStateOf<PlanUiState>(PlanUiState.Loading)
 
     private fun show(uiState: PlanUiState) {
@@ -393,8 +416,9 @@ class PlanScreenTest {
         PlanScreen(
             uiState = uiState,
             onSelectDay = events::add,
-            onSetPick = { id, pick -> events += id to pick },
+            onSetPick = { session, pick -> events += session to pick },
             onTurnDown = events::add,
+            onGestureKnown = { timesKnown++ },
             onRemovePick = events::add,
             onApply = events::add,
             onSaveOwn = events::add,
