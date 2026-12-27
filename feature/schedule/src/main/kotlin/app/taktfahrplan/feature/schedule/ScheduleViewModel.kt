@@ -7,19 +7,20 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
@@ -30,7 +31,8 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.nearestCongressDay
-import kotlin.time.Instant
+import app.taktfahrplan.core.model.prepareSearch
+import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -42,6 +44,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -57,9 +60,10 @@ class ScheduleViewModel(
     planRepository: PlanRepository,
     private val settingsRepository: SettingsRepository,
     planNews: PlanNewsRepository,
+    whatsNext: WhatsNext,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val input = MutableStateFlow(savedStateHandle.restoreInput())
     private val refreshing = MutableStateFlow(false)
@@ -78,14 +82,16 @@ class ScheduleViewModel(
             planNews.changes,
             scheduleRepository.newSessions,
         ) { sessions, rooms, changes, added -> Schedule(sessions, rooms, changes.associateBy { it.id }, added) },
-        planRepository.plan,
+        whatsNext.moments,
         shownSettings,
         scheduleRepository.syncState,
-        combine(input, clock.everyMinute(), ::Pair),
-    ) { schedule, plan, settings, sync, (input, now) -> Sources(schedule, plan, settings, sync, now, input) }
+        input,
+        ::Sources,
+    )
         // While one state is built, only the latest sources wait.
         .conflate()
         .map { it.toUiState() }
+        .reusingCalendar()
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<ScheduleUiState> =
@@ -112,7 +118,15 @@ class ScheduleViewModel(
 
     private fun ScheduleInput.withoutStartWindow() = copy(filter = filter.with(StartWindow.Any), followsNow = false)
 
-    internal fun search(query: String) = change { it.copy(filter = it.filter.copy(query = query)) }
+    /** The search field also calls this with its empty [query] when it opens, so the texts are ready for the first letter. */
+    internal fun search(query: String) {
+        if (query.isEmpty()) prepareSearch()
+        change { it.copy(filter = it.filter.copy(query = query)) }
+    }
+
+    private fun prepareSearch() {
+        viewModelScope.launch(dispatcher) { scheduleRepository.sessions.first().prepareSearch(scheduleRepository.rooms.first()) }
+    }
 
     internal fun toggleKind(kind: SessionKind) =
         change { it.copy(filter = it.filter.copy(kinds = it.filter.kinds.toggled(kind))) }
@@ -191,6 +205,7 @@ class ScheduleViewModel(
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
             planNews: PlanNewsRepository,
+            whatsNext: WhatsNext,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -199,10 +214,26 @@ class ScheduleViewModel(
                     planRepository,
                     settingsRepository,
                     planNews,
+                    whatsNext,
                     clock,
                     createSavedStateHandle(),
                 )
             }
+        }
+    }
+}
+
+/** Most of the calendar stays the same from one state to the next, and whoever sees the same instance need not look at it. */
+private fun Flow<ScheduleUiState>.reusingCalendar(): Flow<ScheduleUiState> = flow {
+    var last: CalendarDay? = null
+    collect { state ->
+        val calendar = (state as? ScheduleUiState.Content)?.calendar
+        if (calendar == null) {
+            emit(state)
+        } else {
+            val reused = calendar.reusing(last)
+            last = reused
+            emit(state.copy(calendar = reused))
         }
     }
 }
@@ -215,17 +246,16 @@ private fun Settings.hintFor(state: ScheduleUiState.Content): PickHint? = when {
 
 private class Sources(
     val schedule: Schedule,
-    val plan: Plan,
+    val moment: Moment,
     val settings: Settings,
     val sync: SyncState,
-    val now: Instant,
     val input: ScheduleInput,
 ) {
     fun toUiState(): ScheduleUiState {
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
-            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, plan, settings, sync, now, input)
+            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, moment, settings, sync, input)
             error != null -> ScheduleUiState.Offline(error, retrying = sync.running)
             else -> ScheduleUiState.Loading
         }

@@ -10,11 +10,11 @@
 
     <!-- The next event. The first argument is its start such as 14:20, the second one its place. -->
     <string name="next_time_place">%1$s · %2$s</string>
-    <!-- Stands where other events have a place -->
-    <string name="next_own_entry">Own entry</string>
     <!-- The argument is a duration such as 10 min. -->
     <string name="next_walk">%1$s walk</string>
     <string name="next_here">You are already there</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="next_here_assumed">Probably already there</string>
     <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
     <string name="next_overlap">Overlaps with “%1$s”</string>
     <plurals name="next_overlaps">
@@ -22,8 +22,11 @@
         <item quantity="other">Overlaps with “%2$s” and %1$d more</item>
     </plurals>
     <!-- Stands above the title of a planned event that is on now and has a stream -->
-    <string name="live_in_plan">On now in your plan</string>
+    <string name="live_in_plan">Running now in your plan</string>
     <string name="nothing_left">Nothing else is planned for today.</string>
+    <!-- Instead of the one above if there are events marked as Maybe. The number says how many, then follow the title and the time of the first one. -->
+    <string name="only_maybes">Nothing else firm planned, %1$d × Maybe</string>
+    <string name="next_maybe">The next one is “%1$s” at %2$s.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Next in your plan is “%1$s” on %2$s at %3$s.</string>
     <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
@@ -36,14 +39,15 @@
 
     <!-- The row that says where the visitor is, above the name of a room. It opens the list of rooms. -->
     <string name="room_current">You are at</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="room_assumed">Probably at</string>
     <string name="room_unknown">Where are you?</string>
     <string name="room_unknown_hint">Choose your room to see how long you walk.</string>
     <string name="room_change">Choose your room</string>
     <string name="room_search">Search rooms</string>
     <string name="room_search_clear">Clear search</string>
     <string name="rooms_recent">Recently chosen</string>
-    <!-- Heading above rooms whose hall is not known -->
-    <string name="rooms_other">Other places</string>
+    <!-- Below the name of a room to which there are no walking times -->
     <string name="room_no_walks">Walking times unknown</string>
     <!-- The argument is what was searched for. -->
     <string name="rooms_none">No room matches “%1$s”.</string>
@@ -56,11 +60,8 @@
     <string name="free_until_next">Until my next event</string>
 
     <string name="starting_soon">Starting soon</string>
-    <string name="running">On now</string>
+    <string name="running">Running now</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
-    <string name="row_leave_in">Leave in %1$s</string>
-    <string name="row_leave_now">Leave now</string>
-    <string name="row_starts_in">Starts in %1$s</string>
     <string name="row_left">%1$s left</string>
     <string name="row_with_walk">%1$s, %2$s walk</string>
     <plurals name="show_more">
@@ -78,5 +79,5 @@
     <string name="empty_next_at">The next event starts at %1$s.</string>
     <string name="empty_next_on">The next event starts on %1$s at %2$s.</string>
     <string name="empty_over">There are no more events.</string>
-    <string name="empty_running">Nothing on now is still worth joining.</string>
+    <string name="empty_running">Nothing running now is still worth joining.</string>
 </resources>

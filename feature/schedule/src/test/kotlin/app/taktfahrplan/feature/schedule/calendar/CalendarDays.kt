@@ -49,6 +49,8 @@ internal fun congressContent(
 internal fun congressDay(vararg unfolded: CalendarGroup, now: String = "28T14:05"): CalendarDay =
     checkNotNull(congressContent(ScheduleInput(unfolded = unfolded.toSet()), now = now).calendar)
 
+internal fun CalendarZoomState.show(day: CalendarDay, now: String = "28T14:05") = show(day, day.closestTo(at(now)))
+
 /** Every frame comes at once, 16 ms after the one before. Calls [afterFrame] after each. */
 internal class ImmediateFrames(private val afterFrame: () -> Unit = {}) : MonotonicFrameClock {
     private var time = 0L

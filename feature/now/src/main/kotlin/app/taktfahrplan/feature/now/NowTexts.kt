@@ -23,9 +23,9 @@ internal fun leaveText(row: NowRow, now: Instant): String {
     val walk = row.walk ?: Duration.ZERO
     val leaveIn = row.start - walk - now
     val lead = when {
-        walk == Duration.ZERO -> stringResource(R.string.row_starts_in, durationText(row.start - now))
-        leaveIn <= Duration.ZERO -> stringResource(R.string.row_leave_now)
-        else -> stringResource(R.string.row_leave_in, walkText(leaveIn, row.isWalkEstimate))
+        walk == Duration.ZERO -> stringResource(UiR.string.starts_in, durationText(row.start - now))
+        leaveIn <= Duration.ZERO -> stringResource(UiR.string.leave_now)
+        else -> stringResource(UiR.string.leave_in, walkText(leaveIn, row.isWalkEstimate))
     }
     return withWalk(lead, row)
 }

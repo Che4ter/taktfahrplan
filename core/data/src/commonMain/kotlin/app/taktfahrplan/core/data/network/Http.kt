@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data.network
 
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -7,6 +8,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.datetime.format.DateTimeComponents
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Connection
+import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.Response
@@ -60,4 +63,15 @@ internal suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellab
             }
         },
     )
+}
+
+/** Knows whether a call had a connection, which tells a slow server or network from none. */
+internal class ConnectionListener : EventListener() {
+    @Volatile
+    var isMade = false
+        private set
+
+    override fun connectionAcquired(call: Call, connection: Connection) {
+        isMade = true
+    }
 }

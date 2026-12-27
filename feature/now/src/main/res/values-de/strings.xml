@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Title of the screen that says what to do right now -->
     <string name="now_title">Jetzt</string>
 
@@ -10,11 +10,11 @@
 
     <!-- The next event. The first argument is its start such as 14:20, the second one its place. -->
     <string name="next_time_place">%1$s · %2$s</string>
-    <!-- Stands where other events have a place -->
-    <string name="next_own_entry">Eigener Eintrag</string>
     <!-- The argument is a duration such as 10 min. -->
-    <string name="next_walk" tools:ignore="Typos">%1$s zu Fuss</string>
+    <string name="next_walk">%1$s Weg</string>
     <string name="next_here">Du bist schon dort</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="next_here_assumed">Vermutlich schon dort</string>
     <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
     <string name="next_overlap">Überschneidet sich mit «%1$s»</string>
     <plurals name="next_overlaps">
@@ -24,6 +24,9 @@
     <!-- Stands above the title of a planned event that is on now and has a stream -->
     <string name="live_in_plan">Läuft gerade in deinem Plan</string>
     <string name="nothing_left">Für heute ist nichts mehr geplant.</string>
+    <!-- Instead of the one above if there are events marked as Maybe. The number says how many, then follow the title and the time of the first one. -->
+    <string name="only_maybes">Nichts mehr fest geplant, %1$d × Vielleicht</string>
+    <string name="next_maybe">Das nächste ist «%1$s» um %2$s.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Als Nächstes geplant ist «%1$s» am %2$s um %3$s.</string>
     <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
@@ -36,15 +39,16 @@
 
     <!-- The row that says where the visitor is, above the name of a room. It opens the list of rooms. -->
     <string name="room_current">Du bist bei</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="room_assumed">Vermutlich bei</string>
     <string name="room_unknown">Wo bist du?</string>
     <string name="room_unknown_hint">Wähle deinen Raum, dann siehst du, wie lange du läufst.</string>
     <string name="room_change">Raum wählen</string>
     <string name="room_search">Räume suchen</string>
     <string name="room_search_clear">Suche leeren</string>
     <string name="rooms_recent">Zuletzt gewählt</string>
-    <!-- Heading above rooms whose hall is not known -->
-    <string name="rooms_other">Andere Orte</string>
-    <string name="room_no_walks">Laufzeiten unbekannt</string>
+    <!-- Below the name of a room to which there are no walking times -->
+    <string name="room_no_walks">Wege unbekannt</string>
     <!-- The argument is what was searched for. -->
     <string name="rooms_none">Kein Raum passt zu «%1$s».</string>
 
@@ -55,12 +59,9 @@
     <string name="free_two_hours">2 h</string>
     <string name="free_until_next">Bis zum nächsten Termin</string>
 
-    <string name="starting_soon">Startet bald</string>
+    <string name="starting_soon">Beginnt bald</string>
     <string name="running">Läuft gerade</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
-    <string name="row_leave_in">In %1$s los</string>
-    <string name="row_leave_now">Jetzt los</string>
-    <string name="row_starts_in">Beginnt in %1$s</string>
     <string name="row_left">Noch %1$s</string>
     <string name="row_with_walk">%1$s, %2$s Weg</string>
     <plurals name="show_more">
@@ -73,10 +74,10 @@
     <string name="empty_kinds_reset">Alle Arten zeigen</string>
     <string name="empty_free_time">In dieser Zeit passt nichts. Wähle oben mehr Zeit.</string>
     <string name="empty_plan">Bis zu deinem nächsten Termin passt nichts mehr dazwischen.</string>
-    <string name="empty_too_far">Was bald startet, erreichst du nicht mehr rechtzeitig. Stimmt dein Raum noch?</string>
+    <string name="empty_too_far">Was bald beginnt, erreichst du nicht mehr rechtzeitig. Stimmt dein Raum noch?</string>
     <!-- Times such as 10:30, in the second one after a weekday such as Mon -->
-    <string name="empty_next_at">Das nächste Event startet um %1$s.</string>
-    <string name="empty_next_on">Das nächste Event startet am %1$s um %2$s.</string>
+    <string name="empty_next_at">Das nächste Event beginnt um %1$s.</string>
+    <string name="empty_next_on">Das nächste Event beginnt am %1$s um %2$s.</string>
     <string name="empty_over">Es kommt kein Event mehr.</string>
     <string name="empty_running">Gerade läuft nichts, was sich noch lohnt.</string>
 </resources>

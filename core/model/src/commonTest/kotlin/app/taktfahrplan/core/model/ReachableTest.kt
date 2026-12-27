@@ -162,6 +162,31 @@ class ReachableTest {
     }
 
     @Test
+    fun reachable_nextOwnEntryElsewhere_countsTheWay() {
+        // Leaving for the entry takes 20 minutes from near.
+        val fits = session("fits", "15:10", "15:40", room = "near")
+        val long = session("long", "15:10", "15:41", room = "near")
+        val running = session("running", "14:00", "17:00", room = "near")
+        val dinner = own(1, "16:00", "17:00", room = "far")
+
+        assertEquals(listOf("fits"), soon(fits, long, plan = plan(own = listOf(dinner))))
+        assertEquals(
+            emptyList(),
+            result(listOf(running), plan = plan(own = listOf(dinner.copy(start = at("15:44"))))).stillWorthJoining.ids(),
+        )
+    }
+
+    @Test
+    fun reachable_severalOwnEntries_earliestLeaveWins() {
+        val close = own(1, "15:50", "15:55", room = "near")
+        val distant = own(2, "16:00", "17:00", room = "far")
+        val fits = session("fits", "15:10", "15:40", room = "near")
+        val over = session("over", "15:10", "15:41", room = "near")
+
+        assertEquals(listOf("fits"), soon(fits, over, plan = plan(own = listOf(close, distant))))
+    }
+
+    @Test
     fun reachable_runningOwnEntry_doesNotLimit() {
         val talk = session("talk", "15:10", "16:00")
 
@@ -319,6 +344,44 @@ class ReachableTest {
 
         assertEquals(listOf("now", "a", "b", "old", "far"), result.stillWorthJoining.ids())
         assertEquals(emptyList(), result.startingSoon)
+    }
+
+    @Test
+    fun reachable_running_putsUnknownWalksAfterKnownAndNoPlaceLast() {
+        val noPlace = session("noPlace", "14:59", "17:00", room = null)
+        val blank = session("blank", "14:58", "17:00", room = null).copy(locationText = " ")
+        val assembly = session("assembly", "14:30", "17:00", room = null).copy(locationText = "SoS Prag")
+        val unmeasured = session("unmeasured", "14:20", "17:00", room = "nowhere")
+        val mid = session("mid", "14:00", "17:00", room = "mid")
+
+        val sessions = listOf(noPlace, blank, assembly, unmeasured, mid)
+
+        assertEquals(
+            listOf("mid", "assembly", "unmeasured", "noPlace", "blank"),
+            result(sessions).stillWorthJoining.ids(),
+        )
+        // Without a room every walk is unknown, and what has no place is still the last.
+        assertEquals(
+            listOf("assembly", "unmeasured", "mid", "noPlace", "blank"),
+            result(sessions, from = null).stillWorthJoining.ids(),
+        )
+    }
+
+    @Test
+    fun reachable_startingSoon_putsUnknownWalksAfterKnownAndNoPlaceLast() {
+        val noPlace = session("noPlace", "15:05", "16:00", room = null)
+        val unmeasured = session("unmeasured", "15:10", "16:00", room = "nowhere")
+        val mid = session("mid", "15:40", "16:30", room = "mid")
+
+        assertEquals(listOf("mid", "unmeasured", "noPlace"), soon(noPlace, unmeasured, mid))
+    }
+
+    @Test
+    fun reachable_repeats_keepsTheOneWithAKnownWalk() {
+        val unknown = session("unknown", "14:50", "17:00", room = null).copy(repeatKey = "yoga")
+        val known = session("known", "14:00", "17:00", room = "mid").copy(repeatKey = "yoga")
+
+        assertEquals(listOf("known"), result(listOf(unknown, known)).stillWorthJoining.ids())
     }
 
     @Test

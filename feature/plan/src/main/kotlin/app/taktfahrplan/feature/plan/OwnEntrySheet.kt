@@ -63,6 +63,7 @@ import app.taktfahrplan.core.ui.rememberClosableSheet
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Instant
+import app.taktfahrplan.core.ui.R as UiR
 
 /** The ID of an own entry that is not stored yet. */
 internal const val NEW_ENTRY = 0L
@@ -161,7 +162,7 @@ internal fun OwnEntryForm(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SheetTitle(stringResource(if (entryId == null) R.string.own_new else R.string.own_edit))
+        SheetTitle(stringResource(if (entryId == null) UiR.string.own_entry else R.string.own_edit))
         val isTitleWrong = input.hasTried && !draft.isTitleValid
         OutlinedTextField(
             state = input.title,

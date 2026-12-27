@@ -62,6 +62,7 @@ import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.ui.WithDepartureBadge
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
@@ -70,7 +71,7 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
-import app.taktfahrplan.core.ui.weekdayTimeText
+import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -186,7 +187,7 @@ private fun EntryCard(
             val content = Modifier
                 .fillMaxWidth()
                 .clickable(
-                    onClickLabel = stringResource(if (session == null) R.string.plan_edit_own else UiR.string.session_open),
+                    onClickLabel = stringResource(if (session == null) R.string.own_edit else UiR.string.session_open),
                     role = Role.Button,
                     onClick = when (val item = entry.item) {
                         is PlanItem.Picked -> dropUnlessResumed { onOpenSession(item.session.id) }
@@ -251,7 +252,7 @@ private fun EntryTexts(entry: PlanEntry, look: EntryLook, colorMode: ColorMode, 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             val icon = kindIcon(entry, colorMode).takeIf { entry.isNext }
             if (session == null) {
-                val text = entry.room?.let { placeText(it, locationText = null) } ?: stringResource(R.string.plan_own_entry)
+                val text = entry.room?.let { placeText(it, locationText = null) } ?: stringResource(UiR.string.own_entry)
                 Detail(withStrongPlace(text, text), look.text, icon, Modifier.speaksPlace(text))
             } else {
                 val place = placeText(entry.room, session.locationText)
@@ -402,7 +403,8 @@ private fun textOf(resolution: Resolution.Suggested): String {
     ).filter { (_, titles) -> titles.isNotEmpty() }
         .map { (text, titles) -> pluralStringResource(text, titles.size, quotedTitles(titles)) }
     val repeats = resolution.repeats.map {
-        stringResource(R.string.plan_runs_again, stringResource(R.string.plan_quoted, it.title), weekdayTimeText(it.start))
+        val title = stringResource(R.string.plan_quoted, it.title)
+        stringResource(R.string.plan_runs_again, title, weekdayText(it.start), formatTime(it.start))
     }
     return (sentences + repeats).joinToString(" ")
 }

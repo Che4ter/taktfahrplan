@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.now
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -27,6 +28,8 @@ fun NowRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showsContent = rememberIsCurrent(uiState, viewModel::isCurrent)
+    // The app opens here, and the system measures the start until there is something to read.
+    ReportDrawnWhen { showsContent.value && uiState is NowUiState.Content }
     NowScreen(
         uiState = uiState,
         showsContent = showsContent::value,

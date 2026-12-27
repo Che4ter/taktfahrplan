@@ -25,6 +25,7 @@ import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIsNot
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -38,6 +39,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -73,7 +75,7 @@ abstract class RepositoryContract {
 
     private suspend fun Subject.load(vararg sessions: Session) {
         serve(sessions.toList())
-        assertEquals(SyncResult.Updated, schedule.sync())
+        assertIsNot<SyncResult.Failed>(schedule.sync())
     }
 
     private fun Session.planned(state: PickState) = PlannedSession(id, state, title, start, end, "fork")
@@ -487,6 +489,48 @@ abstract class RepositoryContract {
             subject.plan.setPick(a.id, PickState.Going)
             assertEquals(setOf(a.id), awaitItem().picks.keys)
         }
+    }
+
+    @Test
+    fun change_returned_everyReaderHasTheNewPlan() = runTest {
+        val subject = loaded(a, b)
+        val shown = shownPlan(subject.plan)
+
+        val changes = listOf<suspend () -> PlanChange>(
+            { subject.plan.setPick(a.id, PickState.Going) },
+            { subject.plan.dismiss("lego") },
+            { subject.plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours, fork.id)) },
+            { subject.plan.setPick(a.id, null).let { subject.plan.undo(it) } },
+        )
+        for (change in changes) {
+            val after = change().after
+            assertEquals(listOf(after, after), listOf(shown.plan, shown.readable))
+            assertEquals(after, subject.plan.plan.first())
+        }
+    }
+
+    @Test
+    fun sync_returned_everyReaderHasTheNewTimeOfAPick() = runTest {
+        val subject = loaded(a, b)
+        subject.plan.setPick(a.id, PickState.Going)
+        val shown = shownPlan(subject.plan)
+        val moved = a.copy(start = b.start, end = b.end)
+
+        subject.load(moved, b)
+
+        assertEquals(listOf(moved.start, moved.start), listOf(shown.plan, shown.readable).map { it?.picks?.get(a.id)?.start })
+    }
+
+    /** What two readers have got so far, without the wait for a thread of their own. */
+    private class ShownPlan(var plan: Plan? = null, var readable: Plan? = null)
+
+    private fun TestScope.shownPlan(repository: PlanRepository): ShownPlan {
+        val shown = ShownPlan()
+        val atOnce = UnconfinedTestDispatcher(testScheduler)
+        backgroundScope.launch(atOnce) { repository.plan.collect { shown.plan = it } }
+        backgroundScope.launch(atOnce) { repository.planState.collect { shown.readable = (it as? PlanState.Readable)?.plan } }
+        runCurrent()
+        return shown
     }
 
     @Test

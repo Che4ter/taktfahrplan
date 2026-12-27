@@ -88,6 +88,18 @@ class CalendarZoomStateTest {
     }
 
     @Test
+    fun lastColumn_atEveryLevel_doesNotTouchTheEdge() {
+        for (level in ZoomLevel.entries) {
+            val state = stateFor(zoom = level.zoom())
+            state.scrollBy(Offset(100_000f, 0f))
+
+            val end = congressDay().items.maxOf { state.boundsOf(it).right } - state.scrollX
+            val margin = phone.width - metrics().railWidth - end
+            assertTrue("$level: $margin", margin in 6f..8f)
+        }
+    }
+
+    @Test
     fun overview_wholeDay_fitsIntoThePane() {
         val state = stateFor(zoom = 0f)
 
@@ -190,7 +202,7 @@ class CalendarZoomStateTest {
         state.goToNow()
 
         assertEquals(ZoomLevel.Titles, state.level)
-        assertTrue(checkNotNull(congressDay().now) in state.minutesInView)
+        assertTrue(checkNotNull(congressContent().closestToNow) in state.minutesInView)
     }
 
     /** Zooms from the whole day to titles and calls [interrupt] once the zoom is at [zoom]. */
@@ -234,7 +246,7 @@ class CalendarZoomStateTest {
             interruptZoomIn(state, zoom) { state.goToNow() }
 
             assertEquals("from $zoom", 1f, state.zoom, 0.001f)
-            assertTrue("from $zoom", checkNotNull(congressDay().now) in state.minutesInView)
+            assertTrue("from $zoom", checkNotNull(congressContent().closestToNow) in state.minutesInView)
         }
     }
 
@@ -466,7 +478,7 @@ class CalendarZoomStateTest {
         state.motionSpec = tween(300)
         val seen = mutableListOf<Float>()
 
-        state.show(congressDay(now = "28T14:35"))
+        state.show(congressDay(now = "28T14:35"), now = "28T14:35")
         val before = checkNotNull(state.now)
         withContext(ImmediateFrames { seen += checkNotNull(state.now) }) { state.glideToNow() }
 

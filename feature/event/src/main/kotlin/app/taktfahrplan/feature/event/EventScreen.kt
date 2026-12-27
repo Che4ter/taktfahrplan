@@ -69,11 +69,15 @@ import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanChange
+import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.ui.EmptyState
+import app.taktfahrplan.core.model.end
+import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.PickReport
@@ -293,7 +297,18 @@ private fun EventContent(
         ) {
             MediaButton(content.media)
             Facts(content, onOpenSession)
-            if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps, onOpenSession)
+            val (certain, possible) = content.overlaps
+            if (certain.isNotEmpty()) {
+                Overlaps(stringResource(R.string.event_overlaps), certain, MaterialTheme.colorScheme.errorContainer, onOpenSession)
+            }
+            if (possible.isNotEmpty()) {
+                Overlaps(
+                    title = stringResource(R.string.event_overlaps_maybe),
+                    items = possible,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    onOpenSession = onOpenSession,
+                )
+            }
             Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
             if (isHubUrl(session.hubUrl)) HubLink(session.hubUrl)
         }
@@ -367,7 +382,7 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
         }
         when {
             session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> Unit
-            session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(R.string.event_recording_planned))
+            session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(UiR.string.session_recorded))
             // Elsewhere nobody expects a recording.
             session.kind == SessionKind.MainStage ->
                 Fact(TaktfahrplanIcons.NotRecorded, stringResource(UiR.string.session_not_recorded))
@@ -456,20 +471,20 @@ private fun Repeats(repeats: List<Session>, onOpenSession: (SessionId) -> Unit) 
 }
 
 @Composable
-private fun Overlaps(overlaps: List<Overlap>, onOpenSession: (SessionId) -> Unit) {
+private fun Overlaps(title: String, items: List<PlanItem>, color: Color, onOpenSession: (SessionId) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.errorContainer,
+        color = color,
     ) {
         Column(Modifier.padding(vertical = 12.dp)) {
             Text(
-                text = stringResource(R.string.event_overlaps),
+                text = title,
                 modifier = Modifier.padding(horizontal = 12.dp),
                 style = MaterialTheme.typography.titleSmall,
             )
-            overlaps.forEach { overlap ->
-                val open = overlap.id?.let { id -> dropUnlessResumed { onOpenSession(id) } }
+            items.forEach { item ->
+                val open = (item as? PlanItem.Picked)?.let { dropUnlessResumed { onOpenSession(it.session.id) } }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -485,7 +500,7 @@ private fun Overlaps(overlaps: List<Overlap>, onOpenSession: (SessionId) -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.event_overlap, timeRangeText(overlap.start, overlap.end), overlap.title),
+                        text = stringResource(R.string.event_overlap, timeRangeText(item.start, item.end), item.title),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

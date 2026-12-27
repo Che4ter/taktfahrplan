@@ -56,7 +56,7 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 
 Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim Wechsel auf ein neues Gerät zieht der Plan über den Gerätetransfer von Android mit. Export und Import als Datei kommen nach 1.0.
 
-**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
+**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). In einem getakteten Netz sind es 30 min und drei Stunden, und von 03:00 bis 08:00 lädt der stündliche Job dort kein Programm. Nach einem Fehler versucht es die offene App nach 1, 2, 5 und dann alle 15 min wieder, ohne Programm bei fehlendem oder langsamem Netz jede Minute. Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
 
 ## Regeln aus dem Mockup
 
@@ -92,7 +92,7 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
   - Android 17: `MetricStyle` mit «Los in», «Raum», «Weg».
   - Android 16: Live Update mit Countdown. Android 14 und 15: normale Benachrichtigung.
   - Aktion: «Auslassen». Ein Tipp auf die Benachrichtigung öffnet das Event. «Bin unterwegs» ist per Entscheid gestrichen.
-  - Kurz vor der Erinnerung lädt die App das Programm neu, damit Zeit und Raum stimmen. Ohne Netz kommt die Erinnerung trotzdem pünktlich.
+  - Kurz vor der Erinnerung lädt die App das Programm neu, damit Zeit und Raum stimmen. Ohne Netz kommt die Erinnerung trotzdem pünktlich, und das System holt das Laden nach, sobald es wieder ein Netz gibt. Ist das Programm älter als 2 Stunden, steht dabei, von wann es ist.
 - **Planänderung:** neue Zeit, neuer Raum, abgesagt. Eine Meldung pro Sync.
 - **Aufzeichnung da:** gebündelt, höchstens einmal am Tag, nur für die Nachschau-Liste.
 - Exakte Alarme über `USE_EXACT_ALARM` (Kalender-App). Im Manifest zudem `POST_PROMOTED_NOTIFICATIONS` für Live Updates und `RECEIVE_BOOT_COMPLETED` für den Neustart. Sind Live Updates abgeschaltet (`canPostPromotedNotifications`), kommt eine normale Benachrichtigung.

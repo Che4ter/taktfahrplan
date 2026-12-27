@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -87,8 +88,8 @@ class SettingsScreenTest {
     fun settingsScreen_choices_areRadioButtonsOfAtLeast48dp() {
         show(content.copy(language = AppLanguage.German, colorMode = ColorMode.Track))
 
-        listOf("Same as the system", "English", "By kind").forEach {
-            choice(it).assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+        listOf(choice("System default", beside = "English"), choice("English"), choice("By kind")).forEach {
+            it.assertIsNotSelected().assertHeightIsAtLeast(48.dp)
         }
         listOf("Deutsch", "By track").forEach { choice(it).assertIsSelected().assertHeightIsAtLeast(48.dp) }
     }
@@ -101,7 +102,7 @@ class SettingsScreenTest {
 
         choice("Deutsch").performClick()
         choice("English").performClick()
-        choice("Same as the system").performClick()
+        choice("System default", beside = "English").performClick()
         choice("By track").performScrollTo().performClick()
 
         assertEquals(listOf(AppLanguage.German, AppLanguage.English, AppLanguage.System), languages)
@@ -113,7 +114,9 @@ class SettingsScreenTest {
         show(content.copy(appearance = Appearance.Dark))
 
         composeRule.onNode(hasText("Appearance") and isHeading()).assertIsDisplayed()
-        listOf("System default", "Light").forEach { choice(it).assertIsNotSelected().assertHeightIsAtLeast(48.dp) }
+        listOf(choice("System default", beside = "Light"), choice("Light")).forEach {
+            it.assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+        }
         choice("Dark").assertIsSelected().assertHeightIsAtLeast(48.dp)
         // Without the group a screen reader cannot say which of how many it is.
         choice("Dark").onParent().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
@@ -124,7 +127,8 @@ class SettingsScreenTest {
         val chosen = mutableListOf<Appearance>()
         show(content, onSetAppearance = chosen::add)
 
-        listOf("Dark", "Light", "System default").forEach { choice(it).performScrollTo().performClick() }
+        listOf("Dark" to "Light", "Light" to "Dark", "System default" to "Dark")
+            .forEach { (name, beside) -> choice(name, beside).performScrollTo().performClick() }
 
         assertEquals(listOf(Appearance.Dark, Appearance.Light, Appearance.System), chosen)
     }
@@ -264,6 +268,14 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_data_tellsOfTheImport() {
+        show(content)
+
+        composeRule.onNodeWithText("To import favourites from the Fahrplan app, share them there as text with Taktfahrplan.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "w1000dp-h700dp-240dpi")
     fun settingsScreen_wideWindow_keepsLinesReadable() {
         show(content)
@@ -287,8 +299,12 @@ class SettingsScreenTest {
         assertTrue("Wider than $width: ${bounds.right - bounds.left}", bounds.right - bounds.left <= width)
     }
 
-    private fun choice(text: String) = composeRule.onNodeWithText(text)
-        .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+    /** The language and the appearance both have a system default, which needs the name of a choice [beside] it. */
+    private fun choice(text: String, beside: String? = null): SemanticsNodeInteraction {
+        val name = hasText(text)
+        return composeRule.onNode(if (beside == null) name else name and hasAnySibling(hasText(beside)))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+    }
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
     private fun capture(uiState: SettingsUiState = content) {

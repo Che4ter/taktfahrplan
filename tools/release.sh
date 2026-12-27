@@ -16,6 +16,7 @@ set -euo pipefail
 
 readonly PACKAGE=app.taktfahrplan
 readonly UPDATE_PERMISSION=android.permission.REQUEST_INSTALL_PACKAGES
+readonly PROCESSOR=arm64-v8a
 readonly MAX_NOTES=2000
 readonly MAX_SIZE=$((200 * 1024 * 1024))
 
@@ -80,6 +81,10 @@ package=$(sed -n "1s/^package: name='\([^']*\)'.*/\1/p" "$work/new")
 ! grep -q '^application-debuggable' "$work/new" || fail "$apk is a debug build"
 grep -q "^uses-permission: name='$UPDATE_PERMISSION'" "$work/new" ||
     fail "$apk cannot update itself, so take the build from assembleGithubRelease"
+
+processors=$(sed -n "s/^native-code: //p" "$work/new")
+[[ $processors == "'$PROCESSOR'" ]] ||
+    fail "$apk must have libraries for $PROCESSOR alone, but has them for ${processors:-none}"
 
 for notes in "$notes_de" "$notes_en"; do
     length=$(jq -Rs 'gsub("^\\s+|\\s+$"; "") | length' "$notes")

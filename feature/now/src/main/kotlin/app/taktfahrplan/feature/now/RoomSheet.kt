@@ -36,6 +36,7 @@ import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.ui.ContentSheet
+import app.taktfahrplan.core.ui.R as UiR
 import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.hallName
 import app.taktfahrplan.core.ui.rememberClosableSheet
@@ -62,7 +63,7 @@ internal fun RoomSheetContent(rooms: RoomChoice, selected: Room?, onSelect: (Roo
     val query = search.text.trim().toString()
     // By the name of the hall too, as signs at the venue show it.
     val halls = rooms.halls.mapNotNull { (hall, inHall) ->
-        val name = stringResource(hallName(hall) ?: R.string.rooms_other)
+        val name = stringResource(hallName(hall) ?: UiR.string.other_rooms)
         val found = if (name.contains(query, ignoreCase = true)) inHall else inHall.filter { it.name.contains(query, ignoreCase = true) }
         if (found.isEmpty()) null else name to found
     }

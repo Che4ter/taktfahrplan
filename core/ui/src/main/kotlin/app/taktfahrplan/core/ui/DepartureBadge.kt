@@ -112,12 +112,12 @@ private fun badgeText(departure: Departure, isWalkEstimate: Boolean): BadgeText 
         time = departure.time,
         before = if (isWalkEstimate) R.string.badge_leave_about_before else R.string.badge_leave_before,
         after = R.string.badge_leave_after,
-        spoken = R.string.spoken_leave_in,
+        spoken = R.string.leave_in,
         isEstimate = isWalkEstimate,
     )
-    Departure.LeaveNow -> single(R.string.badge_leave_now, R.string.spoken_leave_now)
+    Departure.LeaveNow -> single(R.string.badge_leave_now, R.string.leave_now)
     is Departure.StartsIn ->
-        countdown(departure.time, R.string.badge_start_before, R.string.badge_start_after, R.string.spoken_starts_in)
+        countdown(departure.time, R.string.badge_start_before, R.string.badge_start_after, R.string.starts_in)
     is Departure.Running -> if (departure.since == Duration.ZERO) {
         single(R.string.badge_start_now, R.string.spoken_starts_now)
     } else {

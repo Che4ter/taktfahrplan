@@ -32,6 +32,7 @@ import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.weekdayText
 import kotlin.time.Duration
+import app.taktfahrplan.core.ui.R as UiR
 
 /** The top of the screen: what to leave for, or what else there is to know about the plan and the congress. */
 @Composable
@@ -58,9 +59,11 @@ internal fun NextUpSection(
                 onClick = onOpenSchedule,
             )
             Phase.During -> if (state.next == null) {
+                val maybes = state.maybes
+                val nextMaybe = maybes?.let { stringResource(R.string.next_maybe, it.title, formatTime(it.start)) }
                 Message(
-                    text = stringResource(R.string.nothing_left),
-                    detail = later,
+                    text = if (maybes == null) stringResource(R.string.nothing_left) else stringResource(R.string.only_maybes, maybes.count),
+                    detail = listOfNotNull(nextMaybe, later).joinToString("\n").ifEmpty { null },
                     button = stringResource(if (state.dayToSort == null) R.string.to_plan else R.string.to_shortlist),
                     onClick = { state.dayToSort?.let(onOpenShortlist) ?: onOpenPlan() },
                 )
@@ -93,7 +96,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
             Text(next.speakers, color = variant, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
         }
         val place = if (next.id == null && next.room == null) {
-            stringResource(R.string.next_own_entry)
+            stringResource(UiR.string.own_entry)
         } else {
             placeText(next.room, next.locationText)
         }
@@ -107,7 +110,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
         if (next.walk != null) {
             Text(
                 text = if (next.walk == Duration.ZERO) {
-                    stringResource(R.string.next_here)
+                    stringResource(if (next.isWalkEstimate) R.string.next_here_assumed else R.string.next_here)
                 } else {
                     stringResource(R.string.next_walk, walkText(next.walk, next.isWalkEstimate))
                 },

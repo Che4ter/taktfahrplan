@@ -35,7 +35,10 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     fun gapOf(cardness: Float): Float = gap * lerp(0.35f, 1f, cardness)
 
     /** The last hour ends above the toolbar. */
-    val endPadding = with(density) { ToolbarClearance.toPx() }
+    val bottomPadding = with(density) { ToolbarClearance.toPx() }
+
+    /** The last column does not touch the edge of the pane. */
+    val endPadding = with(density) { 6.dp.toPx() }
 
     /** In less there is no room for a number. Then the overview scrolls, as on a phone in landscape. */
     val shortestHour = with(density) { 12.dp.toPx() }
@@ -48,7 +51,9 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     val detailsColumn = with(density) { 168.dp.toPx() } * growth
     val widestColumn = with(density) { 280.dp.toPx() }
     val widestOverviewColumn = with(density) { 200.dp.toPx() }
-    val titlesMinute = with(density) { 2.1f.dp.toPx() } * growth
+
+    /** 40 minutes have room for five lines. */
+    val titlesMinute = with(density) { 2.25f.dp.toPx() } * growth
     val detailsMinute = with(density) { 3.dp.toPx() } * growth
 
     /** The width at which bars start to turn into cards, if the whole day rests with [overviewColumn]. */
@@ -68,10 +73,10 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
     private val startOfCards: Float
 
     init {
-        val fitting = width / columns.coerceAtLeast(1f)
+        val fitting = (width - metrics.endPadding) / columns.coerceAtLeast(1f)
         val overviewColumn = fitting.coerceIn(1f, metrics.widestOverviewColumn)
         startOfCards = metrics.startOfCards(overviewColumn)
-        val body = height - headerHeight(overviewColumn) - metrics.endPadding
+        val body = height - headerHeight(overviewColumn) - metrics.bottomPadding
         val overview = Scale(overviewColumn, (body / minutes).coerceIn(metrics.shortestHour / MINUTES_PER_HOUR, metrics.titlesMinute))
         // Few columns share the whole width.
         val spread = fitting.coerceAtMost(metrics.widestColumn)

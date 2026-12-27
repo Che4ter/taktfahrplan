@@ -18,10 +18,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.stateOf
@@ -44,16 +44,16 @@ internal data class LiveStream(
 )
 
 /** The planned sessions that are streamed at [now], ordered by start. */
-internal fun liveStreamsOf(schedule: Schedule, plan: Plan, media: Media, now: Instant): List<LiveStream> =
-    schedule.sessions
+internal fun liveStreamsOf(outlook: Outlook, media: Media, now: Instant): List<LiveStream> =
+    outlook.sessions
         .filter { it.start <= now && now < it.end }
-        .filter { plan.picks[it.id]?.state.let { state -> state == PickState.Going || state == PickState.Maybe } }
+        .filter { outlook.plan.picks[it.id]?.state.let { state -> state == PickState.Going || state == PickState.Maybe } }
         .sortedBy { it.start }
         .mapNotNull { session ->
             val live = media.stateOf(session, now) as? MediaState.Live
             live?.let {
-                val isMaybe = plan.picks[session.id]?.state == PickState.Maybe
-                LiveStream(session.id, session.title, schedule.rooms[session.roomId], session.end, it, isMaybe)
+                val isMaybe = outlook.plan.picks[session.id]?.state == PickState.Maybe
+                LiveStream(session.id, session.title, outlook.rooms[session.roomId], session.end, it, isMaybe)
             }
         }
 

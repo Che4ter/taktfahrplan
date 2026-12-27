@@ -7,11 +7,13 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.savedstate.serialization.encodeToSavedState
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.HallGroup
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
@@ -26,11 +28,13 @@ import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.feature.schedule.calendar.SessionItem
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -54,6 +58,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -88,8 +93,9 @@ class ScheduleViewModelTest {
         savedState: SavedStateHandle = SavedStateHandle(),
         val settings: FakeSettingsRepository = FakeSettingsRepository(),
         val news: FakePlanNewsRepository = FakePlanNewsRepository(),
+        whatsNext: WhatsNext = whatsNext(schedule, plan, clock, dispatcher),
     ) {
-        val viewModel = ScheduleViewModel(schedule, plan, settings, news, clock, savedState, dispatcher)
+        val viewModel = ScheduleViewModel(schedule, plan, settings, news, whatsNext, clock, savedState, dispatcher)
         private var collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
 
         init {
@@ -414,6 +420,19 @@ class ScheduleViewModelTest {
         assertNull(screen.content.earlier)
     }
 
+    /** So the screen composes no block again only because a minute is over. */
+    @Test
+    fun clock_nextMinute_keepsTheCalendarAsItIs() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("28T14:10"))
+        val before = screen.content
+
+        screen.clock.advanceBy(1.minutes)
+        advanceTimeBy(61.seconds)
+
+        assertSame(checkNotNull(before.calendar), screen.content.calendar)
+        assertEquals(1f, checkNotNull(screen.content.closestToNow) - checkNotNull(before.closestToNow), 0.001f)
+    }
+
     @Test
     fun clock_phoneSlept_isReadAgainAtOnce() = runTest(dispatcher) {
         val screen = Screen(this, clockAt("28T13:50"))
@@ -621,8 +640,9 @@ class ScheduleViewModelTest {
         val late = object : ScheduleRepository by fake {
             override val sessions: Flow<List<Session>> = loaded
         }
+        val plan = FakePlanRepository(fake)
         val viewModel = ScheduleViewModel(
-            late, FakePlanRepository(fake), FakeSettingsRepository(), FakePlanNewsRepository(), clock, SavedStateHandle(), dispatcher,
+            late, plan, FakeSettingsRepository(), FakePlanNewsRepository(), whatsNext(late, plan, clock, dispatcher), clock, SavedStateHandle(), dispatcher,
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
@@ -631,6 +651,23 @@ class ScheduleViewModelTest {
         loaded.value = sessions
         runCurrent()
         assertTrue(viewModel.uiState.value is ScheduleUiState.Content)
+    }
+
+    @Test
+    fun next_overlappingEvents_isTheOneToLeaveForFirst() = runTest(dispatcher) {
+        val clock = clockAt("28T14:00")
+        val near = session("near", "28T14:30", room = fork)
+        val far = session("far", "28T14:40", room = access)
+        val schedule = FakeScheduleRepository(listOf(near, far), rooms, clock)
+        val plan = FakePlanRepository(schedule)
+        listOf(near, far).forEach { plan.setPick(it.id, PickState.Going) }
+        val position = FakePositionRepository(clock).apply { setRoom(fork.id) }
+        val walks = MeasuredWalks(mapOf(fork.id to mapOf(access.id to 20)))
+
+        val screen = Screen(this, clock, schedule, plan, whatsNext = whatsNext(schedule, plan, clock, dispatcher, position, walks))
+
+        val next = checkNotNull(screen.content.calendar).items.filterIsInstance<SessionItem>().filter { it.isNext }
+        assertEquals(listOf("far"), next.map { it.key })
     }
 
     @Test

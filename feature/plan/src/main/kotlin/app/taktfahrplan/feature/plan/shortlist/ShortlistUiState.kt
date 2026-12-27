@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
@@ -12,7 +13,7 @@ import app.taktfahrplan.core.model.Track
 import kotlin.time.Instant
 
 /** What [ShortlistScreen] shows. */
-sealed interface ShortlistUiState {
+internal sealed interface ShortlistUiState {
     data object Loading : ShortlistUiState
 
     /** There has never been a schedule on this device, and loading it failed. */
@@ -39,24 +40,24 @@ sealed interface ShortlistUiState {
 }
 
 /** The session to decide about. */
-data class ShortlistCard(
+internal data class ShortlistCard(
     val session: Session,
     val room: Room?,
     /** What it is about if the app is in German. */
     val germanText: AnnotatedString?,
     /** What it is about if the app is in any other language. */
     val englishText: AnnotatedString?,
-    /** Titles of what the visitor attends at that time, ordered by start. */
-    val overlaps: List<String>,
+    /** What the visitor has planned for that time. */
+    val overlaps: PlanOverlaps,
     /** When it runs again, in order. */
     val repeats: List<Instant>,
 )
 
 /** What the visitor thinks of a session. */
-enum class Vote { No, Maybe, Going }
+internal enum class Vote { No, Maybe, Going }
 
 /** The sessions of one kind or of one track. */
-sealed interface Topic {
+internal sealed interface Topic {
     /** Stays the same across updates of the app, for the saved state. */
     val id: String
 

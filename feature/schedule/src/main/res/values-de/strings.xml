@@ -76,7 +76,7 @@
     <string name="evening">Abend</string>
     <string name="night">Nacht</string>
     <string name="fits_plan">Passt in meinen Plan</string>
-    <string name="fits_plan_hint">Blendet aus, was mit fixen Einträgen kollidiert</string>
+    <string name="fits_plan_hint">Blendet aus, was sich mit fixen Terminen überschneidet</string>
     <string name="not_recorded">Nur ohne Aufzeichnung</string>
     <string name="not_recorded_hint">Was du im Hauptprogramm später nicht nachschauen kannst</string>
     <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
@@ -90,10 +90,14 @@
     <string name="language_en">Englisch</string>
     <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
     <string name="stage">Saal</string>
-    <string name="other_rooms">Weitere Räume</string>
     <string name="reset">Zurücksetzen</string>
-    <!-- Closes the filters. The number is what the list will show. -->
+    <!-- Closes the filters. The number is what the list will show. The label has to fit into half the width of a phone. -->
     <plurals name="show_hits">
+        <item quantity="one">%1$d anzeigen</item>
+        <item quantity="other">%1$d anzeigen</item>
+    </plurals>
+    <!-- What the screen reader says for the same button -->
+    <plurals name="show_hits_spoken">
         <item quantity="one">%1$d Event anzeigen</item>
         <item quantity="other">%1$d Events anzeigen</item>
     </plurals>
@@ -108,12 +112,19 @@
     <!-- Header above the five big stages, and a shorter word for narrow columns -->
     <string name="calendar_main_stages">Hauptbühnen</string>
     <string name="calendar_main_stages_short">Haupt</string>
-    <!-- Header above rooms whose hall is not known -->
-    <string name="calendar_other_rooms">Weitere Räume</string>
+    <!-- Header above events without a room, which may still say where they are -->
     <string name="calendar_no_room">Ohne Raum</string>
     <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">Ost</string>
     <string name="calendar_entrance_short">Ein</string>
+    <!-- One letter for the same two, for columns too narrow for four -->
+    <string name="calendar_foyer_shortest">F</string>
+    <string name="calendar_entrance_shortest">E</string>
+    <!-- Short for the conference rooms on the upper floor of hall A4, at most four letters -->
+    <string name="calendar_conference_short">Conf</string>
+    <!-- One sign each for the other rooms and for events without a room -->
+    <string name="calendar_other_rooms_short">+</string>
+    <string name="calendar_no_room_short">\?</string>
     <plurals name="calendar_rooms">
         <item quantity="one">%1$d Raum</item>
         <item quantity="other">%1$d Räume</item>
@@ -132,6 +143,8 @@
     <!-- Title above events that started before the hour and are still on -->
     <string name="calendar_already_running">Läuft schon</string>
     <string name="calendar_all_rooms">Alle Räume im Kalender zeigen</string>
+    <!-- Read out after the title of the event that the visitor has to leave for next -->
+    <string name="calendar_next">Dein nächstes Event</string>
     <string name="calendar_zoom_in">Hineinzoomen</string>
     <string name="calendar_zoom_out">Herauszoomen</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->

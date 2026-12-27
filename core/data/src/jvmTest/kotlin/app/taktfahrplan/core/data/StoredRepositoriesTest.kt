@@ -103,6 +103,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         val sentEtags = mutableListOf<String?>()
         private val copying = Mutex()
 
+        override val plan = LocalPlanRepository(planDatabase, scheduleDao, copying, scope.backgroundScope)
         override val schedule = OfflineFirstScheduleRepository(
             fetch = { etag ->
                 sentEtags += etag
@@ -117,8 +118,8 @@ class StoredRepositoriesTest : RepositoryContract() {
             clock = clock,
             appVersion = appVersion,
             mapping = StandardTestDispatcher(scope.testScheduler),
+            onPlanUpdated = plan::refresh,
         )
-        override val plan = LocalPlanRepository(planDatabase, scheduleDao, copying)
         override val requests get() = sentEtags.size
 
         override fun serve(sessions: List<Session>, rooms: List<Room>, duration: Duration) {
@@ -441,6 +442,40 @@ class StoredRepositoriesTest : RepositoryContract() {
         assertEquals(listOf(a, b), stored.schedule.sessions.first())
     }
 
+    /** The server writes the same schedule in another order every few minutes. */
+    @Test
+    fun sync_sameScheduleInAnotherOrder_updatesOnlyTimeAndEtag() = runTest {
+        val database = with(databases) { scheduleDatabase() }
+        var replaced = 0
+        val counting = object : ScheduleDao by database.dao() {
+            override suspend fun replace(rows: ScheduleRows, state: ScheduleStateEntity) {
+                replaced++
+                database.dao().replace(rows, state)
+            }
+        }
+        val stored = Stored(this, database, with(databases) { planDatabase() }, counting)
+        val gone = session("gone")
+        val saal = fork.copy(id = RoomId("room-saal"), name = "Saal")
+        stored.sync(fresh(listOf(gone, a, b), rooms = listOf(fork, saal)))
+        stored.sync(fresh(listOf(a, b), rooms = listOf(fork, saal), etag = "one"))
+        val emissions = mutableListOf<List<Session>>()
+        backgroundScope.launch { stored.schedule.sessions.collect(emissions::add) }
+        runCurrent()
+        clock.advanceBy(1.hours)
+
+        assertEquals(SyncResult.Unchanged, stored.sync(fresh(listOf(b, a), rooms = listOf(saal, fork), etag = "two")))
+        runCurrent()
+
+        assertEquals(2, replaced)
+        assertEquals(listOf(listOf(a, b)), emissions)
+        assertEquals(clock.now(), stored.schedule.syncState.first().lastSuccess)
+        assertEquals(ScheduleStateEntity("two", clock.now(), appVersion = 1), database.dao().state())
+
+        val moved = b.copy(start = b.start + 1.minutes)
+        assertEquals(SyncResult.Updated, stored.sync(fresh(listOf(moved, a), rooms = listOf(saal, fork), etag = "three")))
+        assertEquals(listOf(moved, a), stored.schedule.sessions.first())
+    }
+
     @Test
     fun sync_afterAnAppUpdate_loadsTheUnchangedScheduleOnce() = runTest {
         val old = stored()
@@ -514,7 +549,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         val scheduleDatabase = with(databases) { scheduleDatabase() }
         stored(scheduleDatabase, planDatabase).sync(fresh(listOf(a, b)))
         val reports = mutableListOf<Pair<Set<SessionId>, Set<String>>>()
-        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex()) { new ->
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex(), backgroundScope) { new ->
             reports += new to planDatabase.dao().picks().map { it.id }.toSet()
         }
 

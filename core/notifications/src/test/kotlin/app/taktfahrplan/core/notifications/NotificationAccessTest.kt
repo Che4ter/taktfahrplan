@@ -51,11 +51,13 @@ class NotificationAccessTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun current_api37_knowsWhetherLiveUpdatesAreAllowed() {
         assertNotNull(access.current().liveUpdates)
     }
 
     @Test
+    @Config(sdk = [37])
     fun open_eachPage_leadsToThisApp() {
         val expected = mapOf(
             NotificationPage.App to Settings.ACTION_APP_NOTIFICATION_SETTINGS,

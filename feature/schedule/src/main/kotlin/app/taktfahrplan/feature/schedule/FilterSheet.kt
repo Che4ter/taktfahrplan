@@ -57,11 +57,13 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.ui.ContentSheet
 import app.taktfahrplan.core.ui.SheetTitle
+import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.buildingText
 import app.taktfahrplan.core.ui.hallName
 import app.taktfahrplan.core.ui.rememberClosableSheet
 import java.util.Locale
 import kotlin.math.roundToInt
+import app.taktfahrplan.core.ui.R as UiR
 
 /** All filters. Every change applies at once, so the button can tell how much is left. */
 @Composable
@@ -163,7 +165,7 @@ internal fun FilterSheetContent(
                     )
                 }
             }
-            Section(R.string.other_rooms) {
+            Section(UiR.string.other_rooms) {
                 state.halls.forEach { hall ->
                     ChoiceChip(
                         label = hallName(hall)?.let { stringResource(it) } ?: hall.name,
@@ -188,9 +190,10 @@ internal fun FilterSheetContent(
                 modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.medium,
             ) { Text(stringResource(R.string.reset), textAlign = TextAlign.Center) }
+            val spoken = pluralStringResource(R.plurals.show_hits_spoken, state.counts.hits, state.counts.hits)
             Button(
                 onClick = onShow,
-                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp),
+                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp).semantics { contentDescription = spoken },
                 shape = MaterialTheme.shapes.medium,
             ) { Text(pluralStringResource(R.plurals.show_hits, state.counts.hits, state.counts.hits), textAlign = TextAlign.Center) }
         }
