@@ -62,9 +62,9 @@ jobs:
             if [[ $name == *Password && -n $value ]]; then echo "::add-mask::$value"; fi
           done <<<"$SIGNING_PROPERTIES"
 
-      # The configuration cache would write the passwords to the disk. Lint is one of the checks.
+      # The configuration cache would write the passwords to the disk. Lint is one of the checks. For the retries see checks.yml.
       - run: >-
-          ./gradlew :app:assembleGithubRelease -x :app:lintVitalGithubRelease --no-configuration-cache
+          ./gradlew -Dorg.gradle.internal.network.retry.max.attempts=8 :app:assembleGithubRelease -x :app:lintVitalGithubRelease --no-configuration-cache
           -Ptaktfahrplan.keystore.properties="$RUNNER_TEMP/signing/keystore.properties"
 
       - if: always()

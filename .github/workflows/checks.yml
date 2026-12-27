@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Many jobs load everything at once, and then Maven Central asks to wait. Gradle gives up after 3 seconds, this makes it 2 minutes.
+  RETRY: -Dorg.gradle.internal.network.retry.max.attempts=8
+
 jobs:
   check:
     name: Check ${{ matrix.part }}
@@ -43,7 +47,7 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-disabled: true
-      - run: ./gradlew ${{ matrix.tasks }} --continue
+      - run: ./gradlew $RETRY ${{ matrix.tasks }} --continue
       # The pictures that differ are in build/outputs/roborazzi.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -73,7 +77,7 @@ jobs:
       - name: Test with SDK ${{ matrix.sdk }}
         run: |
           git ls-files '*robolectric.properties' | xargs sed -i 's/^sdk=.*/sdk=${{ matrix.sdk }}/'
-          ./gradlew testDebugUnitTest --continue
+          ./gradlew $RETRY testDebugUnitTest --continue
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
