@@ -64,6 +64,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.Way
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
 
 /** What a [SessionRow] shows. Texts are ready to display. */
@@ -100,7 +101,7 @@ private fun SessionRowState.toMenuState() =
  * [onSetPick] is for all the other choices, each of them with its name: a menu after a long press or a tap on a star that
  * is set, and the actions of screen readers. A swipe to the right plans the session and one to the left marks it as a
  * maybe. Without [onSetTurnedDown] the menu does not offer to turn it down, or to show it again, and without
- * [onShare] it does not offer to share it.
+ * [onShare] it does not offer to share it. The [way] is in there too if there is one.
  *
  * With [nudge] the row moves aside by itself once to show what a swipe does. [onGestureKnown] is called when the visitor
  * has seen that, and with every swipe or long press.
@@ -116,6 +117,7 @@ public fun SessionRow(
     modifier: Modifier = Modifier,
     onSetTurnedDown: ((Boolean) -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    way: Way? = null,
     nudge: Boolean = false,
     onGestureKnown: () -> Unit = {},
     lead: @Composable (() -> Unit)? = null,
@@ -135,9 +137,9 @@ public fun SessionRow(
             starAction = stringResource(if (opensMenu) R.string.pick_action_choose else R.string.pick_action_plan),
             onStar = { if (opensMenu) menuOpen = true else onPick() },
             onLongPress = onLongPress,
-            actions = pickActions(menuState, onSetPick, onSetTurnedDown, onShare),
+            actions = pickActions(menuState, onSetPick, onSetTurnedDown, onShare, way),
             lead = lead,
-        ) { PickMenu(menuOpen, menuState, onSetPick, onSetTurnedDown, onDismiss = { menuOpen = false }, onShare = onShare) }
+        ) { PickMenu(menuOpen, menuState, onSetPick, onSetTurnedDown, onDismiss = { menuOpen = false }, onShare = onShare, way = way) }
     }
 }
 

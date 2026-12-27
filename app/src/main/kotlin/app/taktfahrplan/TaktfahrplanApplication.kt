@@ -35,6 +35,7 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner, Configura
             scope = applicationScope,
             clock = clock,
             openEvent = { eventIntent(this, it) },
+            showWay = { wayIntent(this, it) },
             requestSync = ::syncForReminder,
             openPlan = { planIntent(this) },
         )

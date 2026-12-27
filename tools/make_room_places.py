@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Precomputes hall, map point and walking minutes for every room of the schedule feed.
+"""Precomputes hall, map point, slug and walking minutes for every room of the schedule feed, and the names of all places.
 
 The feed names no hall for most rooms and a wrong one for some, so the places come from c3nav.
-Usage: python3 -I tools/make_room_places.py FEED LOCATIONS NAV OUTPUT
+Usage: python3 -I tools/make_room_places.py FEED LOCATIONS NAV OUTPUT PLACES
 
 FEED       schedule.v2.json
 LOCATIONS  answer of the c3nav endpoint /api/v2/map/locations/
 NAV        walking graph with `nodes` {id: [level, x, y]} and `edges` [[from, to, metres, way type]]
 OUTPUT     core/data/src/commonMain/resources/app/taktfahrplan/core/data/room-places.json
+PLACES     map-places.json beside it, with the c3nav slug for every name an event can state as its place
 """
 import argparse
 import heapq
@@ -126,6 +127,27 @@ class WalkingGraph:
         return max(1, math.ceil(min(reachable) / METRES_PER_SECOND / 60)) if reachable else None
 
 
+def key_of(name):
+    """What is left of a name to compare it, the same as in RoomPlaces.kt."""
+    return "".join(char for char in name.lower().replace("assembly", "") if char.isalnum())
+
+
+def slugs_by_name(rooms, locations):
+    """The slug for each key of a name. Rooms go before titles and titles before slugs. A name of two places is none."""
+    named = [(room["name"], (locations.of_room(room) or {}).get("slug")) for room in rooms]
+    titles = [(location["title"], slug) for slug, location in locations.by_slug.items()]
+    slugs = [(slug, slug) for slug in locations.by_slug]
+    places = {}
+    for names in (named, titles, slugs):
+        found = defaultdict(set)
+        for name, slug in names:
+            found[key_of(name)].add(slug)
+        for key, candidates in found.items():
+            if key and key not in places:
+                places[key] = candidates.pop() if len(candidates) == 1 else None
+    return {key: slug for key, slug in sorted(places.items()) if slug}
+
+
 def room_places(feed, locations, nav):
     rooms = feed["schedule"]["conference"]["rooms"]
     found = {room["guid"]: Locations.of_room(locations, room) for room in rooms}
@@ -149,6 +171,7 @@ def room_places(feed, locations, nav):
                 "name": room["name"],
                 "hall": hall,
                 "point": location["point"] if location else None,
+                "slug": location.get("slug") if location else None,
                 "minutes": minutes,
             }
         )
@@ -157,14 +180,17 @@ def room_places(feed, locations, nav):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("feed", "locations", "nav", "output"):
+    for name in ("feed", "locations", "nav", "output", "places"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     feed, locations, nav = (json.loads(path.read_text("utf-8")) for path in (args.feed, args.locations, args.nav))
 
-    places = room_places(feed, Locations(locations), nav)
+    locations = Locations(locations)
+    places = room_places(feed, locations, nav)
     lines = ",\n".join(json.dumps(place, ensure_ascii=False, separators=(",", ":")) for place in places)
     args.output.write_text(f"[\n{lines}\n]\n", "utf-8")
+    slugs = slugs_by_name(feed["schedule"]["conference"]["rooms"], locations)
+    args.places.write_text(json.dumps(slugs, ensure_ascii=False, indent=0, separators=(",", ":")) + "\n", "utf-8")
     print(f"{len(places)} rooms, without a point: {[p['name'] for p in places if not p['point']]}")
 
 

@@ -24,6 +24,7 @@ import app.taktfahrplan.core.model.reachable
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.title
+import app.taktfahrplan.core.model.wayTo
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -105,6 +106,7 @@ private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: 
         isWalkEstimate = isWalkEstimate,
         overlapping = overlapping.map { it.title },
         change = changes[session?.id],
+        way = item.wayTo(rooms[item.roomId]).takeUnless { walk == Duration.ZERO && !isWalkEstimate },
     )
 }
 
@@ -175,6 +177,7 @@ private class Search(
             pick = plan.picks[session.id]?.state,
             recordingPlanned = session.recordingPlanned,
             change = changes[session.id],
+            way = session.wayTo(outlook.rooms[session.roomId]),
         )
     }
 }

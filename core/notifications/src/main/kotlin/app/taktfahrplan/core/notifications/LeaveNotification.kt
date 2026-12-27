@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.Metric
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.Way
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
@@ -24,11 +25,13 @@ private val clockTime = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of(
  *
  * @param canPromote whether the visitor allows Live Updates of this app
  * @param openEvent the way to the screen of a session
+ * @param showWay an activity that shows a way
  */
 internal class SystemReminderNotifications(
     private val context: Context,
     private val canPromote: () -> Boolean,
     private val openEvent: (SessionId) -> Intent,
+    private val showWay: (Way) -> Intent,
 ) : ReminderNotifications {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -70,9 +73,10 @@ internal class SystemReminderNotifications(
             .setTimeoutAfter((reminder.start - now).inWholeMilliseconds)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(reminder, phase, target))
-            .setContentIntent(open(reminder.sessionId))
+            .setContentIntent(activity(reminder.code, openEvent(reminder.sessionId)))
             .setDeleteIntent(context.reminderIntent(ReminderAction.Dismissed, reminder.code, reminder))
-            .addAction(skip(reminder))
+        reminder.way?.let { builder.addAction(0, context.getString(R.string.reminder_show_way), activity(reminder.code, showWay(it))) }
+        builder.addAction(skip(reminder))
         builder.extras.putBundle(REMINDER, reminder.toBundle())
         if (Build.VERSION.SDK_INT >= 36 && canPromote()) builder.promote(reminder, phase, target, note, age)
         return builder.build()
@@ -164,10 +168,10 @@ internal class SystemReminderNotifications(
     }
 
     /** Leads straight to the screen, because the system does not let a receiver open one. */
-    private fun open(id: SessionId): PendingIntent = PendingIntent.getActivity(
+    private fun activity(code: Int, intent: Intent): PendingIntent = PendingIntent.getActivity(
         context,
-        id.code,
-        openEvent(id),
+        code,
+        intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 }

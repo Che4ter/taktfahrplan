@@ -4,4 +4,12 @@
     <!-- To load less on a network that may cost something. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Where the visitor is. Congress Navi defines it and grants it to nobody but this app, so nobody is ever asked. -->
+    <uses-permission android:name="app.congressnavi.permission.READ_POSITION" />
+
+    <queries>
+        <!-- Without this the system says that there is no such provider. -->
+        <provider android:authorities="app.congressnavi.position" />
+    </queries>
+
 </manifest>

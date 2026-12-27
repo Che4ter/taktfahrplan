@@ -38,6 +38,8 @@ public data class Session(
     /** Equal for sessions that repeat each other, see [repeatKeyOf]. */
     val repeatKey: String,
     val cancelled: Boolean,
+    /** Where it is on the map of the venue as far as its [locationText] or its host says so, see [Room.slug]. */
+    val mapSlug: String? = null,
 )
 
 /** Whether the schedule says where it takes place, in whatever form. */

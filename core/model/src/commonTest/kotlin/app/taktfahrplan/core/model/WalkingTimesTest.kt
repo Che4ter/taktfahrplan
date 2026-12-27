@@ -88,6 +88,20 @@ class WalkingTimesTest {
         assertEquals(WalkingTime(10, isEstimate = true), measured.among(listOf(moved)).between(moved.id, a1a))
     }
 
+    @Test
+    fun walk_otherPace_takesAccordinglyLonger() {
+        fun minutesAt(speed: Double?) = measured.among(emptyList(), speed).let { listOf(it.minutes(a1a, b1a), it.minutes(b1a, a1b), it.minutes(a1a, a1a)) }
+
+        assertEquals(listOf<Int?>(4, 8, 0), minutesAt(null))
+        assertEquals(listOf<Int?>(4, 8, 0), minutesAt(MeasuredWalks.SPEED))
+        // The pace that Congress Navi starts with is so close that the minutes stay the same.
+        assertEquals(listOf<Int?>(4, 8, 0), minutesAt(1.0))
+        assertEquals(listOf<Int?>(7, 15, 0), minutesAt(MeasuredWalks.SPEED / 2))
+        assertEquals(listOf<Int?>(2, 4, 0), minutesAt(MeasuredWalks.SPEED * 2))
+        val slow = measured.among(listOf(Room(newInA1, "New A1", Hall.A1, point = null)), MeasuredWalks.SPEED / 2)
+        assertEquals(WalkingTime(15, isEstimate = true), slow.between(newInA1, b1a))
+    }
+
     private companion object {
         val a1a = RoomId("a1 a")
         val a1b = RoomId("a1 b")

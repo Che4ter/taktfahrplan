@@ -73,6 +73,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.wayTo
 import app.taktfahrplan.core.ui.EmptyState
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.start
@@ -83,6 +84,7 @@ import app.taktfahrplan.core.ui.PickReport
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionColors
+import app.taktfahrplan.core.ui.WayButton
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
@@ -376,6 +378,7 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
             Column {
                 Text(withStrongPlace(place, place), Modifier.speaksPlace(place), style = MaterialTheme.typography.bodyLarge)
                 change.takeIf { isOnlyPlace }?.let { Detail(it) }
+                WayButton(session.wayTo(content.room), Modifier.padding(top = 4.dp))
             }
         }
         when {

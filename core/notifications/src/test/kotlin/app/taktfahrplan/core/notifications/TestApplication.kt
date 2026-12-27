@@ -38,6 +38,7 @@ class TestApplication : Application(), NotificationsOwner {
             scope.backgroundScope,
             clock,
             openEvent = { id -> Intent("open").putExtra("id", id.value) },
+            showWay = { way -> Intent("way").putExtra("target", way.target) },
             openPlan = { Intent("plan") },
             random = NoRandom,
         )

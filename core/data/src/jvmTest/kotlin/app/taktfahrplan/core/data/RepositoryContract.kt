@@ -348,7 +348,7 @@ abstract class RepositoryContract {
     @Test
     fun sync_roomLeavesWithPlannedSession_keepsItsName() = runTest {
         val subject = newInstallation()
-        val lounge = fork.copy(id = RoomId("lounge"), name = "Lounge")
+        val lounge = fork.copy(id = RoomId("lounge"), name = "Lounge", slug = null)
         subject.serve(listOf(a, b.copy(roomId = lounge.id)), rooms = listOf(fork, lounge))
         subject.schedule.sync()
         subject.plan.setPick(b.id, PickState.Going)

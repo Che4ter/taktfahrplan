@@ -100,6 +100,21 @@ internal class Navigator(
         selected = TopLevelDestination.Start
     }
 
+    /** What the schedule is to search for, until it does. */
+    var search: String? by mutableStateOf(null)
+        private set
+
+    /** Shows the schedule itself with the results for [query]. */
+    fun openSearch(query: String) {
+        stackOf(TopLevelDestination.Schedule).keepFirst(1)
+        selected = TopLevelDestination.Schedule
+        search = query
+    }
+
+    fun onSearchShown() {
+        search = null
+    }
+
     /** Shows [destination] itself, whatever is open there. */
     fun openRoot(destination: TopLevelDestination) {
         stackOf(destination).keepFirst(1)

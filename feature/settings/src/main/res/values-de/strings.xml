@@ -39,6 +39,10 @@
     <string name="settings_data">Deine Daten</string>
     <string name="settings_data_private">Kein Account, kein Tracking. Die App lädt Programm, Streams und Aufzeichnungen, alle öffentlich, und schickt nichts über dich.</string>
     <string name="settings_data_transfer">Das Backup von Android sichert deinen Plan und die Einstellungen etwa einmal am Tag verschlüsselt in der Cloud, wenn es eingeschaltet ist und das Handy eine Bildschirmsperre hat. Der Gerätetransfer nimmt sie direkt auf ein neues Handy mit.</string>
+    <!-- Congress Navi is another app. A tap opens it. -->
+    <string name="settings_navi">Standort aus Congress Navi</string>
+    <string name="settings_navi_details">Weiss Congress Navi, wo du bist, zählen die Wege von dort. Das bleibt auf diesem Handy und wird nicht gespeichert.</string>
+    <string name="settings_navi_missing">Congress Navi ist nicht installiert</string>
 
     <string name="settings_updates">Updates</string>
 

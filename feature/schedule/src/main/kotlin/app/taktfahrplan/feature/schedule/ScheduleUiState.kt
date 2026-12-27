@@ -12,6 +12,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.Way
 import app.taktfahrplan.core.ui.share.SessionToShare
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
@@ -103,6 +104,7 @@ internal data class ScheduleRow(
     val turnedDown: Boolean,
     val change: UnseenChange?,
     val hubUrl: String,
+    val way: Way? = null,
 )
 
 /** What others get to know about it. */

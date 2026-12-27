@@ -19,7 +19,6 @@ public data class Settings(
     val colorMode: ColorMode = ColorMode.Kind,
     val appearance: Appearance = Appearance.System,
     val reminders: Boolean = true,
-    val positioning: Boolean = false,
     /** Whether an assistant may use the app. */
     val assistant: Boolean = false,
     /** The view of the schedule that was used last. */

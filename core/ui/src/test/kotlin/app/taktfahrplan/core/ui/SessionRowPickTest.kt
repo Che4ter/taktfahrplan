@@ -51,8 +51,10 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.Way
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,6 +85,7 @@ class SessionRowPickTest {
     )
 
     private var state by mutableStateOf(talk)
+    private var way by mutableStateOf<Way?>(null)
     private val events = mutableListOf<String>()
     private var timesKnown = 0
     private lateinit var inputMode: InputModeManager
@@ -138,6 +141,21 @@ class SessionRowPickTest {
 
         assertEquals(listOf("no", "set WatchLater"), events)
         assertEquals(listOf(HapticFeedbackType.LongPress, HapticFeedbackType.LongPress), haptics)
+    }
+
+    @Test
+    fun menu_way_isShownOnlyIfThereIsOne() {
+        show(talk)
+        row.performTouchInput { longClick() }
+        composeRule.onNodeWithText("Show the way").assertDoesNotExist()
+        composeRule.onNodeWithText("No").performClick()
+
+        way = Way("one", Instant.fromEpochSeconds(5))
+        row.performTouchInput { longClick() }
+        composeRule.onNodeWithText("Show the way").performClick()
+
+        assertEquals(listOf("no", "way one"), events)
+        assertTrue("Show the way" in row.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
     }
 
     @Test
@@ -465,7 +483,7 @@ class SessionRowPickTest {
         composeRule.setContent {
             inputMode = LocalInputModeManager.current
             TaktfahrplanTheme {
-                CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                CompositionLocalProvider(LocalHapticFeedback provides feedback, LocalShowWay provides { events += "way ${it.target}" }) {
                     wrap { Rows(nudge) }
                 }
             }
@@ -488,6 +506,7 @@ class SessionRowPickTest {
                 onSetPick = { events += "set $it" },
                 onSetTurnedDown = { events += if (it) "no" else "show again" },
                 onShare = { events += "share" },
+                way = way,
                 nudge = nudge,
                 onGestureKnown = { timesKnown++ },
             )

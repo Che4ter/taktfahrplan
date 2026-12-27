@@ -39,6 +39,6 @@ internal fun AppContainer(
     endProcess()
     process = SupervisorJob()
     val scope = CoroutineScope(process + Dispatchers.Unconfined)
-    val notifications = NotificationsContainer(context, data, scope, clock, { eventIntent(context, it) }) { planIntent(context) }
+    val notifications = NotificationsContainer(context, data, scope, clock, { eventIntent(context, it) }, { wayIntent(context, it) }) { planIntent(context) }
     return AppContainer(data, clock, notifications, widgetsOf(context, data, notifications, clock, scope), updates)
 }

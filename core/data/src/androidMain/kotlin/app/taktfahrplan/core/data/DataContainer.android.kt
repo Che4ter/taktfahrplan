@@ -48,6 +48,7 @@ public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenC
         fetchSchedule = { etag -> feed.fetch(etag) },
         mediaFeed = HttpMediaFeed({ client }, streamFeedUrl, recordingFeedUrl),
         isMetered = connectivity::isActiveNetworkMetered,
+        readNavi = { app.contentResolver.readNaviPosition() },
         scope = scope,
         clock = clock,
         appVersion = app.packageInfo().longVersionCode,

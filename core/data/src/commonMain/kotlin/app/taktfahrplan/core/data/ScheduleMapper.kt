@@ -34,6 +34,7 @@ internal fun Session.toEntity(position: Int): SessionEntity = SessionEntity(
     hubUrl = hubUrl,
     repeatKey = repeatKey,
     cancelled = cancelled,
+    mapSlug = mapSlug,
 )
 
 internal fun SessionEntity.toSession(): Session = Session(
@@ -54,6 +55,7 @@ internal fun SessionEntity.toSession(): Session = Session(
     hubUrl = hubUrl,
     repeatKey = repeatKey,
     cancelled = cancelled,
+    mapSlug = mapSlug,
 )
 
 internal fun roomsOf(rows: ScheduleRows): Map<RoomId, Room> = rows.rooms.associate { row ->

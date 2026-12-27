@@ -13,6 +13,8 @@
     <string name="reminder_walk_about">etwa %1$d min Weg</string>
     <!-- When the schedule was loaded, if that is long ago: a time such as 09:40, or a day and a time. -->
     <string name="reminder_schedule_from">Stand %1$s</string>
+    <!-- Opens a map in another app. As short as possible, because it is a button. -->
+    <string name="reminder_show_way">Weg zeigen</string>
     <string name="reminder_skip">Auslassen</string>
     <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
     <string name="reminder_skip_failed">Konnte nicht ausgelassen werden</string>

@@ -35,12 +35,13 @@ internal expect fun readFixture(path: String): String
 private class FixtureJson(val rooms: List<RoomJson>, val sessions: List<SessionJson>)
 
 @Serializable
-private class RoomJson(val id: String, val name: String, val hall: Hall, val point: List<Double>?) {
+private class RoomJson(val id: String, val name: String, val hall: Hall, val point: List<Double>?, val slug: String?) {
     fun toRoom() = Room(
         id = RoomId(id),
         name = name,
         hall = hall,
         point = point?.let { (level, x, y) -> MapPoint(level.toInt(), x, y) },
+        slug = slug,
     )
 }
 
@@ -58,6 +59,7 @@ private class SessionJson(
     val end: Instant,
     val roomId: String?,
     val locationText: String?,
+    val mapSlug: String?,
     val kind: SessionKind,
     val track: Track?,
     val languages: List<String>,
@@ -85,5 +87,6 @@ private class SessionJson(
         hubUrl = hubUrl,
         repeatKey = repeatKeyOf(SessionId(id), kind, title),
         cancelled = false,
+        mapSlug = mapSlug,
     )
 }

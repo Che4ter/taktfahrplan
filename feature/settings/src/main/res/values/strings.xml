@@ -42,6 +42,10 @@
     <string name="settings_data">Your data</string>
     <string name="settings_data_private">No account, no tracking. The app downloads the schedule, streams and recordings, all of them public, and sends nothing about you.</string>
     <string name="settings_data_transfer">Android’s backup saves your plan and settings to the cloud about once a day, encrypted, if it is turned on and the phone has a screen lock. Device transfer takes them straight to a new phone.</string>
+    <!-- Congress Navi is another app. A tap opens it. -->
+    <string name="settings_navi">Position from Congress Navi</string>
+    <string name="settings_navi_details">If Congress Navi knows where you are, walking times start there. That stays on this phone and is not stored.</string>
+    <string name="settings_navi_missing">Congress Navi is not installed</string>
 
     <string name="settings_updates">Updates</string>
 

@@ -52,6 +52,7 @@ private val scheduleOldAfter = 2.hours
 private val tolerance = 1.seconds
 
 // Together these stay below the ten seconds after which the system may end a receiver.
+private val positionLimit = 1.seconds
 private val alarmReadingLimit = 1.seconds
 private val refreshLimit = 5.seconds
 private val readingLimit = 3.seconds
@@ -93,6 +94,8 @@ internal class LeaveReminders(
      * back later. Afterwards somebody has to call [reschedule].
      */
     private val requestSync: (currentFor: Duration) -> Unit = {},
+    /** Finds out where the visitor is now, as far as another app knows it. */
+    private val refreshPosition: suspend () -> Unit = {},
 ) : ReminderScheduler {
     private val oneAtATime = Mutex()
 
@@ -156,12 +159,13 @@ internal class LeaveReminders(
     }
 
     /**
-     * Shows what is due, then loads the schedule, unless that was just done, and corrects what has changed. The network
-     * never delays a reminder.
+     * Asks where the visitor is and shows what is due, then loads the schedule, unless that was just done, and corrects what
+     * has changed. The network never delays a reminder.
      *
      * @param reminder what the alarm was set for, in case the plan cannot be read now
      */
     suspend fun onAlarm(reminder: Reminder?) {
+        withTimeoutOrNull(positionLimit) { refreshPosition() }
         val updated = update(alarmReadingLimit)
         if (!updated && reminder != null) showUnchecked(reminder)
 

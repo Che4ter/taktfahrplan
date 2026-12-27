@@ -12,6 +12,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Way
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -29,6 +30,17 @@ class NowContentTest {
         assertEquals(Departure.LeaveIn(6.minutes), content.next?.departure)
         assertEquals(10.minutes, content.next?.walk)
         assertEquals(fork, content.next?.room)
+    }
+
+    @Test
+    fun way_isThereUnlessTheVisitorIsToo() {
+        val known = rooms + (fork.id to fork.copy(slug = "fork"))
+        val soon = session("soon", "27T14:40", "27T15:00", fork)
+        val content = contentAt("27T14:04", listOf(talk, soon), planOf(talk), room = access, allRooms = known)
+
+        assertEquals(Way("fork", talk.start), content.next?.way)
+        assertEquals(null, contentAt("27T14:04", listOf(talk), planOf(talk), room = fork, allRooms = known).next?.way)
+        assertEquals(listOf(Way("fork", soon.start)), contentAt("27T14:04", listOf(soon), planOf(), allRooms = known).soon.rows.map { it.way })
     }
 
     @Test

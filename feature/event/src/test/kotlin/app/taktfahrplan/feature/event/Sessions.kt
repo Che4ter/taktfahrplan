@@ -10,7 +10,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.repeatKeyOf
 import kotlin.time.Instant
 
-internal val fork = Room(RoomId("fork"), "fork", Hall.B7, point = null)
+internal val fork = Room(RoomId("fork"), "fork", Hall.B7, point = null, slug = "fork")
 
 /** [start] and [end] are local times such as `27T14:20`. */
 internal fun session(

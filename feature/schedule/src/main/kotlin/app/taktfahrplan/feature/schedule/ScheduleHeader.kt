@@ -19,8 +19,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -94,7 +94,9 @@ import app.taktfahrplan.core.ui.R as UiR
 internal fun ScheduleHeader(
     state: ScheduleUiState.Content,
     selectedDay: CongressDay,
-    searchOpen: Boolean,
+    /** `null` while the search is closed. */
+    searchField: TextFieldState?,
+    searchTakesFocus: Boolean,
     collapse: TopAppBarState,
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit,
@@ -121,9 +123,9 @@ internal fun ScheduleHeader(
                     updateLimit()
                 },
             ) {
-                if (searchOpen) SearchBar(state.filter.query, onSearch, onCloseSearch)
+                if (searchField != null) SearchBar(searchField, searchTakesFocus, onSearch, onCloseSearch)
             }
-            DaysAndViews(state, selectedDay, onSelectDay, onSetView, onOpenSearch = if (searchOpen) null else onOpenSearch)
+            DaysAndViews(state, selectedDay, onSelectDay, onSetView, onOpenSearch = onOpenSearch.takeIf { searchField == null })
             Column(
                 Modifier.collapsing(collapse).onSizeChanged {
                     bottomHeight = it.height
@@ -259,12 +261,11 @@ private fun Modifier.collapsing(state: TopAppBarState): Modifier = clipToBounds(
 }
 
 @Composable
-private fun SearchBar(query: String, onSearch: (String) -> Unit, onClose: () -> Unit) {
-    val field = rememberTextFieldState(query)
+private fun SearchBar(field: TextFieldState, takesFocus: Boolean, onSearch: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     val currentOnSearch by rememberUpdatedState(onSearch)
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { currentOnSearch(it) } }
-    LaunchedEffect(focus) { focus.requestFocus() }
+    LaunchedEffect(focus) { if (takesFocus) focus.requestFocus() }
 
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = TopAppBarDefaults.TopAppBarExpandedHeight).padding(end = 12.dp),

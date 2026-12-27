@@ -16,14 +16,10 @@ internal suspend fun checkPosition(repository: PositionRepository) {
     assertEquals(chosen("three"), repository.position.first())
     assertEquals(recentRooms, repository.recentRooms.first())
 
-    val measured = Position(RoomId("six"), PositionSource.Wifi, precisionMeters = 12.5)
-    repository.update(measured)
-    assertEquals(measured, repository.position.first())
-
-    val nowhere = Position(roomId = null, PositionSource.Wifi, precisionMeters = null)
-    repository.update(nowhere)
-    assertEquals(nowhere, repository.position.first())
-    assertEquals(recentRooms, repository.recentRooms.first())
+    // Without the other app nothing changes.
+    repository.refresh()
+    assertEquals(chosen("three"), repository.position.first())
+    assertEquals(null to null, repository.lastMeasuredAt.first() to repository.walkingSpeed.first())
 }
 
 /** What [checkPosition] leaves behind. */

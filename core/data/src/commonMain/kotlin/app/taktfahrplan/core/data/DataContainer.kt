@@ -6,6 +6,7 @@ import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.network.FeedResult
 import app.taktfahrplan.core.data.network.MediaFeed
+import app.taktfahrplan.core.model.NaviPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -36,6 +37,7 @@ internal class StoredDataContainer(
     fetchSchedule: suspend (etag: String?) -> FeedResult,
     mediaFeed: MediaFeed,
     isMetered: () -> Boolean,
+    readNavi: suspend () -> NaviPosition?,
     scope: CoroutineScope,
     clock: ScreenClock,
     /** Goes up with every update of the app. */
@@ -71,7 +73,8 @@ internal class StoredDataContainer(
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
 
-    override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
+    override val positionRepository: PositionRepository =
+        LocalPositionRepository(positionStore, clock, scheduleRepository.rooms, scope, readNavi)
 
     override val planNews: PlanNewsRepository = StoredPlanNewsRepository(
         store = newsMemory,

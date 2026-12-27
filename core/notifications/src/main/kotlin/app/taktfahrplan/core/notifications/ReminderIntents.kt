@@ -27,6 +27,7 @@ private const val PLACE = "place"
 private const val START = "start"
 private const val LEAVE_AT = "leave_at"
 private const val IS_ESTIMATE = "is_estimate"
+private const val WAY = "way"
 
 internal fun Reminder.toBundle(): Bundle = Bundle().apply {
     putString(ID, sessionId.value)
@@ -35,6 +36,7 @@ internal fun Reminder.toBundle(): Bundle = Bundle().apply {
     putLong(START, start.toEpochMilliseconds())
     leaveAt?.let { putLong(LEAVE_AT, it.toEpochMilliseconds()) }
     putBoolean(IS_ESTIMATE, isEstimate)
+    putString(WAY, wayTarget)
 }
 
 internal fun Bundle.toReminder(): Reminder? {
@@ -48,6 +50,7 @@ internal fun Bundle.toReminder(): Reminder? {
         start = Instant.fromEpochMilliseconds(getLong(START)),
         leaveAt = if (containsKey(LEAVE_AT)) Instant.fromEpochMilliseconds(getLong(LEAVE_AT)) else null,
         isEstimate = getBoolean(IS_ESTIMATE),
+        wayTarget = getString(WAY),
     )
 }
 

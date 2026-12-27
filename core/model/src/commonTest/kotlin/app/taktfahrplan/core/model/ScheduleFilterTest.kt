@@ -14,6 +14,22 @@ class ScheduleFilterTest {
     private val noPlan = Plan(picks = emptyMap(), own = emptyList(), dismissed = emptySet())
 
     @Test
+    fun searchForPlace_knownPlace_findsItsEvents() {
+        val stage = Room(RoomId("stage"), "fork", Hall.B7, point = null, slug = "hall-fork")
+        val lounge = Room(RoomId("lounge"), "Lounge 1", Hall.A2, point = null, slug = "lounge-one")
+        val stand = PlanFixtures.session("stand", Instant.fromEpochSeconds(0), Instant.fromEpochSeconds(60))
+            .copy(locationText = "Tea House", mapSlug = "teahouse")
+        fun searchFor(place: String) = searchForPlace(place, listOf(stage, lounge), listOf(stand))
+
+        assertEquals("Saal fork", searchFor("hall-fork"))
+        assertEquals("Saal fork", searchFor("FORK"))
+        assertEquals("Lounge 1", searchFor("lounge-one"))
+        assertEquals("Lounge 1", searchFor("lounge 1"))
+        assertEquals("Tea House", searchFor("teahouse"))
+        assertEquals("nowhere", searchFor("nowhere"))
+    }
+
+    @Test
     fun filter_defaults_onlyHideDismissed() {
         val sessions = listOf(
             session("b", start = "14:00", cancelled = true),

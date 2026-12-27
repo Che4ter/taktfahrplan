@@ -16,43 +16,56 @@ import kotlinx.serialization.json.Json
 internal class RoomPlaces private constructor(
     private val places: Map<RoomId, Place>,
     val measuredWalks: MeasuredWalks,
+    private val slugs: Map<String, String>,
 ) {
     fun hallOf(id: RoomId): Hall = places[id]?.hall ?: Hall.Unknown
 
     fun pointOf(id: RoomId): MapPoint? = places[id]?.point
 
+    /** What the map of the venue calls the place with this [name], or `null` if it has none, or more than one. */
+    fun slugOf(name: String): String? = slugs[keyOf(name)]
+
     /** The room with its place from here, else with the [stated] one. */
     fun room(id: RoomId, name: String, stated: StatedPlace?): Room {
         val hall = hallOf(id)
+        // Others get what they are called there, because nobody has looked for them yet.
+        val slug = if (id in places) places.getValue(id).slug else slugOf(name)
         return if (hall == Hall.Unknown && stated != null) {
-            val room = Room(id, name, stated.hall, pointOf(id))
+            val room = Room(id, name, stated.hall, pointOf(id), slug = slug)
             if (stated.floor == null) room else room.copy(floor = stated.floor)
         } else {
-            Room(id, name, hall, pointOf(id))
+            Room(id, name, hall, pointOf(id), slug = slug)
         }
     }
 
-    private class Place(val hall: Hall, val point: MapPoint?)
+    private class Place(val hall: Hall, val point: MapPoint?, val slug: String?)
 
     companion object {
-        /** The places made by `tools/make_room_places.py`. The first access reads a file. */
+        /** The places made by `tools/make_room_places.py`. The first access reads two files. */
         val bundled: RoomPlaces by lazy {
-            fromJson(readResource("app/taktfahrplan/core/data/room-places.json"))
+            fromJson(
+                rooms = readResource("app/taktfahrplan/core/data/room-places.json"),
+                slugs = readResource("app/taktfahrplan/core/data/map-places.json"),
+            )
         }
 
-        private fun fromJson(json: String): RoomPlaces {
-            val rooms = Json.decodeFromString<List<RoomPlaceJson>>(json)
+        private fun fromJson(rooms: String, slugs: String): RoomPlaces {
+            val rooms = Json.decodeFromString<List<RoomPlaceJson>>(rooms)
             val ids = rooms.map { RoomId(it.id) }
             return RoomPlaces(
-                places = ids.zip(rooms) { id, room -> id to Place(room.hall, room.mapPoint()) }.toMap(),
+                places = ids.zip(rooms) { id, room -> id to Place(room.hall, room.mapPoint(), room.slug) }.toMap(),
                 measuredWalks = MeasuredWalks(
                     minutes = ids.zip(rooms) { id, room -> id to room.minutesTo(ids) }.toMap(),
                     halls = ids.zip(rooms) { id, room -> id to room.hall }.filter { (_, hall) -> hall != Hall.Unknown }.toMap(),
                 ),
+                slugs = Json.decodeFromString(slugs),
             )
         }
     }
 }
+
+/** What is left of a [name] to compare it, the same as in `tools/make_room_places.py`. */
+private fun keyOf(name: String): String = name.lowercase().replace("assembly", "").filter(Char::isLetterOrDigit)
 
 /** One room of the file. [minutes] has one entry per room, in the order of the file, `null` if unknown. */
 @Serializable
@@ -62,6 +75,7 @@ private class RoomPlaceJson(
     val hall: Hall,
     /** Level, x and y. */
     val point: List<Double>?,
+    val slug: String?,
     val minutes: List<Int?>,
 ) {
     fun mapPoint(): MapPoint? = point?.let { (level, x, y) -> MapPoint(level.toInt(), x, y) }

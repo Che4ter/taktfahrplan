@@ -44,6 +44,7 @@ internal data class SessionEntity(
     val repeatKey: String,
     /** No longer in the feed. The row stays, because the session can be in the plan or return to it with an undo. */
     val cancelled: Boolean,
+    val mapSlug: String? = null,
 )
 
 /** The point is not stored, because it does not come from the feed. */
@@ -161,8 +162,8 @@ internal interface ScheduleDao {
         RecordingEntity::class,
         MediaStateEntity::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(ScheduleDatabaseConstructor::class)

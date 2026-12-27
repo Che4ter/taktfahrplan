@@ -175,6 +175,20 @@ private fun Session.searchText(roomName: String?): String =
         add(locationText)
     }.filterNotNull().joinToString("\n").folded()
 
+/**
+ * What to search for to find the events at [place], which is a name or what c3nav calls it. Without such a place it is
+ * [place] itself.
+ */
+public fun searchForPlace(place: String, rooms: Collection<Room>, sessions: List<Session>): String {
+    val room = rooms.find { it.slug.equals(place, ignoreCase = true) } ?: rooms.find { it.name.equals(place, ignoreCase = true) }
+    return when {
+        // Their names alone are common words.
+        room?.isMainStage == true -> "Saal ${room.name}"
+        room != null -> room.name
+        else -> sessions.firstOrNull { it.mapSlug.equals(place, ignoreCase = true) }?.locationText?.takeIf(String::isNotBlank) ?: place
+    }
+}
+
 private val whitespace = Regex("""\s+""")
 
 private val diacritics = mapOf(

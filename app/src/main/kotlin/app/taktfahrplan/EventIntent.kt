@@ -24,8 +24,15 @@ internal fun eventIntent(context: Context, id: SessionId): Intent =
         .setAction(ACTION_OPEN_EVENT)
         .putExtra(EXTRA_SESSION_ID, id.value)
 
+private const val LINK_SCHEME = "taktfahrplan"
+private val linkedEvent = Regex("[a-zA-Z0-9-]{1,100}")
+
+/** Longer than any name of a room or on the map. */
+private const val MAX_PLACE_LENGTH = 100
+
 /** The event that this intent opens, or `null` if it opens none. Any app can send one with any content. */
 internal fun Intent.eventToOpen(): SessionId? {
+    linkTo("event")?.let { id -> return id.takeIf(linkedEvent::matches)?.let(::SessionId) }
     if (action != ACTION_OPEN_EVENT) return null
     val id = try {
         getStringExtra(EXTRA_SESSION_ID)
@@ -34,6 +41,16 @@ internal fun Intent.eventToOpen(): SessionId? {
         null
     }
     return id?.takeIf { it.isNotBlank() && it.length <= MAX_ID_LENGTH }?.let(::SessionId)
+}
+
+/** The name of a place, or what c3nav calls it, whose events this intent opens. Any website can send one with any text. */
+internal fun Intent.placeToOpen(): String? = linkTo("room")?.trim()
+    ?.takeIf { place -> place.isNotEmpty() && place.length <= MAX_PLACE_LENGTH && place.none(Char::isISOControl) }
+
+/** The one part behind [host] in a link of this app, as another app wrote it. */
+private fun Intent.linkTo(host: String): String? {
+    val link = data?.takeIf { action == Intent.ACTION_VIEW && it.scheme == LINK_SCHEME && it.host == host }
+    return link?.pathSegments?.singleOrNull()
 }
 
 /** Opens the app with the plan, for a notification about it or the widget. */
@@ -61,8 +78,16 @@ internal class EventInbox : ViewModel() {
     var destination: TopLevelDestination? by mutableStateOf(null)
         private set
 
+    /** Whose events are to be shown instead, see [placeToOpen]. */
+    var place: String? by mutableStateOf(null)
+        private set
+
     fun receive(id: SessionId) {
         event = id
+    }
+
+    fun receivePlace(name: String) {
+        place = name
     }
 
     fun receive(destination: TopLevelDestination) {
@@ -72,5 +97,6 @@ internal class EventInbox : ViewModel() {
     fun onOpened() {
         event = null
         destination = null
+        place = null
     }
 }

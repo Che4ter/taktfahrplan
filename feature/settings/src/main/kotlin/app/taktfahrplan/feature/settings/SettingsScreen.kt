@@ -30,10 +30,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,8 +52,10 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.notifications.NotificationPage
 import app.taktfahrplan.core.notifications.NotificationState
 import app.taktfahrplan.core.ui.inLanguage
+import app.taktfahrplan.core.ui.openNavi
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import app.taktfahrplan.core.ui.R as UiR
+import kotlinx.coroutines.launch
 
 /** Keeps lines at a length that reads well in a wide window. */
 internal val MaxContentWidth = 560.dp
@@ -84,6 +88,9 @@ internal fun SettingsScreen(
     // Up here, so that the position outlives the moment without content after a restart.
     val scrollState = rememberScrollState()
     val uriHandler = rememberReportingUriHandler(snackbars)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val naviMissing = stringResource(R.string.settings_navi_missing)
     Scaffold(
         modifier = modifier,
         topBar = { TaktfahrplanTopAppBar(stringResource(R.string.settings_title), navigationIcon = { BackButton(onBack) }) },
@@ -107,7 +114,7 @@ internal fun SettingsScreen(
                 if (onAddWidget != null) WidgetSection(onAddWidget)
                 if (updates != null) Section(R.string.settings_updates, updates)
                 // What can be set comes first, what is only there to read comes last.
-                DataSection()
+                DataSection(onOpenNavi = { if (!context.openNavi()) scope.launch { snackbars.showSnackbar(naviMissing) } })
                 Section(R.string.settings_about) {
                     CompositionLocalProvider(LocalUriHandler provides uriHandler) { AboutSection(about) }
                 }
@@ -215,7 +222,7 @@ private fun WidgetSection(onAdd: () -> Unit) {
     }
 }
 
-/** Leads to a page in the settings of the system. */
+/** Leads out of the app, such as to a page in the settings of the system. */
 @Composable
 private fun PageLink(@StringRes title: Int, @StringRes details: Int, isProblem: Boolean = false, onOpen: () -> Unit) {
     TwoLines(
@@ -255,13 +262,14 @@ private fun TwoLines(
 }
 
 @Composable
-private fun DataSection() {
+private fun DataSection(onOpenNavi: () -> Unit) {
     Section(R.string.settings_data) {
         Paragraphs(
             stringResource(UiR.string.import_how),
             stringResource(R.string.settings_data_private),
             stringResource(R.string.settings_data_transfer),
         )
+        PageLink(R.string.settings_navi, R.string.settings_navi_details, onOpen = onOpenNavi)
     }
 }
 

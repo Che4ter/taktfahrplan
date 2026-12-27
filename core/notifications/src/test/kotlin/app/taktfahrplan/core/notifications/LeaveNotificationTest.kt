@@ -218,6 +218,24 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [34, 37])
+    fun notification_knownPlace_showsTheWayThere() {
+        val shown = show(talk.copy(wayTarget = "fork"), "13:55")
+        val other = show(talk.copy(sessionId = SessionId("other"), wayTarget = "one"), "13:55")
+
+        assertEquals(listOf("Show the way", "Skip"), shown.actions.map { it.title })
+        val way = shown.actions.first().actionIntent
+        // The system does not let a receiver open the other app.
+        assertTrue(way.isActivity)
+        assertTrue(way.isImmutable)
+        assertEquals("fork", shadowOf(way).savedIntent.getStringExtra("target"))
+        assertEquals(at("14:20").toEpochMilliseconds(), shadowOf(way).savedIntent.getLongExtra("start", 0))
+        assertEquals("one", shadowOf(other.actions.first().actionIntent).savedIntent.getStringExtra("target"))
+        assertEquals("talk", shadowOf(shown.contentIntent).savedIntent.getStringExtra("id"))
+        assertEquals(setOf("fork", "one"), notifications().shown().map { it.wayTarget }.toSet())
+    }
+
+    @Test
     fun notification_alert_soundsOnlyWhenAsked() {
         assertEquals(0, show(talk, "13:55").flags and Notification.FLAG_ONLY_ALERT_ONCE)
         assertTrue(show(talk, "13:55", alert = false).flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
@@ -254,7 +272,12 @@ class LeaveNotificationTest {
     }
 
     private fun notifications(canPromote: Boolean = true) =
-        SystemReminderNotifications(app, canPromote = { canPromote }) { Intent("open").putExtra("id", it.value) }
+        SystemReminderNotifications(
+            app,
+            canPromote = { canPromote },
+            openEvent = { Intent("open").putExtra("id", it.value) },
+            showWay = { Intent("way").putExtra("target", it.target).putExtra("start", it.start.toEpochMilliseconds()) },
+        )
 
     private fun show(
         reminder: Reminder,

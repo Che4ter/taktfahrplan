@@ -14,6 +14,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.Way
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -68,6 +69,8 @@ internal data class NextEvent(
     val overlapping: List<String>,
     /** The stream, once it has started. */
     val stream: MediaState.Live? = null,
+    /** The way there, unless there is none to go or nobody knows where to. */
+    val way: Way? = null,
     /** What the visitor does not know yet about it. */
     val change: UnseenChange? = null,
 )
@@ -143,4 +146,5 @@ internal data class NowRow(
     val recordingPlanned: Boolean,
     /** What the visitor does not know yet about it. */
     val change: UnseenChange? = null,
+    val way: Way? = null,
 )
