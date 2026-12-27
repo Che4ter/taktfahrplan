@@ -14,7 +14,6 @@ import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
-import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -124,13 +123,7 @@ class PlanViewModel(
 
     /** Lets go of the [changes] that the visitor has read. */
     fun onChangesSeen(changes: List<UnseenChange>) {
-        viewModelScope.launch {
-            try {
-                planNews.markSeen(changes)
-            } catch (_: StorageException) {
-                // They stay on the screen, which shows it.
-            }
-        }
+        viewModelScope.launch { editor.attempt { planNews.markSeen(changes) } }
     }
 
     private fun edit(change: suspend PickEditor.() -> Unit) {

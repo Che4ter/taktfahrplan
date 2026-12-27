@@ -94,6 +94,18 @@ public class PickEditor(private val repository: PlanRepository) {
     }
 
     /**
+     * Stores something else than the plan with [store]. If that throws a [StorageException], it is reported like a change
+     * of the plan that failed.
+     */
+    public suspend fun attempt(store: suspend () -> Unit) {
+        try {
+            store()
+        } catch (_: StorageException) {
+            oneAtATime.withLock { history.update { it.copy(last = PickChange.Failed(++attempts, canUndo = false)) } }
+        }
+    }
+
+    /**
      * Takes back the latest change that is neither undone nor forgotten, and says whether that worked. If it fails, it
      * can be tried again. What was changed elsewhere since then stays.
      */

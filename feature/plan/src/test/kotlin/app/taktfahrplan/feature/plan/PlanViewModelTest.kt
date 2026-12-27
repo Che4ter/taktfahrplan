@@ -173,6 +173,7 @@ class PlanViewModelTest {
         viewModel.onChangesSeen(changes)
         settle()
         assertEquals(2, viewModel.content.changes.size)
+        assertTrue(viewModel.content.lastChange is PickChange.Failed)
 
         news.failing = false
         viewModel.onChangesSeen(changes)
