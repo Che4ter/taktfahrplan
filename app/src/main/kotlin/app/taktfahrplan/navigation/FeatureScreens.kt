@@ -121,7 +121,11 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
         val context = LocalContext.current.applicationContext
         SettingsRoute(
             viewModel = viewModel<SettingsViewModel>(
-                factory = SettingsViewModel.factory(data.settingsRepository, SystemLanguageSettings(context)),
+                factory = SettingsViewModel.factory(
+                    settingsRepository = data.settingsRepository,
+                    languageSettings = SystemLanguageSettings(context),
+                    notificationAccess = container.notifications.access,
+                ),
             ),
             onBack = onBack,
         )

@@ -18,6 +18,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:navigation"))
+    implementation(project(":core:notifications"))
     implementation(project(":core:ui"))
     implementation(project(":feature:event"))
     implementation(project(":feature:now"))

@@ -10,6 +10,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.lifecycleScope
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.navigation.AppNavigation
 import app.taktfahrplan.navigation.rememberNavigator
@@ -17,15 +18,19 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val shareInbox: ShareInbox by viewModels()
+    private val eventInbox: EventInbox by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val sharedText = if (intent.isNewFor(savedInstanceState)) intent.sharedText() else null
+        val isNew = intent.isNewFor(savedInstanceState)
+        val sharedText = if (isNew) intent.sharedText() else null
+        val event = if (isNew) intent.eventToOpen() else null
         // Every ViewModel gets the extras of this intent as its first saved state. Any app can start this activity,
         // and the system brings the original intent back each time, so this comes before anything else.
         intent = intent.withoutContent()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (sharedText != null) shareInbox.receive(sharedText)
+        if (event != null) eventInbox.receive(event)
         val container = (application as AppContainerOwner).container
         val uiModeManager = getSystemService(UiModeManager::class.java)
         lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
@@ -38,7 +43,17 @@ class MainActivity : ComponentActivity() {
                     shareInbox.onOpened()
                 }
             }
-            TaktfahrplanTheme { AppNavigation(container, navigator) }
+            val event = eventInbox.event
+            LaunchedEffect(event) {
+                if (event != null) {
+                    navigator.openEvent(EventKey(event))
+                    eventInbox.onOpened()
+                }
+            }
+            TaktfahrplanTheme {
+                AppNavigation(container, navigator)
+                ReminderPermission(container.notifications)
+            }
         }
     }
 
@@ -52,5 +67,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // The activity keeps its first intent, so nothing else sees the extras of this one.
         intent.sharedText()?.let(shareInbox::receive)
+        intent.eventToOpen()?.let(eventInbox::receive)
     }
 }
