@@ -144,6 +144,9 @@ class ScreenMotionTest {
     @Test
     fun gestureBack_fromSettings_showsTheScreenBelowClearly() {
         launch()
+        // Its content comes from another thread.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Starting soon")).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
         val below = pixels()
         openSettings()
         composeRule.waitForIdle()
