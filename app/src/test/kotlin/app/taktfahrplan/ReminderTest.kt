@@ -7,13 +7,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -38,6 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import kotlin.time.Duration.Companion.minutes
 
@@ -77,7 +78,7 @@ class ReminderTest {
         assertEquals(MainActivity::class.java.name, tap.component?.className)
         launch(tap)
         waitFor(hasText("Hacking trains") and isHeading())
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        closeSheet()
         waitForScreen("Now")
     }
 
@@ -97,7 +98,7 @@ class ReminderTest {
     fun eventIntent_rotatedAfterGoingBack_doesNotOpenItAgain() {
         val activity = launch(eventIntent(application, talk.id))
         waitFor(hasText("Hacking trains") and isHeading())
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        closeSheet()
         waitForScreen("Now")
 
         activity.recreate()
@@ -188,6 +189,10 @@ class ReminderTest {
         waitForScreen("Now")
         composeRule.onNodeWithText("Remind you to leave?").assertDoesNotExist()
         assertEquals(false, runBlocking { application.container.notifications.permissionRequest.due.first() })
+    }
+
+    private fun closeSheet() = composeRule.runOnIdle {
+        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
     }
 
     private fun go() {

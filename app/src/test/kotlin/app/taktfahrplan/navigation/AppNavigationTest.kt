@@ -42,6 +42,7 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -240,8 +241,8 @@ class AppNavigationTest {
         showApp()
         showList()
         composeRule.onNodeWithText("Yoga #1").performClick()
-        waitFor(hasText("Going"))
-        composeRule.onNodeWithText("Going").performClick()
+        waitFor(hasText("Going") and isToggleable())
+        composeRule.onNode(hasText("Going") and isToggleable()).performClick()
         waitFor(hasText("Going") and isOn())
 
         back()
