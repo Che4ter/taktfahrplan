@@ -160,10 +160,14 @@ public class Sheet internal constructor(
             if (height > firstHeight) SheetPosition.Full at (window - height).toFloat()
         }
         // Content that becomes higher or lower leaves the sheet where the visitor has put it.
-        val wanted = if (movements > 0) drag.targetValue else restored?.takeIf(anchors::hasPositionFor) ?: drag.settledValue
+        val wanted = if (movements > 0) drag.targetValue else restored?.takeIf(anchors::hasPositionFor) ?: restingPosition
         drag.updateAnchors(anchors, wanted.takeIf(anchors::hasPositionFor) ?: SheetPosition.First)
         if (drag.settledValue == restored && movements == 0) restored = null
     }
+
+    /** Scrolling can bring it to a position without settling it there. */
+    private val restingPosition: SheetPosition
+        get() = drag.currentValue.takeIf { drag.offset == drag.anchors.positionOf(it) } ?: drag.settledValue
 
     /** The visitor has moved it, which settles where it belongs. */
     internal suspend fun onSettled() {
