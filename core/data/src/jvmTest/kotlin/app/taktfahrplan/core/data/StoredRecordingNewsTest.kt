@@ -46,7 +46,7 @@ class StoredRecordingNewsTest {
             override suspend fun recordings(etag: String?) =
                 MediaResult.Fresh(out.associate { SessionId(it) to "https://media.ccc.de/v/$it" }, etag = null)
         }
-        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex())
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex(), test.backgroundScope)
         val news = StoredRecordingNews(file, planDatabase.dao(), clock)
         private val media = CachedMediaRepository(feed, scheduleDatabase.mediaDao(), clock, news::add)
         private val schedule = OfflineFirstScheduleRepository(

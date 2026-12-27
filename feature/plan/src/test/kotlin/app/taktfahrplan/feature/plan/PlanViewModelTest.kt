@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.plan
 
 import androidx.lifecycle.SavedStateHandle
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
@@ -21,6 +22,7 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.saveOwn
@@ -54,6 +56,7 @@ class PlanViewModelTest {
 
     private val media = FakeMediaRepository(clock = clock)
     private val news = FakePlanNewsRepository()
+    private val position = FakePositionRepository(clock)
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
@@ -215,6 +218,20 @@ class PlanViewModelTest {
         val content = open().content
         assertEquals(1, content.rows.filterIsInstance<PlanRow.Entry>().size)
         assertEquals(NoSchedule.Loading, content.noSchedule)
+    }
+
+    @Test
+    fun setRoom_overlapNeedsTheEarlierDeparture_changesWhatIsNext() = runTest {
+        given(session("near", "27T14:00"), session("far", "27T14:05").copy(roomId = lab.id), rooms = listOf(fork, lab))
+        pick(PickState.Going, "near", "far")
+        val viewModel = open()
+        fun next() = viewModel.content.rows.filterIsInstance<PlanRow.Conflict>().single().entries.single { it.isNext }.key
+        assertEquals("near", next())
+
+        position.setRoom(fork.id)
+        settle()
+
+        assertEquals("far", next())
     }
 
     @Test
@@ -390,18 +407,12 @@ class PlanViewModelTest {
 
     private suspend fun states() = plan.plan.first().picks.entries.associate { (id, pick) -> id.value to pick.state }
 
-    private fun viewModel() =
-        PlanViewModel(
-            savedState,
-            schedule,
-            LatePlanRepository(plan),
-            FakeSettingsRepository(),
-            media,
-            news,
-            { MeasuredWalks(emptyMap()) },
-            clock,
-            dispatcher,
-        )
+    private fun viewModel(): PlanViewModel {
+        val plan = LatePlanRepository(plan)
+        val walks = MeasuredWalks(mapOf(fork.id to mapOf(lab.id to 9)))
+        val whatsNext = WhatsNext(plan, schedule, position, clock, dispatcher) { walks }
+        return PlanViewModel(savedState, schedule, plan, FakeSettingsRepository(), media, news, whatsNext, dispatcher)
+    }
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()

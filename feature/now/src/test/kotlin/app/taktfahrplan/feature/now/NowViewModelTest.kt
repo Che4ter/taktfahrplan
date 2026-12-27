@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.data.PositionRepository
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -62,6 +63,25 @@ class NowViewModelTest {
     @After
     fun resetMain() = Dispatchers.resetMain()
 
+    private fun viewModel(
+        clock: FakeClock,
+        schedule: FakeScheduleRepository,
+        plan: FakePlanRepository,
+        position: PositionRepository,
+        savedState: SavedStateHandle = SavedStateHandle(),
+    ) = NowViewModel(
+        schedule,
+        plan,
+        position,
+        FakeSettingsRepository(),
+        FakeMediaRepository(),
+        FakePlanNewsRepository(),
+        WhatsNext(plan, schedule, position, clock, dispatcher) { walking },
+        clock,
+        savedState,
+        dispatcher,
+    )
+
     /** The screen that shows a ViewModel over fakes, with one session planned and the visitor in access. */
     private inner class Screen(
         private val scope: TestScope,
@@ -71,8 +91,7 @@ class NowViewModelTest {
     ) {
         val plan = FakePlanRepository(schedule)
         val position = FakePositionRepository()
-        val viewModel =
-            NowViewModel(schedule, plan, position, FakeSettingsRepository(), FakeMediaRepository(), FakePlanNewsRepository(), { walking }, clock, savedState, dispatcher)
+        val viewModel = viewModel(clock, schedule, plan, position, savedState)
 
         init {
             scope.backgroundScope.launch {
@@ -117,7 +136,7 @@ class NowViewModelTest {
         screen.act { setRoom(fork.id) }
 
         assertEquals(listOf("fork", "access"), screen.soon)
-        assertEquals(fork, screen.spontaneous.room)
+        assertEquals(fork, screen.spontaneous.place?.room)
         assertEquals(listOf(fork, access), screen.spontaneous.rooms.recent)
     }
 
@@ -145,10 +164,7 @@ class NowViewModelTest {
     @Test
     fun nowViewModel_hidden_stopsTheClock() = runTest(dispatcher) {
         val clock = clockAt("27T14:04")
-        val viewModel = NowViewModel(
-            FakeScheduleRepository(sessions, rooms, clock), FakePlanRepository(), FakePositionRepository(),
-            FakeSettingsRepository(), FakeMediaRepository(), FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
-        )
+        val viewModel = viewModel(clock, FakeScheduleRepository(sessions, rooms, clock), FakePlanRepository(), FakePositionRepository())
         val screen = backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         screen.cancel()
@@ -164,9 +180,7 @@ class NowViewModelTest {
         val clock = clockAt("27T14:04")
         val schedule = FakeScheduleRepository(sessions, rooms, clock)
         val plan = FakePlanRepository(schedule).apply { setPick(planned.id, PickState.Going) }
-        val viewModel = NowViewModel(
-            schedule, plan, RoomUntil(at("27T14:30"), clock), FakeSettingsRepository(), FakeMediaRepository(), FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
-        )
+        val viewModel = viewModel(clock, schedule, plan, RoomUntil(at("27T14:30"), clock))
         val states = mutableListOf<NowUiState>()
         val screen = backgroundScope.launch { viewModel.uiState.toList(states) }
         runCurrent()
@@ -182,7 +196,7 @@ class NowViewModelTest {
         assertEquals(at("27T14:54"), viewModel.content.now)
         assertEquals(Departure.StartsIn(66.minutes), viewModel.content.next?.departure)
         // The room was never there at the new time, not even in between.
-        val rooms = states.filterIsInstance<NowUiState.Content>().filter { it.now == viewModel.content.now }.map { it.spontaneous?.room }
+        val rooms = states.filterIsInstance<NowUiState.Content>().filter { it.now == viewModel.content.now }.map { it.spontaneous?.place?.room }
         assertEquals(setOf(null), rooms.toSet())
 
         again.cancel()
@@ -208,7 +222,7 @@ class NowViewModelTest {
         screen.position.expire()
         runCurrent()
 
-        assertNull(screen.spontaneous.room)
+        assertNull(screen.spontaneous.place?.room)
         assertEquals(Departure.StartsIn(116.minutes), screen.content.next?.departure)
         assertEquals(listOf(access), screen.spontaneous.rooms.recent)
     }
@@ -220,7 +234,7 @@ class NowViewModelTest {
 
         screen.act { setRoom(fork.id) }
         assertTrue(screen.content.roomNotSaved)
-        assertEquals(access, screen.spontaneous.room)
+        assertEquals(access, screen.spontaneous.place?.room)
 
         screen.act { onRoomNotSavedShown() }
         assertEquals(false, screen.content.roomNotSaved)

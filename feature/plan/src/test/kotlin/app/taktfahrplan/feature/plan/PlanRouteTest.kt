@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.MeasuredWalks
@@ -21,6 +22,7 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
+import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.setPick
@@ -58,8 +60,7 @@ class PlanRouteTest {
         settingsRepository = FakeSettingsRepository(),
         mediaRepository = FakeMediaRepository(),
         planNews = FakePlanNewsRepository(),
-        measuredWalks = { MeasuredWalks(emptyMap()) },
-        clock = clock,
+        whatsNext = WhatsNext(plan, schedule, FakePositionRepository(), clock) { MeasuredWalks(emptyMap()) },
     )
 
     @Test
@@ -111,8 +112,8 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
         }
-        waitForText("Add your own entry", isThere = true)
-        composeRule.onNodeWithText("Add your own entry").performScrollTo().performClick()
+        waitForText("Add own entry", isThere = true)
+        composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
         composeRule.onNodeWithText("Title").performTextInput("Night shift")
 
         clock.advanceBy(30.minutes)
@@ -137,8 +138,8 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
         }
-        waitForText("Add your own entry", isThere = true)
-        composeRule.onNodeWithText("Add your own entry").performScrollTo().performClick()
+        waitForText("Add own entry", isThere = true)
+        composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
         composeRule.onNodeWithText("Title").performTextInput("Night shift")
 
         // The success arrives before the sessions.

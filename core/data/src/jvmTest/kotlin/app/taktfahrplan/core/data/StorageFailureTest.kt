@@ -200,7 +200,7 @@ class StorageFailureTest {
         val dao = failingDao()
         val planDatabase = with(databases) { planDatabase() }
         repository(dao, planDatabase).sync()
-        val plan = LocalPlanRepository(planDatabase, dao, copying)
+        val plan = LocalPlanRepository(planDatabase, dao, copying, backgroundScope)
         plan.setPick(a.id, PickState.Going)
         dao.readsFail = true
 
@@ -226,7 +226,7 @@ class StorageFailureTest {
         val dao = failingDao()
         val planDatabase = with(databases) { planDatabase() }
         repository(dao, planDatabase).sync()
-        val plan = LocalPlanRepository(planDatabase, dao, copying)
+        val plan = LocalPlanRepository(planDatabase, dao, copying, backgroundScope)
         val both = listOf(a, b)
 
         dao.readsFail = true
@@ -321,7 +321,7 @@ class StorageFailureTest {
         val planDatabase = with(databases) { planDatabase(planFile) }
         val scheduleDao = with(databases) { scheduleDatabase() }.dao()
         val schedule = repository(scheduleDao, planDatabase)
-        val plan = LocalPlanRepository(planDatabase, scheduleDao, copying)
+        val plan = LocalPlanRepository(planDatabase, scheduleDao, copying, backgroundScope)
 
         assertEquals(SyncResult.Updated, schedule.sync())
         assertEquals(listOf(a, b), schedule.sessions.first())

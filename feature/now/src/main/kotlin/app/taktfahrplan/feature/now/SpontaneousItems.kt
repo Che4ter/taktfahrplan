@@ -32,11 +32,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.congressDayOf
@@ -57,7 +57,7 @@ internal val ScreenMargin = 12.dp
 
 /** Where the visitor is, or the question. Opens the list of rooms. */
 @Composable
-internal fun WhereAmI(room: Room?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun WhereAmI(place: Place?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().semantics { role = Role.Button },
@@ -72,14 +72,15 @@ internal fun WhereAmI(room: Room?, onClick: () -> Unit, modifier: Modifier = Mod
             val variant = MaterialTheme.colorScheme.onSurfaceVariant
             Icon(painterResource(TaktfahrplanIcons.Place), contentDescription = null)
             Column(Modifier.weight(1f)) {
-                if (room == null) {
+                if (place == null) {
                     Text(stringResource(R.string.room_unknown), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.room_unknown_hint), color = variant, style = MaterialTheme.typography.bodySmall)
                 } else {
-                    Text(stringResource(R.string.room_current), color = variant, style = MaterialTheme.typography.bodySmall)
-                    val place = placeText(room, locationText = null)
-                    Text(place, Modifier.speaksPlace(place), style = MaterialTheme.typography.titleSmall)
-                    if (room.hall == Hall.Unknown) {
+                    val lead = if (place.isEstimate) R.string.room_assumed else R.string.room_current
+                    Text(stringResource(lead), color = variant, style = MaterialTheme.typography.bodySmall)
+                    val name = placeText(place.room, locationText = null)
+                    Text(name, Modifier.speaksPlace(name), style = MaterialTheme.typography.titleSmall)
+                    if (place.room.hall == Hall.Unknown) {
                         Text(stringResource(R.string.room_no_walks), color = variant, style = MaterialTheme.typography.bodySmall)
                     }
                 }

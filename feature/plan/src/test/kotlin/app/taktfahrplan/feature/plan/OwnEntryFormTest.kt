@@ -34,6 +34,10 @@ class OwnEntryFormTest {
     fun ownEntryForm_dark() = capture(dinner)
 
     @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun ownEntryForm_german() = capture(dinner)
+
+    @Test
     @Config(qualifiers = "de-w360dp-h900dp-420dpi", fontScale = 2f)
     fun ownEntryForm_fontScale200() = capture(null)
 

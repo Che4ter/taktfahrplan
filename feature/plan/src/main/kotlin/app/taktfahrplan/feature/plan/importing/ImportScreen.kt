@@ -110,7 +110,10 @@ internal fun ImportScreen(
                     spacing = 16.dp,
                 )
             }
-            ImportUiState.NothingShared -> Message(padding) { NothingShared(onBack) }
+            ImportUiState.NothingShared ->
+                Message(padding) { NothingToImport(stringResource(R.string.import_nothing_shared), onBack) }
+            ImportUiState.TooLong ->
+                Message(padding) { NothingToImport(stringResource(R.string.import_too_long), onBack) }
             is ImportUiState.Content -> SharedList(uiState, padding, onSelect, onSetState)
         }
     }
@@ -128,9 +131,9 @@ private fun Message(padding: PaddingValues, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun NothingShared(onBack: () -> Unit) {
+private fun NothingToImport(reason: String, onBack: () -> Unit) {
     Text(
-        text = stringResource(R.string.import_nothing_shared),
+        text = reason,
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge,
     )
@@ -222,6 +225,11 @@ private fun StateChoice(state: PickState, onSetState: (PickState) -> Unit) {
                 )
             }
         }
+        Text(
+            text = stringResource(R.string.import_reminders),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

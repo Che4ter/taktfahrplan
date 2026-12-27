@@ -114,12 +114,15 @@ class ScheduleSyncTest {
     }
 
     @Test
-    fun keepCurrent_firstStartOffline_triesEveryMinute() = runTest {
+    fun keepCurrent_firstStartOfflineOrSlow_triesEveryMinute() = runTest {
         val empty = FakeScheduleRepository(clock = clock).apply { syncError = SyncError.Offline }
         empty.sync()
         backgroundScope.launch { ScheduleSync(empty, backgroundScope, clock).keepCurrent() }
 
-        advanceBothBy(3.minutes + 1.seconds)
+        advanceBothBy(1.minutes + 1.seconds)
+        assertEquals(2, empty.syncCount)
+        empty.syncError = SyncError.Slow
+        advanceBothBy(2.minutes)
         assertEquals(4, empty.syncCount)
         empty.syncError = SyncError.Server
         advanceBothBy(1.minutes)

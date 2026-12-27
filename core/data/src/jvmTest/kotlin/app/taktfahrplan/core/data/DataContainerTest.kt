@@ -14,6 +14,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +23,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Headers.Companion.headersOf
@@ -77,7 +81,7 @@ class DataContainerTest {
         assertSame(container.mediaRepository, container.mediaRepository)
         assertSame(container.planNews, container.planNews)
         assertSame(container.scheduleSync, container.scheduleSync)
-        assertSame(container.measuredWalks, container.measuredWalks)
+        assertSame(container.whatsNext, container.whatsNext)
         job.cancelAndJoin()
     }
 
@@ -95,6 +99,29 @@ class DataContainerTest {
         container.planRepository.setPick(keynote.id, PickState.Going)
         val pick = container.planRepository.plan.first().picks.getValue(keynote.id)
         assertEquals(keynote.title to congressRooms()[keynote.roomId]?.name, pick.title to pick.place)
+        val outlook = container.whatsNext.outlook.first { it.plan.picks.isNotEmpty() }
+        val (access, inFork) = listOf("access", "fork").map { name -> outlook.rooms.values.first { it.name == name } }
+        assertEquals(false, outlook.walking.between(access.id, inFork.id)?.isEstimate)
+        job.cancelAndJoin()
+    }
+
+    /** The voc also records what the schedule did not announce. */
+    @Test
+    fun container_recordingPublished_sessionCountsAsRecorded() = runTest {
+        val session = congressSessions().first { !it.recordingPlanned }
+        server.enqueue(MockResponse(body = realFeed))
+        val published = """{ "guid": "${session.id.value}", "frontend_link": "https://media.ccc.de/v/40c3-a" }"""
+        server.enqueue(MockResponse(body = """{ "events": [ $published ] }"""))
+        val container = container()
+        container.scheduleRepository.sync()
+        val before = container.scheduleRepository.sessions.first()
+
+        container.mediaRepository.refreshRecordings(maxAge = Duration.ZERO)
+
+        val shown = withContext(Dispatchers.Default) {
+            withTimeoutOrNull(5.seconds) { container.scheduleRepository.sessions.first { it != before } }
+        }
+        assertEquals(congressSessions().map { if (it.id == session.id) it.copy(recordingPlanned = true) else it }, shown)
         job.cancelAndJoin()
     }
 }

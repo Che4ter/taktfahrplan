@@ -86,6 +86,7 @@ class StoredPlanNewsTest {
         private var answer: FeedResult = FeedResult.NotModified
         val scheduleDao = FullScheduleDao(scheduleDatabase.dao())
         val planDao = LockedPlanDao(planDatabase.dao())
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, scope, store::forget)
         val schedule = OfflineFirstScheduleRepository(
             fetch = { answer },
             scheduleDao = scheduleDao,
@@ -97,8 +98,8 @@ class StoredPlanNewsTest {
             appVersion = 1,
             mapping = StandardTestDispatcher(test.testScheduler),
             news = store,
+            onPlanUpdated = plan::refresh,
         )
-        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, store::forget)
         val news = StoredPlanNewsRepository(store, scheduleDatabase.dao(), planDatabase.dao(), schedule, plan, clock)
 
         suspend fun sync(vararg sessions: Session) = assertEquals(SyncResult.Updated, trySync(*sessions))
@@ -114,8 +115,11 @@ class StoredPlanNewsTest {
         suspend fun changes() = news.changes.first()
 
         /** Tells the visitor about these. */
-        suspend fun announce(): List<UnseenChange> {
-            var told = emptyList<UnseenChange>()
+        suspend fun announce(): List<UnseenChange> = tell().map { it.unseen }
+
+        /** The same with what a notification has to know about them. */
+        suspend fun tell(): List<ChangeToTell> {
+            var told = emptyList<ChangeToTell>()
             news.tellNew { changes ->
                 told = changes
                 changes.mapTo(HashSet()) { it.id }
@@ -389,6 +393,51 @@ class StoredPlanNewsTest {
         app.sync(moved, other)
 
         assertEquals(listOf(a.id, b.id), app.announce().map { it.id })
+    }
+
+    @Test
+    fun tellNew_change_knowsThePickAndWhatTheVisitorExpects() = runTest {
+        val app = app()
+        app.sync(moved, other)
+
+        val expected = listOf(
+            ChangeToTell(app.changes().first(), PickState.Going, expectedStart = a.start, isNew = true),
+            ChangeToTell(app.changes().last(), PickState.WatchLater, expectedStart = b.start, isNew = true),
+        )
+        assertEquals(expected, app.tell())
+    }
+
+    @Test
+    fun tellNew_changedAgain_expectsWhatWasToldLast() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.announce()
+
+        app.sync(b, other)
+
+        val told = app.tell().single()
+        assertEquals(PlanChange.Cancelled::class, told.unseen.change::class)
+        assertEquals(moved.start to true, told.expectedStart to told.isNew)
+    }
+
+    @Test
+    fun tellNew_toldBefore_isNotNew() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.announce()
+
+        app.sync(moved, other)
+
+        assertEquals(listOf(a.id to false, b.id to true), app.tell().map { it.id to it.isNew })
+    }
+
+    @Test
+    fun tellNew_seenOnAScreen_isNotNew() = runTest {
+        val app = app()
+        app.sync(moved, other)
+        app.news.markShown(app.changes())
+
+        assertEquals(listOf(a.id to false, b.id to false), app.tell().map { it.id to it.isNew })
     }
 
     @Test

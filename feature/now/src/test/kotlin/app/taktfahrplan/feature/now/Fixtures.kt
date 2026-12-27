@@ -1,5 +1,7 @@
 package app.taktfahrplan.feature.now
 
+import app.taktfahrplan.core.data.Moment
+import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.MapPoint
@@ -8,6 +10,8 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
+import app.taktfahrplan.core.model.Position
+import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
@@ -39,6 +43,26 @@ internal val walking = MeasuredWalks(
 
 /** [time] is in Berlin, such as `27T14:00` in December 2026. */
 internal fun at(time: String) = Instant.parse("2026-12-$time:00+01:00")
+
+/** The moment for a visitor who has just said to be in this [room], or nothing. */
+internal fun momentOf(
+    now: Instant,
+    sessions: List<Session>,
+    plan: Plan,
+    room: Room? = null,
+    allRooms: Map<RoomId, Room> = rooms,
+    walks: MeasuredWalks = walking,
+) = Moment(
+    now = now,
+    outlook = Outlook(
+        plan = plan,
+        sessions = sessions,
+        rooms = allRooms,
+        position = room?.let { Position(it.id, PositionSource.Manual, precisionMeters = null) },
+        positionSetAt = room?.let { now },
+        measuredWalks = walks,
+    ),
+)
 
 internal fun clockAt(time: String) = FakeClock(at(time))
 
@@ -74,8 +98,8 @@ internal fun session(
 internal fun own(title: String, start: String, end: String, room: Room? = null) =
     PlanItem.Own(id = 0, title, at(start), at(end), room?.id)
 
-internal fun planOf(vararg picks: Session, own: List<PlanItem.Own> = emptyList()) = Plan(
-    picks = picks.associate { it.id to PlannedSession(it.id, PickState.Going, it.title, it.start, it.end, place = null) },
+internal fun planOf(vararg picks: Session, own: List<PlanItem.Own> = emptyList(), state: PickState = PickState.Going) = Plan(
+    picks = picks.associate { it.id to PlannedSession(it.id, state, it.title, it.start, it.end, place = null) },
     own = own,
     dismissed = emptySet(),
 )
