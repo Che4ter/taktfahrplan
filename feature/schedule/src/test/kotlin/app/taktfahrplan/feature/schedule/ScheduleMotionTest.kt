@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.schedule
 
+import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.MotionDurationScale
@@ -15,15 +16,19 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.ScheduleView
@@ -36,14 +41,18 @@ import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.feature.schedule.calendar.congressContent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import android.provider.Settings as SystemSettings
 import kotlin.math.abs
 
 /** What a phone composes in one frame when nothing new comes into view. */
@@ -160,10 +169,12 @@ class ScheduleMotionTest {
 
     // The time in view
 
-    private fun showRoute(view: ScheduleView) {
+    private fun showRoute(
+        view: ScheduleView,
+        settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view)),
+    ) {
         val clock = clockAt("28T14:05")
         val schedule = FakeScheduleRepository(congressSessions(), congressRooms(), clock)
-        val settings = FakeSettingsRepository(Settings(scheduleView = view))
         val plan = FakePlanRepository(schedule)
         val viewModel =
             ScheduleViewModel(schedule, plan, settings, FakePlanNewsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
@@ -194,6 +205,52 @@ class ScheduleMotionTest {
 
         showView("Calendar")
         assertEquals(time, timeInCalendar())
+    }
+
+    /** Shows the list for the first time, in the evening. */
+    private fun showFirstListInTheEvening(settings: FakeSettingsRepository) {
+        composeRule.mainClock.autoAdvance = false
+        showRoute(ScheduleView.Calendar, settings)
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 700f)) }
+        composeRule.mainClock.advanceTimeBy(300)
+        showView("List")
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(500)
+        assertTrue(timeInList(), timeInList() in "16:00".."23:59")
+        assertFalse(settings.isHintShown())
+    }
+
+    private fun FakeSettingsRepository.isHintShown() = runBlocking { settings.first().pickHintShown }
+
+    @Test
+    fun firstList_opensInTheEvening_nudgesARowInView() {
+        val settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.Calendar))
+        showFirstListInTheEvening(settings)
+
+        val seen = mutableSetOf<String>()
+        repeat(300) {
+            composeRule.mainClock.advanceTimeByFrame()
+            listOf("Going", "Maybe").filterTo(seen) { action ->
+                val nodes = composeRule.onAllNodesWithText(action)
+                val count = nodes.fetchSemanticsNodes().size
+                assertTrue("$count rows show $action", count <= 1)
+                count == 1 && nodes[0].isDisplayed()
+            }
+        }
+
+        assertEquals(setOf("Going", "Maybe"), seen)
+        assertTrue(settings.isHintShown())
+    }
+
+    @Test
+    fun firstList_opensInTheEveningWithoutAnimations_saysHowToSwipe() {
+        val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        SystemSettings.Global.putFloat(resolver, SystemSettings.Global.ANIMATOR_DURATION_SCALE, 0f)
+
+        showFirstListInTheEvening(FakeSettingsRepository(Settings(scheduleView = ScheduleView.Calendar)))
+
+        composeRule.onNodeWithText("Swipe right or left to plan").assertIsDisplayed()
     }
 
     @Test

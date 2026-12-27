@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import app.taktfahrplan.core.model.CalendarGroup
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.HallGroup
 import app.taktfahrplan.core.model.ScheduleFilter
@@ -199,6 +200,20 @@ class CalendarZoomStateTest {
             val interruption = launch { interrupt() }
             while (zoomIn.isActive || interruption.isActive) nextFrame()
         }
+    }
+
+    @Test
+    fun day_changesWhileZoomingIn_getsWhereTheZoomGoes() {
+        val before = stateFor(zoom = 0f)
+        val states = CalendarZoomStates(before, CongressDay.Day2)
+
+        interruptZoomIn(before, zoom = 0.4f) { states.show(CongressDay.Day3).show(congressDay()) }
+
+        val after = states[CongressDay.Day3]
+        assertEquals(1f, before.zoom, 0f)
+        assertEquals(1f, after.zoom, 0f)
+        assertEquals(before.scrollX, after.scrollX, 0.5f)
+        assertEquals(before.scrollY, after.scrollY, 0.5f)
     }
 
     @Test

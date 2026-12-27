@@ -41,7 +41,9 @@ internal class CardFade(private val fades: CardFades) {
         if (isAtOnce) {
             isWaiting = false
             runs++
-            return share(1f)
+            // A fade that ends here never gets to its end.
+            from = share(1f)
+            return from
         }
         from = share
         isWaiting = true

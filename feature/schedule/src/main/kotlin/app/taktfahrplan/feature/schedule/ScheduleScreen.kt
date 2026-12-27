@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.schedule
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -113,6 +114,8 @@ internal fun ScheduleScreen(
                 },
             )
             val showBars = {
+                // Else a fling of the list that leaves would hide them again.
+                scope.launch { listState.stopScroll() }
                 scrollBehavior.state.heightOffset = 0f
                 toolbar.state.offset = 0f
             }
