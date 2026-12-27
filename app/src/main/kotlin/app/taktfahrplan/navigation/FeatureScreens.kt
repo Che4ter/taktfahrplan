@@ -1,5 +1,6 @@
 package app.taktfahrplan.navigation
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
@@ -141,6 +142,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             onOpenLicenses = { onNavigate(key, LicensesKey) },
             updates = container.updates.settings,
             downloadPage = container.updates.downloadPage,
+            onAddWidget = remember(container) { container.widgets.pinRequest() },
         )
     }
     entry<LicensesKey> {

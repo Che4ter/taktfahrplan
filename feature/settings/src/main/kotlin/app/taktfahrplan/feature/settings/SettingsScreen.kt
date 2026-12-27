@@ -68,6 +68,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     updates: (@Composable () -> Unit)? = null,
+    onAddWidget: (() -> Unit)? = null,
 ) {
     val content = uiState as? SettingsUiState.Content
     val snackbars = remember { SnackbarHostState() }
@@ -103,6 +104,7 @@ internal fun SettingsScreen(
                 AppearanceSection(content.appearance, onSetAppearance)
                 ColorSection(content.colorMode, onSetColorMode)
                 NotificationSection(content.reminders, content.notifications, onSetReminders, onOpenNotificationPage)
+                if (onAddWidget != null) WidgetSection(onAddWidget)
                 if (updates != null) Section(R.string.settings_updates, updates)
                 // What can be set comes first, what is only there to read comes last.
                 DataSection()
@@ -196,6 +198,19 @@ private fun NotificationSection(
         system.liveUpdates?.let { on ->
             val details = if (on) R.string.settings_live_updates_on else R.string.settings_live_updates_off
             PageLink(R.string.settings_live_updates, details) { onOpen(NotificationPage.LiveUpdates) }
+        }
+    }
+}
+
+@Composable
+private fun WidgetSection(onAdd: () -> Unit) {
+    Section(R.string.settings_widget) {
+        TwoLines(
+            title = stringResource(R.string.settings_widget_add),
+            details = stringResource(R.string.settings_widget_add_details),
+            modifier = Modifier.clickable(role = Role.Button, onClick = onAdd),
+        ) {
+            Icon(painterResource(TaktfahrplanIcons.AddCircle), contentDescription = null)
         }
     }
 }

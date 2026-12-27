@@ -34,6 +34,11 @@
     <string name="settings_live_updates_on">The countdown also shows in the status bar and on the lock screen.</string>
     <string name="settings_live_updates_off">Off, so reminders come as normal notifications</string>
 
+    <!-- Only if the launcher takes widgets from an app -->
+    <string name="settings_widget">Home screen</string>
+    <string name="settings_widget_add">Add widget</string>
+    <string name="settings_widget_add_details">Shows where you are going next, and when to leave</string>
+
     <string name="settings_data">Your data</string>
     <string name="settings_data_private">No account, no tracking. Your plan and settings stay on this phone. The app downloads the schedule, streams and recordings, all of them public, and sends nothing about you.</string>
     <string name="settings_data_transfer">Android’s device transfer takes your plan and settings along to a new phone. They are not part of cloud backups.</string>
