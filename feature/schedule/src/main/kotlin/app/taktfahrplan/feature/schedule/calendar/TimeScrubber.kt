@@ -18,6 +18,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -102,9 +104,10 @@ private fun Strip(
     val description = stringResource(R.string.calendar_time)
     val interactions = remember { MutableInteractionSource() }
     val isFocused by interactions.collectIsFocusedAsState()
+    val isKeyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     Spacer(
         modifier
-            .then(if (isFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.small) else Modifier)
+            .then(if (isFocused && isKeyboard) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.small) else Modifier)
             .onKeyEvent { event ->
                 val hours = when (event.key) {
                     Key.DirectionLeft -> -1

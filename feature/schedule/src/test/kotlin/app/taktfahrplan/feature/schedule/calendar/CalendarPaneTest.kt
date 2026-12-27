@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
@@ -35,6 +37,7 @@ import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
@@ -83,6 +86,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -269,6 +273,29 @@ class CalendarPaneTest {
 
         blockOf(below).assertIsFocused()
         assertTrue(state.scrollY > before)
+    }
+
+    /** Two panes beside each other give the focus to the first that takes it, also without a keyboard. */
+    @Test
+    fun focusFrame_isThereOnlyWithAKeyboard() {
+        show(CalendarZoomState())
+        val parts = listOf("Time of day", "Calendar")
+        fun leftEdge(name: String): List<Color> =
+            composeRule.onNodeWithContentDescription(name).captureToImage().toPixelMap().let { image -> List(image.height) { image[0, it] } }
+        fun focus(name: String) {
+            composeRule.onNodeWithContentDescription(name).performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        }
+        val without = parts.associateWith(::leftEdge)
+
+        parts.forEach { name ->
+            focus(name)
+            assertEquals(name, without[name], leftEdge(name))
+        }
+        useKeyboard()
+        parts.forEach { name ->
+            focus(name)
+            assertNotEquals(name, without[name], leftEdge(name))
+        }
     }
 
     @Test

@@ -28,6 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -300,6 +302,7 @@ private fun CalendarGrid(
     val focus = remember { FocusRequester() }
     val interactions = remember { MutableInteractionSource() }
     val isFocused by interactions.collectIsFocusedAsState()
+    val isKeyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     Layout(
         content = {
             LazyLayout(
@@ -307,7 +310,7 @@ private fun CalendarGrid(
                 modifier = Modifier
                     .focusRequester(focus)
                     .focusable(interactionSource = interactions)
-                    .then(if (isFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface) else Modifier)
+                    .then(if (isFocused && isKeyboard) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface) else Modifier)
                     .clipToBounds()
                     .overscroll(overscroll)
                     .timeGrid(day, state, style)
