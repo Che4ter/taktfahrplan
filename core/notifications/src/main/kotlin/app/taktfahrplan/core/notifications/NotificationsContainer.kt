@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.Way
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,6 +27,7 @@ public class NotificationsContainer internal constructor(
     private val scope: CoroutineScope,
     clock: Clock,
     openEvent: (SessionId) -> Intent,
+    showWay: (Way) -> Intent,
     openPlan: () -> Intent,
     requestSync: (currentFor: Duration) -> Unit = {},
     random: Random = Random,
@@ -40,7 +42,7 @@ public class NotificationsContainer internal constructor(
         scheduleSync = data.scheduleSync,
         settingsRepository = data.settingsRepository,
         alarms = SystemReminderAlarms(context),
-        notifications = SystemReminderNotifications(context, systemAccess::canPromote, openEvent),
+        notifications = SystemReminderNotifications(context, systemAccess::canPromote, openEvent, showWay),
         memory = memory,
         clock = clock,
         scope = scope,
@@ -77,6 +79,7 @@ public class NotificationsContainer internal constructor(
  *
  * @param scope has to live as long as the process
  * @param openEvent an explicit intent for the screen of a session
+ * @param showWay one for an activity that shows a way
  * @param requestSync has the system load a schedule that is older than `currentFor` as soon as there is a network, also
  *   without this process, and then call [ReminderScheduler.reschedule]
  * @param openPlan one for the plan
@@ -87,11 +90,12 @@ public fun NotificationsContainer(
     scope: CoroutineScope,
     clock: Clock = Clock.System,
     openEvent: (SessionId) -> Intent,
+    showWay: (Way) -> Intent,
     requestSync: (currentFor: Duration) -> Unit = {},
     openPlan: () -> Intent,
 ): NotificationsContainer {
     val app = context.applicationContext
-    return NotificationsContainer(app, data, reminderStore(app, scope + Dispatchers.IO), scope, clock, openEvent, openPlan, requestSync)
+    return NotificationsContainer(app, data, reminderStore(app, scope + Dispatchers.IO), scope, clock, openEvent, showWay, openPlan, requestSync)
 }
 
 internal fun reminderStore(context: Context, scope: CoroutineScope): DataStore<Preferences> =

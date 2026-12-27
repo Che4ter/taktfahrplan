@@ -1063,6 +1063,20 @@ class LeaveRemindersTest {
         assertEquals(emptyMap<String, Instant>(), alarms.times)
     }
 
+    @Test
+    fun reminder_roomOnTheMap_hasItsWayUnlessTheVisitorIsThere() = runTest {
+        val known = fork.copy(slug = "fork")
+        schedule = FakeScheduleRepository(listOf(talk, late), rooms + (fork.id to known), clock)
+        plan = FakePlanRepository(schedule)
+        val reminders = planned(talk)
+        reminders.reschedule()
+        assertEquals("fork", alarms.reminders.single().wayTarget)
+
+        position.setRoom(fork.id)
+        reminders.reschedule()
+        assertEquals(null, alarms.reminders.single().wayTarget)
+    }
+
     /** Congress Navi has seen the visitor in another place than the one they had chosen. */
     @Test
     fun alarm_naviKnowsThePlace_hasTheWayFromThere() = runTest {

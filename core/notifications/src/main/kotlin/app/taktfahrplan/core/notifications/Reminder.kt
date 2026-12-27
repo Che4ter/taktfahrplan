@@ -5,6 +5,9 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.Way
+import app.taktfahrplan.core.model.wayTo
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -22,7 +25,12 @@ internal data class Reminder(
     val leaveAt: Instant?,
     /** Whether [leaveAt] is an estimate, because nobody has measured the way. */
     val isEstimate: Boolean = false,
+    /** See [Way.target]. `null` if there is no way to go or nobody knows where to. */
+    val wayTarget: String? = null,
 ) {
+    val way: Way?
+        get() = wayTarget?.let { Way(it, start) }
+
     val showFrom: Instant
         get() = leaveAt?.minus(beforeLeaving) ?: (start - beforeStart)
 
@@ -56,5 +64,6 @@ internal fun NextUp.toReminder(rooms: Map<RoomId, Room>): Reminder? {
         start = session.start,
         leaveAt = leaveAt.takeIf { walk != null },
         isEstimate = isWalkEstimate,
+        wayTarget = item.wayTo(rooms[session.roomId]).takeUnless { walk == Duration.ZERO && !isWalkEstimate }?.target,
     )
 }
