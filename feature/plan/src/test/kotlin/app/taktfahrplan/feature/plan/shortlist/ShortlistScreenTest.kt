@@ -12,12 +12,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -29,6 +32,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -285,6 +289,23 @@ class ShortlistScreenTest {
         composeRule.onNodeWithContentDescription("Close").performClick()
 
         assertEquals(listOf("undo", Topic.OfTrack(Track.Security), "back"), events)
+    }
+
+    @Test
+    fun shortlistScreen_undo_isBesideTheAnswers() {
+        show(content)
+
+        val undo = composeRule.onNodeWithContentDescription("Undo").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).getBoundsInRoot()
+        val answer = composeRule.onNodeWithText("Maybe").getBoundsInRoot()
+        assertTrue("$undo is not beside $answer", undo.top < answer.bottom && undo.bottom > answer.top)
+    }
+
+    @Test
+    fun shortlistScreen_doneByAccident_canStillBeUndone() {
+        show(done)
+        composeRule.onNodeWithText("Undo").performClick()
+
+        assertEquals(listOf<Any?>("undo"), events)
     }
 
     @Test

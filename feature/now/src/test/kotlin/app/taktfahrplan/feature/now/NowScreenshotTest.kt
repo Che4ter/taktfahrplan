@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -56,6 +60,15 @@ class NowScreenshotTest {
 
     @Test
     fun nowScreen_light() = capture { Now(content()) }
+
+    @Test
+    fun nowScreen_durations_areSpokenInFullWords() {
+        composeRule.setContent { TaktfahrplanTheme { Now(content()) } }
+
+        composeRule.onAllNodesWithContentDescription("minutes", substring = true, useUnmergedTree = true).onFirst().assertExists()
+        composeRule.onNodeWithContentDescription("9 minutes walk", useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithContentDescription("\u00A0min", substring = true, useUnmergedTree = true).assertCountEquals(0)
+    }
 
     @Test
     fun nowScreen_timeToLeave() = capture { Now(content("27T14:12", planOf(talks[0]))) }

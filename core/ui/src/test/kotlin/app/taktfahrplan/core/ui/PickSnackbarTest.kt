@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.AccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -140,6 +142,28 @@ class PickSnackbarTest {
         composeRule.mainClock.advanceTimeBy(10_000)
 
         assertEquals(listOf<PickChange>(change), shown)
+    }
+
+    /** The system setting for how long a message stays that can be tapped. */
+    @Test
+    fun pickSnackbar_visitorNeedsTime_staysAsLongAsTheSystemSays() {
+        val system = object : AccessibilityManager {
+            override fun calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis: Long,
+                containsIcons: Boolean,
+                containsText: Boolean,
+                containsControls: Boolean,
+            ) = if (containsControls) 120_000L else originalTimeoutMillis
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAccessibilityManager provides system) { Host(PickChange.Saved(1, PickState.Going)) }
+        }
+
+        composeRule.mainClock.advanceTimeBy(110_000)
+        composeRule.onNodeWithText("Undo").assertIsDisplayed()
+
+        composeRule.mainClock.advanceTimeBy(15_000)
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
     }
 
     @Test

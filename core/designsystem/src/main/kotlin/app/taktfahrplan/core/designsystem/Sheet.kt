@@ -63,20 +63,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -105,6 +109,9 @@ import kotlinx.coroutines.launch
 
 /** How much of the window a sheet covers at first. Material offers only half of it, which hides too much of a session. */
 private const val FIRST_HEIGHT = 0.6f
+
+/** With text this large, the first height shows little more than the title of an event. */
+private const val LARGE_TEXT = 1.5f
 
 /** The sheet around the current screen, or `null` if that is a whole screen or a pane. */
 public val LocalSheet: ProvidableCompositionLocal<Sheet?> = staticCompositionLocalOf { null }
@@ -188,6 +195,11 @@ public class Sheet internal constructor(
         }
     }
 
+    /** Opens at its full height, or goes there, as soon as there is enough content for it. */
+    internal fun showWhole() {
+        if (hasArrived && canExpand) moveTo(SheetPosition.Full) else restored = SheetPosition.Full
+    }
+
     internal fun moveTo(position: SheetPosition) {
         restored = null
         scope.launch { move(position, checkNotNull(slideInSpec)) }
@@ -197,7 +209,8 @@ public class Sheet internal constructor(
     internal suspend fun slideIn() {
         snapshotFlow { drag.anchors.hasPositionFor(SheetPosition.First) }.first { it }
         val position = drag.settledValue.takeIf { it != SheetPosition.Hidden && drag.anchors.hasPositionFor(it) }
-        move(position ?: SheetPosition.First, checkNotNull(slideInSpec))
+        val first = restored?.takeIf { drag.anchors.hasPositionFor(it) } ?: SheetPosition.First
+        move(position ?: first, checkNotNull(slideInSpec))
         // The content can have come while it was moving.
         restored?.takeIf { drag.anchors.hasPositionFor(it) }?.let { move(it, checkNotNull(slideInSpec)) }
     }
@@ -257,6 +270,9 @@ internal fun ModalSheet(
         launch { sheet.slideIn() }
     }
 
+    val needsWhole = needsWholeSheet()
+    LaunchedEffect(sheet, needsWhole) { if (needsWhole) sheet.showWhole() }
+
     val lifecycleOwner = rememberLifecycleOwner()
     Dialog(
         onDismissRequest = { if (isOpen) onBack() },
@@ -272,6 +288,7 @@ internal fun ModalSheet(
             Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
                 Scrim(
                     contentDescription = stringResource(R.string.sheet_close),
+                    modifier = Modifier.semantics { role = Role.Button },
                     onClick = if (isOpen && sheet.hasArrived) close else null,
                     alpha = { if (sheet.firstHeight == 0) 0f else sheet.visibleHeight / sheet.firstHeight },
                 )
@@ -280,6 +297,15 @@ internal fun ModalSheet(
         }
     }
 }
+
+/**
+ * Whether what lies below the first height would be out of reach or hard to find: a screen reader and a keyboard go from
+ * one thing to the next without pulling at the sheet, and large text leaves too little of the event in view.
+ */
+@Composable
+private fun needsWholeSheet(): Boolean = isScreenReaderOn() ||
+    LocalInputModeManager.current.inputMode == InputMode.Keyboard ||
+    LocalDensity.current.fontScale >= LARGE_TEXT
 
 private class ClosingGuard {
     var isPossible = false
@@ -520,6 +546,7 @@ public fun SheetHandle(color: Color, modifier: Modifier = Modifier) {
                 interactionSource = interactions,
                 indication = null,
                 onClickLabel = if (canExpand) expand else close,
+                role = Role.Button,
             ) { if (canExpand) sheet.moveTo(SheetPosition.Full) else sheet.onClose() }
             .semantics {
                 contentDescription = description

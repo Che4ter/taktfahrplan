@@ -80,6 +80,8 @@
     <string name="not_recorded">Nur ohne Aufzeichnung</string>
     <string name="not_recorded_hint">Was du im Hauptprogramm später nicht nachschauen kannst</string>
     <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
+    <string name="only_signed">Mit Deutscher Gebärdensprache</string>
+    <string name="only_signed_hint">Nur was die Beschreibung zusagt</string>
     <string name="only_new">Nur neue (%1$d)</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Aussortierte anzeigen (%1$d)</string>
@@ -145,6 +147,13 @@
     <string name="calendar_all_rooms">Alle Räume im Kalender zeigen</string>
     <!-- Read out after the title of the event that the visitor has to leave for next -->
     <string name="calendar_next">Dein nächstes Event</string>
+    <string name="calendar_over">Vorbei</string>
+    <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
+    <string name="calendar_level_overview">der ganze Tag</string>
+    <string name="calendar_level_titles">Titel</string>
+    <string name="calendar_level_details">Einzelheiten</string>
+    <string name="calendar_rooms_left">Räume links davon</string>
+    <string name="calendar_rooms_right">Räume rechts davon</string>
     <string name="calendar_zoom_in">Hineinzoomen</string>
     <string name="calendar_zoom_out">Herauszoomen</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->

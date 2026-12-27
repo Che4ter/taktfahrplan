@@ -67,6 +67,10 @@ public fun AnnotatedString.inLanguage(language: String?): AnnotatedString {
     }
 }
 
+/** The [title] of an event in the first of its [languages], which is the one that it is announced in. */
+public fun titleText(title: String, languages: List<String>): AnnotatedString =
+    AnnotatedString(title).inLanguage(languages.firstOrNull())
+
 private val webSchemes = listOf("https://", "http://")
 
 private const val HUB = "https://events.ccc.de"

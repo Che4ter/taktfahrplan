@@ -8,7 +8,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,6 +47,7 @@ import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.ui.PickMenuState
 import app.taktfahrplan.core.ui.SessionColors
+import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.pickActions
 import app.taktfahrplan.core.ui.pickIcon
@@ -94,7 +94,7 @@ internal fun SessionBlock(
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
     val pickMotion = rememberPickMotion(row.pick, painter.look)
     val fade = remember(state) { CardFade(state.fades) }
-    val description = spokenText(row, item.isNext, time, colorMode)
+    val description = spokenText(row, item.isNext, item.isPast, time, colorMode)
     val pick = stringResource(pickName(row.pick))
     val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown, onShare, row.way)
     Spacer(
@@ -125,14 +125,16 @@ internal val ScheduleRow.pickMenuState: PickMenuState
     get() = PickMenuState(pick, cancelled, hasRecording = recordingPlanned, turnedDown)
 
 @Composable
-@ReadOnlyComposable
-private fun spokenText(row: ScheduleRow, isNext: Boolean, time: String, colorMode: ColorMode): String = listOfNotNull(
+private fun spokenText(row: ScheduleRow, isNext: Boolean, isPast: Boolean, time: String, colorMode: ColorMode): String = listOfNotNull(
     row.title,
     stringResource(R.string.calendar_next).takeIf { isNext },
+    stringResource(R.string.calendar_over).takeIf { isPast },
+    stringResource(CoreUiR.string.session_new).takeIf { row.isNew },
     stringResource(CoreUiR.string.session_cancelled).takeIf { row.cancelled },
     stringResource(CoreUiR.string.session_dismissed).takeIf { row.turnedDown },
     row.speakers,
     time,
+    row.change?.let { changeText(it) }?.let(::spokenPlace),
     spokenPlace(placeText(row.room, row.locationText)),
     stringResource(kindName(row.kind)),
     row.track?.takeIf { colorMode == ColorMode.Track }?.let { stringResource(trackName(it)) },

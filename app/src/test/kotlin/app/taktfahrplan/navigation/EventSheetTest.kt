@@ -1,6 +1,7 @@
 package app.taktfahrplan.navigation
 
 import android.os.Bundle
+import android.view.accessibility.AccessibilityManager
 import android.window.BackEvent
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentDialog
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -66,6 +68,7 @@ import kotlin.math.abs
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -74,6 +77,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
@@ -89,6 +93,10 @@ class EventSheetTest {
     private var data = congress()
     private val titles = congressSessions().mapTo(HashSet()) { it.title }
 
+    /** It would stay for the next test. */
+    @After
+    fun leaveTheKeyboard() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+
     @Test
     fun eventSheet_fromNow_coversOnlyALowerPart() {
         launch()
@@ -99,6 +107,44 @@ class EventSheetTest {
         assertSheet("CDC Assemblies Intro")
         assertBehind("Now")
         assertEquals(WINDOW_HEIGHT * 0.6f, visibleHeight(), tolerance = 2.dp)
+    }
+
+    @Test
+    fun eventSheet_withAScreenReader_opensAtFullHeight() {
+        val manager = ApplicationProvider.getApplicationContext<TestApplication>().getSystemService(AccessibilityManager::class.java)
+        shadowOf(manager).setTouchExplorationEnabled(true)
+        launch()
+        openLongEvent()
+
+        waitUntil { visibleHeight() > WINDOW_HEIGHT * 0.9f }
+        composeRule.onNode(handle("Collapse")).performSemanticsAction(SemanticsActions.Collapse)
+        waitUntil { visibleHeight() < WINDOW_HEIGHT * 0.7f }
+    }
+
+    @Test
+    fun eventSheet_withTheKeyboard_opensAtFullHeight() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        launch()
+        openLongEvent()
+
+        waitUntil { visibleHeight() > WINDOW_HEIGHT * 0.9f }
+    }
+
+    /** As Switch Access and other services do, without a finger. */
+    @Test
+    fun eventSheet_scrolledByAService_showsItsLastLink() {
+        launch()
+        openLongEvent()
+
+        repeat(12) {
+            composeRule.onNode(inSheet and hasScrollAction())
+                .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, 800f)) }
+            composeRule.waitForIdle()
+        }
+
+        assertTrue(visibleHeight() > WINDOW_HEIGHT * 0.9f)
+        val link = composeRule.onNodeWithText("Open in the Hub").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(link.bottom <= composeRule.onNode(inSheet and hasText("Maybe")).getBoundsInRoot().top)
     }
 
     @Test
@@ -160,12 +206,10 @@ class EventSheetTest {
         assertSheet(title)
         composeRule.onNodeWithText("Dabei").assertIsDisplayed()
         composeRule.onNodeWithText("Vielleicht").assertIsDisplayed()
+        // The first height would show little more than the title.
+        waitUntil { visibleHeight() > 600.dp }
+        composeRule.onAllNodes(inSheet and hasText(" bis ", substring = true))[0].assertIsDisplayed()
         capture()
-
-        expand("Vergrössern")
-        composeRule.onNodeWithText("Dabei").assertIsDisplayed()
-        composeRule.onNodeWithText("Vielleicht").assertIsDisplayed()
-        assertTrue(visibleHeight() > 600.dp)
     }
 
     @Test

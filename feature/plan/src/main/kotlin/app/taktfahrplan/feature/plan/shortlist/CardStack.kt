@@ -80,6 +80,7 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
+import app.taktfahrplan.core.ui.titleText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
 import app.taktfahrplan.core.ui.withStrongPlace
@@ -320,7 +321,7 @@ private fun CardContent(card: ShortlistCard, colorMode: ColorMode, onOpen: () ->
             val category = listOfNotNull(stringResource(kindName(session.kind)), session.track?.let { stringResource(trackName(it)) })
             Fact(category.joinToString(SEPARATOR), sessionIcon(session.kind, session.track, colorMode), colors.onContainerVariant)
             Text(
-                text = session.title,
+                text = titleText(session.title, session.languages),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)

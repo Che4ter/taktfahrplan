@@ -6,6 +6,7 @@
     <string name="event_cancelled">Dieses Event ist abgesagt</string>
     <!-- The argument is a list of languages such as German, English. -->
     <string name="event_interpretation">Übersetzung auf %1$s</string>
+    <string name="event_signed">Laut Beschreibung mit Übersetzung in Deutsche Gebärdensprache</string>
     <!-- Followed by buttons with weekday and time such as Mon 13:00 -->
     <string name="event_repeats">Läuft nochmals</string>
     <!-- Followed by what the visitor has planned at the same time, one entry per line -->

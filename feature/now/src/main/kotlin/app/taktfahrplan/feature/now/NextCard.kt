@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +33,7 @@ import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.speaksPlace
+import app.taktfahrplan.core.ui.titleText
 import app.taktfahrplan.core.ui.weekdayText
 import kotlin.time.Duration
 import app.taktfahrplan.core.ui.R as UiR
@@ -93,7 +95,7 @@ private fun NextCard(next: NextEvent, onClick: () -> Unit) {
 private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
     val variant = TaktfahrplanTheme.colors.onPlanVariant
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(next.title, style = MaterialTheme.typography.titleMedium)
+        Text(titleText(next.title, next.languages), style = MaterialTheme.typography.titleMedium)
         if (next.speakers != null) {
             Text(next.speakers, color = variant, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
         }
@@ -110,12 +112,10 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
         )
         next.change?.let { changeText(it) }?.let { Text(it, Modifier.speaksPlace(it), style = MaterialTheme.typography.labelMedium) }
         if (next.walk != null) {
+            val spoken = wayText(next.walk, next.isWalkEstimate, isSpoken = true)
             Text(
-                text = if (next.walk == Duration.ZERO) {
-                    stringResource(if (next.isWalkEstimate) R.string.next_here_assumed else R.string.next_here)
-                } else {
-                    stringResource(R.string.next_walk, walkText(next.walk, next.isWalkEstimate))
-                },
+                text = wayText(next.walk, next.isWalkEstimate, isSpoken = false),
+                modifier = Modifier.semantics { contentDescription = spoken },
                 style = MaterialTheme.typography.labelMedium,
             )
         }
@@ -135,6 +135,13 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+@Composable
+private fun wayText(walk: Duration, isEstimate: Boolean, isSpoken: Boolean): String = if (walk == Duration.ZERO) {
+    stringResource(if (isEstimate) R.string.next_here_assumed else R.string.next_here)
+} else {
+    stringResource(R.string.next_walk, walkText(walk, isEstimate, isSpoken))
 }
 
 @Composable

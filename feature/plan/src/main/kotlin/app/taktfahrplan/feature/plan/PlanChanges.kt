@@ -28,6 +28,7 @@ import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
+import app.taktfahrplan.core.ui.titleText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -68,7 +69,7 @@ private fun ChangedEvent(event: PlannedEvent, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         // The one that the visitor knows. A line below has the new one.
-        Text(event.change?.oldTitle ?: session.title, style = MaterialTheme.typography.titleSmall)
+        Text(titleText(event.change?.oldTitle ?: session.title, session.languages), style = MaterialTheme.typography.titleSmall)
         val time = timeRangeText(session.start, session.end)
         val now = listOf(
             stringResource(UiR.string.weekday_time, weekdayText(session.start), time),

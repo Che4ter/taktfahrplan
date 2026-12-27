@@ -26,6 +26,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -84,11 +85,6 @@ internal fun ShortlistScreen(
                             Icon(painterResource(TaktfahrplanIcons.Close), stringResource(R.string.shortlist_close))
                         }
                     },
-                    actions = {
-                        IconButton(onUndo, enabled = content?.canUndo == true, shape = MaterialTheme.shapes.medium) {
-                            Icon(painterResource(TaktfahrplanIcons.Undo), stringResource(UiR.string.undo))
-                        }
-                    },
                 )
                 if (content != null) {
                     TopicChips(content.topic, onSelectTopic)
@@ -97,7 +93,7 @@ internal fun ShortlistScreen(
             }
         },
         snackbarHost = {
-            // Only failures. What was stored shows in the next card, and undo is always in the bar.
+            // Only failures. What was stored shows in the next card, and undo is always beside the answers.
             PickSnackbarHost(content?.failure, onUndo, onShown = { if (it is PickChange.Failed) onFailureShown(it) })
         },
     ) { padding ->
@@ -113,7 +109,7 @@ internal fun ShortlistScreen(
         }
         val card = content.card
         if (card == null) {
-            Done(content, onSelectTopic, onBack, Modifier.padding(padding))
+            Done(content, onSelectTopic, onUndo, onBack, Modifier.padding(padding))
         } else {
             Column(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 CardStack(
@@ -124,7 +120,12 @@ internal fun ShortlistScreen(
                     onOpenSession = onOpenSession,
                     modifier = Modifier.weight(1f).widthIn(max = MaxCardWidth),
                 )
-                VoteBar(onVote = { onVote(card.session.id, it) }, Modifier.widthIn(max = MaxCardWidth))
+                VoteBar(
+                    onVote = { onVote(card.session.id, it) },
+                    canUndo = content.canUndo,
+                    onUndo = onUndo,
+                    modifier = Modifier.widthIn(max = MaxCardWidth),
+                )
             }
         }
     }
@@ -183,22 +184,43 @@ private fun Progress(content: ShortlistUiState.Content) {
     }
 }
 
-/** The answers as buttons, for everyone who does not swipe. Below each other if the labels need the room. */
+/**
+ * The answers as buttons, for everyone who does not swipe, and undo in reach of the same thumb. Below each other if the
+ * labels need the room.
+ */
 @Composable
-private fun VoteBar(onVote: (Vote) -> Unit, modifier: Modifier = Modifier) {
+private fun VoteBar(onVote: (Vote) -> Unit, canUndo: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier) {
     val votes = Vote.entries
     val labels = votes.map { stringResource(it.label) }
     BoxWithConstraints(modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         val spacing = Arrangement.spacedBy(6.dp)
-        val isRow = widthOf(labels) + 16.dp <= (maxWidth - 12.dp) / votes.size
+        val isRow = widthOf(labels) + 16.dp <= (maxWidth - UndoSize - 18.dp) / votes.size
         val buttons = @Composable { buttonModifier: Modifier ->
             votes.forEachIndexed { index, vote -> VoteButton(vote, labels[index], isIconAbove = isRow, { onVote(vote) }, buttonModifier) }
         }
         if (isRow) {
-            Row(horizontalArrangement = spacing) { buttons(Modifier.weight(1f)) }
+            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onUndo, Modifier.size(UndoSize), enabled = canUndo, shape = MaterialTheme.shapes.medium) {
+                    Icon(painterResource(TaktfahrplanIcons.Undo), stringResource(UiR.string.undo))
+                }
+                buttons(Modifier.weight(1f))
+            }
         } else {
-            Column(verticalArrangement = spacing) { buttons(Modifier.fillMaxWidth()) }
+            Column(verticalArrangement = spacing) {
+                buttons(Modifier.fillMaxWidth())
+                UndoButton(onUndo, Modifier.fillMaxWidth(), enabled = canUndo)
+            }
         }
+    }
+}
+
+private val UndoSize = 48.dp
+
+@Composable
+private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    TextButton(onClick, modifier.heightIn(min = UndoSize), enabled, shape = MaterialTheme.shapes.medium) {
+        Icon(painterResource(TaktfahrplanIcons.Undo), contentDescription = null)
+        Text(stringResource(UiR.string.undo), Modifier.padding(start = 8.dp))
     }
 }
 
@@ -249,7 +271,13 @@ internal val Vote.icon: Int
 
 /** The end of a topic, with the way to the next one or back to the plan. */
 @Composable
-private fun Done(content: ShortlistUiState.Content, onSelectTopic: (Topic) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun Done(
+    content: ShortlistUiState.Content,
+    onSelectTopic: (Topic) -> Unit,
+    onUndo: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val title = stringResource(if (content.totalCount > 0) R.string.shortlist_done else R.string.shortlist_nothing_open)
     // Read out when it takes the place of the last card.
     Box(modifier.fillMaxSize().semantics { paneTitle = title }, contentAlignment = Alignment.Center) {
@@ -260,6 +288,7 @@ private fun Done(content: ShortlistUiState.Content, onSelectTopic: (Topic) -> Un
                 EmptyStateButton(name, { onSelectTopic(next) }, isMain = true)
             }
             EmptyStateButton(stringResource(R.string.shortlist_to_plan), dropUnlessResumed(block = onBack), isMain = next == null)
+            if (content.canUndo) UndoButton(onUndo)
         }
     }
 }

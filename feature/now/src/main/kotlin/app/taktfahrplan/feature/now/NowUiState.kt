@@ -71,6 +71,7 @@ internal data class NextEvent(
     val stream: MediaState.Live? = null,
     /** The way there, unless there is none to go or nobody knows where to. */
     val way: Way? = null,
+    val languages: List<String> = emptyList(),
     /** What the visitor does not know yet about it. */
     val change: UnseenChange? = null,
 )

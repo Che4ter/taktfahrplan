@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import app.taktfahrplan.core.ui.spokenDuration
 import kotlin.time.Duration
 
 /** Titles in quotes, joined as the language does, such as `“A”, “B” and “C”`. */
@@ -16,9 +17,10 @@ import kotlin.time.Duration
 internal fun quotedTitles(titles: List<String>): String =
     ListFormatter.getInstance(LocalLocale.current.platformLocale).format(titles.map { stringResource(R.string.plan_quoted, it) })
 
-/** Such as `45 min`, `2 h` or `1 h 20 min`. */
+/** Such as `45 min`, `2 h` or `1 h 20 min`, or in full words if it [isSpoken]. */
 @Composable
-internal fun durationText(duration: Duration): String {
+internal fun durationText(duration: Duration, isSpoken: Boolean = false): String {
+    if (isSpoken) return spokenDuration(duration)
     val hours = duration.inWholeHours.toInt()
     val minutes = (duration.inWholeMinutes % MINUTES_PER_HOUR).toInt()
     return when {

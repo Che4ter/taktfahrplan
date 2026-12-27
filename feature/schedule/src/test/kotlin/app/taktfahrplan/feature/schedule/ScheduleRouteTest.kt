@@ -11,7 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.IsTraversalGroup
 import androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
@@ -57,6 +59,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
@@ -757,6 +760,36 @@ class ScheduleRouteTest {
         assertEquals(-1f, own.config[TraversalIndex])
         val days = composeRule.onNodeWithContentDescription("Sunday, December 27").fetchSemanticsNode()
         assertTrue("The days are outside of the group", generateSequence(days.parent) { it.parent }.none { it.id == content.id })
+    }
+
+    @Test
+    fun filterSheet_result_isReadOutWhenItChanges() {
+        show()
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+
+        val result = composeRule.onNodeWithText("Show 3 events").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, result.config.getOrNull(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun filterSheet_signLanguage_isOfferedIfAnythingHasIt() {
+        val signed = session("signed", "27T15:00")
+            .copy(description = LocalizedText(de = null, en = "This talk will be interpreted into German Sign Language (DGS)."))
+        show(FakeScheduleRepository(listOf(signed, session("other", "27T15:00")), rooms, clock))
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithText("Show 2 events").assertIsDisplayed()
+
+        composeRule.onNodeWithText("With German Sign Language").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Show 1 event").assertIsDisplayed()
+    }
+
+    @Test
+    fun filterSheet_noSignLanguage_doesNotOfferIt() {
+        show()
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+
+        composeRule.onNodeWithText("With German Sign Language").assertDoesNotExist()
     }
 
     @Test

@@ -50,7 +50,9 @@ internal fun HourBlock(
     }
     val fade = remember(state) { CardFade(state.fades) }
     val starting = pluralStringResource(R.plurals.calendar_starting, item.count, item.count)
-    val description = (listOf(formatTime(item.start), groupName(item.group), starting) + kinds.map { "${it.count} ${it.name}" }).joinToString()
+    val over = stringResource(R.string.calendar_over).takeIf { item.isPast }
+    val description =
+        (listOfNotNull(formatTime(item.start), over, groupName(item.group), starting) + kinds.map { "${it.count} ${it.name}" }).joinToString()
     Spacer(
         modifier
             .clickable(onClickLabel = stringResource(R.string.calendar_show_hour), role = Role.Button, onClick = onClick)

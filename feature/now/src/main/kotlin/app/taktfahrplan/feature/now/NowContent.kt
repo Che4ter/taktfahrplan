@@ -105,6 +105,7 @@ private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: 
         walk = walk,
         isWalkEstimate = isWalkEstimate,
         overlapping = overlapping.map { it.title },
+        languages = session?.languages.orEmpty(),
         change = changes[session?.id],
         way = item.wayTo(rooms[item.roomId]).takeUnless { walk == Duration.ZERO && !isWalkEstimate },
     )

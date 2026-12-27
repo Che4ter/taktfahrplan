@@ -38,11 +38,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -121,6 +123,14 @@ internal fun FilterSheetContent(
                 checked = filter.onlyWithoutRecording,
                 onChange = { change(filter.copy(onlyWithoutRecording = it)) },
             )
+            if (state.counts.anySigned || filter.onlySigned) {
+                SwitchRow(
+                    title = stringResource(R.string.only_signed),
+                    hint = stringResource(R.string.only_signed_hint),
+                    checked = filter.onlySigned,
+                    onChange = { change(filter.copy(onlySigned = it)) },
+                )
+            }
             if (state.counts.new > 0 || filter.onlyNew) {
                 SwitchRow(
                     title = stringResource(R.string.only_new, state.counts.new),
@@ -193,7 +203,11 @@ internal fun FilterSheetContent(
             val spoken = pluralStringResource(R.plurals.show_hits_spoken, state.counts.hits, state.counts.hits)
             Button(
                 onClick = onShow,
-                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp).semantics { contentDescription = spoken },
+                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp).semantics {
+                    contentDescription = spoken
+                    // Every choice above changes it.
+                    liveRegion = LiveRegionMode.Polite
+                },
                 shape = MaterialTheme.shapes.medium,
             ) { Text(pluralStringResource(R.plurals.show_hits, state.counts.hits, state.counts.hits), textAlign = TextAlign.Center) }
         }

@@ -225,6 +225,14 @@ class EventScreenTest {
     }
 
     @Test
+    fun eventScreen_signLanguagePromised_saysSo() {
+        val promise = "This talk will be interpreted into German Sign Language (DGS)."
+        show(content.copy(session = talk.copy(description = LocalizedText(de = null, en = promise))))
+
+        composeRule.onNodeWithText("Interpreted into German Sign Language, according to the description").assertIsDisplayed()
+    }
+
+    @Test
     fun eventScreen_change_offersUndo() {
         var undone = 0
         show(content.copy(lastChange = PickChange.Saved(1, PickState.Going)), onUndo = { undone++ })

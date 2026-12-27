@@ -1,7 +1,6 @@
 package app.taktfahrplan.feature.schedule
 
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -43,11 +42,6 @@ internal fun HintLine(hint: PickHint?, canShow: Boolean, hostState: SnackbarHost
         shown = null
     }
 }
-
-/** A screen reader has the same choices as named actions, and its gestures are others. */
-@Composable
-internal fun isScreenReaderOn(): Boolean =
-    LocalContext.current.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
 
 /** Whether the visitor has not turned off the animations of the device. */
 @Composable

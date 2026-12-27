@@ -5,6 +5,10 @@
 - Takes your position and pace from Congress Navi, if you have it, for walking times and reminders
 - Shows the way to an event in Congress Navi, or its place on c3nav in the browser, also from a reminder
 - Other apps can open an event or what takes place in a room
+- Easier with a screen reader, a keyboard and large text: whole events at once, the calendar in the order of time
+- Kinds and tracks differ more for people who do not see red or green
+- Shows and filters events that promise an interpretation into German Sign Language
+- Undo in the shortlist is beside the answers
 
 ## 0.0.6 (2026-12-27)
 

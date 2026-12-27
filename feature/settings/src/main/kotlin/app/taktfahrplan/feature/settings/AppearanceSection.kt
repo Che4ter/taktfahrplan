@@ -22,6 +22,7 @@ internal fun AppearanceSection(selected: Appearance, onChoose: (Appearance) -> U
                     text = AnnotatedString(stringResource(name)),
                     selected = appearance == selected,
                     onClick = { onChoose(appearance) },
+                    topic = stringResource(R.string.settings_appearance).takeIf { appearance == Appearance.System },
                 )
             }
         }

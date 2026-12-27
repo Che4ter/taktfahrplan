@@ -22,6 +22,7 @@ import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.dayAt
 import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
+import app.taktfahrplan.core.model.isSigned
 import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.plannedDays
@@ -68,6 +69,9 @@ internal class Schedule(
     /** Where the other rooms are. */
     val halls: List<Hall> =
         rooms.values.filter { !it.isMainStage && it.hall != Hall.Unknown }.map { it.hall }.distinct().sorted()
+
+    /** Whether anything is interpreted into German Sign Language. */
+    val anySigned: Boolean by lazy { sessions.any { it.isSigned } }
 
     private val startsByRepeatKey: Map<String, List<Instant>> = sessions
         .filter { !it.cancelled }
@@ -138,6 +142,7 @@ internal fun contentOf(
             tracks = listedOfAnyTopic.mapNotNull { it.track }.groupingBy { it }.eachCount(),
             dismissed = schedule.sessions.listed().count { it.repeatKey in plan.dismissed && it.id !in plan.picks },
             new = listed.count { it.id in new },
+            anySigned = schedule.anySigned,
         ),
         filter = filter,
         nextTwoHours = nextTwoHours,

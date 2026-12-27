@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -120,6 +121,15 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** The times in view. */
     val minutesInView: ClosedFloatingPointRange<Float>
         get() = minuteAt(headerHeight)..minuteAt(size.height).coerceAtMost((day?.last ?: 0).toFloat())
+
+    /** The times in view when the calendar last came to rest, so that a screen reader does not speak while it moves. */
+    var minutesAtRest: ClosedFloatingPointRange<Float> by mutableStateOf(0f..0f)
+        private set
+
+    /** Keeps [minutesAtRest] for as long as the calendar is shown. */
+    suspend fun noteRests() = snapshotFlow { if (motion == Motion.None && !isHeld) minutesInView else null }
+        .filterNotNull()
+        .collect { minutesAtRest = it }
 
     /** The time at the height [y] of the pane. */
     fun minuteAt(y: Float): Float = first + (y - headerHeight + scrollY) / scale.minuteHeight
@@ -440,6 +450,28 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         snapToColumn(scrollX, 0f)
     }
 
+    /** Scrolls by most of what is in view, as far as [pages] says to the right and down. */
+    suspend fun turnPages(pages: Offset) {
+        val columns = floor(bodyWidth / scale.columnWidth).coerceAtLeast(1f)
+        animateScrollBy(Offset(pages.x * columns * scale.columnWidth, pages.y * uncoveredHeight * SHARE_OF_PAGE))
+    }
+
+    /** Scrolls only as far as [item] needs to be in view as a whole, or from its start if it is too large for that. */
+    suspend fun reveal(item: CalendarItem) {
+        val bounds = boundsOf(item)
+        val way = Offset(
+            x = wayTo(bounds.left, bounds.right, scrollX, bodyWidth),
+            y = wayTo(bounds.top, bounds.bottom, scrollY, uncoveredHeight),
+        )
+        if (way != Offset.Zero) animateScrollBy(way)
+    }
+
+    private fun wayTo(start: Float, end: Float, scroll: Float, pane: Float): Float = when {
+        start < scroll || end - start > pane -> start - scroll
+        end > scroll + pane -> end - scroll - pane
+        else -> 0f
+    }
+
     /**
      * If no session is in view, moves to the nearest one: first to what comes later that day, then to what was earlier,
      * and to what is over only if nothing else is left. A running zoom ends first, and [isWanted] is asked after it.
@@ -596,5 +628,8 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         /** Springs end a hundredth before their target, which must not be seen. */
         private const val PROGRESS_STEPS = 1000f
         private const val MIDDLE = 0.5f
+
+        /** What stays in view after turning a page helps to go on reading. */
+        private const val SHARE_OF_PAGE = 0.8f
     }
 }

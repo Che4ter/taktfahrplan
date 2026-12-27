@@ -124,6 +124,8 @@ internal data class ScheduleCounts(
     val dismissed: Int,
     /** The new sessions under the rest of the filter. */
     val new: Int,
+    /** Whether any day has something with sign language. */
+    val anySigned: Boolean = false,
 )
 
 /** How old the schedule is. */

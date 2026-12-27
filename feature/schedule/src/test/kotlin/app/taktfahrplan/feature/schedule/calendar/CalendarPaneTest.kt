@@ -17,19 +17,27 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -39,9 +47,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -109,10 +119,15 @@ class CalendarPaneTest {
     private fun show(state: CalendarZoomState, content: MutableState<ScheduleUiState.Content>) = show(mutableStateOf(state), content)
 
     private lateinit var scope: CoroutineScope
+    private lateinit var inputMode: InputModeManager
+
+    /** Only then blocks take the focus. */
+    private fun useKeyboard() = composeRule.runOnIdle { assertTrue(inputMode.requestInputMode(InputMode.Keyboard)) }
 
     private fun show(state: State<CalendarZoomState>, content: MutableState<ScheduleUiState.Content>) {
         composeRule.setContent {
             scope = rememberCoroutineScope()
+            inputMode = LocalInputModeManager.current
             val feedback = object : HapticFeedback {
                 override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                     haptics += hapticFeedbackType
@@ -170,6 +185,142 @@ class CalendarPaneTest {
         val spots = (100..700 step 20).flatMap { x -> (150..1300 step 20).map { y -> Offset(x.toFloat(), y.toFloat()) } }
         val rail = scrollX - columnAt(0f) * scale.columnWidth
         return spots.first { spot -> blocks.none { spot in it } } + Offset(rail, headerHeight)
+    }
+
+    private fun calendar() = composeRule.onNodeWithContentDescription("Calendar")
+
+    private fun viewOf(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
+    @Test
+    fun screenReader_goesThroughTheDay_andNotRoomByRoom() {
+        val state = CalendarZoomState()
+        show(state)
+
+        val blocks = checkNotNull(state.day).items.filterIsInstance<SessionItem>().associateBy { it.row.title }
+        val read = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.TraversalIndex) and hasClickAction())
+            .fetchSemanticsNodes()
+            .sortedBy { it.config[SemanticsProperties.TraversalIndex] }
+            .mapNotNull { node -> blocks.values.find { node.config[SemanticsProperties.ContentDescription].single().startsWith(it.row.title + ",") } }
+
+        assertTrue(read.map { it.column }.distinct().size > 1)
+        assertEquals(read.sortedWith(compareBy({ it.from }, { it.column })).map { it.key }, read.map { it.key })
+    }
+
+    @Test
+    fun zoomButton_tapped_saysWhatIsInView() {
+        val state = CalendarZoomState()
+        show(state)
+        val before = viewOf(calendar())
+        assertTrue(before, before.endsWith("titles"))
+
+        composeRule.onNodeWithContentDescription("Zoom out").performClick()
+        composeRule.waitForIdle()
+
+        val after = viewOf(composeRule.onNodeWithContentDescription("Zoom out"))
+        assertTrue(after, after.endsWith("the whole day"))
+        assertEquals(after, viewOf(calendar()))
+    }
+
+    @Test
+    fun zoomRunning_saysNothingUntilItRests() {
+        val state = CalendarZoomState()
+        show(state)
+        val zoomOut = composeRule.onNodeWithContentDescription("Zoom out")
+        val before = viewOf(zoomOut).substringBefore(", ")
+        composeRule.mainClock.autoAdvance = false
+        zoomOut.performClick()
+        composeRule.mainClock.advanceTimeBy(100)
+
+        assertEquals(CalendarZoomState.Motion.Zoom, state.motion)
+        assertEquals(before, viewOf(zoomOut).substringBefore(", "))
+    }
+
+    @Test
+    fun roomActions_moveTheCalendarSideways() {
+        val state = CalendarZoomState()
+        show(state)
+        fun action(name: String) = calendar().fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == name }.action()
+
+        composeRule.runOnIdle { action("Rooms to the right") }
+        composeRule.waitForIdle()
+        val moved = state.leftColumn()
+        assertTrue("$moved", moved >= 1f)
+        composeRule.runOnIdle { action("Rooms to the left") }
+        composeRule.waitForIdle()
+
+        assertEquals(0f, state.leftColumn(), 0.01f)
+    }
+
+    @Test
+    fun keyboard_focusedBlock_comesIntoView() {
+        val state = CalendarZoomState()
+        show(state)
+        val pane = composeRule.onNodeWithTag(PANE).fetchSemanticsNode().size
+        val below = checkNotNull(state.day).items.filterIsInstance<SessionItem>().first {
+            val bounds = state.boundsOf(it).translate(-state.scrollX, -state.scrollY)
+            val low = pane.height - stripHeight() - state.headerHeight
+            bounds.left >= 0 && bounds.right < 900 && bounds.top in low..low * 1.4f
+        }
+        useKeyboard()
+        val before = state.scrollY
+
+        blockOf(below).performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        blockOf(below).assertIsFocused()
+        assertTrue(state.scrollY > before)
+    }
+
+    @Test
+    fun keyboard_pagesAndZoom_moveTheCalendar() {
+        val state = CalendarZoomState()
+        show(state)
+        calendar().performSemanticsAction(SemanticsActions.RequestFocus)
+        val before = state.scrollY
+
+        calendar().performKeyInput { pressKey(Key.PageDown) }
+        composeRule.waitForIdle()
+        val below = state.scrollY
+        assertTrue(below > before)
+        calendar().performKeyInput { pressKey(Key.PageUp) }
+        composeRule.waitForIdle()
+        assertTrue(state.scrollY < below)
+
+        calendar().performKeyInput { pressKey(Key.Minus) }
+        composeRule.waitForIdle()
+        assertEquals(ZoomLevel.Overview, state.level)
+        calendar().performKeyInput { pressKey(Key.Plus) }
+        composeRule.waitForIdle()
+        assertEquals(ZoomLevel.Titles, state.level)
+    }
+
+    @Test
+    fun keyboard_onTheStrip_movesByAnHour() {
+        val state = CalendarZoomState()
+        show(state)
+        val strip = composeRule.onNodeWithContentDescription("Time of day")
+        strip.performSemanticsAction(SemanticsActions.RequestFocus)
+        val before = state.minutesInView.start
+
+        strip.performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        assertEquals(before + 60, state.minutesInView.start, 1f)
+        strip.performKeyInput { pressKey(Key.DirectionLeft) }
+        composeRule.waitForIdle()
+        assertEquals(before, state.minutesInView.start, 1f)
+    }
+
+    @Test
+    fun block_overAndNew_saysSo() {
+        val content = congressContent(now = "28T14:05")
+        val day = checkNotNull(content.calendar)
+        val some = day.items.filterIsInstance<SessionItem>().filter { it.overlay == null }.take(1).single()
+        val item = some.copy(row = some.row.copy(isNew = true, change = null), isPast = true)
+        val state = CalendarZoomState()
+        show(state, mutableStateOf(content.copy(calendar = day.copy(items = listOf(item)))))
+        composeRule.runOnIdle { state.startAt(item.from) }
+
+        blockOf(item).assertContentDescriptionContains("${item.row.title}, Over, New", substring = true)
     }
 
     private fun CalendarZoomState.leftColumn() = scrollX / scale.columnWidth
