@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
+import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.PositionRepository
 import app.taktfahrplan.core.data.ScheduleRepository
@@ -57,6 +58,7 @@ class NowViewModel(
     private val positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
     mediaRepository: MediaRepository,
+    planNews: PlanNewsRepository,
     private val measuredWalks: () -> MeasuredWalks,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
@@ -76,7 +78,9 @@ class NowViewModel(
     private val moment = clock.everyMinute().flatMapLatest { time -> whereabouts.map { Moment(time, it) } }
 
     private val shown: Flow<NowUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Schedule),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, planNews.changes) { sessions, rooms, changes ->
+            Schedule(sessions, rooms, changes.associateBy { it.id })
+        },
         combine(planRepository.plan, mediaRepository.media, ::Pair),
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         scheduleRepository.syncState,
@@ -163,6 +167,7 @@ class NowViewModel(
             positionRepository: PositionRepository,
             settingsRepository: SettingsRepository,
             mediaRepository: MediaRepository,
+            planNews: PlanNewsRepository,
             measuredWalks: () -> MeasuredWalks,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
@@ -173,6 +178,7 @@ class NowViewModel(
                     positionRepository,
                     settingsRepository,
                     mediaRepository,
+                    planNews,
                     measuredWalks,
                     clock,
                     createSavedStateHandle(),

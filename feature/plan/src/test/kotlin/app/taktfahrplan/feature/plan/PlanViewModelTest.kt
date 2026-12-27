@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
@@ -14,8 +15,10 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -48,6 +51,7 @@ class PlanViewModelTest {
     private val savedState = SavedStateHandle()
 
     private val media = FakeMediaRepository(clock = clock)
+    private val news = FakePlanNewsRepository()
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
@@ -151,6 +155,29 @@ class PlanViewModelTest {
         assertEquals(listOf("attended", "later"), watchLater.map { it.event.session.id.value })
         assertEquals(listOf(MediaState.Recorded(page), MediaState.None), watchLater.map { it.media })
         assertEquals(PickState.Going, watchLater.first().event.pick)
+    }
+
+    @Test
+    fun changes_seen_goAway() = runTest {
+        given(session("moved"), session("later", "29T10:00", "29T11:00"))
+        pick(PickState.Going, "moved")
+        pick(PickState.WatchLater, "later")
+        val changes = listOf("moved", "later").map { UnseenChange(PlanChange.Cancelled(SessionId(it), it), oldRoom = null) }
+        news.report(changes)
+        val viewModel = open()
+        assertEquals(changes, viewModel.content.changes.map { it.change })
+        assertEquals(changes[0], viewModel.content.rows.firstNotNullOf { (it as? PlanRow.Entry)?.entry?.change })
+        assertEquals(changes[1], viewModel.content.watchLater.single().event.change)
+
+        news.failing = true
+        viewModel.onChangesSeen(changes)
+        settle()
+        assertEquals(2, viewModel.content.changes.size)
+
+        news.failing = false
+        viewModel.onChangesSeen(changes)
+        settle()
+        assertTrue(viewModel.content.changes.isEmpty())
     }
 
     @Test
@@ -306,7 +333,17 @@ class PlanViewModelTest {
     private suspend fun states() = plan.plan.first().picks.entries.associate { (id, pick) -> id.value to pick.state }
 
     private fun viewModel() =
-        PlanViewModel(savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), { MeasuredWalks(emptyMap()) }, clock, dispatcher)
+        PlanViewModel(
+            savedState,
+            schedule,
+            LatePlanRepository(plan),
+            FakeSettingsRepository(),
+            media,
+            news,
+            { MeasuredWalks(emptyMap()) },
+            clock,
+            dispatcher,
+        )
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()

@@ -71,6 +71,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
@@ -79,6 +80,7 @@ import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.PickReport
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.SessionColors
+import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
@@ -352,9 +354,16 @@ private fun Category(session: Session, @DrawableRes icon: Int, color: Color, mod
 private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> Unit) {
     val session = content.session
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Fact(TaktfahrplanIcons.Schedule, whenText(session))
+        val change = content.change?.let { changeText(it) }
+        val isOnlyPlace = content.change?.change is PlanChange.RoomChanged
+        Fact(TaktfahrplanIcons.Schedule, whenText(session), detail = change.takeUnless { isOnlyPlace })
         val place = placeText(content.room, session.locationText)
-        IconLine(TaktfahrplanIcons.Place) { Text(withStrongPlace(place, place), style = MaterialTheme.typography.bodyLarge) }
+        IconLine(TaktfahrplanIcons.Place) {
+            Column {
+                Text(withStrongPlace(place, place), style = MaterialTheme.typography.bodyLarge)
+                change.takeIf { isOnlyPlace }?.let { Detail(it) }
+            }
+        }
         when {
             session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> Unit
             session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(R.string.event_recording_planned))
@@ -369,8 +378,18 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
 }
 
 @Composable
-private fun Fact(@DrawableRes icon: Int, text: String) {
-    IconLine(icon) { Text(text, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge) }
+private fun Fact(@DrawableRes icon: Int, text: String, detail: String? = null) {
+    IconLine(icon) {
+        Column {
+            Text(text, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
+            detail?.let { Detail(it) }
+        }
+    }
+}
+
+@Composable
+private fun Detail(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** An icon beside the first line of [content]. It grows with the text and says nothing that the text does not. */
@@ -401,11 +420,7 @@ private fun Languages(session: Session) {
                 Text(languages, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
             }
             if (interpretation.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.event_interpretation, interpretation),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Detail(stringResource(R.string.event_interpretation, interpretation))
             }
         }
     }

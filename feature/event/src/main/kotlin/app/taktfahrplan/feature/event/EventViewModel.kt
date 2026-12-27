@@ -5,12 +5,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.taktfahrplan.core.data.KnownSession
 import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
+import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
+import app.taktfahrplan.core.data.SessionWithRoom
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Media
@@ -23,6 +24,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.ui.PickReport
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,8 +47,9 @@ class EventViewModel(
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
     mediaRepository: MediaRepository,
+    planNews: PlanNewsRepository,
     clock: ScreenClock,
-    known: KnownSession? = null,
+    known: SessionWithRoom? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val picks = PickEditor(planRepository)
@@ -67,7 +70,7 @@ class EventViewModel(
             scheduleRepository.unloadedState(),
             ::Schedule,
         ),
-        planRepository.plan,
+        combine(planRepository.plan, planNews.changes, ::Pair),
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         picks.lastChange,
         clock.everyMinute(),
@@ -80,7 +83,7 @@ class EventViewModel(
     internal val report = PickReport(picks.lastChange, undo = { picks.undo() }, onShown = picks::forget)
 
     /** What there is to show before anything is read. The plan and the streams follow a moment later. */
-    private fun firstLook(known: KnownSession, colorMode: ColorMode): EventUiState {
+    private fun firstLook(known: SessionWithRoom, colorMode: ColorMode): EventUiState {
         val texts = FormattedTexts(known.session).also { lastTexts = it }
         return EventUiState.Content(
             session = known.session,
@@ -93,16 +96,18 @@ class EventViewModel(
             overlaps = emptyList(),
             repeats = emptyList(),
             lastChange = null,
+            change = null,
         )
     }
 
     private fun stateOf(
         schedule: Schedule,
-        plan: Plan,
+        planWithChanges: Pair<Plan, List<UnseenChange>>,
         colorMode: ColorMode,
         lastChange: PickChange?,
         now: Instant,
     ): EventUiState {
+        val (plan, changes) = planWithChanges
         val session = schedule.sessions.find { it.id == sessionId }?.also { lastSeen = it }
             ?: lastSeen?.copy(cancelled = true)
             ?: return schedule.unloaded ?: EventUiState.NotFound
@@ -115,6 +120,7 @@ class EventViewModel(
             room = schedule.rooms[session.roomId],
             pick = plan.picks[session.id]?.state,
             media = schedule.media.stateOf(session, now),
+            change = changes.find { it.id == session.id },
             colorMode = colorMode,
             overlaps = overlapsOf(session, schedule.sessions, plan),
             repeats = repeatsOf(session, schedule.sessions, now),
@@ -155,11 +161,14 @@ class EventViewModel(
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
             mediaRepository: MediaRepository,
+            planNews: PlanNewsRepository,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val known = scheduleRepository.knownSession(sessionId)
-                EventViewModel(sessionId, scheduleRepository, planRepository, settingsRepository, mediaRepository, clock, known)
+                EventViewModel(
+                    sessionId, scheduleRepository, planRepository, settingsRepository, mediaRepository, planNews, clock, known,
+                )
             }
         }
     }

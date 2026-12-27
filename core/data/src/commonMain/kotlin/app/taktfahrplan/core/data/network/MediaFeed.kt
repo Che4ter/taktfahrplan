@@ -8,6 +8,7 @@ import app.taktfahrplan.core.data.network.dto.StreamRoomDto
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
+import java.net.SocketTimeoutException
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlinx.serialization.SerializationException
@@ -23,9 +24,6 @@ internal val streamFeedUrl: HttpUrl = "https://streaming.media.ccc.de/streams/v2
 internal val recordingFeedUrl: HttpUrl = "https://api.media.ccc.de/public/conferences/40c3".toHttpUrl()
 
 private const val MEDIA_HOST = "media.ccc.de"
-
-/** Several times what a whole congress has. */
-private const val MAX_BYTES = 8L * 1024 * 1024
 
 /** Loads what can be watched, live or recorded. */
 internal interface MediaFeed {
@@ -45,6 +43,10 @@ internal sealed interface MediaResult<out T> {
 
     data object NotModified : MediaResult<Nothing>
 
+    /** No answer, or the connection broke. */
+    data object Offline : MediaResult<Nothing>
+
+    /** The server answered with an error or with something else. */
     data class Failed(
         /** How long the server wants to be left alone, if it says so. */
         val retryAfter: Duration? = null,
@@ -69,11 +71,14 @@ internal class HttpMediaFeed(
             when {
                 response.code == HTTP_NOT_MODIFIED -> MediaResult.NotModified
                 !response.isSuccessful -> MediaResult.Failed(response.retryAfter(clock.now()))
-                else -> MediaResult.Fresh(parse(response.text(MAX_BYTES)), response.header("ETag"))
+                else -> response.textOrNull()?.let { MediaResult.Fresh(parse(it), response.header("ETag")) } ?: MediaResult.Failed()
             }
         }
-    } catch (_: IOException) {
+    } catch (_: SocketTimeoutException) {
+        // Something was there, but too slow. More requests do not help a server under load.
         MediaResult.Failed()
+    } catch (_: IOException) {
+        MediaResult.Offline
     } catch (_: SerializationException) {
         MediaResult.Failed()
     }

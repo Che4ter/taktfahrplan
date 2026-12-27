@@ -9,6 +9,7 @@ import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -25,7 +26,7 @@ class MediaSyncTest {
     private val schedule = FakeScheduleRepository(clock = clock)
 
     private fun TestScope.mediaSync(schedule: ScheduleRepository = this@MediaSyncTest.schedule) =
-        MediaSync(media, schedule, backgroundScope, clock, afterStart = 20.seconds)
+        MediaSync(media, schedule, backgroundScope, clock, afterStart = 20.seconds, StandardTestDispatcher(testScheduler))
 
     private fun TestScope.pass(minutes: Int) = passSeconds(minutes * 60)
 
@@ -100,7 +101,7 @@ class MediaSyncTest {
         val slow = object : MediaRepository by media {
             override suspend fun refreshRecordings(maxAge: Duration) = awaitCancellation()
         }
-        backgroundScope.launch { MediaSync(slow, schedule, backgroundScope, clock).keepCurrent() }
+        backgroundScope.launch { MediaSync(slow, schedule, backgroundScope, clock, mapping = StandardTestDispatcher(testScheduler)).keepCurrent() }
 
         pass(minutes = 7)
 

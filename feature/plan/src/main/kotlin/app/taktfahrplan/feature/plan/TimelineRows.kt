@@ -56,6 +56,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
 import app.taktfahrplan.core.ui.placeText
@@ -199,6 +200,7 @@ private fun EntryCard(
                 if (isCancelled) {
                     Detail(stringResource(UiR.string.session_cancelled), MaterialTheme.colorScheme.error, TaktfahrplanIcons.Cancelled, isBold = true)
                 }
+                entry.change?.let { changeText(it) }?.let { Detail(it, colors.onContainer, TaktfahrplanIcons.Schedule, isBold = true) }
                 if (!session?.speakers.isNullOrEmpty()) Detail(session.speakers.joinToString(), colors.onContainer)
                 // Entries that overlap have times of their own.
                 if (isInConflict) Detail(time, colors.onContainerVariant)

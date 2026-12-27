@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.UnseenChange
 import kotlin.time.Instant
 
 /** What [EventScreen] shows. */
@@ -30,6 +31,8 @@ sealed interface EventUiState {
         val pick: PickState?,
         /** How to watch the session from elsewhere. */
         val media: MediaState,
+        /** What the visitor does not know yet about this part of their plan. */
+        val change: UnseenChange?,
         val colorMode: ColorMode,
         /** What else the visitor has planned for that time, ordered by start. */
         val overlaps: List<Overlap>,

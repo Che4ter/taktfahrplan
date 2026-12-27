@@ -20,6 +20,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -32,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -46,6 +49,8 @@ import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 import app.taktfahrplan.AppContainer
+import app.taktfahrplan.core.data.PlanNewsRepository
+import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.designsystem.ProvideOpenSheets
 import app.taktfahrplan.core.designsystem.detailPane
 import app.taktfahrplan.core.designsystem.listPane
@@ -62,6 +67,9 @@ import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.core.ui.LocalPickMessages
 import app.taktfahrplan.core.ui.PickMessages
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /** The frame of the app: the top level destinations around the screen the [navigator] points to. */
 @Composable
@@ -86,6 +94,26 @@ internal fun AppNavigation(container: AppContainer, navigator: Navigator = remem
         ),
     ) {
         Screens(container, navigator)
+    }
+    val top = navigator.backStack.last()
+    RememberShownChanges(container.data.planNews, showsPlan = top != SettingsKey && top !is ImportKey)
+}
+
+/** Tells [planNews] what the visitor has in front of them, on whichever of the screens that show their plan. */
+@Composable
+private fun RememberShownChanges(planNews: PlanNewsRepository, showsPlan: Boolean) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(planNews, showsPlan, lifecycle) {
+        if (!showsPlan) return@LaunchedEffect
+        planNews.changes.flowWithLifecycle(lifecycle).collectLatest { changes ->
+            // Time for the screen to draw them.
+            delay(1.seconds)
+            try {
+                planNews.markShown(changes)
+            } catch (_: StorageException) {
+                // They are shown again the next time.
+            }
+        }
     }
 }
 

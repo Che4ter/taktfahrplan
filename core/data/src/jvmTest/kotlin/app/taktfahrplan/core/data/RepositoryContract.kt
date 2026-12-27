@@ -104,7 +104,7 @@ abstract class RepositoryContract {
         backgroundScope.launch { subject.schedule.sessions.collect {} }
         subject.schedule.sessions.first()
 
-        assertEquals(KnownSession(b, fork), subject.schedule.knownSession(b.id))
+        assertEquals(SessionWithRoom(b, fork), subject.schedule.knownSession(b.id))
         assertNull(subject.schedule.knownSession(SessionId("unknown")))
     }
 

@@ -35,7 +35,7 @@ public interface ScheduleRepository {
      * The session with this [id] as those who read [sessions] see it right now, without waiting for anything.
      * It is `null` while nobody reads them, so it only bridges the moment until [session] has it.
      */
-    public fun knownSession(id: SessionId): KnownSession?
+    public fun knownSession(id: SessionId): SessionWithRoom?
 
     /**
      * Loads the current schedule. When it returns, [sessions] and [rooms] show the result.
@@ -47,4 +47,4 @@ public interface ScheduleRepository {
 }
 
 /** A [session] with the [room] it is in, if that is known. */
-public data class KnownSession(val session: Session, val room: Room?)
+public data class SessionWithRoom(val session: Session, val room: Room?)

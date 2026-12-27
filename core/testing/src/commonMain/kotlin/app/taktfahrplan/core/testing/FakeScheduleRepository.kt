@@ -1,7 +1,7 @@
 package app.taktfahrplan.core.testing
 
-import app.taktfahrplan.core.data.KnownSession
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.SessionWithRoom
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -82,9 +82,9 @@ public class FakeScheduleRepository(
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
 
-    override fun knownSession(id: SessionId): KnownSession? {
+    override fun knownSession(id: SessionId): SessionWithRoom? {
         if (readers.value == 0) return null
-        return shown(known.value, plan.value).find { it.id == id }?.let { KnownSession(it, _rooms.value[it.roomId]) }
+        return shown(known.value, plan.value).find { it.id == id }?.let { SessionWithRoom(it, _rooms.value[it.roomId]) }
     }
 
     /** Makes this the schedule that the next [sync] loads. Without any schedule at all, [sync] fails. */

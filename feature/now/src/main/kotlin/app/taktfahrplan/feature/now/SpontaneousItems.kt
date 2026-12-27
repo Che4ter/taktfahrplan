@@ -187,6 +187,7 @@ internal fun NowSessionRow(
             notRecorded = row.notRecorded,
             repeatHint = null,
             cancelled = false,
+            change = row.change,
         ),
         onClick = { onOpenSession(row.id) },
         onPick = { onTogglePick(row.id) },
