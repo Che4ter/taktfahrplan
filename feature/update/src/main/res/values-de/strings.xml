@@ -14,7 +14,7 @@
     <string name="update_open_settings">Einstellungen öffnen</string>
 
     <!-- The argument is a size such as 12 MB. -->
-    <string name="update_metered">Dein Netz ist getaktet und der Download hat %1$s.</string>
+    <string name="update_metered">Dein Netz ist getaktet und der Download ist %1$s gross.</string>
     <string name="update_load_anyway">Trotzdem laden</string>
 
     <!-- Both arguments are sizes such as 12 MB. -->

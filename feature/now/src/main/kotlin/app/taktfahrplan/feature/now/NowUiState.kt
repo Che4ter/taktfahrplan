@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.now
 
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
@@ -32,6 +33,8 @@ internal sealed interface NowUiState {
         val next: NextEvent?,
         /** The first thing planned after today, if today has nothing left. */
         val later: LaterEvent?,
+        /** What the visitor may go to today, if nothing firm is left today. */
+        val maybes: MaybesLeft?,
         /** The day to sort through, because nothing is planned for it yet although it has something to offer. */
         val dayToSort: CongressDay?,
         /** `null` outside the congress. */
@@ -71,10 +74,13 @@ internal data class NextEvent(
 
 internal data class LaterEvent(val title: String, val start: Instant)
 
+/** How many events are left that the visitor marked as Maybe, and the first of them. */
+internal data class MaybesLeft(val count: Int, val title: String, val start: Instant)
+
 /** What the visitor can join without having planned it. */
 internal data class Spontaneous(
     /** Where the visitor is, or `null` if unknown. */
-    val room: Room?,
+    val place: Place?,
     val rooms: RoomChoice,
     val freeTime: FreeTime,
     val kinds: Set<SessionKind>,

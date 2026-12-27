@@ -16,6 +16,9 @@ internal sealed interface ImportUiState {
     /** The shared text names no session. */
     data object NothingShared : ImportUiState
 
+    /** The shared text is too long to be read. */
+    data object TooLong : ImportUiState
+
     data class Content(
         /** Ordered by start. */
         val rows: List<ImportRow>,

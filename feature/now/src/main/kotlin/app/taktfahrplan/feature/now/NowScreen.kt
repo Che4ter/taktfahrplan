@@ -98,7 +98,7 @@ internal fun NowScreen(
                     modifier = Modifier.padding(padding).drawWithContent { if (showsContent()) drawContent() },
                 )
                 if (choosesRoom && uiState.spontaneous != null) {
-                    RoomSheet(uiState.spontaneous.rooms, uiState.spontaneous.room, onSetRoom, onDismiss = { choosesRoom = false })
+                    RoomSheet(uiState.spontaneous.rooms, uiState.spontaneous.place?.room, onSetRoom, onDismiss = { choosesRoom = false })
                 }
                 if (uiState.roomNotSaved) RoomNotSaved(snackbars, onRoomNotSavedShown)
             }
@@ -155,7 +155,7 @@ private fun NowPane(
         }
         val spontaneous = state.spontaneous ?: return@LazyColumn
         item(key = "where", contentType = ItemType.Where) {
-            WhereAmI(spontaneous.room, onChooseRoom, margin.padding(top = 8.dp))
+            WhereAmI(spontaneous.place, onChooseRoom, margin.padding(top = 8.dp))
         }
         item(key = "choices", contentType = ItemType.Choices) {
             Choices(spontaneous.freeTime, spontaneous.kinds, onSetFreeTime, onToggleKind)

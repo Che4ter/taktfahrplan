@@ -56,7 +56,7 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 
 Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim Wechsel auf ein neues Gerät zieht der Plan über den Gerätetransfer von Android mit. Export und Import als Datei kommen nach 1.0.
 
-**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). In einem getakteten Netz sind es 30 min und drei Stunden, und von 03:00 bis 08:00 lädt der stündliche Job dort kein Programm. Nach einem Fehler versucht es die offene App nach 1, 2, 5 und dann alle 15 min wieder, ohne Netz und ohne Programm jede Minute. Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
+**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). In einem getakteten Netz sind es 30 min und drei Stunden, und von 03:00 bis 08:00 lädt der stündliche Job dort kein Programm. Nach einem Fehler versucht es die offene App nach 1, 2, 5 und dann alle 15 min wieder, ohne Programm bei fehlendem oder langsamem Netz jede Minute. Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
 
 ## Regeln aus dem Mockup
 

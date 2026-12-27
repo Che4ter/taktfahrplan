@@ -15,7 +15,7 @@
     <string name="reminder_schedule_from">Stand %1$s</string>
     <string name="reminder_skip">Auslassen</string>
     <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
-    <string name="reminder_skip_failed">Auslassen nicht gespeichert</string>
+    <string name="reminder_skip_failed">Konnte nicht ausgelassen werden</string>
     <!-- Instead of the title on a locked screen. -->
     <string name="reminder_public_title">Ein Event in deinem Plan</string>
 
@@ -42,6 +42,8 @@
     <string name="changes_moved">Jetzt %1$s</string>
     <!-- The session was moved for a while. The argument is a time such as 14:00. -->
     <string name="changes_moved_back">Wieder um %1$s</string>
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <string name="changes_end_back">Wieder bis %1$s</string>
     <!-- The same, back from another day. The arguments are a day and a time, such as Sun and 14:00. -->
     <string name="changes_moved_back_day">Wieder am %1$s um %2$s</string>
     <!-- From the start to the end. -->

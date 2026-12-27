@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.MediaRepository
+import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
@@ -16,22 +17,20 @@ import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.ColorMode
-import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncState
-import kotlin.time.Instant
+import app.taktfahrplan.core.model.UnseenChange
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +40,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -53,10 +51,7 @@ private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val FREE_TIME = "free_time"
 private const val KINDS = "kinds"
 
-/**
- * What to leave for next, and what to join until then. [dispatcher] is where both are worked out, and where
- * [measuredWalks] reads its file.
- */
+/** What to leave for next, and what to join until then. [dispatcher] is where the latter is worked out. */
 class NowViewModel(
     private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
@@ -64,7 +59,7 @@ class NowViewModel(
     private val settingsRepository: SettingsRepository,
     mediaRepository: MediaRepository,
     planNews: PlanNewsRepository,
-    private val measuredWalks: () -> MeasuredWalks,
+    whatsNext: WhatsNext,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -74,28 +69,18 @@ class NowViewModel(
     private val roomNotSaved = MutableStateFlow(false)
     private val picks = PickEditor(planRepository)
 
-    private val whereabouts = combine(positionRepository.position, positionRepository.recentRooms) { position, recent ->
-        Whereabouts(position?.roomId, recent)
-    }
-
-    /** The room is read again for every minute, so that one that has expired does not appear with the new time. */
-    @OptIn(ExperimentalCoroutinesApi::class) // reason: the stable operators do not replace a flow by the next one
-    private val moment = clock.everyMinute().flatMapLatest { time -> whereabouts.map { Moment(time, it) } }
-
     private val shown: Flow<NowUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, planNews.changes) { sessions, rooms, changes ->
-            Schedule(sessions, rooms, changes.associateBy { it.id })
-        },
-        combine(planRepository.plan, mediaRepository.media, ::Pair),
+        combine(whatsNext.moments, planNews.changes, ::Pair),
+        combine(positionRepository.recentRooms, mediaRepository.media, ::Pair),
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         scheduleRepository.syncState,
-        combine(input, moment, ::Pair),
-    ) { schedule, (plan, media), colorMode, sync, (input, moment) ->
-        Sources(schedule, plan, media, moment, colorMode, sync, input)
+        input,
+    ) { (moment, changes), (recentRooms, media), colorMode, sync, input ->
+        Sources(moment, changes, recentRooms, media, colorMode, sync, input)
     }
         // While one state is built, only the latest sources wait.
         .conflate()
-        .map { it.toUiState(measuredWalks()) }
+        .map { it.toUiState() }
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<NowUiState> =
@@ -172,7 +157,7 @@ class NowViewModel(
     internal fun onChangeShown(change: PickChange) = picks.forget(change)
 
     companion object {
-        /** Builds the ViewModel with the saved state of its navigation entry. [measuredWalks] may read a file. */
+        /** Builds the ViewModel with the saved state of its navigation entry. */
         fun factory(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
@@ -180,7 +165,7 @@ class NowViewModel(
             settingsRepository: SettingsRepository,
             mediaRepository: MediaRepository,
             planNews: PlanNewsRepository,
-            measuredWalks: () -> MeasuredWalks,
+            whatsNext: WhatsNext,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -191,7 +176,7 @@ class NowViewModel(
                     settingsRepository,
                     mediaRepository,
                     planNews,
-                    measuredWalks,
+                    whatsNext,
                     clock,
                     createSavedStateHandle(),
                 )
@@ -200,24 +185,23 @@ class NowViewModel(
     }
 }
 
-private class Moment(val time: Instant, val whereabouts: Whereabouts)
-
 private class Sources(
-    val schedule: Schedule,
-    val plan: Plan,
-    val media: Media,
     val moment: Moment,
+    val changes: List<UnseenChange>,
+    val recentRooms: List<RoomId>,
+    val media: Media,
     val colorMode: ColorMode,
     val sync: SyncState,
     val input: NowInput,
 ) {
-    fun toUiState(walking: MeasuredWalks): NowUiState {
-        val content = contentOf(schedule, plan, moment.whereabouts, walking, colorMode, moment.time, input)
-            .let { it.withStreams(liveStreamsOf(schedule, plan, media, it.now)) }
+    fun toUiState(): NowUiState {
+        val outlook = moment.outlook
+        val content = contentOf(moment, changes.associateBy { it.id }, recentRooms, colorMode, input)
+            .let { it.withStreams(liveStreamsOf(outlook, media, it.now)) }
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
-            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> content
+            sync.lastSuccess != null && outlook.sessions.isNotEmpty() -> content
             // Nothing to join yet, and the date is known without a schedule.
             content.phase != Phase.During -> content
             error != null -> NowUiState.Offline(error, retrying = sync.running)

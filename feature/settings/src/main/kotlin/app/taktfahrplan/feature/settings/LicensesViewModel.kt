@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
-sealed interface LicensesUiState {
+internal sealed interface LicensesUiState {
     data object Loading : LicensesUiState
 
     data class Content(val licenses: List<License>) : LicensesUiState
@@ -21,7 +21,7 @@ sealed interface LicensesUiState {
 
 /** Reads the licenses with [read] on [dispatcher]. */
 class LicensesViewModel(read: () -> List<License>, dispatcher: CoroutineDispatcher) : ViewModel() {
-    val uiState: StateFlow<LicensesUiState> = flow { emit(LicensesUiState.Content(read())) }
+    internal val uiState: StateFlow<LicensesUiState> = flow { emit(LicensesUiState.Content(read())) }
         .flowOn(dispatcher)
         .stateIn(viewModelScope, SharingStarted.Lazily, LicensesUiState.Loading)
 

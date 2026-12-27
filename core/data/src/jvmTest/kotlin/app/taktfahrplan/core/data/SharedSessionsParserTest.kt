@@ -60,10 +60,10 @@ class SharedSessionsParserTest {
     }
 
     @Test
-    fun parseSharedSessions_tooLong_givesNothing() {
+    fun parseSharedSessions_tooLong_saysThatSomethingIsMissing() {
         val text = "Trains\n\n$hub/event/trains/\n"
         assertEquals(1, parseSharedSessions(text.padEnd(1_000_000)).sessions.size)
-        assertEquals(SharedSessions.None, parseSharedSessions(text.padEnd(1_000_001)))
+        assertEquals(SharedSessions.TooLong, parseSharedSessions(text.padEnd(1_000_001)))
     }
 
     @Test

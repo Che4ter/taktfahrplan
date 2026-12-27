@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,11 +51,21 @@ public fun ScheduleLoading(modifier: Modifier = Modifier) {
         delay(LOADING_DELAY_MILLIS)
         isVisible = true
     }
-    if (!isVisible) {
-        Spacer(modifier.size(LoadingIndicatorDefaults.ContainerWidth, LoadingIndicatorDefaults.ContainerHeight))
-        return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (isVisible) {
+            ScheduleRefreshing()
+        } else {
+            Spacer(Modifier.size(LoadingIndicatorDefaults.ContainerWidth, LoadingIndicatorDefaults.ContainerHeight))
+        }
+        Text(
+            text = stringResource(R.string.first_start_loading),
+            // The indicator says the same to a screen reader.
+            modifier = Modifier.alpha(if (isVisible) 1f else 0f).clearAndSetSemantics {},
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
-    ScheduleRefreshing(modifier)
 }
 
 /** Says at once that the schedule is loading. It stands still if the system has its animations turned off. */
@@ -115,6 +126,7 @@ public fun FirstStartFailedLine(error: SyncError, isRetrying: Boolean, onRetry: 
 @StringRes
 private fun reasonOf(error: SyncError): Int = when (error) {
     SyncError.Offline -> R.string.first_start_offline
+    SyncError.Slow -> R.string.first_start_slow
     SyncError.Server -> R.string.first_start_server
     SyncError.Format -> R.string.first_start_format
     SyncError.Storage -> R.string.first_start_storage

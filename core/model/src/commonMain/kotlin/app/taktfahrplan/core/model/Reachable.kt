@@ -29,7 +29,8 @@ public data class ReachableSessions(
 /**
  * The sessions the visitor can still make from [from], starting at [now].
  *
- * Cancelled sessions, Going picks and dismissed sessions that are not picked are left out.
+ * Cancelled sessions, Going picks and dismissed sessions that are not picked are left out. Those with a known way come
+ * first and those without a place last.
  *
  * @param sessions the whole schedule: the current times and rooms of the Going picks are read from it, and a pick it no
  * longer lists does not limit
@@ -64,7 +65,7 @@ public fun reachable(
                 start - now <= minOf(freeFor, startingWithin) &&
                 candidate.session.end <= minOf(now + freeFor + allowedOverrun, leaveAt)
         }
-        .sortedWith(compareBy<ReachableSession> { it.score(now, plan) }.thenBy(sessionStartThenId) { it.session })
+        .sortedWith(compareBy<ReachableSession>({ it.wayRank }, { it.score(now, plan) }).thenBy(sessionStartThenId) { it.session })
         .distinctBy { it.session.repeatKey }
 
     val stillWorthJoining = candidates
@@ -74,7 +75,7 @@ public fun reachable(
             session.start <= now && until - (now + candidate.walkOrZero) >= worthJoining
         }
         .sortedWith(
-            compareBy<ReachableSession> { it.walkOrZero }
+            compareBy<ReachableSession>({ it.wayRank }, { it.walkOrZero })
                 .thenByDescending { it.session.start }
                 .thenBy { it.session.id.value },
         )
@@ -88,13 +89,21 @@ private val sessionStartThenId: Comparator<Session> = compareBy({ it.start }, { 
 private val ReachableSession.walkOrZero: Duration
     get() = walk ?: Duration.ZERO
 
+/** A known way comes before an unknown one, and what has no place at all comes last. */
+private val ReachableSession.wayRank: Int
+    get() = when {
+        walk != null -> 0
+        session.hasPlace -> 1
+        else -> 2
+    }
+
 private fun Session.isOpenTo(plan: Plan): Boolean {
     if (cancelled) return false
     val state = plan.picks[id]?.state ?: return repeatKey !in plan.dismissed
     return state != PickState.Going
 }
 
-/** Lower is better. */
+/** Lower is better, among sessions of the same [wayRank]. */
 private fun ReachableSession.score(now: Instant, plan: Plan): Duration {
     var score = session.start - now + walkOrZero
     if (session.canOnlyBeSeenLive) score -= unrecordedBonus
@@ -109,15 +118,15 @@ private class Commitments(
     plan: Plan,
     private val walking: WalkingTimes,
 ) {
-    private val nextOwnStart: Instant =
-        plan.own.map { it.start }.filter { it > now }.minOrNull() ?: Instant.DISTANT_FUTURE
-
-    private val nextPicks: List<Session> =
-        sessions.filter { !it.cancelled && it.start > now && plan.picks[it.id]?.state == PickState.Going }
+    private val ahead: List<PlanItem> = sessions
+        .filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }
+        .map { PlanItem.Picked(it, PickState.Going) }
+        .plus(plan.own)
+        .filter { it.start > now }
 
     /** When a visitor in [room] has to leave for the next commitment, far in the future without one. */
     fun leaveAt(room: RoomId?): Instant =
-        nextPicks.fold(nextOwnStart) { earliest, pick ->
-            minOf(earliest, pick.start - (walking.minutes(room, pick.roomId) ?: 0).minutes)
+        ahead.fold(Instant.DISTANT_FUTURE) { earliest, item ->
+            minOf(earliest, item.start - (walking.minutes(room, item.roomId) ?: 0).minutes)
         }
 }

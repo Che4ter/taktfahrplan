@@ -13,9 +13,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
-import okhttp3.Call
-import okhttp3.Connection
-import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -93,16 +90,6 @@ internal class HttpMediaFeed(
         code == HTTP_NOT_MODIFIED -> MediaResult.NotModified
         !isSuccessful -> MediaResult.Failed(retryAfter(clock.now()))
         else -> textOrNull(MAX_MEDIA_BYTES)?.let { MediaResult.Fresh(parse(it), header("ETag")) } ?: MediaResult.Failed()
-    }
-}
-
-private class ConnectionListener : EventListener() {
-    @Volatile
-    var isMade = false
-        private set
-
-    override fun connectionAcquired(call: Call, connection: Connection) {
-        isMade = true
     }
 }
 
