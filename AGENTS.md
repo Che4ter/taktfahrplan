@@ -1,6 +1,6 @@
 # Arbeiten am Code
 
-Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-26-taktfahrplan-design.md). Es gelten die Android-Regeln von `agent-buenzli`.
+Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-26-taktfahrplan-design.md), Build und Release in [docs/building.md](docs/building.md). Was Besucher merken, kommt kurz auf Englisch in `CHANGELOG.md`. Es gelten die Android-Regeln von `agent-buenzli`.
 
 ## Gate
 

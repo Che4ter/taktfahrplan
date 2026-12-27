@@ -27,15 +27,28 @@ class ApkVerifierTest {
     private val packageManager = RuntimeEnvironment.getApplication().packageManager
 
     @Before
-    fun installApp() {
+    fun installApp() = install("installed")
+
+    private fun install(name: String) {
         val flags = PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
-        val installed = checkNotNull(packageManager.getPackageArchiveInfo(apk("installed").path, flags))
+        val installed = checkNotNull(packageManager.getPackageArchiveInfo(apk(name).path, flags))
         assertNotNull(installed.signingInfo)
         shadowOf(packageManager).installPackage(installed)
     }
 
     @Test
     fun verify_nextVersionWithTheSameKey_isTrusted() = assertVerifies(null, "update")
+
+    @Test
+    fun verify_changedKeyWithTheConsentOfTheOldOne_isTrusted() = assertVerifies(null, "changed-key-6")
+
+    @Test
+    fun verify_afterAChangeOfTheKey_onlyTheNewOneIsTrusted() {
+        install("changed-key-5")
+
+        assertVerifies(null, "changed-key-6")
+        assertVerifies(UpdateFailure.Untrusted, "update")
+    }
 
     @Test
     fun verify_otherKey_isUntrusted() = assertVerifies(UpdateFailure.Untrusted, "other-key")

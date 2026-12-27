@@ -8,7 +8,7 @@ platform=$(ls -d "$ANDROID_HOME"/platforms/* | sort -V | tail -1)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for key in own foreign; do
+for key in own new foreign; do
     keytool -genkeypair -keystore "$work/$key.p12" -storepass test-only -alias test -keyalg EC -validity 36500 \
         -dname "CN=$key test key" 2>/dev/null
 done
@@ -40,6 +40,14 @@ sign v6 own update.bin
 sign v6-future own needs-newer-android.bin
 sign v6-other own other-package.bin
 sign v6 foreign other-key.bin
+# The key changed from own to new, and own agreed.
+"$tools/apksigner" rotate --out "$work/lineage" --old-signer --ks "$work/own.p12" --ks-pass pass:test-only \
+    --new-signer --ks "$work/new.p12" --ks-pass pass:test-only
+for version in 5 6; do
+    "$tools/apksigner" sign --ks "$work/own.p12" --ks-pass pass:test-only \
+        --next-signer --ks "$work/new.p12" --ks-pass pass:test-only --lineage "$work/lineage" \
+        --v4-signing-enabled false --out "resources/apks/changed-key-$version.bin" "$work/v$version"
+done
 cp "$work/v6" resources/apks/unsigned.bin
 # A valid signature block over content that was changed afterwards.
 python3 -I - resources/apks/update.bin resources/apks/tampered.bin <<'PY'
