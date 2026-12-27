@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -133,7 +134,12 @@ private fun LanguageSection(selected: AppLanguage, onChoose: (AppLanguage) -> Un
                 } else {
                     AnnotatedString(name).inLanguage(language.tag)
                 }
-                Choice(text, selected = language == selected, onClick = { onChoose(language) })
+                Choice(
+                    text = text,
+                    selected = language == selected,
+                    onClick = { onChoose(language) },
+                    topic = stringResource(R.string.settings_language).takeIf { language == AppLanguage.System },
+                )
             }
         }
     }
@@ -270,9 +276,13 @@ internal fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
     }
 }
 
-/** One of several options. The whole row is the target, so the button itself takes no clicks. */
+/**
+ * One of several options. The whole row is the target, so the button itself takes no clicks. With a [topic] a screen reader
+ * tells it from an option of the same name.
+ */
 @Composable
-internal fun Choice(text: AnnotatedString, selected: Boolean, onClick: () -> Unit) {
+internal fun Choice(text: AnnotatedString, selected: Boolean, onClick: () -> Unit, topic: String? = null) {
+    val named = if (topic == null) Modifier else Modifier.semantics { contentDescription = "$text, $topic" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -283,6 +293,6 @@ internal fun Choice(text: AnnotatedString, selected: Boolean, onClick: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null)
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Text(text, named, style = MaterialTheme.typography.bodyLarge)
     }
 }
