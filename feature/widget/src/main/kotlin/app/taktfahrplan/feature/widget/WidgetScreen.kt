@@ -175,18 +175,17 @@ private fun Events(state: NextUpWidgetState.Next, rows: List<WidgetRow>, isWide:
 /** The events that could still be next, below the words that nothing is firmly planned. */
 @Composable
 private fun OnlyMaybes(state: NextUpWidgetState.NothingNext, isWide: Boolean) {
-    val header: WidgetEvent? = null
-    Rows(listOf(header) + state.maybes) { event ->
-        if (event == null) {
-            Text(
-                text = messageText(state),
-                modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                style = typography.titleSmall.inWidget(LocalColors.current.text),
-            )
-        } else {
-            EventRow(event, isMaybe = true, isWide)
-        }
+    // A list takes every touch, so its texts have to lead somewhere themselves.
+    val text = GlanceModifier
+        .fillMaxWidth()
+        .clickable(actionStartActivity(LocalLinks.current.now()))
+        .padding(horizontal = 10.dp, vertical = 6.dp)
+    val rows = buildList<@Composable () -> Unit> {
+        add { Text(messageText(state), text, typography.titleSmall.inWidget(LocalColors.current.text)) }
+        state.maybes.forEach { add { EventRow(it, isMaybe = true, isWide) } }
+        state.later?.let { add { Later(it, text, maxLines = 2) } }
     }
+    Rows(rows) { it() }
 }
 
 /** What does not fit can be scrolled to. */
@@ -494,14 +493,7 @@ private fun MessageParts(state: NextUpWidgetState.NothingNext, text: String, has
         )
     }
     if (state.later != null && laterLines > 0) {
-        val event = state.later
-        val locale = LocalConfiguration.current.locales[0]
-        Text(
-            text = stringResource(R.string.widget_later, weekdayText(event.start, locale), formatTime(event.start), event.title),
-            modifier = GlanceModifier.padding(top = MessageSpace),
-            style = typography.bodySmall.inWidget(colors.textVariant),
-            maxLines = laterLines,
-        )
+        Later(state.later, GlanceModifier.padding(top = MessageSpace), laterLines)
     }
     if (state.reason == Reason.EmptyPlan) {
         Spacer(GlanceModifier.height(ButtonSpace))
@@ -516,6 +508,20 @@ private fun MessageParts(state: NextUpWidgetState.NothingNext, text: String, has
         )
     }
 }
+
+/** What is planned next on another day. */
+@Composable
+private fun Later(event: WidgetEvent, modifier: GlanceModifier, maxLines: Int) = Text(
+    text = stringResource(
+        R.string.widget_later,
+        weekdayText(event.start, LocalConfiguration.current.locales[0]),
+        formatTime(event.start),
+        event.title,
+    ),
+    modifier = modifier,
+    style = typography.bodySmall.inWidget(LocalColors.current.textVariant),
+    maxLines = maxLines,
+)
 
 @Composable
 private fun messageText(state: NextUpWidgetState.NothingNext): String = when (state.reason) {

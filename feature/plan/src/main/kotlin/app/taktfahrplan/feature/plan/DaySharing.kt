@@ -28,8 +28,8 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.end
+import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.dayText
@@ -51,7 +51,7 @@ import app.taktfahrplan.core.ui.R as UiR
 @Composable
 internal fun ShareDayButton(day: CongressDay, rows: List<PlanRow>, watchLater: List<WatchLaterEvent>) {
     val planned = remember(day, rows, watchLater) {
-        (rows.planned() + watchLater.asEntries().filter { congressDayOf(it.item.start) == day }).sortedBy { it.item.start }
+        (rows.planned() + watchLater.asEntries().filter { nearestCongressDay(it.item.start) == day }).sortedBy { it.item.start }
     }
     if (planned.none { it.item is PlanItem.Picked }) return
     val hasOwn = planned.any { it.item is PlanItem.Own }

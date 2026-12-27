@@ -239,6 +239,18 @@ class NextUpWidgetTest {
     }
 
     @Test
+    fun widget_onlyMaybesLeft_showsWhatComesTomorrowToo() {
+        val tomorrow = session("tomorrow", "28T11:00", "28T12:00", title = "Second day")
+        app.schedule.serve(testSessions + tomorrow)
+        runBlocking { app.schedule.sync() }
+        go(tomorrow)
+        runBlocking { app.plan.setPick(testLate.id, PickState.Maybe) }
+
+        val texts = activity.show(Large).texts()
+        assertTrue(texts.toString(), testLate.title in texts && "Mon 11:00: Second day" in texts)
+    }
+
+    @Test
     fun widget_maybes_areInTheList() {
         go(testTalk)
         runBlocking { app.plan.setPick(testLate.id, PickState.Maybe) }

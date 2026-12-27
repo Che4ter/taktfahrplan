@@ -109,7 +109,7 @@
     <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
     <string name="way_show">Show the way</string>
     <!-- The same on a small button beside the place -->
-    <string name="way">Route</string>
+    <string name="way">Way</string>
     <string name="share">Share</string>
     <!-- An action in the share sheet of Android, for social media -->
     <string name="share_as_picture">Share as picture</string>
@@ -123,7 +123,7 @@
     <string name="pick_changed_maybe">Marked as maybe</string>
     <string name="pick_changed_watch_later">Saved to watch later</string>
     <string name="pick_changed_none">Removed from your plan</string>
-    <!-- The same for sessions that overlapped, a session the visitor does not want to see, and an entry of their own -->
+    <!-- The same for a session the visitor does not want to see, and for an entry of their own -->
     <string name="plan_dismissed">Dismissed</string>
     <string name="plan_shown_again">Shown again</string>
     <string name="plan_own_saved">Entry saved</string>

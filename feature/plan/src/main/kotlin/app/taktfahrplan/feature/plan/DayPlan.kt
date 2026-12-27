@@ -115,7 +115,6 @@ private class RowBuilder(
         }
         return PlanRow.Gap(gap.from, gap.until, events.sortedWith(compareBy(bestForAGap) { it.session }))
     }
-
 }
 
 /** Whether any of these items, ordered by start, overlap. */

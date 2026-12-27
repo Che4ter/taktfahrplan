@@ -9,7 +9,9 @@
 - Events to watch later have a dashed yellow outline
 - An overlap in my day is only a warning, nothing gets moved for you
 - The widget shows what is marked as Maybe too
-- Sharing a day has everything you marked, with Going, Maybe or Watch later, and others can import it
+- Sharing a day has everything you marked, with Going, Maybe or Watch later
+- A shared day can be imported, you choose there if you go or only maybe
+- “Starting soon” is in order of time
 - The hint in the calendar goes away sooner and has an X
 - The friends from the 40C3 style guide keep you company while it loads
 

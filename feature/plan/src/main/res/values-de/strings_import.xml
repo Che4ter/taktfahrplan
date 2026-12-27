@@ -44,7 +44,7 @@
         <item quantity="one">%d Event übernommen</item>
         <item quantity="other">%d Events übernommen</item>
     </plurals>
-    <string name="import_source_how">Öffne in der Fahrplan-App deine Favoriten und tippe auf Teilen. Wähle dort «In Taktfahrplan übernehmen» oder bring die gespeicherte Datei oder den kopierten Text hierher.</string>
+    <string name="import_source_how">Öffne in der Fahrplan-App deine Favoriten und tippe auf Teilen. Wähle dort «In Taktfahrplan übernehmen» oder bring die gespeicherte Datei oder den kopierten Text hierher. Ein Tag, den jemand mit Taktfahrplan geteilt hat, geht auch.</string>
     <string name="import_source_file">Datei wählen</string>
     <string name="import_source_paste">Einfügen</string>
     <string name="import_source_too_large">Diese Datei ist zu gross.</string>

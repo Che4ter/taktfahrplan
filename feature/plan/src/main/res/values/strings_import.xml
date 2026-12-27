@@ -44,7 +44,7 @@
         <item quantity="one">%d event imported</item>
         <item quantity="other">%d events imported</item>
     </plurals>
-    <string name="import_source_how">In the Fahrplan app, open your favourites and tap share. Choose “Import into Taktfahrplan” there, or bring the saved file or the copied text here.</string>
+    <string name="import_source_how">In the Fahrplan app, open your favourites and tap share. Choose “Import into Taktfahrplan” there, or bring the saved file or the copied text here. A day that somebody shared from Taktfahrplan works too.</string>
     <string name="import_source_file">Choose file</string>
     <string name="import_source_paste">Paste</string>
     <string name="import_source_too_large">This file is too large.</string>
