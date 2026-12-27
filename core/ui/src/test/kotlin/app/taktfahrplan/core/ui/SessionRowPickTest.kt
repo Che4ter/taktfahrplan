@@ -77,7 +77,7 @@ class SessionRowPickTest {
         track = Track.Science,
         colorMode = ColorMode.Kind,
         pick = null,
-        notRecorded = false,
+        recordingPlanned = true,
         repeatHint = null,
         cancelled = false,
     )
@@ -142,15 +142,19 @@ class SessionRowPickTest {
 
     @Test
     fun menu_neverRecorded_doesNotOfferToWatchLater() {
-        show(talk.copy(notRecorded = true))
+        show(talk.copy(recordingPlanned = false))
         row.performTouchInput { longClick() }
         composeRule.onNodeWithText("Maybe").assertIsDisplayed()
         composeRule.onNodeWithText("Watch later").assertDoesNotExist()
-        composeRule.onNodeWithText("No").performClick()
+    }
 
-        state = talk.copy(kind = SessionKind.Workshop)
+    @Test
+    fun menu_workshopWithRecording_offersToWatchLater() {
+        show(talk.copy(kind = SessionKind.Workshop))
         row.performTouchInput { longClick() }
-        composeRule.onNodeWithText("Watch later").assertDoesNotExist()
+        composeRule.onNodeWithText("Watch later").performClick()
+
+        assertEquals(listOf("set WatchLater"), events)
     }
 
     @Test

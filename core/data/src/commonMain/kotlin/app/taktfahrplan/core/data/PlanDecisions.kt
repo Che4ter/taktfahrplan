@@ -22,9 +22,14 @@ public data class PlanDecisions(
     public fun withPick(session: Session, state: PickState): PlanDecisions =
         withPick(session.id, state).withoutDismissed(session.repeatKey)
 
-    /** With those [sessions] as [state] that are not picked yet, like [withPick]. */
+    /**
+     * With those [sessions] as [state] that are not picked yet, like [withPick]. Where no recording is planned there is
+     * nothing to watch later, so that becomes a [PickState.Maybe].
+     */
     public fun withNewPicks(sessions: Collection<Session>, state: PickState): PlanDecisions =
-        sessions.filter { it.id !in picks }.fold(this) { plan, session -> plan.withPick(session, state) }
+        sessions.filter { it.id !in picks }.fold(this) { plan, session ->
+            plan.withPick(session, if (state == PickState.WatchLater && !session.recordingPlanned) PickState.Maybe else state)
+        }
 
     /** Without all sessions with this [repeatKey], except for the ones already picked. */
     public fun withDismissed(repeatKey: String): PlanDecisions = copy(dismissed = dismissed + repeatKey)

@@ -87,7 +87,7 @@ internal data class ScheduleRow(
     val kind: SessionKind,
     val track: Track?,
     val pick: PickState?,
-    val notRecorded: Boolean,
+    val recordingPlanned: Boolean,
     /** The next start of a repetition. */
     val nextRepeat: Instant?,
     val cancelled: Boolean,

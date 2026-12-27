@@ -8,6 +8,11 @@
     </plurals>
     <!-- Label above the choice between Going, Maybe and Watch later -->
     <string name="import_as">Import as</string>
+    <!-- Below that choice while it is Watch later. Maybe is the name of another choice. -->
+    <plurals name="import_without_recording">
+        <item quantity="one">%d talk will not be recorded, so it is imported as “Maybe”.</item>
+        <item quantity="other">%d talks will not be recorded, so they are imported as “Maybe”.</item>
+    </plurals>
     <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
     <string name="import_when_and_where">%1$s · %2$s</string>
     <!-- The argument is how it is planned, such as Going. -->

@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.ui.PickMenuState
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.kindName
@@ -94,7 +94,7 @@ internal fun SessionBlock(
 }
 
 internal val ScheduleRow.pickMenuState: PickMenuState
-    get() = PickMenuState(pick, cancelled, hasRecording = kind == SessionKind.MainStage && !notRecorded, turnedDown)
+    get() = PickMenuState(pick, cancelled, hasRecording = recordingPlanned, turnedDown)
 
 @Composable
 @ReadOnlyComposable
@@ -106,7 +106,7 @@ private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
     time,
     spokenPlace(placeText(row.room, row.locationText)),
     stringResource(kindName(row.kind)),
-    stringResource(CoreUiR.string.session_not_recorded).takeIf { row.notRecorded },
+    stringResource(CoreUiR.string.session_not_recorded).takeIf { canOnlyBeSeenLive(row.kind, row.recordingPlanned) },
 ).joinToString()
 
 /** How far the colours of what is over fade into the background. */
@@ -135,7 +135,7 @@ internal class SessionPainter(
     private val mark: Int? = when {
         row.turnedDown -> TaktfahrplanIcons.Close
         row.pick == PickState.WatchLater -> TaktfahrplanIcons.Play
-        row.notRecorded -> TaktfahrplanIcons.NotRecorded
+        canOnlyBeSeenLive(row.kind, row.recordingPlanned) -> TaktfahrplanIcons.NotRecorded
         else -> null
     }
     private val titleStyle = style.title.copy(

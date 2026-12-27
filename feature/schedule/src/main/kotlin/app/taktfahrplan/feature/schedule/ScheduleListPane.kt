@@ -165,7 +165,7 @@ internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean
     track = row.track,
     colorMode = colorMode,
     pick = row.pick,
-    notRecorded = row.notRecorded,
+    recordingPlanned = row.recordingPlanned,
     repeatHint = row.nextRepeat?.let { stringResource(R.string.repeats_at, weekdayTimeText(it)) },
     cancelled = row.cancelled,
     turnedDown = row.turnedDown,

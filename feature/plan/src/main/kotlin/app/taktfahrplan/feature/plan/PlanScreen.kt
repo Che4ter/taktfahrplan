@@ -102,6 +102,9 @@ internal fun PlanScreen(
             Day(
                 content = content,
                 listState = listStates.getValue(content.day),
+                onSetPick = onSetPick,
+                onTurnDown = onTurnDown,
+                onGestureKnown = onGestureKnown,
                 onRemovePick = onRemovePick,
                 onApply = onApply,
                 onChangesSeen = onChangesSeen,
@@ -153,6 +156,9 @@ private fun PlanRow.ownEntry(id: Long): PlanItem.Own? = when (this) {
 private fun Day(
     content: PlanUiState.Content,
     listState: LazyListState,
+    onSetPick: (Session, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
     onApply: (PlanSuggestion) -> Unit,
     onChangesSeen: (List<UnseenChange>) -> Unit,
@@ -219,7 +225,7 @@ private fun Day(
             }
             items(content.watchLater, { "watch later ${it.event.session.id.value}" }, { "event" }) { item ->
                 val modifier = Modifier.animateItem().padding(bottom = 3.dp)
-                WatchLaterRow(item, content.colorMode, onOpenSession, onRemovePick, modifier)
+                WatchLaterRow(item, content.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown, modifier)
             }
         }
     }
@@ -272,18 +278,17 @@ private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit) {
     }
 }
 
-/** A session as in every other list. Without [onSetPick] its star is all it offers. */
+/** A session as in every other list. */
 @Composable
 internal fun EventRow(
     event: PlannedEvent,
     colorMode: ColorMode,
     timeText: String,
     onClick: () -> Unit,
-    onPick: () -> Unit,
+    onSetPick: (PickState?) -> Unit,
+    onTurnDown: () -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
-    onSetPick: ((PickState?) -> Unit)? = null,
-    onSetTurnedDown: ((Boolean) -> Unit)? = null,
-    onGestureKnown: () -> Unit = {},
     lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
@@ -298,16 +303,17 @@ internal fun EventRow(
             track = session.track,
             colorMode = colorMode,
             pick = event.pick,
-            notRecorded = !session.recordingPlanned,
+            recordingPlanned = session.recordingPlanned,
             repeatHint = null,
             cancelled = session.cancelled,
             change = event.change,
         ),
         onClick = onClick,
-        onPick = onPick,
-        modifier = modifier,
+        onPick = { onSetPick(PickState.Going) },
         onSetPick = onSetPick,
-        onSetTurnedDown = onSetTurnedDown,
+        modifier = modifier,
+        // It is not turned down yet, else it would not be here.
+        onSetTurnedDown = { onTurnDown() },
         onGestureKnown = onGestureKnown,
         lead = lead,
     )

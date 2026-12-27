@@ -30,6 +30,10 @@ internal sealed interface ImportUiState {
         val selectedCount: Int
             get() = rows.count { it.isSelected }
 
+        /** How many of the selected sessions become a [PickState.Maybe] instead, as there will be nothing to watch later. */
+        val withoutRecordingCount: Int
+            get() = if (state == PickState.WatchLater) rows.count { it.isSelected && !it.recordingPlanned } else 0
+
         /** Whether the choice is made and cannot change any more. */
         val isBusy: Boolean
             get() = progress == ImportProgress.Running || progress == ImportProgress.Done
@@ -43,6 +47,7 @@ internal data class ImportRow(
     val end: Instant,
     val room: Room?,
     val locationText: String?,
+    val recordingPlanned: Boolean,
     /** What the session already is in the plan. It stays that way. */
     val planned: PickState?,
     val isSelected: Boolean,

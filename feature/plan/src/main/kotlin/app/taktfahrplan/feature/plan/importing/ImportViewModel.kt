@@ -161,7 +161,8 @@ class ImportViewModel(
 
 private fun Session.toRow(rooms: Map<RoomId, Room>, plan: Plan, choice: ImportChoice): ImportRow {
     val planned = plan.picks[id]?.state
-    return ImportRow(id, title, start, end, rooms[roomId], locationText, planned, isSelected = planned == null && id !in choice.deselected)
+    val isSelected = planned == null && id !in choice.deselected
+    return ImportRow(id, title, start, end, rooms[roomId], locationText, recordingPlanned, planned, isSelected)
 }
 
 /** What the visitor changed on the screen. */

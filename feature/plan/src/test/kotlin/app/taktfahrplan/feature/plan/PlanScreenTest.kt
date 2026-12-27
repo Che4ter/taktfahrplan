@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -212,6 +213,17 @@ class PlanScreenTest {
 
         composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").performScrollTo().performClick()
         assertEquals(listOf("https://media.ccc.de/v/40c3-over"), opened)
+    }
+
+    @Test
+    fun planScreen_watchLaterStar_opensTheMenuAndChangesNothing() {
+        show(content)
+        composeRule.onNodeWithContentDescription("Plan “${over.title}”").performScrollTo().performClick()
+        assertTrue(events.isEmpty())
+
+        // A conflict has a button with the same text.
+        composeRule.onNode(hasText("Remove from plan") and isSelectable()).performClick()
+        assertEquals(listOf<Any?>(over to null), events)
     }
 
     @Test

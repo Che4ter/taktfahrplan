@@ -14,6 +14,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.feature.schedule.calendar.pickMenuState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -94,6 +95,18 @@ class ScheduleContentTest {
         val content = content(sessions, plan = planOf(picked to PickState.Maybe))
 
         assertEquals(listOf(listOf("picked", "access", "fork", "workshop", "community")), content.ids)
+    }
+
+    @Test
+    fun row_anyKindWithRecording_canBeWatchedLater() {
+        val sessions = listOf(
+            session("workshop", "27T14:00"),
+            session("unrecorded workshop", "27T15:00").copy(recordingPlanned = false),
+            session("unrecorded talk", "27T16:00", kind = SessionKind.MainStage).copy(recordingPlanned = false),
+        )
+
+        val rows = content(sessions).listGroups.flatMap { it.rows }
+        assertEquals(listOf("workshop"), rows.filter { it.pickMenuState.hasRecording }.map { it.id.value })
     }
 
     @Test

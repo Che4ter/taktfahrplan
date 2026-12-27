@@ -63,6 +63,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.canOnlyBeSeenLive
 
 /** What a [SessionRow] shows. Texts are ready to display. */
 public data class SessionRowState(
@@ -77,8 +78,7 @@ public data class SessionRowState(
     val colorMode: ColorMode,
     /** `null` if the session is not in the plan. */
     val pick: PickState?,
-    /** Shown on the main stage only, because nothing else is ever recorded. */
-    val notRecorded: Boolean,
+    val recordingPlanned: Boolean,
     /** When the session runs again. */
     val repeatHint: String?,
     val cancelled: Boolean,
@@ -89,12 +89,12 @@ public data class SessionRowState(
 )
 
 private fun SessionRowState.toMenuState() =
-    PickMenuState(pick, cancelled, hasRecording = kind == SessionKind.MainStage && !notRecorded, turnedDown)
+    PickMenuState(pick, cancelled, hasRecording = recordingPlanned, turnedDown)
 
 /**
  * One session in a list. The row opens it, the star at the end puts it into the plan.
  *
- * With [onSetPick] there are more choices, each of them with its name: a menu after a long press or a tap on a star that
+ * [onSetPick] is for all the other choices, each of them with its name: a menu after a long press or a tap on a star that
  * is set, and the actions of screen readers. A swipe to the right plans the session and one to the left marks it as a
  * maybe. Without [onSetTurnedDown] the menu does not offer to turn it down, or to show it again.
  *
@@ -108,17 +108,13 @@ public fun SessionRow(
     state: SessionRowState,
     onClick: () -> Unit,
     onPick: () -> Unit,
+    onSetPick: (PickState?) -> Unit,
     modifier: Modifier = Modifier,
-    onSetPick: ((PickState?) -> Unit)? = null,
     onSetTurnedDown: ((Boolean) -> Unit)? = null,
     nudge: Boolean = false,
     onGestureKnown: () -> Unit = {},
     lead: @Composable (() -> Unit)? = null,
 ) {
-    if (onSetPick == null) {
-        RowSurface(state, onClick, starAction = null, onStar = onPick, lead = lead, modifier = modifier)
-        return
-    }
     val menuState = state.toMenuState()
     var menuOpen by remember { mutableStateOf(false) }
     // A pick is not lost by accident, and a cancelled session cannot be planned.
@@ -144,16 +140,15 @@ public fun SessionRow(
 private fun RowSurface(
     state: SessionRowState,
     onClick: () -> Unit,
-    starAction: String?,
+    starAction: String,
     onStar: () -> Unit,
-    modifier: Modifier = Modifier,
-    onLongPress: (() -> Unit)? = null,
-    actions: List<CustomAccessibilityAction> = emptyList(),
-    lead: @Composable (() -> Unit)? = null,
-    menu: @Composable () -> Unit = {},
+    onLongPress: () -> Unit,
+    actions: List<CustomAccessibilityAction>,
+    lead: @Composable (() -> Unit)?,
+    menu: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -185,8 +180,7 @@ private fun RowSurface(
 
 /** For a press on a child that is clickable itself, which then gets no click. */
 @Composable
-private fun Modifier.onLongPressOfChild(action: (() -> Unit)?): Modifier {
-    if (action == null) return this
+private fun Modifier.onLongPressOfChild(action: () -> Unit): Modifier {
     val currentAction by rememberUpdatedState(action)
     val haptics = LocalHapticFeedback.current
     return pointerInput(haptics) {
@@ -267,14 +261,13 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
 private fun CategoryDetail(state: SessionRowState) {
     val track = state.track?.takeIf { state.colorMode == ColorMode.Track }
     val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
-    val notRecorded = state.notRecorded && state.kind == SessionKind.MainStage
     Detail(
         text = listOfNotNull(
             stringResource(kindName(state.kind)),
             track?.let { stringResource(trackName(it)) },
             languages,
         ).joinToString(SEPARATOR),
-        icon = TaktfahrplanIcons.NotRecorded.takeIf { notRecorded },
+        icon = TaktfahrplanIcons.NotRecorded.takeIf { canOnlyBeSeenLive(state.kind, state.recordingPlanned) },
         iconDescription = stringResource(R.string.session_not_recorded),
     )
 }

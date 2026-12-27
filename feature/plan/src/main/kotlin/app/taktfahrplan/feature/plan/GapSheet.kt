@@ -89,9 +89,8 @@ internal fun GapSheetContent(
                 colorMode = colorMode,
                 timeText = timeRangeText(event.session.start, event.session.end),
                 onClick = dropUnlessResumed { onOpenSession(event.session.id) },
-                onPick = { onSetPick(event.session, PickState.Going) },
                 onSetPick = { onSetPick(event.session, it) },
-                onSetTurnedDown = { onTurnDown(event.session) },
+                onTurnDown = { onTurnDown(event.session) },
                 onGestureKnown = onGestureKnown,
             )
         }
