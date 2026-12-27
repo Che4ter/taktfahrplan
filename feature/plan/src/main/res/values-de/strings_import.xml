@@ -44,7 +44,6 @@
         <item quantity="one">%d Event übernommen</item>
         <item quantity="other">%d Events übernommen</item>
     </plurals>
-    <string name="import_source_title">Events importieren</string>
     <string name="import_source_how">Öffne in der Fahrplan-App deine Favoriten und tippe auf Teilen. Wähle dort «In Taktfahrplan übernehmen» oder bring die gespeicherte Datei oder den kopierten Text hierher.</string>
     <string name="import_source_file">Datei wählen</string>
     <string name="import_source_paste">Einfügen</string>

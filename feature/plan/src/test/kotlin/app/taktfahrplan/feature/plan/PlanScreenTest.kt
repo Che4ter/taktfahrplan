@@ -357,15 +357,15 @@ class PlanScreenTest {
     }
 
     @Test
-    fun planScreen_emptyDay_tellsOfTheImport() {
+    fun planScreen_emptyDay_leadsToTheImport() {
         val empty = contentOf(emptyMap(), emptyList())
-        val import = "To import favourites from the Fahrplan app, share them there as text with Taktfahrplan."
         show(empty)
-        composeRule.onNodeWithText(import).performScrollTo().assertIsDisplayed()
-
-        // A day that is over has no use for it.
+        composeRule.onNodeWithText("Import events").performScrollTo().performClick()
+        // A day that is over keeps the way to it, as favourites are of all days.
         composeRule.runOnIdle { state = empty.copy(openCount = 0) }
-        composeRule.onNodeWithText(import).assertDoesNotExist()
+        composeRule.onNodeWithText("Import events").performScrollTo().performClick()
+
+        assertEquals(listOf<Any?>("import", "import"), events)
     }
 
     @Test
@@ -751,6 +751,7 @@ class PlanScreenTest {
             onOpenSession = events::add,
             onOpenShortlist = events::add,
             onOpenSettings = {},
+            onImport = { events += "import" },
         )
     }
 

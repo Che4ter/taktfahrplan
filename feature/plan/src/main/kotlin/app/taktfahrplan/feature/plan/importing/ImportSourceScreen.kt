@@ -26,6 +26,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.ui.EmptyStateButton
 import app.taktfahrplan.feature.plan.R
+import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun ImportSourceScreen(
@@ -39,7 +40,7 @@ internal fun ImportSourceScreen(
         modifier = modifier,
         topBar = {
             TaktfahrplanTopAppBar(
-                title = stringResource(R.string.import_source_title),
+                title = stringResource(UiR.string.import_events),
                 navigationIcon = {
                     IconButton(onClick = onBack, shape = MaterialTheme.shapes.medium) {
                         Icon(painterResource(TaktfahrplanIcons.ArrowBack), stringResource(R.string.import_back))

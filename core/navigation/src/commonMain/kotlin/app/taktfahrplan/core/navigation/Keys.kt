@@ -66,6 +66,10 @@ public data object SettingsKey : TaktfahrplanKey
 @Serializable
 public data object LicensesKey : TaktfahrplanKey
 
+/** Where the visitor hands over favourites as a file or a copied text. */
+@Serializable
+public data object ImportSourceKey : TaktfahrplanKey
+
 /** Every key, so that a saved back stack restores without reflection and survives code shrinking. */
 public val navigationSerializersModule: SerializersModule = SerializersModule {
     polymorphic(NavKey::class) {
@@ -74,6 +78,7 @@ public val navigationSerializersModule: SerializersModule = SerializersModule {
         subclass(PlanKey::class)
         subclass(EventKey::class)
         subclass(ImportKey::class)
+        subclass(ImportSourceKey::class)
         subclass(ShortlistKey::class)
         subclass(SettingsKey::class)
         subclass(LicensesKey::class)

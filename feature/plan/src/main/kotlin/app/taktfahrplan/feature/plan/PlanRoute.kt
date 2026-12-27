@@ -18,6 +18,7 @@ fun PlanRoute(
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
     otherMessages: @Composable (hostState: SnackbarHostState, isCovered: Boolean) -> Unit = { _, _ -> },
 ) {
@@ -39,6 +40,7 @@ fun PlanRoute(
         onOpenSession = onOpenSession,
         onOpenShortlist = onOpenShortlist,
         onOpenSettings = onOpenSettings,
+        onImport = onImport,
         modifier = modifier,
         otherMessages = otherMessages,
     )
