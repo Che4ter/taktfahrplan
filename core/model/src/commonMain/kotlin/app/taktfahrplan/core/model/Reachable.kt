@@ -118,15 +118,15 @@ private class Commitments(
     plan: Plan,
     private val walking: WalkingTimes,
 ) {
-    private val nextOwnStart: Instant =
-        plan.own.map { it.start }.filter { it > now }.minOrNull() ?: Instant.DISTANT_FUTURE
-
-    private val nextPicks: List<Session> =
-        sessions.filter { !it.cancelled && it.start > now && plan.picks[it.id]?.state == PickState.Going }
+    private val ahead: List<PlanItem> = sessions
+        .filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }
+        .map { PlanItem.Picked(it, PickState.Going) }
+        .plus(plan.own)
+        .filter { it.start > now }
 
     /** When a visitor in [room] has to leave for the next commitment, far in the future without one. */
     fun leaveAt(room: RoomId?): Instant =
-        nextPicks.fold(nextOwnStart) { earliest, pick ->
-            minOf(earliest, pick.start - (walking.minutes(room, pick.roomId) ?: 0).minutes)
+        ahead.fold(Instant.DISTANT_FUTURE) { earliest, item ->
+            minOf(earliest, item.start - (walking.minutes(room, item.roomId) ?: 0).minutes)
         }
 }

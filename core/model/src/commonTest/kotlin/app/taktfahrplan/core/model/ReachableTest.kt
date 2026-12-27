@@ -162,6 +162,31 @@ class ReachableTest {
     }
 
     @Test
+    fun reachable_nextOwnEntryElsewhere_countsTheWay() {
+        // Leaving for the entry takes 20 minutes from near.
+        val fits = session("fits", "15:10", "15:40", room = "near")
+        val long = session("long", "15:10", "15:41", room = "near")
+        val running = session("running", "14:00", "17:00", room = "near")
+        val dinner = own(1, "16:00", "17:00", room = "far")
+
+        assertEquals(listOf("fits"), soon(fits, long, plan = plan(own = listOf(dinner))))
+        assertEquals(
+            emptyList(),
+            result(listOf(running), plan = plan(own = listOf(dinner.copy(start = at("15:44"))))).stillWorthJoining.ids(),
+        )
+    }
+
+    @Test
+    fun reachable_severalOwnEntries_earliestLeaveWins() {
+        val close = own(1, "15:50", "15:55", room = "near")
+        val distant = own(2, "16:00", "17:00", room = "far")
+        val fits = session("fits", "15:10", "15:40", room = "near")
+        val over = session("over", "15:10", "15:41", room = "near")
+
+        assertEquals(listOf("fits"), soon(fits, over, plan = plan(own = listOf(close, distant))))
+    }
+
+    @Test
     fun reachable_runningOwnEntry_doesNotLimit() {
         val talk = session("talk", "15:10", "16:00")
 
