@@ -2,6 +2,10 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -27,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -38,10 +45,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.unit.Constraints
@@ -59,6 +72,7 @@ import app.taktfahrplan.core.ui.ScheduleRefreshing
 import app.taktfahrplan.core.ui.share.SessionToShare
 import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.feature.schedule.EmptyResult
+import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import app.taktfahrplan.feature.schedule.ToolbarClearance
 import app.taktfahrplan.feature.schedule.choice
@@ -99,6 +113,7 @@ internal fun CalendarPane(
     }
     LaunchedEffect(zoomState, day.layout) { zoomState.settleFold() }
     LaunchedEffect(zoomState) { zoomState.keepReadable() }
+    LaunchedEffect(zoomState) { zoomState.noteRests() }
     LaunchedEffect(zoomState, day.day, state.closestToNow) { zoomState.glideToNow() }
     val cardSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
@@ -243,8 +258,11 @@ private fun CalendarGrid(
     val currentOnSetTurnedDown by rememberUpdatedState(onSetTurnedDown)
     val currentOnShare by rememberUpdatedState(onShare)
     val items = remember(day, colorMode, state, style) {
-        CalendarItems(day) { index, item ->
-            val order = Modifier.semantics { traversalIndex = index.toFloat() }
+        CalendarItems(day) { rank, item ->
+            val order = Modifier
+                .semantics { traversalIndex = rank.toFloat() }
+                // Only a keyboard moves the focus here.
+                .onFocusChanged { if (it.isFocused) scope.launch { state.reveal(item) } }
             when (item) {
                 is SessionItem -> SessionBlock(
                     item = item,
@@ -270,16 +288,33 @@ private fun CalendarGrid(
         }
     }
 
+    val calendar = stringResource(R.string.view_calendar)
+    val resources = LocalResources.current
+    val roomActions = listOf(R.string.calendar_rooms_left to -1f, R.string.calendar_rooms_right to 1f).map { (name, pages) ->
+        CustomAccessibilityAction(stringResource(name)) {
+            scope.launch { state.turnPages(Offset(pages, 0f)) }
+            true
+        }
+    }
+    val focus = remember { FocusRequester() }
+    val interactions = remember { MutableInteractionSource() }
+    val isFocused by interactions.collectIsFocusedAsState()
     Layout(
         content = {
             LazyLayout(
                 itemProvider = { items },
                 modifier = Modifier
+                    .focusRequester(focus)
+                    .focusable(interactionSource = interactions)
+                    .then(if (isFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface) else Modifier)
                     .clipToBounds()
                     .overscroll(overscroll)
                     .timeGrid(day, state, style)
                     .semantics {
                         isTraversalGroup = true
+                        contentDescription = calendar
+                        stateDescription = state.spokenView(resources)
+                        customActions = roomActions
                         // Sideways it is the header that scrolls: with both, a screen reader would only ever go sideways.
                         verticalScrollAxisRange = ScrollAxisRange({ state.scrollY }, { state.maxScrollY })
                         scrollBy { x, y ->
@@ -294,6 +329,11 @@ private fun CalendarGrid(
         },
         modifier = modifier
             .fillMaxSize()
+            .calendarKeys(state) { movement ->
+                // What had the focus can leave with the page.
+                focus.requestFocus()
+                scope.launch { movement() }
+            }
             .nestedScroll(NoNestedScroll, nestedScroll)
             .pointerInput(gestures) { with(gestures) { detect() } },
     ) { (body, header, rail), constraints ->
@@ -344,15 +384,21 @@ private fun visibleItemsPolicy(day: CalendarDay, state: CalendarZoomState) = Laz
 
 private class CalendarItems(
     val day: CalendarDay,
-    private val content: @Composable (index: Int, item: CalendarItem) -> Unit,
+    private val content: @Composable (rank: Int, item: CalendarItem) -> Unit,
 ) : LazyLayoutItemProvider {
+    /** The place of each item when they are read out: what starts first, and from left to right what starts together. */
+    private val ranks = IntArray(day.items.size).also { ranks ->
+        day.items.indices.sortedWith(compareBy({ day.items[it].from }, { day.items[it].column }))
+            .forEachIndexed { rank, index -> ranks[index] = rank }
+    }
+
     private val indices by lazy { day.items.withIndex().associate { (index, item) -> item.key to index } }
 
     override val itemCount: Int
         get() = day.items.size
 
     @Composable
-    override fun Item(index: Int, key: Any) = content(index, day.items[index])
+    override fun Item(index: Int, key: Any) = content(ranks[index], day.items[index])
 
     override fun getKey(index: Int): Any = day.items[index].key
 

@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -56,6 +58,7 @@ import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
 import app.taktfahrplan.feature.schedule.calendar.ZoomLevel
+import app.taktfahrplan.feature.schedule.calendar.spokenView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -107,6 +110,7 @@ internal fun ScheduleToolbar(
 ) {
     val now = stringResource(R.string.now)
     val filter = stringResource(R.string.filter)
+    val resources = LocalResources.current
     val zoomWidth = if (zoom == null) 0.dp else 96.dp
     val nowWidth = if (showsNow) buttonWidth(now) else 0.dp
     // Room for the badge, whether it is there or not, so that the names do not come and go with it.
@@ -141,6 +145,7 @@ internal fun ScheduleToolbar(
                         hasName = hasNames,
                         colors = quiet,
                         onClick = onShowNow,
+                        modifier = if (zoom == null) Modifier else Modifier.semantics { stateDescription = zoom.spokenView(resources) },
                     )
                 }
                 ToolbarButton(
@@ -183,15 +188,18 @@ private fun ZoomButtons(state: CalendarZoomState) {
     // Read here, so that zooming only checks this one scope and not one for each button.
     val canZoomOut = state.canZoomOut
     val canZoomIn = state.canZoomIn
+    val resources = LocalResources.current
+    // A screen reader says it again when it has changed, and so tells what a tap has done.
+    val speaksView = Modifier.semantics { stateDescription = state.spokenView(resources) }
     val zoomOut = stringResource(R.string.calendar_zoom_out)
     val zoomIn = stringResource(R.string.calendar_zoom_in)
     WithTooltip(zoomOut) {
-        IconButton({ zoomTo(state.previousLevel()) }, MorphingShapes.iconButton(), enabled = canZoomOut, colors = colors) {
+        IconButton({ zoomTo(state.previousLevel()) }, MorphingShapes.iconButton(), speaksView, enabled = canZoomOut, colors = colors) {
             Icon(painterResource(TaktfahrplanIcons.ZoomOut), zoomOut)
         }
     }
     WithTooltip(zoomIn) {
-        IconButton({ zoomTo(state.nextLevel()) }, MorphingShapes.iconButton(), enabled = canZoomIn, colors = colors) {
+        IconButton({ zoomTo(state.nextLevel()) }, MorphingShapes.iconButton(), speaksView, enabled = canZoomIn, colors = colors) {
             Icon(painterResource(TaktfahrplanIcons.ZoomIn), zoomIn)
         }
     }
@@ -219,12 +227,13 @@ private fun ToolbarButton(
     hasName: Boolean,
     colors: ButtonColors,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     number: Int = 0,
 ) = WithTooltip(name.takeIf { !hasName }) {
     Button(
         onClick = onClick,
         shapes = MorphingShapes.button(),
-        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
+        modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
         colors = colors,
         elevation = null,
         contentPadding = ButtonPadding,
