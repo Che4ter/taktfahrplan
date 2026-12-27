@@ -32,8 +32,8 @@
     <string name="settings_live_updates_off">Aus, deshalb kommen Erinnerungen als normale Benachrichtigungen</string>
 
     <string name="settings_data">Deine Daten</string>
-    <string name="settings_data_private">Kein Account, kein Tracking. Plan und Einstellungen bleiben auf dem Handy. Die App lädt Programm, Streams und Aufzeichnungen, alle öffentlich, und schickt nichts über dich.</string>
-    <string name="settings_data_transfer">Der Gerätetransfer von Android nimmt Plan und Einstellungen auf ein neues Handy mit. In Cloud-Backups sind sie nicht enthalten.</string>
+    <string name="settings_data_private">Kein Account, kein Tracking. Die App lädt Programm, Streams und Aufzeichnungen, alle öffentlich, und schickt nichts über dich.</string>
+    <string name="settings_data_transfer">Das Backup von Android sichert deinen Plan und die Einstellungen etwa einmal am Tag verschlüsselt in der Cloud, wenn es eingeschaltet ist und das Handy eine Bildschirmsperre hat. Der Gerätetransfer nimmt sie direkt auf ein neues Handy mit.</string>
 
     <string name="settings_updates">Updates</string>
 
