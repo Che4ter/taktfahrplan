@@ -1,11 +1,13 @@
 package app.taktfahrplan.feature.schedule
 
+import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ChosenDay
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
@@ -80,15 +82,16 @@ internal class Schedule(
         startsByRepeatKey[session.repeatKey]?.filter { it > session.start && it > now }?.minOrNull()
 }
 
-/** Everything the screen shows at [now]. The results of a search are always a list. Slow with a new query, so call it off the main thread. */
+/** Everything the screen shows at this [moment]. The results of a search are always a list. Slow with a new query, so call it off the main thread. */
 internal fun contentOf(
     schedule: Schedule,
-    plan: Plan,
+    moment: Moment,
     settings: Settings,
     sync: SyncState,
-    now: Instant,
     input: ScheduleInput,
 ): ScheduleUiState.Content {
+    val now = moment.now
+    val plan = moment.outlook.plan
     val today = congressDayOf(now)
     val day = input.day.dayAt(now)
     val nextTwoHours = if (day == today) nextTwoHours(now, day) else null
@@ -113,7 +116,8 @@ internal fun contentOf(
     val grouping = Grouping(schedule, plan, new, now, input, showsAll = searching)
     val parts = if (!searching && day == today) grouping.around(now, day, listed) else Parts(upcoming = grouping.byStart(listed))
 
-    fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, settings.colorMode, grouping::row)
+    val next = (moment.next?.item as? PlanItem.Picked)?.session?.id
+    fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, next, settings.colorMode, grouping::row)
         .build(schedule.sessions.listed(), listed, input.unfolded)
 
     val shownCalendar = if (searching || settings.scheduleView == ScheduleView.List) null else calendar()

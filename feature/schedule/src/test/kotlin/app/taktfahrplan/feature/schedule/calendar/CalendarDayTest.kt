@@ -30,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.days
 
 class CalendarDayTest {
     private val b1Rooms = (1..16).map { Room(RoomId("b1-$it"), "Room $it", Hall.B1, point = null) }
@@ -158,18 +159,31 @@ class CalendarDayTest {
     }
 
     @Test
+    fun next_ofTheVisitor_isTheFirstFirmEventToday() {
+        val sessions = listOf(
+            session("over", "27T12:00"), session("maybe", "27T15:00"), session("next", "27T16:00"), session("after", "27T18:00"),
+        )
+        val plan = planOf(*sessions.map { it to if (it.id.value == "maybe") PickState.Maybe else PickState.Going }.toTypedArray())
+        fun next(sessions: List<Session>, day: CongressDay? = null) =
+            dayOf(sessions, plan, ScheduleInput(day = day?.let(::chosen))).items.filterIsInstance<SessionItem>().filter { it.isNext }.map { it.key }
+
+        assertEquals(listOf("next"), next(sessions))
+        assertEquals("tomorrow is not next", emptyList<String>(), next(sessions.map { it.copy(start = it.start + 1.days, end = it.end + 1.days) }, CongressDay.Day2))
+    }
+
+    @Test
     fun strip_countsWhatIsOn_andShowsThePlan() {
         val sessions = listOf(
             session("a", "27T14:00", "27T15:00", kind = SessionKind.MainStage, room = fork),
             session("b", "27T14:30", "27T15:00"),
             session("off", "27T14:00", "27T15:00", cancelled = true),
         )
-        val strip = dayOf(sessions, planOf(sessions[0] to PickState.Going)).strip
+        val strip = dayOf(sessions, planOf(sessions[0] to PickState.Going, sessions[1] to PickState.Maybe)).strip
 
         assertEquals(listOf(SessionKind.MainStage, SessionKind.Workshop), strip.layers.map { it.kind })
         assertEquals(listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)), strip.layers.map { it.counts })
         assertEquals(2, strip.peak)
-        assertEquals(listOf(MinuteSpan(480f, 540f)), strip.plan)
+        assertEquals(listOf(PlanSpan(480f, 540f, isFirm = true), PlanSpan(510f, 540f, isFirm = false)), strip.plan)
     }
 
     @Test

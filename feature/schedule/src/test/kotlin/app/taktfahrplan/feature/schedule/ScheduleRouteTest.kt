@@ -6,6 +6,8 @@ import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties.IsTraversalGroup
 import androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex
@@ -20,11 +22,13 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -104,8 +108,9 @@ class ScheduleRouteTest {
         settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view, pickHintShown = true)),
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
-        val viewModel =
-            ScheduleViewModel(schedule, plan, settings, FakePlanNewsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
+        val viewModel = ScheduleViewModel(
+            schedule, plan, settings, FakePlanNewsRepository(), whatsNext(schedule, plan, clock), clock, SavedStateHandle(), Dispatchers.Main,
+        )
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed
@@ -548,7 +553,7 @@ class ScheduleRouteTest {
         composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).performClick()
 
         composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).assertIsSelected()
-        composeRule.onAllNodesWithText("Tue 29")[0].assertIsDisplayed()
+        composeRule.onNode(hasText("Tue 29") and hasText("10:00")).assertIsDisplayed()
     }
 
     @Test
@@ -604,7 +609,7 @@ class ScheduleRouteTest {
         list().performScrollToIndex(60)
         composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
 
-        composeRule.onNode(hasContentDescription("Main stage, ", substring = true)).performClick()
+        composeRule.onNode(hasContentDescription("Main stage, ", substring = true) and isSelectable()).performClick()
         composeRule.onNodeWithContentDescription("Sunday, December 27").performClick()
 
         assertEquals(0f, scrollPosition())
@@ -839,6 +844,22 @@ class ScheduleRouteTest {
         val entry = composeRule.onNodeWithText(last.title).fetchSemanticsNode().boundsInRoot
         val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot
         assertTrue("$entry is below $toolbar", entry.bottom < toolbar.top)
+    }
+
+    @Test
+    fun filterButton_onlyWithActiveFilters_isFilled() {
+        show()
+        fun isFilled(name: String): Boolean {
+            val button = composeRule.onNodeWithContentDescription(name).captureToImage().toPixelMap()
+            return button[button.width / 2, button.height / 8].luminance() < 0.2f
+        }
+        assertFalse(isFilled("Filter"))
+
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithContentDescription("Tour").performClick()
+        composeRule.onNodeWithText("Show 1 event").performClick()
+
+        assertTrue(isFilled("Filter, 1 active"))
     }
 
     @Test

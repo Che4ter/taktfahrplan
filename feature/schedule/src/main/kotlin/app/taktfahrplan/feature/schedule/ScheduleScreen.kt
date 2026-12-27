@@ -246,6 +246,7 @@ internal fun ScheduleScreen(
                         }
                     }
                     ScheduleToolbar(
+                        isCalendar = uiState.calendar != null,
                         zoom = calendarState.takeIf { uiState.calendar?.items?.isNotEmpty() == true },
                         showsNow = uiState.today != null,
                         activeFilters = uiState.filter.activeCount,

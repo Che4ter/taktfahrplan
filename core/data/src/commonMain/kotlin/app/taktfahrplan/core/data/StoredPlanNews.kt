@@ -79,11 +79,14 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
             val changed = (picksById ?: before).keys - known.mapTo(HashSet()) { it.id }
             known + changed.mapNotNull { id ->
                 val current = after[id]?.toKnown(newRoomNames) ?: return@mapNotNull null
-                // First, because the old schedule can still have the new one too, as cancelled a while ago.
-                val previous = before[previousIds[id]]?.toKnown(roomNames)?.enteredAgainAs(id)
-                    ?: before[id]?.toKnown(roomNames)
-                    ?: picksById?.getValue(id)?.toKnown(current, newRoomNames[current.roomId])
-                        ?.let { if (id in previousIds) it.enteredAgainAs(id) else it }
+                fun inPlan() = picksById?.getValue(id)?.toKnown(current, newRoomNames[current.roomId])
+                val previousId = previousIds[id]
+                val previous = if (previousId == null) {
+                    before[id]?.toKnown(roomNames) ?: inPlan()
+                } else {
+                    // Also if the old schedule has the new one too, because the visitor knows only the other.
+                    (before[previousId]?.toKnown(roomNames) ?: inPlan())?.enteredAgainAs(id)
+                }
                 previous?.takeIf { it.isOutdatedBy(current) && !isOver(it, current) }
             }
         }

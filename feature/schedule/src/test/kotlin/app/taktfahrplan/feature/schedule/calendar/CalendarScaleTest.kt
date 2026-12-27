@@ -13,7 +13,8 @@ class CalendarScaleTest {
 
     @Test
     fun levels_fewColumns_shareTheWidthUpToALimit() {
-        assertEquals(355f / 2, path(columns = 2f).at(1f).columnWidth, 0.01f)
+        val margin = metrics().endPadding
+        assertEquals((355f - margin) / 2, path(columns = 2f).at(1f).columnWidth, 0.01f)
         assertEquals(280f, path(columns = 1f).at(1f).columnWidth, 0.01f)
     }
 
@@ -82,15 +83,32 @@ class CalendarScaleTest {
     }
 
     @Test
-    fun blockText_moreHeight_addsSpeakerThenTimeThenKind() {
-        fun text(lines: Float, isWide: Boolean = true) = blockText(lines * 16, lineHeight = 16f, isWide, hasSpeakers = true)
+    fun linesIn_almostOneMore_reachesALittleIntoThePadding() {
+        assertEquals(listOf(0, 1, 2, 3), listOf(8f, 16f, 46f, 47f).map { linesIn(it, lineHeight = 16f) })
+    }
 
-        assertTrue(text(0.5f).isEmpty)
-        assertEquals(BlockText(titleLines = 2), text(2f))
-        assertEquals(BlockText(titleLines = 2, speakers = true), text(3f))
-        assertEquals(BlockText(titleLines = 2, speakers = true, time = true), text(4f))
-        assertEquals(BlockText(titleLines = 3, speakers = true, time = true, kind = true), text(6f))
-        assertEquals(BlockText(titleLines = 5, speakers = true), text(6f, isWide = false))
+    @Test
+    fun blockText_titleFirst_leavesTheRestToSpeakerTimeAndKind() {
+        fun text(lines: Int, isWide: Boolean = true, hasKind: Boolean = true) =
+            blockText(lines, titleNeeds = 3, isWide, hasSpeakers = true, hasKind = hasKind)
+
+        assertTrue(text(0).isEmpty)
+        assertEquals(BlockText(titleLines = 2), text(2))
+        assertEquals(BlockText(titleLines = 3), text(3))
+        assertEquals(BlockText(titleLines = 3, speakers = true), text(4))
+        assertEquals(BlockText(titleLines = 3, speakers = true, time = true), text(5))
+        assertEquals(BlockText(titleLines = 3, speakers = true, time = true, kind = true), text(6))
+        assertEquals(BlockText(titleLines = 3, speakers = true), text(6, isWide = false))
+        assertEquals(BlockText(titleLines = 3, speakers = true, time = true), text(6, hasKind = false))
+    }
+
+    @Test
+    fun blockText_titleAlone_saysIfALineIsLeft() {
+        fun text(lines: Int) = blockText(lines, titleNeeds = 2, isWide = false, hasSpeakers = false)
+
+        assertEquals(BlockText(titleLines = 2), text(2))
+        assertEquals(BlockText(titleLines = 2, hasSpareLine = true), text(3))
+        assertEquals(text(3), text(8))
     }
 
     @Test
@@ -107,12 +125,12 @@ class CalendarScaleTest {
 
     @Test
     fun blockText_withPlace_showsItAfterTheTitle() {
-        fun text(lines: Int) = blockText(lines * 16f, lineHeight = 16f, isWide = true, hasSpeakers = true, hasPlace = true)
+        fun text(lines: Int) = blockText(lines, titleNeeds = 2, isWide = true, hasSpeakers = true, hasPlace = true)
 
         assertEquals(BlockText(titleLines = 2), text(2))
         assertEquals(BlockText(titleLines = 2, place = true), text(3))
         assertEquals(BlockText(titleLines = 2, place = true, speakers = true), text(4))
-        assertEquals(BlockText(titleLines = 3, place = true, speakers = true, time = true, kind = true), text(7))
+        assertEquals(BlockText(titleLines = 2, place = true, speakers = true, time = true, kind = true), text(7))
     }
 
     @Test

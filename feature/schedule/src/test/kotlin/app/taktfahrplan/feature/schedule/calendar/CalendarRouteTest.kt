@@ -43,6 +43,7 @@ import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
 import app.taktfahrplan.feature.schedule.at
 import app.taktfahrplan.feature.schedule.clockAt
+import app.taktfahrplan.feature.schedule.whatsNext
 import app.taktfahrplan.feature.schedule.session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -75,7 +76,8 @@ class CalendarRouteTest {
     @Composable
     private fun Screen() {
         val viewModel = remember {
-            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), clock, savedState, Dispatchers.Main)
+            val whatsNext = whatsNext(schedule, plan, clock)
+            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), whatsNext, clock, savedState, Dispatchers.Main)
         }
         TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
     }
@@ -83,6 +85,8 @@ class CalendarRouteTest {
     private fun block(title: String) = composeRule.onNode(
         hasContentDescription(title, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick),
     )
+
+    private fun nowButton() = composeRule.onNodeWithContentDescription("Now, go to the running events")
 
     private fun plan(): Plan {
         composeRule.waitForIdle()
@@ -233,7 +237,7 @@ class CalendarRouteTest {
         // Scrolling away hid the button until now.
         composeRule.mainClock.advanceTimeBy(5_000)
 
-        composeRule.onNodeWithText("Now").performClick()
+        nowButton().performClick()
 
         block(TALK).assertIsDisplayed()
     }
@@ -293,7 +297,7 @@ class CalendarRouteTest {
         showOnlyNew()
         composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
 
-        composeRule.onNodeWithText("Now").performClick()
+        nowButton().performClick()
 
         composeRule.runOnIdle { assertShowsNow() }
         clock.advanceBy(1.minutes)
@@ -307,7 +311,7 @@ class CalendarRouteTest {
         composeRule.setContent { Screen() }
         showOnlyNew()
         composeRule.mainClock.advanceTimeBy(5_000)
-        composeRule.onNodeWithText("Now").performClick()
+        nowButton().performClick()
         composeRule.runOnIdle { assertShowsNow() }
 
         showOnlyNew()
@@ -358,6 +362,28 @@ class CalendarRouteTest {
     }
 
     @Test
+    fun toolbar_inTheCalendar_isSmallAndAtTheEnd() {
+        composeRule.setContent { Screen() }
+
+        val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val buttons = listOf("Zoom out", "Zoom in", "Now, go to the running events", "Filter")
+            .map { composeRule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+        assertTrue("$buttons", buttons.first().left > screen.width * 0.4f && buttons.last().right > screen.width * 0.9f)
+    }
+
+    @Test
+    fun toolbar_iconHeld_showsItsName() {
+        composeRule.setContent { Screen() }
+
+        for ((button, name) in listOf("Zoom in" to "Zoom in", "Now, go to the running events" to "Now", "Filter" to "Filter")) {
+            composeRule.onNodeWithText(name).assertDoesNotExist()
+            composeRule.onNodeWithContentDescription(button).performTouchInput { longClick() }
+            composeRule.onNodeWithText(name).assertIsDisplayed()
+            composeRule.mainClock.advanceTimeBy(5_000)
+        }
+    }
+
+    @Test
     fun strip_atTheEdgeOfTheScreen_isNoBackGesture() {
         lateinit var view: View
         composeRule.setContent {
@@ -376,7 +402,7 @@ class CalendarRouteTest {
         composeRule.onNodeWithContentDescription("Zoom out").performClick()
 
         val lowest = composeRule.onAllNodes(hasClickLabel("Show these events")).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot
+        val toolbar = nowButton().fetchSemanticsNode().boundsInRoot
         assertTrue("$lowest is below $toolbar", lowest <= toolbar.top)
     }
 

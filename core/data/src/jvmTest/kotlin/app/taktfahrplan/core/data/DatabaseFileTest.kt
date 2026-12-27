@@ -85,7 +85,7 @@ class DatabaseFileTest {
         val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
         assertEquals(PlanState.Unreadable, plan.planState.first())
 
-        file.setSchemaVersion(2)
+        file.setSchemaVersion(3)
 
         assertEquals(PlanState.Readable(written), plan.planState.first())
     }
@@ -121,7 +121,7 @@ class DatabaseFileTest {
             database.execSQL("PRAGMA user_version = 2")
         }
 
-        val repository = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
+        val repository = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
 
         val plan = repository.plan.first()
         val talk = PlannedSession(SessionId("talk"), PickState.Going, "Lessons learned", noon, noon + 1.hours, "fork", previousId = null)

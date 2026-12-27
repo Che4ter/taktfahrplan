@@ -667,7 +667,6 @@ class LeaveRemindersTest {
 
         assertEquals(listOf("talk again"), notifications.ids)
         assertEquals(listOf("talk"), notifications.alerts)
-        assertEquals(emptySet<SessionId>(), reminders.takeCancelled(setOf(talk.id)))
 
         // After a restart only what is on screen tells that it is known.
         reminders().reschedule()

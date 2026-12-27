@@ -68,6 +68,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
                     planNews = data.planNews,
+                    whatsNext = data.whatsNext,
                     clock = container.clock,
                 ),
             ),
