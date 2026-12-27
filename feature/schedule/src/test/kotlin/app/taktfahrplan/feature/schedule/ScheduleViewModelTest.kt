@@ -24,6 +24,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -86,8 +87,9 @@ class ScheduleViewModelTest {
         val plan: FakePlanRepository = FakePlanRepository(schedule),
         savedState: SavedStateHandle = SavedStateHandle(),
         val settings: FakeSettingsRepository = FakeSettingsRepository(),
+        val news: FakePlanNewsRepository = FakePlanNewsRepository(),
     ) {
-        val viewModel = ScheduleViewModel(schedule, plan, settings, clock, savedState, dispatcher)
+        val viewModel = ScheduleViewModel(schedule, plan, settings, news, clock, savedState, dispatcher)
         private var collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
 
         init {
@@ -591,7 +593,7 @@ class ScheduleViewModelTest {
             override val sessions: Flow<List<Session>> = loaded
         }
         val viewModel = ScheduleViewModel(
-            late, FakePlanRepository(fake), FakeSettingsRepository(), clock, SavedStateHandle(), dispatcher,
+            late, FakePlanRepository(fake), FakeSettingsRepository(), FakePlanNewsRepository(), clock, SavedStateHandle(), dispatcher,
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()

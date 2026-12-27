@@ -32,6 +32,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -70,7 +71,7 @@ class CalendarRouteTest {
     @Composable
     private fun Screen() {
         val viewModel = remember {
-            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), clock, savedState, Dispatchers.Main)
+            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), clock, savedState, Dispatchers.Main)
         }
         TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
     }

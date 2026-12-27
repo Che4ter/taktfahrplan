@@ -53,6 +53,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -103,7 +104,7 @@ class ScheduleRouteTest {
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel =
-            ScheduleViewModel(schedule, plan, settings, clock, SavedStateHandle(), Dispatchers.Main)
+            ScheduleViewModel(schedule, plan, settings, FakePlanNewsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed

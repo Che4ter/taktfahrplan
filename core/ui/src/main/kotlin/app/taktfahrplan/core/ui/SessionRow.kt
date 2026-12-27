@@ -62,6 +62,7 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 
 /** What a [SessionRow] shows. Texts are ready to display. */
 public data class SessionRowState(
@@ -83,6 +84,8 @@ public data class SessionRowState(
     val cancelled: Boolean,
     /** Whether the visitor turned the session down and it is not in the plan either, but the list shows it all the same. */
     val turnedDown: Boolean = false,
+    /** What the visitor does not know yet about their plan. */
+    val change: UnseenChange? = null,
 )
 
 private fun SessionRowState.toMenuState() =
@@ -246,6 +249,15 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
         lead?.invoke()
         val timeAndPlace = state.timeText + SEPARATOR + state.placeText
         Detail(withStrongPlace(timeAndPlace, state.placeText), Modifier.speaksPlace(timeAndPlace))
+        state.change?.let { changeText(it) }?.let {
+            Detail(
+                text = AnnotatedString(it),
+                modifier = Modifier.speaksPlace(it),
+                icon = TaktfahrplanIcons.Schedule,
+                color = MaterialTheme.colorScheme.onSurface,
+                weight = FontWeight.SemiBold,
+            )
+        }
         CategoryDetail(state)
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }

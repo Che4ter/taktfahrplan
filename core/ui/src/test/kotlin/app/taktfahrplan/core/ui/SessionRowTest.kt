@@ -26,13 +26,17 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +65,19 @@ class SessionRowTest {
         cancelled = false,
     )
 
+    private val moved = UnseenChange(
+        change = PlanChange.Moved(
+            id = SessionId("talk"),
+            title = "",
+            oldStart = Instant.parse("2026-12-27T13:00:00+01:00"),
+            oldEnd = Instant.parse("2026-12-27T13:40:00+01:00"),
+            newStart = Instant.parse("2026-12-27T14:20:00+01:00"),
+            newEnd = Instant.parse("2026-12-27T15:00:00+01:00"),
+            place = null,
+        ),
+        oldRoom = null,
+    )
+
     private val samples = listOf(
         talk,
         talk.copy(
@@ -68,6 +85,7 @@ class SessionRowTest {
             speakers = "Trammell Hudson",
             pick = PickState.Going,
             notRecorded = true,
+            change = moved,
         ),
         talk.copy(
             title = "3D-Wackelkarten & Moiré zum Selbermachen",

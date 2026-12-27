@@ -11,6 +11,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 
@@ -92,6 +93,7 @@ internal data class ScheduleRow(
     val cancelled: Boolean,
     /** Whether the visitor turned it down and did not pick it. The filter and the search can show it all the same. */
     val turnedDown: Boolean,
+    val change: UnseenChange?,
 )
 
 internal data class Earlier(val count: Int, val shown: Boolean)

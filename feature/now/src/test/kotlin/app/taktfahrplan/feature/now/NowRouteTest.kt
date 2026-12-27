@@ -50,6 +50,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -99,7 +100,7 @@ class NowRouteTest {
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel = NowViewModel(
-            schedule, plan, position, FakeSettingsRepository(), media, { walking }, clock, SavedStateHandle(), dispatcher,
+            schedule, plan, position, FakeSettingsRepository(), media, FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
         )
         setContent {
             TaktfahrplanTheme {

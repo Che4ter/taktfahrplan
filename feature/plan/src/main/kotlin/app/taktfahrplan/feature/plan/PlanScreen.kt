@@ -46,6 +46,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.SessionRow
@@ -69,6 +70,7 @@ internal fun PlanScreen(
     onDeleteOwn: (Long) -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
+    onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
@@ -102,6 +104,7 @@ internal fun PlanScreen(
                 listState = listStates.getValue(content.day),
                 onRemovePick = onRemovePick,
                 onApply = onApply,
+                onChangesSeen = onChangesSeen,
                 onOpenSession = onOpenSession,
                 onOpenShortlist = { onOpenShortlist(content.day) },
                 onOpenGap = { openGap = it.key },
@@ -152,6 +155,7 @@ private fun Day(
     listState: LazyListState,
     onRemovePick: (SessionId) -> Unit,
     onApply: (PlanSuggestion) -> Unit,
+    onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: () -> Unit,
     onOpenGap: (PlanRow.Gap) -> Unit,
@@ -159,7 +163,7 @@ private fun Day(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    ShowNowOnce(content.rows, listState)
+    ShowNowOnce(content.rows, listState, isAllowed = content.changes.isEmpty())
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -167,6 +171,9 @@ private fun Day(
         contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp),
     ) {
         item(key = "tiles", contentType = "tiles") {
+            if (content.changes.isNotEmpty()) {
+                PlanChanges(content.changes, onOpenSession, onChangesSeen, Modifier.padding(bottom = 12.dp))
+            }
             PlanTiles(
                 openCount = content.openCount,
                 conflictCount = content.conflictCount,
@@ -224,9 +231,12 @@ private const val ITEMS_ABOVE_ROWS = 1
 /** After the timeline, or the text in its place, and the button below it. */
 private fun watchLaterIndex(content: PlanUiState.Content) = ITEMS_ABOVE_ROWS + maxOf(content.rows.size, 1) + 1
 
-/** Makes sure that the current time is in view when it is there for the first time, and never again after that. */
+/**
+ * Makes sure that the current time is in view when it is there for the first time, and never again after that. If it is
+ * not allowed that time, something above it matters more.
+ */
 @Composable
-private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState) {
+private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState, isAllowed: Boolean) {
     var isDone by rememberSaveable { mutableStateOf(false) }
     val now = rows.indexOfFirst { it is PlanRow.Now }
     if (isDone || now < 0) return
@@ -235,7 +245,7 @@ private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState) {
         val layout = snapshotFlow { listState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         val isInView = layout.visibleItemsInfo.any { it.index == index && it.offset + it.size <= layout.viewportEndOffset }
         // With the entry before it still in view.
-        if (!isInView) listState.scrollToItem(maxOf(index - 1, 0))
+        if (!isInView && isAllowed) listState.scrollToItem(maxOf(index - 1, 0))
         isDone = true
     }
 }
@@ -291,6 +301,7 @@ internal fun EventRow(
             notRecorded = !session.recordingPlanned,
             repeatHint = null,
             cancelled = session.cancelled,
+            change = event.change,
         ),
         onClick = onClick,
         onPick = onPick,

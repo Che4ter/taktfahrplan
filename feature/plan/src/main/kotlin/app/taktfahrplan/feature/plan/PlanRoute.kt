@@ -34,6 +34,7 @@ fun PlanRoute(
         onDeleteOwn = viewModel::deleteOwn,
         onUndo = viewModel::undo,
         onChangeShown = viewModel::onChangeShown,
+        onChangesSeen = viewModel::onChangesSeen,
         onOpenSession = onOpenSession,
         onOpenShortlist = onOpenShortlist,
         onOpenSettings = onOpenSettings,

@@ -40,6 +40,7 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.MediaButton
+import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
@@ -172,6 +173,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
             modifier = Modifier.speaksPlace(timeAndPlace),
             style = MaterialTheme.typography.labelMedium,
         )
+        next.change?.let { changeText(it) }?.let { Text(it, Modifier.speaksPlace(it), style = MaterialTheme.typography.labelMedium) }
         if (next.walk != null) {
             Text(
                 text = if (next.walk == Duration.ZERO) {

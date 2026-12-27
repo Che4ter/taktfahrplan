@@ -2,6 +2,12 @@
 <resources>
     <!-- The plan of the visitor -->
     <string name="plan_title">My day</string>
+    <!-- Above a list of planned events that were moved or cancelled, and the button that takes the list away -->
+    <plurals name="plan_changes">
+        <item quantity="one">%d change in your plan</item>
+        <item quantity="other">%d changes in your plan</item>
+    </plurals>
+    <string name="plan_changes_seen">Got it</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
     <string name="plan_shortlist">Shortlist</string>
     <plurals name="plan_conflicts">
