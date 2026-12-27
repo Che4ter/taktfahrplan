@@ -8,7 +8,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-private val currentFor = 15.minutes
+private val usuallyCurrentFor = 15.minutes
 
 /** Keeps the schedule current while the app is in use. */
 public class ScheduleSync(
@@ -21,8 +21,12 @@ public class ScheduleSync(
         scope.launch { syncIfOutdated() }
     }
 
-    /** Does what [start] does while the caller waits, and returns whether the schedule is current now. */
-    public suspend fun syncIfOutdated(): Boolean {
+    /**
+     * Does what [start] does while the caller waits, and returns whether the schedule is current now.
+     *
+     * @param currentFor how old the last success may be
+     */
+    public suspend fun syncIfOutdated(currentFor: Duration = usuallyCurrentFor): Boolean {
         val lastSuccess = repository.syncState.first().lastSuccess
         // An age below zero means that the clock was set back.
         val isCurrent = lastSuccess != null && clock.now() - lastSuccess in Duration.ZERO..currentFor

@@ -65,11 +65,7 @@ internal class SystemReminderNotifications(
             .setPublicVersion(publicVersion(reminder, phase, target))
             .setContentIntent(open(reminder.sessionId))
             .setDeleteIntent(context.reminderIntent(ReminderAction.Dismissed, reminder.code, reminder))
-            .addAction(
-                0,
-                context.getString(R.string.reminder_skip),
-                context.reminderIntent(ReminderAction.Skip, reminder.code, reminder),
-            )
+            .addAction(skip(reminder))
         builder.extras.putBundle(REMINDER, reminder.toBundle())
         if (Build.VERSION.SDK_INT >= 36 && canPromote()) builder.promote(reminder, phase, target, note)
         return builder.build()
@@ -138,6 +134,14 @@ internal class SystemReminderNotifications(
         )
         Phase.LeaveNow -> context.getString(R.string.reminder_leave_now_starts_at, clockTime.format(start.toJavaInstant()))
         Phase.StartsSoon -> context.getString(R.string.reminder_starts_at, clockTime.format(start.toJavaInstant()))
+    }
+
+    private fun skip(reminder: Reminder): NotificationCompat.Action {
+        val intent = context.reminderIntent(ReminderAction.Skip, reminder.code, reminder)
+        return NotificationCompat.Action.Builder(0, context.getString(R.string.reminder_skip), intent)
+            // Only the visitor may change the plan, also if the notification shows on a locked screen.
+            .setAuthenticationRequired(true)
+            .build()
     }
 
     /** Leads straight to the screen, because the system does not let a receiver open one. */

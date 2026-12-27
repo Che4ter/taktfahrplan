@@ -183,6 +183,8 @@ class LeaveNotificationTest {
 
         val skip = shown.actions.single()
         assertEquals("Skip", skip.title)
+        // Otherwise anyone could change the plan on a locked phone.
+        assertTrue(skip.isAuthenticationRequired)
         listOf(shown.contentIntent, shown.deleteIntent, skip.actionIntent).forEach { assertTrue(it.isImmutable) }
         assertTrue(shown.contentIntent.isActivity)
         assertEquals("talk", shadowOf(shown.contentIntent).savedIntent.getStringExtra("id"))
