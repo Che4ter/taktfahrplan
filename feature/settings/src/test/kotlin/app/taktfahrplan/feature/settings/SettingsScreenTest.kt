@@ -264,6 +264,14 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_data_tellsOfTheImport() {
+        show(content)
+
+        composeRule.onNodeWithText("To import favourites from the Fahrplan app, share them there as text with Taktfahrplan.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "w1000dp-h700dp-240dpi")
     fun settingsScreen_wideWindow_keepsLinesReadable() {
         show(content)

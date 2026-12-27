@@ -119,4 +119,7 @@
     <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
     <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
     <string name="first_start_retry">Nochmals versuchen</string>
+
+    <!-- How to get favourites from another app, whose name is Fahrplan. Shown in the settings and on a day without a plan. -->
+    <string name="import_how">Favoriten aus der Fahrplan-App übernimmst du, indem du sie dort als Text mit Taktfahrplan teilst.</string>
 </resources>
