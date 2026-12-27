@@ -1,8 +1,13 @@
 package app.taktfahrplan
 
 import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.ScreenClock
+import app.taktfahrplan.core.notifications.NotificationsContainer
+import app.taktfahrplan.core.notifications.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,12 +19,26 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner {
 
     override val container: AppContainer by lazy {
         val clock = ScreenClock()
-        AppContainer(DataContainer(this, applicationScope, clock), clock)
+        val data = DataContainer(this, applicationScope, clock)
+        AppContainer(data, clock, NotificationsContainer(this, data, applicationScope, clock) { eventIntent(this, it) })
     }
 
     override fun onCreate() {
         super.onCreate()
         // It reads its database, which the main thread need not wait for.
         applicationScope.launch { scheduleSync(container.clock.now()) }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(RemindInForeground(applicationScope) { notifications.reminders })
+        // Also without any screen, because an alarm can be what starts the process.
+        notifications.start()
+    }
+}
+
+/** Shows what is due when the visitor comes back, for example from allowing notifications in the system settings. */
+internal class RemindInForeground(
+    private val scope: CoroutineScope,
+    private val reminders: () -> ReminderScheduler,
+) : DefaultLifecycleObserver {
+    override fun onStart(owner: LifecycleOwner) {
+        scope.launch { reminders().reschedule() }
     }
 }

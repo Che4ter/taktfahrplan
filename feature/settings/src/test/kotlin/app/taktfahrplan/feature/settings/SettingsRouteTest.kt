@@ -46,7 +46,7 @@ class SettingsRouteTest {
     }
 
     private fun showRoute() {
-        val factory = SettingsViewModel.factory(FakeSettingsRepository(), system)
+        val factory = SettingsViewModel.factory(FakeSettingsRepository(), system, FakeNotificationAccess())
         val viewModel = ViewModelProvider.create(ViewModelStore(), factory)[SettingsViewModel::class]
         composeRule.setContent { TaktfahrplanTheme { SettingsRoute(viewModel, onBack = {}) } }
     }

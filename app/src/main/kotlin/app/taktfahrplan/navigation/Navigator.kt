@@ -87,6 +87,15 @@ internal class Navigator(
         selected = TopLevelDestination.Plan
     }
 
+    /** Opens [key] on top of the start, in the place of an event that is still open there. */
+    fun openEvent(key: EventKey) {
+        with(stackOf(TopLevelDestination.Start)) {
+            removeAll { it is EventKey }
+            add(key)
+        }
+        selected = TopLevelDestination.Start
+    }
+
     /** Returns to the root of the plan, whatever was open there before the import. */
     fun finishImport() = stackOf(TopLevelDestination.Plan).keepFirst(1)
 

@@ -38,9 +38,13 @@ internal class LocalPlanRepository(
     private val dao = database.dao()
 
     // One read for all tables, because a flow per table would show half of a change that touches several.
-    override val plan: Flow<Plan> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
-        .map { dao.read().toPlan() }
-        .retryStorage(Plan(emptyMap(), emptyList(), emptySet()))
+    override val planState: Flow<PlanState> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
+        .map<_, PlanState> { PlanState.Readable(dao.read().toPlan()) }
+        .retryStorage(PlanState.Unreadable)
+        .distinctUntilChanged()
+
+    override val plan: Flow<Plan> = planState
+        .map { (it as? PlanState.Readable)?.plan ?: Plan(emptyMap(), emptyList(), emptySet()) }
         .distinctUntilChanged()
 
     override suspend fun change(

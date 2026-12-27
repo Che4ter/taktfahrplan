@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.seconds
 class TaktfahrplanApplicationTest {
     /** The real start on fake data. */
     class StartedApplication : TaktfahrplanApplication() {
-        override val container = AppContainer(FakeDataContainer(), FakeClock())
+        override val container by lazy { AppContainer(FakeDataContainer(), FakeClock(), context = this) }
 
         override fun onCreate() {
             WorkManagerTestInitHelper.initializeTestWorkManager(this)
