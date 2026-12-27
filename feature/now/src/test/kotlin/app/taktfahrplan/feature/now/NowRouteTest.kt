@@ -413,7 +413,7 @@ class NowRouteTest {
         runBlocking { listOf(planned, soon[0]).forEach { plan.setPick(it.id, PickState.Maybe) } }
         show(clock, plan, schedule)
 
-        composeRule.onNodeWithText("Nothing firm planned, 2 × Maybe").assertIsDisplayed()
+        composeRule.onNodeWithText("Nothing else firm planned, 2 × Maybe").assertIsDisplayed()
         composeRule.onNodeWithText("The next one is “Quick talk 1” at 14:02.").assertIsDisplayed()
         composeRule.onNodeWithText("My day").performClick()
 

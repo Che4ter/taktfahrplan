@@ -316,6 +316,23 @@ class PlanNewsNotificationsTest {
         assertEquals(listOf("leave" to "Cancelled"), shown.map { it.channelId to it.extras.getString(Notification.EXTRA_TEXT) })
     }
 
+    /** A new title alone is no news, so nothing would come in place of the loud notification. */
+    @Test
+    fun start_loudMoveWithANewTitle_stays() = app.scope.runTest {
+        moveTo("14:00")
+        app.notifications.start()
+        app.data.planNews.report(listOf(moved("a")))
+        runCurrent()
+        assertEquals(setOf("Title of a"), loudTitles())
+
+        val change = moved("a").change as PlanChange.Moved
+        app.data.planNews.report(listOf(moved("a").copy(change = change.copy(title = "MOVED Title of a"))))
+        runCurrent()
+
+        assertEquals(setOf("Title of a"), loudTitles())
+        assertEquals(emptyList<String>(), quietTitles())
+    }
+
     @Test
     fun announce_loudMoveOutdatedByQuietNews_goesAway() = app.scope.runTest {
         moveTo("14:00")
