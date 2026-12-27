@@ -93,6 +93,7 @@ class StoredPlanNewsTest {
             copying = copying,
             scope = scope,
             clock = clock,
+            appVersion = 1,
             mapping = StandardTestDispatcher(test.testScheduler),
             news = store,
         )

@@ -24,7 +24,8 @@ import java.util.Locale
  * addresses. Everything else, broken Markdown included, stays readable as it is written.
  *
  * A single line break stays one, because authors of the schedule mean it. Only links to the web can be opened, see
- * [isWebUrl]. Of other links only the label is left.
+ * [isWebUrl], and a path leads to the hub. Of other links only the label is left. A label that names another host than the
+ * link leads to is replaced by the real address.
  */
 public fun markdown(text: String): AnnotatedString = buildAnnotatedString {
     var previous: Block? = null
@@ -54,6 +55,9 @@ public fun isWebUrl(url: String): Boolean {
         url.none { it.isWhitespace() || it.isISOControl() || it.category == CharCategory.FORMAT }
 }
 
+/** Whether [url] is a page of the hub of the congress. */
+public fun isHubUrl(url: String): Boolean = url.startsWith("$HUB/") && isWebUrl(url)
+
 /** Marks the whole text as written in the BCP 47 [language], so that a screen reader pronounces it right. */
 public fun AnnotatedString.inLanguage(language: String?): AnnotatedString {
     if (language == null || Locale.forLanguageTag(language).language.isEmpty()) return this
@@ -64,6 +68,23 @@ public fun AnnotatedString.inLanguage(language: String?): AnnotatedString {
 }
 
 private val webSchemes = listOf("https://", "http://")
+
+private const val HUB = "https://events.ccc.de"
+
+/** An address with its beginning, anywhere in a label. The host is in the group. */
+private val shownAddress = Regex("""(?:https?://|\bwww\.)([\p{L}\p{N}.-]+)""", RegexOption.IGNORE_CASE)
+
+/** A label that is nothing but a host, with or without what follows. */
+private val shownHost = Regex("""((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?:[/?#:].*)?""")
+
+/** Whether this label looks like the address of another host than that of [url]. */
+private fun String.pretendsToBeOtherThan(url: String): Boolean {
+    val shown = shownAddress.find(this) ?: shownHost.matchEntire(trim()) ?: return false
+    val real = shownAddress.find(url)?.groupValues?.get(1)
+    return !shown.groupValues[1].withoutWww().equals(real?.withoutWww(), ignoreCase = true)
+}
+
+private fun String.withoutWww() = (if (startsWith("www.", ignoreCase = true)) substring(4) else this).trimEnd('.')
 
 private val Bold = SpanStyle(fontWeight = FontWeight.Bold)
 private val Italic = SpanStyle(fontStyle = FontStyle.Italic)
@@ -238,7 +259,8 @@ private class InlineParser(private val text: String, private val links: Boolean)
         if (labelEnd < 0 || text.getOrNull(labelEnd + 1) != '(') return false
         val end = partners[labelEnd + 1]
         if (end < 0 || end - labelEnd > MAX_URL_LENGTH) return false
-        val address = text.substring(labelEnd + 2, end).trim()
+        val target = text.substring(labelEnd + 2, end).trim()
+        val address = if (target.startsWith('/') && !target.startsWith("//")) HUB + target else target
         val isWebUrl = isWebUrl(address)
         if (!isWebUrl && !address.isOtherAddress()) return false
 
@@ -246,7 +268,7 @@ private class InlineParser(private val text: String, private val links: Boolean)
         flush()
         tokens += when {
             !isWebUrl -> Token.Styled(label)
-            label.isBlank() -> Token.Linked(AnnotatedString(address), address)
+            label.isBlank() || label.text.pretendsToBeOtherThan(address) -> Token.Linked(AnnotatedString(address), address)
             else -> Token.Linked(label, address)
         }
         position = end + 1

@@ -8,6 +8,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -15,12 +16,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Changes the plan for one screen, one change after the other, and can take them back in reverse order.
  * It does not throw a [StorageException] but reports it as a [lastChange] that failed.
  *
- * Every change says whether it is stored and made a difference.
+ * Every change says whether it is stored and made a difference. Once called it also finishes if the caller is cancelled, so
+ * that closing the screen does not lose what the visitor just did.
  */
 public class PickEditor(private val repository: PlanRepository) {
     private val oneAtATime = Mutex()
@@ -80,14 +83,14 @@ public class PickEditor(private val repository: PlanRepository) {
     private suspend fun change(
         next: (PlanDecisions) -> PlanDecisions,
         report: (number: Int, after: Plan) -> PickChange,
-    ): Boolean = oneAtATime.withLock {
+    ): Boolean = inOrder {
         val stored = try {
             repository.change(next = next)
         } catch (_: StorageException) {
             history.update { it.copy(last = PickChange.Failed(++attempts, canUndo = false)) }
-            return false
+            return@inOrder false
         }
-        if (stored.isEmpty) return false
+        if (stored.isEmpty) return@inOrder false
         val change = report(++attempts, stored.after)
         history.update { History(it.steps + Step(change, stored), last = change) }
         true
@@ -109,17 +112,20 @@ public class PickEditor(private val repository: PlanRepository) {
      * Takes back the latest change that is neither undone nor forgotten, and says whether that worked. If it fails, it
      * can be tried again. What was changed elsewhere since then stays.
      */
-    public suspend fun undo(): Boolean = oneAtATime.withLock {
-        val step = history.value.steps.lastOrNull() ?: return false
+    public suspend fun undo(): Boolean = inOrder {
+        val step = history.value.steps.lastOrNull() ?: return@inOrder false
         try {
             repository.undo(step.stored)
         } catch (_: StorageException) {
             history.update { it.copy(last = PickChange.Failed(++attempts, canUndo = true)) }
-            return false
+            return@inOrder false
         }
         history.update { History(it.steps - step, last = null) }
         true
     }
+
+    private suspend fun inOrder(change: suspend () -> Boolean): Boolean =
+        withContext(NonCancellable) { oneAtATime.withLock { change() } }
 
     /**
      * Stops reporting [change]. If it was stored, this also gives up the chance to undo it. Only after [undo] has failed

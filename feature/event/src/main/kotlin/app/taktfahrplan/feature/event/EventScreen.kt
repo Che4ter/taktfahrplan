@@ -84,7 +84,7 @@ import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
-import app.taktfahrplan.core.ui.isWebUrl
+import app.taktfahrplan.core.ui.isHubUrl
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.mediaText
 import app.taktfahrplan.core.ui.placeText
@@ -298,7 +298,7 @@ private fun EventContent(
             Facts(content, onOpenSession)
             if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps, onOpenSession)
             Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
-            if (isWebUrl(session.hubUrl)) HubLink(session.hubUrl)
+            if (isHubUrl(session.hubUrl)) HubLink(session.hubUrl)
         }
     }
 }
@@ -528,5 +528,5 @@ private fun shareText(session: Session, room: Room?): String = listOfNotNull(
     stringResource(R.string.event_cancelled).takeIf { session.cancelled },
     whenText(session),
     placeText(room, session.locationText),
-    session.hubUrl.takeIf(::isWebUrl),
+    session.hubUrl.takeIf(::isHubUrl),
 ).joinToString("\n")

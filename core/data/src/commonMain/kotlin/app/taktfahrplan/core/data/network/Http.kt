@@ -36,11 +36,14 @@ internal fun Response.retryAfter(now: Instant): Duration? {
     }
 }
 
-/** Several times what any of the servers sends for a whole congress. */
-private const val MAX_BYTES = 8L * 1024 * 1024
+/** The schedule had 4 MiB for 1270 events, and it grows with every session and every longer description. */
+internal const val MAX_SCHEDULE_BYTES: Long = 32L * 1024 * 1024
 
-/** The whole body, or `null` if it is larger than any sound answer. */
-internal fun Response.textOrNull(): String? = if (body.source().request(MAX_BYTES + 1)) null else body.string()
+/** Far more than the lists of streams and recordings have. */
+internal const val MAX_MEDIA_BYTES: Long = 8L * 1024 * 1024
+
+/** The whole body, or `null` if it has more than [maxBytes] and so is no sound answer. */
+internal fun Response.textOrNull(maxBytes: Long): String? = if (body.source().request(maxBytes + 1)) null else body.string()
 
 /** Runs the call and [read] on a thread of the client, and cancels the call together with the coroutine. */
 internal suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCoroutine { continuation ->

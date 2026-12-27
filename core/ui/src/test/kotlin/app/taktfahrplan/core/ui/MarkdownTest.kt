@@ -114,7 +114,8 @@ class MarkdownTest {
             "file:///etc/hosts",
             "intent://x#Intent;scheme=http;end",
             "mailto:name@example.org",
-            "/congress/2026/hub/",
+            "//example.org/congress/2026/hub/",
+            "#top",
         )
 
         hostile.forEach { address ->
@@ -122,6 +123,45 @@ class MarkdownTest {
             assertEquals("Click here!", result.text)
             assertEquals(emptyList<Pair<String, String>>(), result.links())
         }
+    }
+
+    @Test
+    fun markdown_pathOfTheHub_opensTheHub() {
+        val result = markdown("See [this](/congress/2026/hub/en/event/lego/) and [that](/\\example.org)")
+
+        assertEquals("See this and that", result.text)
+        assertEquals(
+            listOf(
+                "this" to "https://events.ccc.de/congress/2026/hub/en/event/lego/",
+                "that" to "https://events.ccc.de/\\example.org",
+            ),
+            result.links(),
+        )
+    }
+
+    @Test
+    fun markdown_labelOfAnotherHost_showsTheRealAddress() {
+        val real = "https://other.example/x"
+        listOf(
+            "https://events.ccc.de", "HTTP://events.ccc.de/hub", "events.ccc.de", "**events.ccc.de**/hub", "www.ccc.de",
+            "see https://events.ccc.de", "https://other.example.events.ccc.de", "https://events.ccc.de\\@other.example",
+        ).forEach { assertEquals(it, listOf(real to real), markdown("[$it]($real)").links()) }
+    }
+
+    @Test
+    fun markdown_labelOfTheSameHostOrNone_stays() {
+        val address = "https://www.other.example:443/x?a=b.example"
+        listOf("other.example", "https://other.example", "www.Other.example/y", "Slides e. V.", "Version 1.2", "and/or", "v2.0")
+            .forEach { assertEquals(it, listOf(it to address), markdown("[$it]($address)").links()) }
+    }
+
+    @Test
+    fun isHubUrl_onlyTheHostOfTheHub() {
+        assertTrue(isHubUrl("https://events.ccc.de/congress/2026/hub/event/lego/"))
+        listOf(
+            "", "http://events.ccc.de/", "https://events.ccc.de.example.org/", "https://events.ccc.de@example.org/",
+            "https://example.org/https://events.ccc.de/", "https://events.ccc.de:8080/", "https://events.ccc.de/a b",
+        ).forEach { assertEquals(it, false, isHubUrl(it)) }
     }
 
     @Test

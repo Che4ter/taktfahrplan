@@ -1,10 +1,15 @@
 package app.taktfahrplan.feature.plan.shortlist
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import app.taktfahrplan.core.data.PlanChange
+import app.taktfahrplan.core.data.PlanDecisions
+import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
@@ -26,10 +31,13 @@ import app.taktfahrplan.feature.plan.session
 import app.taktfahrplan.feature.plan.settle
 import app.taktfahrplan.feature.plan.untilPlanIsRead
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -172,6 +180,31 @@ class ShortlistViewModelTest {
 
         assertEquals(mapOf(keynote.id to PickState.Going), states())
         assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun vote_leftRightAfterIt_isStored() = runTest {
+        given()
+        val stored = plan
+        val slow = object : PlanRepository by stored {
+            override suspend fun change(
+                known: Collection<PlannedSession>,
+                next: (PlanDecisions) -> PlanDecisions,
+            ): PlanChange {
+                delay(1.milliseconds)
+                return stored.change(known, next)
+            }
+        }
+        val viewModel = open(planRepository = slow)
+        viewModel.vote(keynote.id, Vote.Going)
+        runCurrent()
+        viewModel.vote(exploit.id, Vote.Maybe)
+        runCurrent()
+
+        viewModel.viewModelScope.cancel()
+        settle()
+
+        assertEquals(mapOf(keynote.id to PickState.Going, exploit.id to PickState.Maybe), states())
     }
 
     @Test
@@ -656,11 +689,16 @@ class ShortlistViewModelTest {
 
     private suspend fun states() = plan.plan.first().picks.mapValues { it.value.state }
 
-    private fun viewModel(savedState: SavedStateHandle = this.savedState) =
-        ShortlistViewModel(CongressDay.Day1, savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), clock, dispatcher)
+    private fun viewModel(savedState: SavedStateHandle = this.savedState, planRepository: PlanRepository = plan) =
+        ShortlistViewModel(
+            CongressDay.Day1, savedState, schedule, LatePlanRepository(planRepository), FakeSettingsRepository(), clock, dispatcher,
+        )
 
-    private fun TestScope.open(savedState: SavedStateHandle = this@ShortlistViewModelTest.savedState): ShortlistViewModel {
-        val viewModel = viewModel(savedState)
+    private fun TestScope.open(
+        savedState: SavedStateHandle = this@ShortlistViewModelTest.savedState,
+        planRepository: PlanRepository = plan,
+    ): ShortlistViewModel {
+        val viewModel = viewModel(savedState, planRepository)
         backgroundScope.launch {
             viewModel.uiState.collect { if (it is ShortlistUiState.Content) seen += it.topic to it.cardId }
         }

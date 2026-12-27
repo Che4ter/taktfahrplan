@@ -3,6 +3,9 @@ package app.taktfahrplan.core.model
 /** How many sessions of one shared text are used. The rest is counted, see [SharedSessions.omitted]. */
 public const val MAX_SHARED_SESSIONS: Int = 500
 
+/** In characters of all sessions together. They go into the saved state of a screen, and the system limits its size. */
+private const val MAX_SHARED_LENGTH = 100_000
+
 private const val MAX_TITLE_LENGTH = 200
 private const val MAX_IDENTIFIER_LENGTH = 200
 private const val DIVIDER = "---"
@@ -20,7 +23,7 @@ public data class SharedSession(
 /** The sessions that another app shared, in its order and without duplicates. */
 public data class SharedSessions(
     val sessions: List<SharedSession>,
-    /** How many there were beyond [MAX_SHARED_SESSIONS]. */
+    /** How many there were beyond [MAX_SHARED_SESSIONS], or beyond what fits into the saved state. */
     val omitted: Int = 0,
 ) {
     public companion object {
@@ -29,7 +32,12 @@ public data class SharedSessions(
         /** Cleans up what an app shared: short enough to be saved, without empty entries and duplicates. */
         public fun of(sessions: List<SharedSession>): SharedSessions {
             val usable = sessions.mapNotNull { it.cleaned() }.distinctBy { it.identity() }
-            return SharedSessions(usable.take(MAX_SHARED_SESSIONS), maxOf(usable.size - MAX_SHARED_SESSIONS, 0))
+            var left = MAX_SHARED_LENGTH
+            val kept = usable.take(MAX_SHARED_SESSIONS).takeWhile { session ->
+                left -= session.length
+                left >= 0
+            }
+            return SharedSessions(kept, omitted = usable.size - kept.size)
         }
     }
 }
@@ -40,6 +48,9 @@ private fun SharedSession.identity() = when {
     id != null -> SharedSession(slug = null, id, title = null)
     else -> this
 }
+
+private val SharedSession.length: Int
+    get() = listOfNotNull(slug, id?.value, title).sumOf { it.length }
 
 private fun SharedSession.cleaned(): SharedSession? {
     fun String.isIdentifier() = isNotBlank() && length <= MAX_IDENTIFIER_LENGTH
