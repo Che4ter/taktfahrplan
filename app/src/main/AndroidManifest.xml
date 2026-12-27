@@ -36,6 +36,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+
+            <!-- For Congress Navi and others, see docs/congress-navi.md. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="taktfahrplan" />
+                <data android:host="event" />
+                <data android:host="room" />
+            </intent-filter>
         </activity>
 
         <!-- In a task of its own, so that a tap on a notification does not bring the app to the front first. -->

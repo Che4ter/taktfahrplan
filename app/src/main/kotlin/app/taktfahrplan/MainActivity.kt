@@ -13,10 +13,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.searchForPlace
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.navigation.AppNavigation
 import app.taktfahrplan.navigation.rememberNavigator
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Outlives the activity in a rotation, so that this does not look like a return to the app. */
@@ -34,6 +36,7 @@ class MainActivity : ComponentActivity() {
         val sharedText = if (isNew) intent.sharedText() else null
         val event = if (isNew) intent.eventToOpen() else null
         val opensPlan = isNew && intent.opensPlan
+        val place = if (isNew) intent.placeToOpen() else null
         // Every ViewModel gets the extras of this intent as its first saved state. Any app can start this activity,
         // and the system brings the original intent back each time, so this comes before anything else.
         intent = intent.withoutContent()
@@ -42,6 +45,7 @@ class MainActivity : ComponentActivity() {
         if (sharedText != null) shareInbox.receive(sharedText)
         if (event != null) eventInbox.receive(event)
         if (opensPlan) eventInbox.receivePlan()
+        if (place != null) eventInbox.receivePlace(place)
         val container = (application as AppContainerOwner).container
         val uiModeManager = getSystemService(UiModeManager::class.java)
         lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
@@ -71,6 +75,15 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(opensPlan) {
                 if (opensPlan) {
                     navigator.openPlan()
+                    eventInbox.onOpened()
+                }
+            }
+            val place = eventInbox.place
+            LaunchedEffect(place) {
+                if (place != null) {
+                    with(container.data.scheduleRepository) {
+                        navigator.openSearch(searchForPlace(place, rooms.first().values, sessions.first()))
+                    }
                     eventInbox.onOpened()
                 }
             }
@@ -105,5 +118,6 @@ class MainActivity : ComponentActivity() {
         intent.sharedText()?.let(shareInbox::receive)
         intent.eventToOpen()?.let(eventInbox::receive)
         if (intent.opensPlan) eventInbox.receivePlan()
+        intent.placeToOpen()?.let(eventInbox::receivePlace)
     }
 }

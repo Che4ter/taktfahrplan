@@ -16,6 +16,9 @@ fun ScheduleRoute(
     onOpenSession: (SessionId) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What to search for as soon as there is a schedule, in the place of what the visitor searched for. */
+    search: String? = null,
+    onSearchShown: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -43,5 +46,7 @@ fun ScheduleRoute(
         onUndo = viewModel::undo,
         onChangeShown = viewModel::onChangeShown,
         modifier = modifier,
+        search = search,
+        onSearchShown = onSearchShown,
     )
 }

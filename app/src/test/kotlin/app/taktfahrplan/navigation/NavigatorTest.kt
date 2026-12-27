@@ -174,6 +174,19 @@ class NavigatorTest {
     }
 
     @Test
+    fun openSearch_eventOpenInTheSchedule_showsTheScheduleItself() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.select(TopLevelDestination.Plan)
+        navigator.openSearch("fork")
+
+        assertEquals(TopLevelDestination.Schedule, navigator.selected)
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+        assertEquals("fork", navigator.search)
+        navigator.onSearchShown()
+        assertEquals(null, navigator.search)
+    }
+
+    @Test
     fun goBack_rootOfOtherDestination_returnsToStart() {
         navigator.select(TopLevelDestination.Plan)
         navigator.goBack()

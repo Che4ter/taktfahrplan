@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Scaffold
@@ -20,6 +23,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -90,6 +94,8 @@ internal fun ScheduleScreen(
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
+    search: String? = null,
+    onSearchShown: () -> Unit = {},
 ) {
     val title = stringResource(R.string.schedule)
     when (uiState) {
@@ -123,6 +129,9 @@ internal fun ScheduleScreen(
                 toolbar.state.offset = 0f
             }
             var searchOpen by rememberSaveable { mutableStateOf(uiState.searching) }
+            val searchField = rememberTextFieldState(uiState.filter.query)
+            // A search that came from outside is there to read its results, not to type.
+            var searchTakesFocus by rememberSaveable { mutableStateOf(true) }
             val snackbars = remember { SnackbarHostState() }
             val hint = uiState.hint?.takeIf { !isScreenReaderOn() }
             val nudges = hint == PickHint.Swipe && areAnimationsOn()
@@ -142,7 +151,17 @@ internal fun ScheduleScreen(
             }
             val closeSearch = {
                 searchOpen = false
+                searchField.clearText()
                 onSearch("")
+            }
+            LaunchedEffect(search) {
+                if (search == null) return@LaunchedEffect
+                searchField.setTextAndPlaceCursorAtEnd(search)
+                searchTakesFocus = false
+                searchOpen = true
+                onSearch(search)
+                showBars()
+                onSearchShown()
             }
 
             // A message about the plan goes first.
@@ -150,6 +169,7 @@ internal fun ScheduleScreen(
             BackHandler(enabled = searchOpen, onBack = closeSearch)
             val showNow = {
                 searchOpen = false
+                searchField.clearText()
                 filterMoves.isGoingToNow = true
                 onShowNow()
                 nowJob.value?.cancel()
@@ -180,9 +200,13 @@ internal fun ScheduleScreen(
                     ScheduleHeader(
                         state = uiState,
                         selectedDay = dayInView.day,
-                        searchOpen = searchOpen,
+                        searchField = searchField.takeIf { searchOpen },
+                        searchTakesFocus = searchTakesFocus,
                         collapse = scrollBehavior.state,
-                        onOpenSearch = { searchOpen = true },
+                        onOpenSearch = {
+                            searchTakesFocus = true
+                            searchOpen = true
+                        },
                         onCloseSearch = closeSearch,
                         onSearch = onSearch,
                         onOpenSettings = onOpenSettings,

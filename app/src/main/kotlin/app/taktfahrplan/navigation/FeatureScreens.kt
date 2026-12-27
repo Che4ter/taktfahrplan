@@ -34,10 +34,11 @@ import app.taktfahrplan.feature.settings.licenses
 /** The screens of the features. They take what they need from the [container], and nothing below them knows it. */
 internal fun EntryProviderScope<NavKey>.featureEntries(
     container: AppContainer,
-    onNavigate: (from: TaktfahrplanKey, to: TaktfahrplanKey) -> Unit,
-    onClose: (TaktfahrplanKey) -> Unit,
-    onBack: () -> Unit,
+    navigator: Navigator,
 ) {
+    val onNavigate = navigator::navigate
+    val onClose = navigator::close
+    val onBack = navigator::goBack
     val data = container.data
     entry<NowKey> { key ->
         NowRoute(
@@ -74,6 +75,8 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             ),
             onOpenSession = { onNavigate(key, EventKey(it)) },
             onOpenSettings = { onNavigate(key, SettingsKey) },
+            search = navigator.search,
+            onSearchShown = navigator::onSearchShown,
         )
     }
     entry<PlanKey> { key ->

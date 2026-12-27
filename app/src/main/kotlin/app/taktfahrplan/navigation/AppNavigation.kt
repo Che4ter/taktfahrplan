@@ -177,7 +177,7 @@ private fun Modifier.itemBackground(shape: Shape, color: Color) = drawBehind {
 @Composable
 private fun Screens(container: AppContainer, navigator: Navigator) {
     val screens = entryProvider<NavKey> {
-        featureEntries(container, navigator::navigate, navigator::close, navigator::goBack)
+        featureEntries(container, navigator)
         importEntries(container, navigator::goBack, navigator::finishImport)
     }
     val motion = rememberScreenMotion()

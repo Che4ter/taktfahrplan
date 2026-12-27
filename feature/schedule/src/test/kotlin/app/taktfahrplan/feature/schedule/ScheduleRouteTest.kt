@@ -6,6 +6,8 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
@@ -18,11 +20,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -42,6 +47,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
@@ -72,6 +78,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -109,6 +116,7 @@ class ScheduleRouteTest {
         clock: FakeClock = this.clock,
         view: ScheduleView = ScheduleView.List,
         settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view, pickHintShown = true)),
+        search: MutableState<String?> = mutableStateOf(null),
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel = ScheduleViewModel(
@@ -117,7 +125,15 @@ class ScheduleRouteTest {
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed
-            TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
+            TaktfahrplanTheme {
+                ScheduleRoute(
+                    viewModel,
+                    onOpenSession = { opened += it },
+                    onOpenSettings = {},
+                    search = search.value,
+                    onSearchShown = { search.value = null },
+                )
+            }
         }
     }
 
@@ -560,6 +576,26 @@ class ScheduleRouteTest {
         composeRule.runOnIdle { pressBack() }
         composeRule.onNodeWithText("Later tour").assertIsDisplayed()
         composeRule.onNodeWithText("Tomorrow talk").assertDoesNotExist()
+    }
+
+    @Test
+    fun search_fromOutside_takesThePlaceOfTheTypedOne() {
+        val search = mutableStateOf<String?>("talk")
+        show(search = search)
+        composeRule.onNode(hasSetTextAction()).assertTextContains("talk").assertIsNotFocused()
+        composeRule.onNodeWithText("Tomorrow talk").assertIsDisplayed()
+        composeRule.onNodeWithText("Later tour").assertDoesNotExist()
+        assertNull(search.value)
+
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("nothing")
+        composeRule.runOnIdle { search.value = "tour" }
+        composeRule.onNode(hasSetTextAction()).assertTextContains("tour")
+        composeRule.onNodeWithText("Later tour").assertIsDisplayed()
+
+        composeRule.runOnIdle { pressBack() }
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).assertIsFocused().assert(!hasText("tour"))
     }
 
     @Test
