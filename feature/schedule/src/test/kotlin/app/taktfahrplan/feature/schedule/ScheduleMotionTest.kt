@@ -181,7 +181,7 @@ class ScheduleMotionTest {
         val viewModel = ScheduleViewModel(
             schedule, plan, settings, FakePlanNewsRepository(), whatsNext(schedule, plan, clock), clock, SavedStateHandle(), Dispatchers.Main,
         )
-        composeRule.setContent { TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = {}, onOpenSettings = {}) } }
+        composeRule.setContent { TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = {}) } }
     }
 
     private fun showView(name: String) = composeRule.onNodeWithContentDescription("Show as ${name.lowercase()}").performClick()

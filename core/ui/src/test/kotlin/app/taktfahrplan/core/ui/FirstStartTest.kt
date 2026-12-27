@@ -1,5 +1,8 @@
 package app.taktfahrplan.core.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
@@ -100,6 +103,27 @@ class FirstStartTest {
             }
         }
         composeRule.mainClock.advanceTimeBy(300)
+
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    /** Every friend, and three moments on the way to the next one. */
+    @Test
+    @Config(qualifiers = "w360dp-h300dp-420dpi")
+    fun loadingCitizen_everyStep() {
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                Surface {
+                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                        repeat(4) { friend ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(0f, 0.17f, 0.55f, 0.68f, 0.8f).forEach { step -> LoadingCitizen({ friend + step }) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         composeRule.onRoot().captureRoboImage()
     }

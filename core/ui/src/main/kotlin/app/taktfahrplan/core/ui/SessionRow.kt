@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.designsystem.dashedOutline
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
@@ -350,8 +351,8 @@ private fun PickButton(
     val container by animateColorAsState(
         targetValue = when (pick) {
             PickState.Going -> colors.plan
-            PickState.Maybe -> MaterialTheme.colorScheme.surfaceContainer
-            PickState.WatchLater, null -> MaterialTheme.colorScheme.surfaceContainerHigh
+            PickState.Maybe, PickState.WatchLater -> MaterialTheme.colorScheme.surfaceContainer
+            null -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "pick",
@@ -364,10 +365,11 @@ private fun PickButton(
     val description = stringResource(R.string.session_pick, title)
     val state = stringResource(pickName(pick))
     val shapes = MaterialTheme.shapes
+    val outline = if (pick == PickState.WatchLater) Modifier.dashedOutline(colors.planOutline, shapes.large) else Modifier
     OutlinedIconButton(
         onClick = onClick,
         shapes = IconButtonShapes(between(shapes.medium, shapes.large, roundness), pressedShape = shapes.extraSmall),
-        modifier = modifier.size(48.dp).semantics {
+        modifier = modifier.size(48.dp).then(outline).semantics {
             contentDescription = description
             stateDescription = state
             if (action != null) onClick(label = action, action = null)

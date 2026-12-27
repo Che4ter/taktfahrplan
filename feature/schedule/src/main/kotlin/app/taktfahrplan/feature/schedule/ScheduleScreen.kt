@@ -5,9 +5,8 @@ import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +37,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -57,12 +57,12 @@ import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
-import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.FirstStartFailed
+import app.taktfahrplan.core.ui.LoadingCitizen
+import app.taktfahrplan.core.ui.LoadingCitizenSize
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.ScheduleRefreshing
-import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.feature.schedule.calendar.CalendarPane
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
 import app.taktfahrplan.feature.schedule.calendar.rememberCalendarZoomStates
@@ -74,7 +74,6 @@ import kotlinx.coroutines.launch
 internal fun ScheduleScreen(
     uiState: ScheduleUiState,
     onOpenSession: (SessionId) -> Unit,
-    onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
     onShowNow: () -> Unit,
@@ -100,11 +99,11 @@ internal fun ScheduleScreen(
 ) {
     val title = stringResource(R.string.schedule)
     when (uiState) {
-        ScheduleUiState.Loading -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
+        ScheduleUiState.Loading -> WithoutSchedule(modifier.semantics { paneTitle = title }) {
             ScheduleLoading()
         }
 
-        is ScheduleUiState.Offline -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
+        is ScheduleUiState.Offline -> WithoutSchedule(modifier.semantics { paneTitle = title }) {
             FirstStartFailed(uiState.error, uiState.retrying, onRetry = onRefresh, Modifier.verticalScroll(rememberScrollState()))
         }
 
@@ -210,7 +209,7 @@ internal fun ScheduleScreen(
                         },
                         onCloseSearch = closeSearch,
                         onSearch = onSearch,
-                        onOpenSettings = onOpenSettings,
+                        onOpenFilter = { filterOpen = true },
                         onSetView = { view ->
                             showBars()
                             // Results are always a list.
@@ -277,10 +276,8 @@ internal fun ScheduleScreen(
                         isCalendar = uiState.calendar != null,
                         zoom = calendarState.takeIf { uiState.calendar?.items?.isNotEmpty() == true },
                         showsNow = uiState.today != null,
-                        activeFilters = uiState.filter.activeCount,
                         scrollBehavior = toolbar,
                         onShowNow = showNow,
-                        onOpenFilter = { filterOpen = true },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
@@ -344,7 +341,15 @@ private fun Refreshable(isRefreshing: Boolean, onRefresh: () -> Unit, content: @
             if (isRefreshing) {
                 ScheduleRefreshing(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             } else {
-                PullToRefreshDefaults.LoadingIndicator(pull, isRefreshing = false, Modifier.align(Alignment.TopCenter))
+                PullToRefreshDefaults.IndicatorBox(
+                    state = pull,
+                    isRefreshing = false,
+                    modifier = Modifier.align(Alignment.TopCenter).size(LoadingCitizenSize),
+                    containerColor = Color.Transparent,
+                    elevation = 0.dp,
+                ) {
+                    LoadingCitizen(progress = { pull.distanceFraction.coerceIn(0f, 1f) })
+                }
             }
         },
         content = content,
@@ -437,15 +442,8 @@ private class DayInView(state: () -> ScheduleUiState.Content, listState: LazyLis
 }
 
 @Composable
-private fun WithoutSchedule(onOpenSettings: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets).padding(4.dp), Alignment.CenterEnd) {
-                SettingsButton(onOpenSettings)
-            }
-        },
-    ) { padding ->
+private fun WithoutSchedule(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Scaffold(modifier) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { content() }
     }
 }

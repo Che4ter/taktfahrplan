@@ -8,7 +8,6 @@ internal fun TestScreen(state: ScheduleUiState) {
     ScheduleScreen(
         uiState = state,
         onOpenSession = {},
-        onOpenSettings = {},
         onRefresh = {},
         onSelectDay = {},
         onShowNow = {},

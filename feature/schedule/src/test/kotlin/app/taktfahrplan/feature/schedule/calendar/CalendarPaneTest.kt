@@ -158,10 +158,8 @@ class CalendarPaneTest {
                             isCalendar = true,
                             zoom = state.value,
                             showsNow = true,
-                            activeFilters = 0,
                             scrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(FloatingToolbarExitDirection.Bottom),
                             onShowNow = {},
-                            onOpenFilter = {},
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }

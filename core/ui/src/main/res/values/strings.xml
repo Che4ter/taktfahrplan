@@ -108,6 +108,8 @@
     <string name="no_app_for_link">No app can open this link</string>
     <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
     <string name="way_show">Show the way</string>
+    <!-- The same on a small button beside the place -->
+    <string name="way">Route</string>
     <string name="share">Share</string>
     <!-- An action in the share sheet of Android, for social media -->
     <string name="share_as_picture">Share as picture</string>

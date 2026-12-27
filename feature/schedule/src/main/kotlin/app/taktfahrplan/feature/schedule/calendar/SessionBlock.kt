@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
+import app.taktfahrplan.core.designsystem.drawDashedOutline
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
@@ -342,6 +343,8 @@ internal class SessionPainter(
         val asCard = cardness * fade.shareNow(fits.takeIf { cardness > 0f })
         drawRoundRect(look.background(asCard), cornerRadius = CornerRadius(style.radius))
         if (look.outlineWidth > 0.dp) drawOutline(look, Offset.Zero, size, style.radius)
+        // Not on bars, where it would be noise. Whoever watches it later has nowhere to be.
+        if (row.pick == PickState.WatchLater && fits) drawDashedOutline(look.outline, style.radius, asCard)
         if (isNext && fits) drawRing(asCard, look.outlineWidth.toPx())
         if (asCard < 1f) drawStarOnBar(1 - asCard, look)
         if (fits) drawTexts(asCard, hiddenAbove, look)

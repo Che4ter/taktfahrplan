@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.ui
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,13 +29,14 @@ public val LocalShowWay: ProvidableCompositionLocal<(Way) -> Unit> = staticCompo
 
 /**
  * Shows the [way]. Without one there is no button. Where a screen can have several of these, the screen reader also needs
- * the [title] of the session.
+ * the [title] of the session. Beside a place [isShort] is enough, there the screen reader still says all of it.
  */
 @Composable
 public fun WayButton(
     way: Way?,
     modifier: Modifier = Modifier,
     title: String? = null,
+    isShort: Boolean = false,
     colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
 ) {
     if (way == null) return
@@ -44,12 +46,13 @@ public fun WayButton(
         onClick = { showWay(way) },
         modifier = modifier
             .heightIn(min = 48.dp)
-            .semantics { if (title != null) contentDescription = "$text, $title" },
+            .semantics { if (title != null || isShort) contentDescription = listOfNotNull(text, title).joinToString() },
         shape = MaterialTheme.shapes.medium,
         colors = colors,
+        contentPadding = if (isShort) PaddingValues(horizontal = 16.dp) else ButtonDefaults.ContentPadding,
     ) {
         val size = with(LocalDensity.current) { 24.sp.toDp() }
         Icon(painterResource(TaktfahrplanIcons.Walk), contentDescription = null, Modifier.size(size))
-        Text(text, Modifier.padding(start = 8.dp))
+        Text(if (isShort) stringResource(R.string.way) else text, Modifier.padding(start = 8.dp))
     }
 }

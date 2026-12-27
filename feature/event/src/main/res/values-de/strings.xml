@@ -13,8 +13,6 @@
     <string name="event_overlaps">Überschneidet sich mit deinem Plan</string>
     <!-- The same for what they marked as Maybe -->
     <string name="event_overlaps_maybe">Zur gleichen Zeit als «Vielleicht» gemerkt</string>
-    <!-- The arguments are a time range such as 14:20 to 15:00 and a title. -->
-    <string name="event_overlap">%1$s %2$s</string>
     <!-- The Hub is the website of the congress. -->
     <string name="event_open_in_hub">Im Hub öffnen</string>
 </resources>

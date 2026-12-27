@@ -80,7 +80,7 @@ class CalendarRouteTest {
             val whatsNext = whatsNext(schedule, plan, clock)
             ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), whatsNext, clock, savedState, Dispatchers.Main)
         }
-        TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
+        TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }) }
     }
 
     private fun block(title: String) = composeRule.onNode(
@@ -367,7 +367,7 @@ class CalendarRouteTest {
 
         composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 900f)) }
 
-        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Filter").assertIsNotDisplayed()
         composeRule.onNodeWithContentDescription("Zoom in").assertIsNotDisplayed()
         composeRule.onNodeWithContentDescription("Monday, December 28").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Time of day").assertIsDisplayed()
@@ -407,7 +407,7 @@ class CalendarRouteTest {
         composeRule.setContent { Screen() }
 
         val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
-        val buttons = listOf("Zoom out", "Zoom in", "Now, go to the running events", "Filter")
+        val buttons = listOf("Zoom out", "Zoom in", "Now, go to the running events")
             .map { composeRule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
         assertTrue("$buttons", buttons.first().left > screen.width * 0.4f && buttons.last().right > screen.width * 0.9f)
     }
@@ -416,7 +416,7 @@ class CalendarRouteTest {
     fun toolbar_iconHeld_showsItsName() {
         composeRule.setContent { Screen() }
 
-        for ((button, name) in listOf("Zoom in" to "Zoom in", "Now, go to the running events" to "Now", "Filter" to "Filter")) {
+        for ((button, name) in listOf("Zoom in" to "Zoom in", "Now, go to the running events" to "Now")) {
             composeRule.onNodeWithText(name).assertDoesNotExist()
             composeRule.onNodeWithContentDescription(button).performTouchInput { longClick() }
             composeRule.onNodeWithText(name).assertIsDisplayed()

@@ -73,10 +73,10 @@ import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.DayTabsDefaults
-import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.sessionColors
@@ -101,7 +101,7 @@ internal fun ScheduleHeader(
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit,
     onSearch: (String) -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenFilter: () -> Unit,
     onSetView: (ScheduleView) -> Unit,
     onRefresh: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
@@ -133,8 +133,8 @@ internal fun ScheduleHeader(
                 },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilterButton(state.filter.activeCount, onOpenFilter, Modifier.padding(start = 8.dp))
                     ChipRow(state, onToggleNew, onToggleKind, onToggleTrack, onSetColorMode, Modifier.weight(1f))
-                    SettingsButton(onOpenSettings, Modifier.padding(end = 4.dp))
                 }
                 state.lastUpdate?.takeIf { it.error != null }?.let { LastUpdateLine(it, isRefreshing = state.refreshing, onRefresh) }
             }
@@ -309,7 +309,7 @@ private fun ChipRow(
 ) {
     LazyRow(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 8.dp),
+        contentPadding = PaddingValues(start = 6.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -329,6 +329,27 @@ private fun ChipRow(
                 TrackChip(track, track in state.filter.tracks, { onToggleTrack(track) }, count = state.counts.tracks[track] ?: 0)
             }
         }
+    }
+}
+
+/** Opens all filters. It stays in front of the chips, which are only some of them. */
+@Composable
+private fun FilterButton(active: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val name = stringResource(R.string.filter)
+    val description = if (active == 0) name else pluralStringResource(R.plurals.filter_active, active, active)
+    val colors = with(MaterialTheme.colorScheme) {
+        if (active == 0) ButtonDefaults.buttonColors(surfaceContainer, onSurface) else ButtonDefaults.buttonColors(primary, onPrimary)
+    }
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(MorphingShapes.rest, MorphingShapes.pressed),
+        modifier = modifier.heightIn(min = FilterChipDefaults.Height).semantics { contentDescription = description },
+        colors = colors,
+        contentPadding = PaddingValues(start = 8.dp, end = 12.dp),
+    ) {
+        Icon(painterResource(TaktfahrplanIcons.Filter), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
+        Text(name, Modifier.padding(start = 8.dp).clearAndSetSemantics {}, maxLines = 1)
+        if (active > 0) Text(active.toString(), Modifier.padding(start = 6.dp).clearAndSetSemantics {}, maxLines = 1)
     }
 }
 

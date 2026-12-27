@@ -76,7 +76,6 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                 ),
             ),
             onOpenSession = { onNavigate(key, EventKey(it)) },
-            onOpenSettings = { onNavigate(key, SettingsKey) },
             search = navigator.search,
             onSearchShown = navigator::onSearchShown,
         )

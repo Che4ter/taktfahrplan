@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +40,7 @@ class SettingsNavigationTest {
         launch()
         composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
         waitFor(hasStateDescription("Kind"))
+        composeRule.onNode(hasText("Now") and hasClickAction() and isSelectable()).performClick()
         composeRule.onNodeWithContentDescription("Settings").performClick()
         waitFor(hasText("By track"))
         composeRule.onNodeWithText("By track").performScrollTo().performClick()
@@ -46,7 +48,8 @@ class SettingsNavigationTest {
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        composeRule.onNode(isScreen("Schedule")).assertIsDisplayed()
+        composeRule.onNode(isScreen("Now")).assertIsDisplayed()
+        composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
         waitFor(hasStateDescription("Track"))
     }
 

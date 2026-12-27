@@ -261,7 +261,7 @@ class AppNavigationTest {
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         val list = composeRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         list.performTouchInput { swipeUp() }
-        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Filter").assertIsNotDisplayed()
         val position = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
         open(from = ScheduleKey, to = EventKey(congressSessions()[0].id))
@@ -575,12 +575,13 @@ class AppNavigationTest {
     @Test
     fun navigation_gear_opensSettingsAndReturns() {
         showApp()
+        tab("My day").performClick()
 
         click(hasContentDescription("Settings"))
         assertScreen("Settings")
         click(hasContentDescription("Back"))
 
-        assertScreen("Schedule")
+        assertScreen("My day")
     }
 
     @Test
@@ -699,7 +700,7 @@ class AppNavigationTest {
         open(from = ScheduleKey, to = event)
 
         assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Sunday, December 27").getBoundsInRoot().left)
-        assertInset(0.dp, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
+        assertInset(0.dp, edge - composeRule.onNodeWithContentDescription("Wednesday, December 30").getBoundsInRoot().right)
         assertScreen("Event")
         assertInset(0.dp, screen("Event").getBoundsInRoot().left - BAR_TITLE_START - edge)
         assertInset(SIDE_INSET, 600.dp - composeRule.onNodeWithContentDescription("Share").getBoundsInRoot().right)
@@ -711,7 +712,7 @@ class AppNavigationTest {
         tab("Schedule").performClick()
         val edge = 411.dp
         assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Sunday, December 27").getBoundsInRoot().left)
-        assertInset(SIDE_INSET, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
+        assertInset(SIDE_INSET, edge - composeRule.onNodeWithContentDescription("Wednesday, December 30").getBoundsInRoot().right)
     }
 
     @Test

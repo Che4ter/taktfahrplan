@@ -244,7 +244,7 @@ class CalendarScreenshotTest {
 
     // The check only sees the part above the toolbar, but the block is tall enough and can be scrolled out from behind it.
     private val behindTheToolbar: () -> Matcher<in AccessibilityViewCheckResult> = {
-        val toolbarTop = composeRule.onNode(hasContentDescription("Filter")).fetchSemanticsNode().boundsInRoot.top
+        val toolbarTop = composeRule.onNode(hasContentDescription("Zoom in") or hasContentDescription("Hineinzoomen")).fetchSemanticsNode().boundsInRoot.top
         val covered = composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             .filter { it.positionInRoot.y < toolbarTop && it.positionInRoot.y + it.size.height > toolbarTop && it.size.height >= TOUCH_TARGET * it.layoutInfo.density.density }
             .map { listOf(it.positionInRoot.x, it.positionInRoot.y, it.positionInRoot.x + it.size.width).map(Float::roundToInt) }

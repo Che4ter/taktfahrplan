@@ -34,6 +34,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.designsystem.dashedOutline
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.ui.pickIcon
 import app.taktfahrplan.core.ui.pickName
@@ -116,13 +117,13 @@ private fun PickButton(
     val plan = TaktfahrplanTheme.colors
     val (container, content) = when (option) {
         PickState.Going -> plan.plan to plan.onPlan
-        PickState.Maybe -> scheme.surface to scheme.onSurface
-        PickState.WatchLater -> scheme.primary to scheme.onPrimary
+        PickState.Maybe, PickState.WatchLater -> scheme.surface to scheme.onSurface
     }
+    val isLater = isActive && option == PickState.WatchLater
     ToggleButton(
         checked = isActive,
         onCheckedChange = { onClick() },
-        modifier = modifier,
+        modifier = if (isLater) modifier.dashedOutline(plan.planOutline, MaterialTheme.shapes.medium) else modifier,
         shapes = ToggleButtonShapes(
             shape = shape,
             pressedShape = MaterialTheme.shapes.extraSmall,

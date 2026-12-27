@@ -441,7 +441,7 @@ class EventScreenTest {
         val asked = mutableListOf<Way>()
         composeRule.setContent { CompositionLocalProvider(LocalShowWay provides { asked += it }) { Screen(content) } }
 
-        composeRule.onNodeWithText("Weg zeigen").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithContentDescription("Weg zeigen").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
 
         assertEquals(listOf(Way("fork", talk.start)), asked)
     }
@@ -450,7 +450,7 @@ class EventScreenTest {
     fun eventScreen_placeNobodyKnows_hasNoWay() {
         show(content.copy(session = talk.copy(roomId = null, locationText = "Hall 3, next to the stairs"), room = null))
 
-        composeRule.onNodeWithText("Show the way").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Show the way").assertDoesNotExist()
     }
 
     private fun show(

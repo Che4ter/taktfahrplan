@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -132,7 +133,6 @@ class ScheduleRouteTest {
                 ScheduleRoute(
                     viewModel,
                     onOpenSession = { opened += it },
-                    onOpenSettings = {},
                     search = search.value,
                     onSearchShown = { search.value = null },
                 )
@@ -166,14 +166,14 @@ class ScheduleRouteTest {
         val restoration = StateRestorationTester(composeRule)
         show(FakeScheduleRepository(congressSessions(), congressRooms(), clock), setContent = restoration::setContent)
         list().performTouchInput { swipeUp() }
-        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Filter").assertIsNotDisplayed()
         val position = scrollPosition()
 
         restoration.emulateSavedInstanceStateRestore()
 
         assertTrue(position > 0)
         assertEquals(position, scrollPosition())
-        composeRule.onNodeWithContentDescription("Settings").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Filter").assertIsNotDisplayed()
     }
 
     private fun lastOfDay(sessions: List<Session>) = sessions
@@ -432,12 +432,26 @@ class ScheduleRouteTest {
         assertTrue(settings.isHintShown())
         composeRule.onNodeWithText(CALENDAR_HINT).assertIsDisplayed()
 
-        composeRule.mainClock.advanceTimeBy(11_000)
+        composeRule.mainClock.advanceTimeBy(5_000)
         composeRule.onNodeWithText(CALENDAR_HINT).assertDoesNotExist()
         composeRule.mainClock.autoAdvance = true
         composeRule.onNodeWithContentDescription("Show as list").performClick()
         composeRule.onNodeWithText("Running talk").assertIsDisplayed()
         composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+    }
+
+    @Test
+    fun calendarHint_dismissed_isGoneForGood() {
+        val settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.Calendar))
+        composeRule.mainClock.autoAdvance = false
+        show(settings = settings)
+        composeRule.mainClock.advanceTimeBy(1_500)
+
+        composeRule.onNodeWithContentDescription("Dismiss").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        composeRule.onNodeWithText(CALENDAR_HINT).assertDoesNotExist()
+        assertTrue(settings.isHintShown())
     }
 
     @Test
@@ -951,11 +965,22 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun filterButton_chipsScrolled_staysInFrontOfThem() {
+        show()
+        val filter = composeRule.onNodeWithContentDescription("Filter")
+        val before = filter.getBoundsInRoot()
+
+        composeRule.onNodeWithText("Workshop").performTouchInput { swipeLeft() }
+
+        assertEquals(before, filter.getBoundsInRoot())
+    }
+
+    @Test
     fun toolbar_list_hasNoZoom() {
         show()
 
         composeRule.onNodeWithContentDescription("Zoom in").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Filter").assertIsDisplayed()
+        composeRule.onNodeWithText("Now").assertIsDisplayed()
     }
 
     @Test

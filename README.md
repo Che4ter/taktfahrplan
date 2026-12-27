@@ -35,7 +35,7 @@ Needs JDK 21 and the Android SDK. More in [Building and releasing](docs/building
 
 - Schedule, streams and recordings from the [CCC](https://events.ccc.de) and [media.ccc.de](https://media.ccc.de)
 - Rooms and walking times based on [c3nav](https://40c3.c3nav.de)
-- Icon colours from the [40C3 style guide](https://events.ccc.de/congress/2026/infos/styleguide/) (CC0)
+- Icon colours and the loading animation from the [40C3 style guide](https://events.ccc.de/congress/2026/infos/styleguide/) (CC0)
 
 ## License
 

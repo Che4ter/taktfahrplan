@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Way
 import app.taktfahrplan.core.model.wayTo
 import app.taktfahrplan.core.model.isSigned
 import app.taktfahrplan.core.ui.EmptyState
@@ -370,38 +373,68 @@ private fun Category(session: Session, @DrawableRes icon: Int, color: Color, mod
 @Composable
 private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> Unit) {
     val session = content.session
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column {
         val change = content.change?.let { changeText(it) }
         val isOnlyPlace = content.change?.change is PlanChange.RoomChanged
         Fact(TaktfahrplanIcons.Schedule, whenText(session.start, session.end), detail = change.takeUnless { isOnlyPlace })
-        val place = placeText(content.room, session.locationText)
-        IconLine(TaktfahrplanIcons.Place) {
-            Column {
-                Text(withStrongPlace(place, place), Modifier.speaksPlace(place), style = MaterialTheme.typography.bodyLarge)
-                change.takeIf { isOnlyPlace }?.let { Detail(it) }
-                WayButton(session.wayTo(content.room), Modifier.padding(top = 4.dp))
-            }
-        }
-        when {
-            session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> Unit
-            session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(UiR.string.session_recorded))
+        PlaceFact(placeText(content.room, session.locationText), change.takeIf { isOnlyPlace }, session.wayTo(content.room))
+        val media = mediaText(content.media)
+        val recording = when {
+            session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> null
+            session.recordingPlanned -> stringResource(UiR.string.session_recorded)
             // Elsewhere nobody expects a recording.
-            session.kind == SessionKind.MainStage ->
-                Fact(TaktfahrplanIcons.NotRecorded, stringResource(UiR.string.session_not_recorded))
+            session.kind == SessionKind.MainStage -> stringResource(UiR.string.session_not_recorded)
+            else -> null
         }
-        mediaText(content.media)?.let { Fact(TaktfahrplanIcons.Play, it) }
+        // Whoever has to be there to see it should not overlook that.
+        if (recording != null && !session.recordingPlanned) Fact(TaktfahrplanIcons.NotRecorded, recording)
+        val planned = recording.takeIf { session.recordingPlanned }
+        when {
+            media != null -> Fact(TaktfahrplanIcons.Play, media, detail = planned)
+            planned != null -> Fact(TaktfahrplanIcons.Recording, planned)
+        }
         Languages(session)
         if (content.repeats.isNotEmpty()) Repeats(content.repeats, onOpenSession)
     }
 }
 
+/** The place with the way there beside it, or below it if the text is large. */
+@Composable
+private fun PlaceFact(place: String, change: String?, way: Way?) {
+    val isLarge = LocalDensity.current.fontScale >= LARGE_TEXT
+    val button = @Composable { WayButton(way, isShort = true) }
+    FactLine(TaktfahrplanIcons.Place) {
+        Column(Modifier.weight(1f)) {
+            Text(withStrongPlace(place, place), Modifier.speaksPlace(place), style = MaterialTheme.typography.bodyLarge)
+            change?.let { Detail(it) }
+            if (isLarge) button()
+        }
+        if (!isLarge) button()
+    }
+}
+
+private const val LARGE_TEXT = 1.5f
+
 @Composable
 private fun Fact(@DrawableRes icon: Int, text: String, detail: String? = null) {
-    IconLine(icon) {
+    FactLine(icon) {
         Column {
             Text(text, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
             detail?.let { Detail(it) }
         }
+    }
+}
+
+/** All facts are about as high as the one with a button, so that they stand at even distances. */
+@Composable
+private fun FactLine(@DrawableRes icon: Int, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(iconSize()))
+        content()
     }
 }
 
@@ -433,7 +466,7 @@ private fun Languages(session: Session) {
     val interpretation = languageNames(session.interpretation)
     val isSigned = remember(session) { session.isSigned }
     if (languages.isEmpty() && interpretation.isEmpty() && !isSigned) return
-    IconLine(TaktfahrplanIcons.Translate) {
+    FactLine(TaktfahrplanIcons.Translate) {
         Column {
             if (languages.isNotEmpty()) {
                 Text(languages, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
@@ -448,7 +481,7 @@ private fun Languages(session: Session) {
 
 @Composable
 private fun Repeats(repeats: List<Session>, onOpenSession: (SessionId) -> Unit) {
-    IconLine(TaktfahrplanIcons.Repeat) {
+    IconLine(TaktfahrplanIcons.Repeat, Modifier.padding(top = 12.dp)) {
         Column {
             Text(stringResource(R.string.event_repeats), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -480,23 +513,25 @@ private fun Overlaps(title: String, items: List<PlanItem>, color: Color, onOpenS
             )
             items.forEach { item ->
                 val open = (item as? PlanItem.Picked)?.let { dropUnlessResumed { onOpenSession(it.session.id) } }
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(
                             if (open == null) {
-                                Modifier
+                                Modifier.semantics(mergeDescendants = true) {}
                             } else {
                                 Modifier.clickable(onClickLabel = stringResource(UiR.string.session_open), role = Role.Button, onClick = open)
                             },
                         )
                         .heightIn(min = if (open == null) 0.dp else 48.dp)
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.Center,
                 ) {
+                    Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        text = stringResource(R.string.event_overlap, timeRangeText(item.start, item.end), item.title),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = timeRangeText(item.start, item.end),
+                        color = LocalContentColor.current.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
@@ -510,7 +545,7 @@ private fun Texts(texts: EventTexts) {
     val style = MaterialTheme.typography.bodyLarge
     SelectionContainer {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (texts.abstract != null) Text(texts.abstract, fontWeight = FontWeight.Medium, style = style)
+            if (texts.abstract != null) Text(texts.abstract, style = style)
             if (texts.description != null) Text(texts.description, style = style)
         }
     }

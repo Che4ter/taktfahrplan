@@ -3,7 +3,7 @@ package app.taktfahrplan.feature.schedule
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -43,9 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -93,7 +89,7 @@ internal fun rememberToolbarScrollBehavior(isScrolling: () -> Boolean): Floating
 
 /**
  * Floats above the lower edge of the schedule. In the calendar it is as small as possible and stands at the end, so that it
- * covers little of it. In the list the names of its buttons only give way when the pane is too narrow for them.
+ * covers little of it.
  *
  * @param zoom what the zoom buttons move, or `null` if there is nothing to zoom
  */
@@ -102,23 +98,15 @@ internal fun ScheduleToolbar(
     isCalendar: Boolean,
     zoom: CalendarZoomState?,
     showsNow: Boolean,
-    activeFilters: Int,
     scrollBehavior: FloatingToolbarScrollBehavior,
     onShowNow: () -> Unit,
-    onOpenFilter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val now = stringResource(R.string.now)
-    val filter = stringResource(R.string.filter)
+    if (zoom == null && !showsNow) return
     val resources = LocalResources.current
-    val zoomWidth = if (zoom == null) 0.dp else 96.dp
-    val nowWidth = if (showsNow) buttonWidth(now) else 0.dp
-    // Room for the badge, whether it is there or not, so that the names do not come and go with it.
-    val fullWidth = zoomWidth + nowWidth + buttonWidth(filter) + 56.dp
 
     // Up to the edge of the pane, because the toolbar leaves as far as that is away.
-    BoxWithConstraints(modifier.fillMaxWidth().height(ToolbarClearance).clipToBounds(), if (isCalendar) Alignment.TopEnd else Alignment.TopCenter) {
-        val hasNames = !isCalendar && fullWidth <= maxWidth - 16.dp
+    Box(modifier.fillMaxWidth().height(ToolbarClearance).clipToBounds(), if (isCalendar) Alignment.TopEnd else Alignment.TopCenter) {
         HorizontalFloatingToolbar(
             expanded = true,
             // Before the content, which can be long.
@@ -134,39 +122,22 @@ internal fun ScheduleToolbar(
             shape = MaterialTheme.shapes.large,
             expandedShadowElevation = 6.dp,
         ) {
-            val quiet = ButtonDefaults.buttonColors(Color.Transparent, MaterialTheme.colorScheme.onSurface)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (zoom != null) ZoomButtons(zoom)
                 if (showsNow) {
                     ToolbarButton(
-                        name = now,
+                        name = stringResource(R.string.now),
                         description = stringResource(R.string.now_description),
                         icon = TaktfahrplanIcons.Schedule,
-                        hasName = hasNames,
-                        colors = quiet,
+                        hasName = !isCalendar,
                         onClick = onShowNow,
                         modifier = if (zoom == null) Modifier else Modifier.semantics { stateDescription = zoom.spokenView(resources) },
                     )
                 }
-                ToolbarButton(
-                    name = filter,
-                    description = when (activeFilters) {
-                        0 -> filter
-                        else -> pluralStringResource(R.plurals.filter_active, activeFilters, activeFilters)
-                    },
-                    icon = TaktfahrplanIcons.Filter,
-                    hasName = hasNames,
-                    colors = if (activeFilters > 0) ButtonDefaults.buttonColors() else quiet,
-                    onClick = onOpenFilter,
-                    number = activeFilters,
-                )
             }
         }
     }
 }
-
-@Composable
-private fun buttonWidth(name: String): Dp = textWidth(name) + IconSize + IconGap + 28.dp
 
 /** How wide [text] is on a button. */
 @Composable
@@ -218,35 +189,24 @@ private fun WithTooltip(name: String?, content: @Composable () -> Unit) {
     )
 }
 
-/** A button with an optional [number] on a badge. */
 @Composable
 private fun ToolbarButton(
     name: String,
     description: String,
     @DrawableRes icon: Int,
     hasName: Boolean,
-    colors: ButtonColors,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    number: Int = 0,
 ) = WithTooltip(name.takeIf { !hasName }) {
     Button(
         onClick = onClick,
         shapes = MorphingShapes.button(),
         modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
-        colors = colors,
+        colors = ButtonDefaults.buttonColors(Color.Transparent, MaterialTheme.colorScheme.onSurface),
         elevation = null,
         contentPadding = ButtonPadding,
     ) {
         Icon(painterResource(icon), contentDescription = null, Modifier.size(IconSize))
         if (hasName) Text(name, Modifier.padding(horizontal = IconGap), maxLines = 1)
-        // Beside the icon and not on its corner, because a large number would not fit into the button there.
-        if (number > 0) {
-            Badge(
-                modifier = Modifier.padding(start = if (hasName) 0.dp else IconGap).clearAndSetSemantics {},
-                containerColor = MaterialTheme.colorScheme.onPrimary,
-                contentColor = MaterialTheme.colorScheme.primary,
-            ) { Text(number.toString()) }
-        }
     }
 }

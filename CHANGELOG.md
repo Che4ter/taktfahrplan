@@ -3,7 +3,15 @@
 ## Unreleased
 
 - The app is called Taktfahrplan - 40C3 now
+- Filter is the first button above the schedule, settings are in Now and My day
+- Import more events from every day in My day
+- Tidier page for an event, with the way beside the place
+- Events to watch later have a dashed yellow outline
 - An overlap in my day is only a warning, nothing gets moved for you
+- The widget shows what is marked as Maybe too
+- Sharing a day has everything you marked, with Going, Maybe or Watch later, and others can import it
+- The hint in the calendar goes away sooner and has an X
+- The friends from the 40C3 style guide keep you company while it loads
 
 ## 0.0.7 (2026-12-27)
 

@@ -14,7 +14,6 @@ import app.taktfahrplan.core.model.SessionId
 fun ScheduleRoute(
     viewModel: ScheduleViewModel,
     onOpenSession: (SessionId) -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     /** What to search for as soon as there is a schedule, in the place of what the visitor searched for. */
     search: String? = null,
@@ -26,7 +25,6 @@ fun ScheduleRoute(
         uiState = uiState,
         // Like dropUnlessResumed, so that a tap while another screen comes in opens nothing on top of it.
         onOpenSession = { if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onOpenSession(it) },
-        onOpenSettings = dropUnlessResumed(block = onOpenSettings),
         onRefresh = viewModel::refresh,
         onSelectDay = viewModel::selectDay,
         onShowNow = viewModel::showNow,
