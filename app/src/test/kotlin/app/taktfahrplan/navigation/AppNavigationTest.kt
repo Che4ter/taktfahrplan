@@ -28,7 +28,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -359,7 +358,7 @@ class AppNavigationTest {
         restoration.emulateSavedInstanceStateRestore()
 
         assertScreen("Yoga #1")
-        composeRule.onNodeWithText("Going").assertIsOn()
+        waitFor(hasText("Going") and isOn())
         back()
         assertScreen("My day")
     }
