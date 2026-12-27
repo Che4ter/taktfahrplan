@@ -15,6 +15,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.material3.FloatingToolbarScrollBehavior
@@ -23,7 +24,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,12 +89,14 @@ internal fun rememberToolbarScrollBehavior(isScrolling: () -> Boolean): Floating
 }
 
 /**
- * Floats above the lower edge of the schedule. The names of its buttons give way when the pane is too narrow for them.
+ * Floats above the lower edge of the schedule. In the calendar it is as small as possible and stands at the end, so that it
+ * covers little of it. In the list the names of its buttons only give way when the pane is too narrow for them.
  *
- * @param zoom the calendar to zoom, or `null` for the list
+ * @param zoom what the zoom buttons move, or `null` if there is nothing to zoom
  */
 @Composable
 internal fun ScheduleToolbar(
+    isCalendar: Boolean,
     zoom: CalendarZoomState?,
     showsNow: Boolean,
     activeFilters: Int,
@@ -105,12 +113,12 @@ internal fun ScheduleToolbar(
     val fullWidth = zoomWidth + nowWidth + buttonWidth(filter) + 56.dp
 
     // Up to the edge of the pane, because the toolbar leaves as far as that is away.
-    BoxWithConstraints(modifier.fillMaxWidth().height(ToolbarClearance).clipToBounds(), Alignment.TopCenter) {
-        val hasNames = fullWidth <= maxWidth - 16.dp
+    BoxWithConstraints(modifier.fillMaxWidth().height(ToolbarClearance).clipToBounds(), if (isCalendar) Alignment.TopEnd else Alignment.TopCenter) {
+        val hasNames = !isCalendar && fullWidth <= maxWidth - 16.dp
         HorizontalFloatingToolbar(
             expanded = true,
             // Before the content, which can be long.
-            modifier = Modifier.padding(top = SpaceAbove).semantics {
+            modifier = Modifier.padding(top = SpaceAbove, end = if (isCalendar) FloatingToolbarDefaults.ScreenOffset else 0.dp).semantics {
                 isTraversalGroup = true
                 traversalIndex = -1f
             },
@@ -171,12 +179,34 @@ private fun ZoomButtons(state: CalendarZoomState) {
         contentColor = MaterialTheme.colorScheme.onSurface,
         disabledContainerColor = Color.Transparent,
     )
-    IconButton({ zoomTo(state.previousLevel()) }, MorphingShapes.iconButton(), enabled = state.canZoomOut, colors = colors) {
-        Icon(painterResource(TaktfahrplanIcons.ZoomOut), stringResource(R.string.calendar_zoom_out))
+    // Read here, so that zooming only checks this one scope and not one for each button.
+    val canZoomOut = state.canZoomOut
+    val canZoomIn = state.canZoomIn
+    val zoomOut = stringResource(R.string.calendar_zoom_out)
+    val zoomIn = stringResource(R.string.calendar_zoom_in)
+    WithTooltip(zoomOut) {
+        IconButton({ zoomTo(state.previousLevel()) }, MorphingShapes.iconButton(), enabled = canZoomOut, colors = colors) {
+            Icon(painterResource(TaktfahrplanIcons.ZoomOut), zoomOut)
+        }
     }
-    IconButton({ zoomTo(state.nextLevel()) }, MorphingShapes.iconButton(), enabled = state.canZoomIn, colors = colors) {
-        Icon(painterResource(TaktfahrplanIcons.ZoomIn), stringResource(R.string.calendar_zoom_in))
+    WithTooltip(zoomIn) {
+        IconButton({ zoomTo(state.nextLevel()) }, MorphingShapes.iconButton(), enabled = canZoomIn, colors = colors) {
+            Icon(painterResource(TaktfahrplanIcons.ZoomIn), zoomIn)
+        }
     }
+}
+
+/** Shows the [name] of a button without text when it is held or a mouse is over it. `null` if there is no need for that. */
+@OptIn(ExperimentalMaterial3Api::class) // reason: tooltips have no stable API yet
+@Composable
+private fun WithTooltip(name: String?, content: @Composable () -> Unit) {
+    if (name == null) return content()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(name) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
 }
 
 /** A button with an optional [number] on a badge. */
@@ -189,7 +219,7 @@ private fun ToolbarButton(
     colors: ButtonColors,
     onClick: () -> Unit,
     number: Int = 0,
-) {
+) = WithTooltip(name.takeIf { !hasName }) {
     Button(
         onClick = onClick,
         shapes = MorphingShapes.button(),

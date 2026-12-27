@@ -199,7 +199,7 @@ class ScheduleMotionTest {
         composeRule.mainClock.advanceTimeBy(5_000)
         val time = composeRule.runOnIdle { timeInCalendar() }
 
-        composeRule.onNodeWithText("Now").performClick()
+        composeRule.onNodeWithContentDescription("Now, go to the running events").performClick()
         composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
         change(dayOf(CongressDay.Day2))
 

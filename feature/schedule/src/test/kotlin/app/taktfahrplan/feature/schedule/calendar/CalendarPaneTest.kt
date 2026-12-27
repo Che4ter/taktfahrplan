@@ -123,6 +123,7 @@ class CalendarPaneTest {
                             modifier = Modifier.fillMaxSize().testTag(PANE),
                         )
                         ScheduleToolbar(
+                            isCalendar = true,
                             zoom = state.value,
                             showsNow = true,
                             activeFilters = 0,

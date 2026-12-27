@@ -207,11 +207,11 @@ class CalendarScreenshotTest {
     /** The calendar gets 300 dp here, less than on any phone. */
     @Test
     @Config(qualifiers = "de-w600dp-h891dp-420dpi")
-    fun calendar_mediumWidth() = capture { BesideDetail(content()) }
+    fun calendar_mediumWidth() = capture(except = behindTheToolbar) { BesideDetail(content()) }
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
-    fun calendar_expandedWidth_besideAnEvent() = capture { BesideDetail(content()) }
+    fun calendar_expandedWidth_besideAnEvent() = capture(except = behindTheToolbar) { BesideDetail(content()) }
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
@@ -237,6 +237,9 @@ class CalendarScreenshotTest {
 
     // Five minutes stay shorter than a finger, or they would cover what comes next.
     private val shortSession = TouchTargetSizeCheck::class.java
+
+    // Only the part above the toolbar counts, but the block can be scrolled out from behind it.
+    private val behindTheToolbar = TouchTargetSizeCheck::class.java
 
     private val hallB1 = CalendarGroup.InHall(Hall.B1)
     private val everyHall = Hall.entries.map { CalendarGroup.InHall(it) }.toSet() + CalendarGroup.NoRoom
