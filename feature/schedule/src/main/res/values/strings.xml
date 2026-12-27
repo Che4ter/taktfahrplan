@@ -79,9 +79,9 @@
     <string name="fits_plan_hint">Hides what overlaps with fixed entries</string>
     <string name="not_recorded">Only without recording</string>
     <string name="not_recorded_hint">Main stage talks you cannot watch later</string>
-    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
     <string name="only_signed">With German Sign Language</string>
     <string name="only_signed_hint">Only what the description promises</string>
+    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
     <string name="only_new">Only new (%1$d)</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Show dismissed (%1$d)</string>
