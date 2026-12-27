@@ -7,13 +7,13 @@ import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.data.removePick
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.model.plannedAhead
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -56,7 +56,7 @@ internal class LeaveReminders(
     private val scheduleRepository: ScheduleRepository,
     positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
-    private val walkingTimes: () -> WalkingTimes,
+    private val measuredWalks: () -> MeasuredWalks,
     private val alarms: ReminderAlarms,
     private val notifications: ReminderNotifications,
     private val memory: ReminderMemory,
@@ -179,7 +179,7 @@ internal class LeaveReminders(
 
     private fun Sources.On.reminders(now: Instant): List<Reminder> =
         // The rooms come along, because some were added after the walking times were measured.
-        plannedAhead(sessions, now, rooms[from]?.id, plan, walkingTimes().including(rooms.values))
+        plannedAhead(sessions, now, rooms[from]?.id, plan, measuredWalks().among(rooms.values))
             .mapNotNull { it.toReminder(rooms) }
             .filter { it.start > now }
 }

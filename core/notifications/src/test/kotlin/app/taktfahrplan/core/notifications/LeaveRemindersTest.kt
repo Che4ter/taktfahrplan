@@ -105,7 +105,7 @@ class LeaveRemindersTest {
         reminders.reschedule()
 
         val reminder = alarms.reminders.single()
-        val estimate = checkNotNull(walking.including(listOf(added)).minutes(here.id, added.id)).minutes
+        val estimate = checkNotNull(measured.among(rooms.values + added).minutes(here.id, added.id)).minutes
         assertTrue("Only $estimate", estimate >= 10.minutes)
         assertEquals(inIt.start - estimate, reminder.leaveAt)
         assertEquals(inIt.start - estimate - 15.minutes, reminder.showFrom)
@@ -152,7 +152,7 @@ class LeaveRemindersTest {
             clock.advanceBy(at("13:55") + minute.minutes - clock.now())
             reminders.reschedule()
 
-            val next = nextUp(schedule.sessions.first(), clock.now(), here.id, plan.plan.first(), walking)
+            val next = nextUp(schedule.sessions.first(), clock.now(), here.id, plan.plan.first(), measured.among(rooms.values))
             val expected = if (next?.departureAt(clock.now()) == Departure.LeaveNow) Phase.LeaveNow else Phase.LeaveLater
             assertEquals("After $minute minutes", expected, notifications["talk"]?.phaseAt(clock.now()))
             assertEquals(next?.leaveAt, notifications["talk"]?.leaveAt)
@@ -542,7 +542,7 @@ class LeaveRemindersTest {
         scheduleRepository = schedule,
         positionRepository = position,
         settingsRepository = settings,
-        walkingTimes = { walking },
+        measuredWalks = { measured },
         alarms = alarms,
         notifications = notifications,
         memory = memory,

@@ -159,6 +159,32 @@ class NowRouteTest {
         assertEquals(emptyList<Any>(), opened)
     }
 
+    @Test
+    fun card_newRoomInKnownHall_saysThatTheTimeIsAnEstimate() {
+        val clock = clockAt("27T14:34")
+        val inDome = planned.copy(roomId = dome.id)
+        val schedule = FakeScheduleRepository(listOf(inDome), rooms + (dome.id to dome), clock)
+        show(clock, planOnly(schedule), schedule)
+        chooseRoom("access")
+
+        composeRule.onNodeWithText("Planned talk").assert(hasContentDescription("Leave in about 4 minutes"))
+        composeRule.onNodeWithText("about 12\u00A0min walk").assertExists()
+    }
+
+    @Test
+    fun room_withoutPoint_hasUnknownWalksOnlyWithoutHall() {
+        val clock = clockAt("27T14:34")
+        show(clock, schedule = FakeScheduleRepository(sessions, rooms + (dome.id to dome), clock))
+
+        composeRule.onNodeWithContentDescription("Choose your room").performClick()
+        val inList = hasText("Walking times unknown")
+        composeRule.onNodeWithText("Dome").performScrollTo().assert(!inList).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Walking times unknown", substring = true).assertDoesNotExist()
+        chooseRoom("Art Stage")
+        composeRule.onNodeWithText("Walking times unknown", substring = true).assertExists()
+    }
+
     /** A new state takes a moment. Until then nothing is there, instead of a time that has passed. */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)

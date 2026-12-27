@@ -237,7 +237,7 @@ internal class OfflineFirstScheduleRepository(
 
 /**
  * The rows for this schedule. Sessions that are not in it any more stay, see [SessionEntity.cancelled], and so do the rooms
- * that they or the own entries of the [plan] need.
+ * that they or the own entries of the [plan] need. A room that left the list of rooms before its events keeps its place.
  */
 private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows): ScheduleRows {
     val listed = sessions.mapTo(HashSet()) { it.id.value }
@@ -249,7 +249,11 @@ private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows): Schedule
     val fromPlan = plan.picks.filter { it.id in unreadable && it.id !in known }.map { it.toSession(cancelled = false) }
 
     val stillNeeded = (missing.map { it.roomId } + plan.own.map { it.roomId }).toSet()
-    val currentRooms = rooms.values.map { RoomEntity(it.id.value, it.name, it.hall, it.floor) }
+    val placesOfUnlisted = old.rooms.filter { RoomId(it.id) in unlistedRooms }.associateBy { it.id }
+    val currentRooms = rooms.values.map { room ->
+        val place = placesOfUnlisted[room.id.value]
+        if (place == null) RoomEntity(room.id.value, room.name, room.hall, room.floor) else place.copy(name = room.name)
+    }
     val oldRooms = old.rooms.filter { it.id in stillNeeded && RoomId(it.id) !in rooms }
 
     val current = (sessions + fromPlan).mapIndexed { index, session -> session.toEntity(position = index) }

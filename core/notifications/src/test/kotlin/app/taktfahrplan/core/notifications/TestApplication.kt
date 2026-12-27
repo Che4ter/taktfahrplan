@@ -44,5 +44,5 @@ class InMemoryData(override val scheduleRepository: FakeScheduleRepository, scop
     override val mediaRepository = FakeMediaRepository(clock = clock)
     override val scheduleSync = ScheduleSync(scheduleRepository, scope, clock)
     override val mediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
-    override val walkingTimes = walking
+    override val measuredWalks = measured
 }

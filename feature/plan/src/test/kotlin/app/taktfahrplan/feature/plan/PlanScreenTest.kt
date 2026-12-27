@@ -33,6 +33,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -42,7 +43,6 @@ import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
-import app.taktfahrplan.core.model.WalkingTimes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -396,7 +396,7 @@ class PlanScreenTest {
             dismissed = emptySet(),
         )
         val roomsById = rooms.associateBy { it.id }
-        val walking = WalkingTimes(mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)))
+        val walking = MeasuredWalks(mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)))
         val rows = rowsOf(CongressDay.Day1, sessions.toList(), roomsById, plan, walking, now)
         return PlanUiState.Content(
             day = CongressDay.Day1,

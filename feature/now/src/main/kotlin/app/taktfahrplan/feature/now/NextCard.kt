@@ -97,7 +97,7 @@ private fun NextCard(next: NextEvent, onClick: () -> Unit) {
     ) {
         if (LocalDensity.current.fontScale > MAX_FONT_SCALE_BESIDE_BADGE) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Badge(next.departure)
+                Badge(next.departure, next.isWalkEstimate)
                 NextTexts(next)
             }
         } else {
@@ -106,7 +106,7 @@ private fun NextCard(next: NextEvent, onClick: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Badge(next.departure)
+                Badge(next.departure, next.isWalkEstimate)
                 NextTexts(next, Modifier.weight(1f))
             }
         }
@@ -116,8 +116,8 @@ private fun NextCard(next: NextEvent, onClick: () -> Unit) {
 /** Is read out once with the card. It does not speak up when the minute changes. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // reason: Material's shapes have no stable API yet
 @Composable
-private fun Badge(departure: Departure) {
-    val text = badgeText(departure)
+private fun Badge(departure: Departure, isWalkEstimate: Boolean) {
+    val text = badgeText(departure, isWalkEstimate)
     // Grows with the text, but leaves room for the title.
     val size = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     val small = MaterialTheme.typography.labelSmall
@@ -174,7 +174,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
                 text = if (next.walk == Duration.ZERO) {
                     stringResource(R.string.next_here)
                 } else {
-                    stringResource(R.string.next_walk, durationText(next.walk))
+                    stringResource(R.string.next_walk, walkText(next.walk, next.isWalkEstimate))
                 },
                 style = MaterialTheme.typography.labelMedium,
             )

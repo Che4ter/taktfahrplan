@@ -64,7 +64,7 @@ class StorageFailureTest {
     fun closeDatabases() = databases.close()
 
     private fun fresh(sessions: List<Session>) =
-        FeedResult.Fresh(sessions, mapOf(fork.id to fork), skipped = emptySet(), etag = "one")
+        FeedResult.Fresh(sessions, mapOf(fork.id to fork), skipped = emptySet(), unlistedRooms = emptySet(), etag = "one")
 
     private fun TestScope.repository(
         dao: ScheduleDao,

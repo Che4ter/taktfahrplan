@@ -2,12 +2,12 @@ package app.taktfahrplan.core.notifications
 
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.WalkingTimes
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -17,7 +17,7 @@ internal val modify = Room(RoomId("room-modify"), "modify", Hall.A1, point = nul
 internal val rooms = listOf(here, fork, modify).associateBy { it.id }
 
 /** 10 minutes from here to fork and 4 to modify. */
-internal val walking = WalkingTimes(
+internal val measured = MeasuredWalks(
     minutes = mapOf(here.id to mapOf(fork.id to 10, modify.id to 4)),
     halls = listOf(here, fork, modify).associate { it.id to it.hall },
 )

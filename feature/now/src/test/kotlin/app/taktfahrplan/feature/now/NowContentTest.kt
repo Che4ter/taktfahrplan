@@ -30,6 +30,23 @@ class NowContentTest {
     }
 
     @Test
+    fun next_newRoomInKnownHall_isAnEstimate() {
+        val inDome = session("dome", "27T14:20", "27T15:00", dome)
+        val soon = session("soon", "27T14:40", "27T15:00", dome)
+        val running = session("running", "27T14:00", "27T15:00", dome)
+        val withDome = rooms + (dome.id to dome)
+        val content = contentAt("27T14:04", listOf(inDome), planOf(inDome), allRooms = withDome)
+
+        assertEquals(Departure.LeaveIn(4.minutes), content.next?.departure)
+        assertEquals(12.minutes to true, content.next?.let { it.walk to it.isWalkEstimate })
+        val free = contentAt("27T14:04", listOf(soon, running), planOf(), allRooms = withDome)
+        assertEquals(listOf(12.minutes to true), free.soon.rows.map { it.walk to it.isWalkEstimate })
+        assertEquals(listOf(12.minutes to true), free.running.rows.map { it.walk to it.isWalkEstimate })
+        // The way to a measured room is known.
+        assertEquals(false, contentAt("27T14:04", listOf(talk), planOf(talk)).next?.isWalkEstimate)
+    }
+
+    @Test
     fun next_unknownRoom_saysWhenItStarts() {
         val content = contentAt("27T14:04", listOf(talk), planOf(talk), room = null)
 
@@ -214,7 +231,8 @@ class NowContentTest {
         room: Room? = access,
         recent: List<RoomId> = emptyList(),
         input: NowInput = NowInput(),
-    ) = contentOf(Schedule(sessions, rooms), plan, Whereabouts(room?.id, recent), walking, ColorMode.Kind, at(time), input)
+        allRooms: Map<RoomId, Room> = rooms,
+    ) = contentOf(Schedule(sessions, allRooms), plan, Whereabouts(room?.id, recent), walking, ColorMode.Kind, at(time), input)
 
     private val NowUiState.Content.soon: NowList
         get() = checkNotNull(spontaneous).startingSoon

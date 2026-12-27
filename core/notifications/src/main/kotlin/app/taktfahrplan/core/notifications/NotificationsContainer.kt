@@ -33,7 +33,7 @@ public class NotificationsContainer internal constructor(
         scheduleRepository = data.scheduleRepository,
         positionRepository = data.positionRepository,
         settingsRepository = data.settingsRepository,
-        walkingTimes = { data.walkingTimes },
+        measuredWalks = { data.measuredWalks },
         alarms = SystemReminderAlarms(context),
         notifications = SystemReminderNotifications(context, systemAccess::canPromote, openEvent),
         memory = memory,

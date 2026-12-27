@@ -3,9 +3,9 @@ package app.taktfahrplan.core.data
 import app.taktfahrplan.core.data.network.StatedPlace
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.MapPoint
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
-import app.taktfahrplan.core.model.WalkingTimes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
  */
 internal class RoomPlaces private constructor(
     private val places: Map<RoomId, Place>,
-    val walkingTimes: WalkingTimes,
+    val measuredWalks: MeasuredWalks,
 ) {
     fun hallOf(id: RoomId): Hall = places[id]?.hall ?: Hall.Unknown
 
@@ -44,7 +44,7 @@ internal class RoomPlaces private constructor(
             val ids = rooms.map { RoomId(it.id) }
             return RoomPlaces(
                 places = ids.zip(rooms) { id, room -> id to Place(room.hall, room.mapPoint()) }.toMap(),
-                walkingTimes = WalkingTimes(
+                measuredWalks = MeasuredWalks(
                     minutes = ids.zip(rooms) { id, room -> id to room.minutesTo(ids) }.toMap(),
                     halls = ids.zip(rooms) { id, room -> id to room.hall }.filter { (_, hall) -> hall != Hall.Unknown }.toMap(),
                 ),

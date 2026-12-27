@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -11,7 +12,6 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.feature.plan.PlanRow.Conflict
 import app.taktfahrplan.feature.plan.PlanRow.Entry
 import app.taktfahrplan.feature.plan.PlanRow.Gap
@@ -27,7 +27,7 @@ class DayPlanTest {
     /** Has no walking times of its own. */
     private val dome = Room(RoomId("dome"), "Dome", lab.hall, point = null)
     private val rooms = listOf(fork, lab, dome).associateBy { it.id }
-    private val walking = WalkingTimes(
+    private val walking = MeasuredWalks(
         minutes = mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)),
         halls = mapOf(fork.id to fork.hall, lab.id to lab.hall),
     )
@@ -44,7 +44,7 @@ class DayPlanTest {
     fun rows_walkToNewRoomInKnownHall_isAnEstimate() {
         val rows = rowsOf(picked("a", "27T14:00", "27T15:00"), picked("b", "27T15:05", "27T16:00", dome.id))
 
-        assertEquals(Walk(9, isEstimate = true, available = 5, to = dome, isOver = false, key = "walk to b"), rows[1])
+        assertEquals(Walk(11, isEstimate = true, available = 5, to = dome, isOver = false, key = "walk to b"), rows[1])
     }
 
     @Test
@@ -228,7 +228,7 @@ class DayPlanTest {
         sessions = picks.map { it.session } + others,
         rooms = rooms,
         plan = planOf(picks.asList(), own, dismissed),
-        walking = walking,
+        measured = walking,
         now = berlin(now),
     )
 

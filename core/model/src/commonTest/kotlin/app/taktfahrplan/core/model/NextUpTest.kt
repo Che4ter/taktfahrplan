@@ -13,7 +13,7 @@ import kotlin.time.Instant
 class NextUpTest {
     private val now = at("14:04")
 
-    private val walking = WalkingTimes(mapOf(RoomId("here") to mapOf(RoomId("near") to 2, RoomId("far") to 10)))
+    private val walking = MeasuredWalks(mapOf(RoomId("here") to mapOf(RoomId("near") to 2, RoomId("far") to 10))).among(emptyList())
 
     @Test
     fun nextUp_goingPick_isLeftForInTimeToWalk() {
@@ -129,6 +129,21 @@ class NextUpTest {
     }
 
     @Test
+    fun nextUp_newRoomInKnownHall_isLeftForByAnEstimate() {
+        val times = MeasuredWalks(
+            minutes = mapOf(RoomId("here") to mapOf(RoomId("far") to 10)),
+            halls = mapOf(RoomId("here") to Hall.A1, RoomId("far") to Hall.B1),
+        ).among(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
+        val talk = session("talk", "14:20", "15:00", room = "new")
+        val plan = Plan(mapOf(talk.id to PlanFixtures.planned(talk)), emptyList(), emptySet())
+
+        val next = nextUp(listOf(talk), now, RoomId("here"), plan, times)
+
+        assertEquals(NextUp(going(talk), 12.minutes, emptyList(), isWalkEstimate = true), next)
+        assertEquals(Departure.LeaveIn(4.minutes), next?.departureAt(now))
+    }
+
+    @Test
     fun nextUp_nothingLeft_isNull() {
         assertNull(next())
         assertNull(next(session("over", "13:00", "14:00"), session("running", "13:30", "15:00")))
@@ -157,10 +172,10 @@ class NextUpTest {
 
     @Test
     fun plannedAhead_walkByTheHalls_isAnEstimate() {
-        val times = WalkingTimes(
+        val times = MeasuredWalks(
             minutes = mapOf(RoomId("here") to mapOf(RoomId("near") to 6)),
-            halls = mapOf(RoomId("here") to Hall.B1, RoomId("near") to Hall.B7, RoomId("new") to Hall.B7),
-        )
+            halls = mapOf(RoomId("here") to Hall.B1, RoomId("near") to Hall.B7),
+        ).among(listOf(Room(RoomId("new"), "new", Hall.B7, point = null)))
         val sessions = listOf(session("known", "15:00", "16:00", room = "near"), session("added", "16:00", "17:00", room = "new"))
         val plan = Plan(sessions.associate { it.id to PlanFixtures.planned(it) }, emptyList(), emptySet())
 

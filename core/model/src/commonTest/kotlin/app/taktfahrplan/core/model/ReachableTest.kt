@@ -12,12 +12,12 @@ import kotlin.time.Duration.Companion.minutes
 class ReachableTest {
     private val now = at("15:00")
 
-    private val walking = WalkingTimes(
+    private val walking = MeasuredWalks(
         mapOf(
             RoomId("here") to mapOf(RoomId("near") to 5, RoomId("mid") to 10, RoomId("far") to 30),
             RoomId("near") to mapOf(RoomId("far") to 20),
         ),
-    )
+    ).among(emptyList())
 
     @Test
     fun reachable_tooFarAway_isExcluded() {
@@ -323,16 +323,16 @@ class ReachableTest {
 
     @Test
     fun reachable_newRoomInKnownHall_hasEstimatedWalk() {
-        val walking = WalkingTimes(
+        val walking = MeasuredWalks(
             minutes = mapOf(RoomId("here") to mapOf(RoomId("near") to 5, RoomId("far") to 30)),
             halls = mapOf(RoomId("here") to Hall.A1, RoomId("near") to Hall.B1, RoomId("far") to Hall.B1),
-        ).including(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
-        val tooLate = session("tooLate", "15:29", "16:00", room = "new")
-        val inTime = session("inTime", "15:30", "16:00", room = "new")
+        ).among(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
+        val tooLate = session("tooLate", "15:31", "16:00", room = "new")
+        val inTime = session("inTime", "15:32", "16:00", room = "new")
 
         val found = reachable(listOf(tooLate, inTime), now, RoomId("here"), 3.hours, plan(), walking)
 
-        assertEquals(listOf(ReachableSession(inTime, 30.minutes, isWalkEstimate = true)), found.startingSoon)
+        assertEquals(listOf(ReachableSession(inTime, 32.minutes, isWalkEstimate = true)), found.startingSoon)
     }
 
     @Test
