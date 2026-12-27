@@ -12,6 +12,7 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.view.View
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
@@ -110,6 +111,23 @@ class NextUpWidgetScreenshotTest {
     @Test
     @Config(fontScale = 1.3f)
     fun widget_oneRow_wideFontScale130() = capture(DpSize(Large.width, OneRow))
+
+    /** Between the heights at which the badge fits and at which the title beside it does. */
+    @Test
+    @Config(fontScale = 1.3f)
+    fun widget_flat_twoLinesFontScale130() = captureTwoLines(DpSize(Large.width, 91.dp))
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun widget_oneRow_twoLinesFontScale130() = captureTwoLines(DpSize(Large.width, OneRow))
+
+    private fun captureTwoLines(size: DpSize) = capture(size, listOf(opening.copy(title = "Lockpicking for beginners")))
+
+    @Test
+    fun widget_oneRow_nothingLeftToday() = capture(
+        size = DpSize(Small.width, OneRow),
+        going = listOf(session("tomorrow", "28T11:00", "28T12:00", fork, title = "What we learned from ten years of locks")),
+    )
 
     @Test
     fun widget_oneRow_estimate() = captureEstimate(DpSize(Large.width, OneRow))

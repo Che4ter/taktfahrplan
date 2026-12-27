@@ -86,7 +86,7 @@ internal fun WidgetScreen(content: WidgetContent, links: WidgetLinks) {
             when {
                 state is NextUpWidgetState.NothingNext -> Message(state)
                 state is NextUpWidgetState.Next && size.height < MediumHeight ->
-                    if (isWide && badgeFits(state.lead)) WideEvent(state) else NarrowEvent(state)
+                    if (isWide && wideEventFits(state)) WideEvent(state) else NarrowEvent(state)
                 state is NextUpWidgetState.Next ->
                     Events(state, if (size.height < LargeHeight) state.nextFew() else state.today, isWide)
             }
@@ -100,19 +100,19 @@ private fun NextUpWidgetState.Next.nextFew(): List<WidgetRow> {
     return (next + others.filter { !it.isRunning }).take(EVENTS_IN_MEDIUM)
 }
 
-/** Only the next event, on the whole surface. Where the badge fits, two lines of the title and the place do too. */
+/** Only the next event, on the whole surface, if [wideEventFits]. */
 @Composable
 private fun WideEvent(state: NextUpWidgetState.Next) {
     val colors = LocalColors.current
     val height = HeightLeft(LocalContext.current, LocalSize.current.height - SinglePadding * 2)
-    height.takeLines(typography.titleMedium.fontSize, TITLE_LINES)
+    val lines = height.takeLines(typography.titleMedium.fontSize, titleLinesBesideBadge(state))
     height.takeLines(typography.bodySmall.fontSize, max = 1)
     val more = height.takeLines(typography.titleMedium.fontSize, max = 1)
     Row(GlanceModifier.singleSurface(state), verticalAlignment = Alignment.CenterVertically) {
         Badge(state.lead)
-        Spacer(GlanceModifier.width(12.dp))
+        Spacer(GlanceModifier.width(BadgeSpace))
         Column(GlanceModifier.defaultWeight()) {
-            Text(state.event.title, style = typography.titleMedium.inWidget(colors.onPlan), maxLines = TITLE_LINES + more)
+            Text(state.event.title, style = typography.titleMedium.inWidget(colors.onPlan), maxLines = lines + more)
             TimeAndPlace(state.event)
         }
     }
@@ -190,7 +190,7 @@ private fun NextCard(state: NextUpWidgetState.Next, isWide: Boolean) {
     if (isWide) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             Badge(state.lead)
-            Spacer(GlanceModifier.width(12.dp))
+            Spacer(GlanceModifier.width(BadgeSpace))
             Column(GlanceModifier.defaultWeight()) {
                 Text(state.event.title, style = typography.titleMedium.inWidget(colors.onPlan), maxLines = TITLE_LINES)
                 TimeAndPlace(state.event)
@@ -244,6 +244,8 @@ private fun Free(time: Duration, isWide: Boolean) {
 }
 
 private val BadgePadding = 8.dp
+private val BadgeSidePadding = 10.dp
+private val BadgeSpace = 12.dp
 
 /** Says when to leave beside the title, with the time large. */
 @Composable
@@ -254,7 +256,7 @@ private fun Badge(lead: Lead) {
         modifier = GlanceModifier
             .background(colors.onPlan)
             .cornerRadius(TaktfahrplanPalette.cardRadius)
-            .padding(horizontal = 10.dp, vertical = BadgePadding)
+            .padding(horizontal = BadgeSidePadding, vertical = BadgePadding)
             .semantics { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -263,13 +265,29 @@ private fun Badge(lead: Lead) {
     }
 }
 
-/** Whether the [Badge] has room above each other in a widget that shows only one event. */
+/** Whether there is room for the whole [Badge], and beside it for the title and the place. */
 @Composable
-private fun badgeFits(lead: Lead): Boolean {
-    val height = HeightLeft(LocalContext.current, LocalSize.current.height - (SinglePadding + BadgePadding) * 2)
-    val labelLines = badgeLabel(lead).lines().size
-    return height.takeLines(typography.headlineSmall.fontSize, max = 1) == 1 &&
-        height.takeLines(typography.labelSmall.fontSize, labelLines) == labelLines
+private fun wideEventFits(state: NextUpWidgetState.Next): Boolean {
+    val context = LocalContext.current
+    val height = LocalSize.current.height - SinglePadding * 2
+    val badge = HeightLeft(context, height - BadgePadding * 2)
+    val texts = HeightLeft(context, height)
+    val labelLines = badgeLabel(state.lead).lines().size
+    val titleLines = titleLinesBesideBadge(state)
+    return badge.takeLines(typography.headlineSmall.fontSize, max = 1) == 1 &&
+        badge.takeLines(typography.labelSmall.fontSize, labelLines) == labelLines &&
+        texts.takeLines(typography.titleMedium.fontSize, titleLines) == titleLines &&
+        texts.takeLines(typography.bodySmall.fontSize, max = 1) == 1
+}
+
+/** How many lines the title takes in a widget that shows only this event. Two of them come before everything else. */
+@Composable
+private fun titleLinesBesideBadge(state: NextUpWidgetState.Next): Int {
+    val context = LocalContext.current
+    val badgeText = badgeLabel(state.lead).lines().maxOf { context.widthOf(it, typography.labelSmall.fontSize) }
+        .coerceAtLeast(context.widthOf(formatTime(state.lead.time), typography.headlineSmall.fontSize))
+    val width = LocalSize.current.width - CardPadding * 2 - badgeText - BadgeSidePadding * 2 - BadgeSpace
+    return context.linesOf(state.event.title, typography.titleMedium.fontSize, width).coerceAtMost(TITLE_LINES)
 }
 
 @Composable

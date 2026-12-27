@@ -133,6 +133,31 @@ class NextUpWidgetTest {
     }
 
     @Test
+    fun widget_flat_cutsNoStage() = assertNoStageIsCut(80.dp, 84.dp)
+
+    @Test
+    @Config(fontScale = 1.15f)
+    fun widget_flatFontScale115_cutsNoStage() = assertNoStageIsCut(84.dp, 91.dp)
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun widget_flatFontScale130_cutsNoStage() = assertNoStageIsCut(91.dp, 101.dp)
+
+    private fun assertNoStageIsCut(lowest: Dp, highest: Dp) {
+        // This title takes two lines beside the badge. Where they need the room of the stage, it is left out.
+        go(testWorkshop, from = fork)
+        listOf(lowest, highest, OneRow).forEach { height ->
+            val view = activity.show(DpSize(Large.width, height))
+            view.assertWhole("14:51")
+            if (height == OneRow || view.texts().any { "15:00" in it }) view.assertWhole("15:00 · access")
+        }
+
+        // And this one takes only one.
+        go(testTalk, from = access)
+        listOf(lowest, highest).forEach { activity.show(DpSize(Large.width, it)).assertWhole("14:20 · fork") }
+    }
+
+    @Test
     fun widget_flatWithEstimate_showsTheWholeTime() = assertWholeEstimate()
 
     @Test
@@ -194,6 +219,16 @@ class NextUpWidgetTest {
     }
 
     @Test
+    fun widget_nothingLeftToday_showsWhatComesTomorrow() {
+        val tomorrow = session("tomorrow", "28T11:00", "28T12:00", title = "Second day")
+        app.schedule.serve(testSessions + tomorrow)
+        runBlocking { app.schedule.sync() }
+        go(tomorrow)
+
+        activity.show(DpSize(Small.width, OneRow)).assertWhole("Mon 11:00: Second day")
+    }
+
+    @Test
     fun widget_onlyMaybes_countsThem() {
         runBlocking {
             app.plan.setPick(testTalk.id, PickState.Maybe)
@@ -218,16 +253,6 @@ class NextUpWidgetTest {
     @Test
     fun widget_tapOnOwnEntry_opensThePlan() {
         runBlocking { app.plan.saveOwn(own("Dinner", "27T18:00", "27T19:00")) }
-    @Test
-    fun widget_nothingLeftToday_showsWhatComesTomorrow() {
-        val tomorrow = session("tomorrow", "28T11:00", "28T12:00", title = "Second day")
-        app.schedule.serve(testSessions + tomorrow)
-        runBlocking { app.schedule.sync() }
-        go(tomorrow)
-
-        activity.show(DpSize(Small.width, OneRow)).assertWhole("Mon 11:00: Second day")
-    }
-
 
         assertEquals("plan", activity.tap(activity.show(Small), "Dinner").action)
     }
