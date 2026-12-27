@@ -25,6 +25,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -78,7 +79,7 @@ internal class OfflineFirstScheduleRepository(
     private var finished: Finished? = null
 
     /** Also translated once for all readers. Without any it is dropped, so that the next one does not see an old plan. */
-    private val shown: Flow<Shown> =
+    private val shown: SharedFlow<Shown> =
         combine(stored.filterNotNull(), planDao.observePicks().retryStorage(emptyList())) { stored, picks ->
             Shown(stored.schedule.sessionsWith(picks), hasSchedule = !stored.schedule.isEmpty)
         }.distinctUntilChanged()
@@ -104,6 +105,11 @@ internal class OfflineFirstScheduleRepository(
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
+
+    override fun knownSession(id: SessionId): SessionWithRoom? {
+        val session = shown.replayCache.lastOrNull()?.sessions?.find { it.id == id } ?: return null
+        return SessionWithRoom(session, stored.value?.schedule?.rooms?.get(session.roomId))
+    }
 
     override suspend fun sync(): SyncResult {
         val before = finished
