@@ -46,13 +46,10 @@ private val COPYRIGHTS = mapOf(
 )
 
 /** What is in the APK without being a library of its own. */
-private val PUBLIC_SUFFIX_LIST = LicenseSection(
+private val publicSuffixList get() = LicenseSection(
     name = "Mozilla Public License 2.0",
     libraries = listOf("Public Suffix List (in com.squareup.okhttp3)"),
-    text = listOf(
-        "The source is at https://publicsuffix.org/list/public_suffix_list.dat.",
-        "The license is at https://mozilla.org/MPL/2.0/.",
-    ),
+    text = listOf("The source is at https://publicsuffix.org/list/public_suffix_list.dat.") + paragraphs(textOf("MPL-2.0")),
 )
 private const val ICONS = "Material Symbols"
 
@@ -110,7 +107,7 @@ internal abstract class GenerateLicenses : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val apache = checkNotNull(javaClass.getResource("/licenses/Apache-2.0.txt")).readText()
+        val apache = textOf("Apache-2.0")
         val pomsByName = poms.files.associateBy(File::getName)
         val files = libraries.get().zip(archives.files).also {
             check(it.size == libraries.get().size) { "${libraries.get()} do not match ${archives.files}" }
@@ -132,7 +129,7 @@ internal abstract class GenerateLicenses : DefaultTask() {
         }
         val sections = licenses.groupBy { it.name to it.text }.map { (key, same) ->
             LicenseSection(key.first, same.flatMap { it.libraries }.distinct().sorted(), key.second)
-        } + PUBLIC_SUFFIX_LIST + notices
+        } + publicSuffixList + notices
         val json = JsonOutput.toJson(sections.map { mapOf("name" to it.name, "libraries" to it.libraries, "text" to it.text) })
         assets.file("licenses.json").get().asFile.apply { parentFile.mkdirs() }.writeText(json)
     }
@@ -157,6 +154,9 @@ internal abstract class GenerateLicenses : DefaultTask() {
             .toList()
     }
 }
+
+private fun textOf(license: String): String =
+    checkNotNull(GenerateLicenses::class.java.getResource("/licenses/$license.txt")).readText()
 
 /** Joins the lines of each paragraph, because their width fits no phone. */
 private fun paragraphs(text: String): List<String> = text.split(Regex("""\n\s*\n"""))
