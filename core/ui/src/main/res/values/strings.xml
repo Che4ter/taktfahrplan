@@ -105,4 +105,12 @@
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">Could not be saved</string>
     <string name="undo">Undo</string>
+    <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
+    <string name="first_start_loading">Loading the schedule</string>
+    <string name="first_start_offline">No connection</string>
+    <string name="first_start_server">The server does not answer</string>
+    <string name="first_start_format">The schedule could not be read</string>
+    <string name="first_start_storage">The schedule could not be stored on this device</string>
+    <string name="first_start_hint">Once loaded, the schedule also works offline.</string>
+    <string name="first_start_retry">Try again</string>
 </resources>

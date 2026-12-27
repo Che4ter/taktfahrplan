@@ -30,13 +30,7 @@
     <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
     <string name="import_nothing_shared">Der geteilte Text enthält keine Talks des 40C3. Öffne in der Fahrplan-App deine Favoriten, tippe auf das Teilen-Symbol und wähle «Als Text teilen».</string>
     <string name="import_understood">Verstanden</string>
-    <string name="import_loading">Programm wird geladen</string>
     <string name="import_needs_schedule">Die Talks werden im Programm gesucht, und das ist noch nicht auf dem Gerät.</string>
-    <string name="import_offline">Keine Verbindung</string>
-    <string name="import_server">Der Server antwortet nicht</string>
-    <string name="import_format">Das Programm ist nicht lesbar</string>
-    <string name="import_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
-    <string name="import_retry">Nochmals versuchen</string>
     <!-- Shown for a few seconds after the import, with a button to undo it -->
     <plurals name="import_done">
         <item quantity="one">%d Talk übernommen</item>

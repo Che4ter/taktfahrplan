@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import app.taktfahrplan.core.model.Departure
-import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.ui.R as UiR
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -114,13 +113,4 @@ internal val FreeTime.label: Int
         FreeTime.Hour -> R.string.free_hour
         FreeTime.TwoHours -> R.string.free_two_hours
         FreeTime.UntilNext -> R.string.free_until_next
-    }
-
-@get:StringRes
-internal val SyncError.text: Int
-    get() = when (this) {
-        SyncError.Offline -> R.string.now_failed_offline
-        SyncError.Server -> R.string.now_failed_server
-        SyncError.Format -> R.string.now_failed_format
-        SyncError.Storage -> R.string.now_failed_storage
     }

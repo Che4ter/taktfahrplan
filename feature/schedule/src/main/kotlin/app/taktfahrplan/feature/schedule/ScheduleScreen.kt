@@ -1,10 +1,7 @@
 package app.taktfahrplan.feature.schedule
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,12 +10,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -39,11 +32,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
@@ -54,10 +45,11 @@ import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.activeCount
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.feature.schedule.calendar.CalendarPane
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
@@ -93,12 +85,11 @@ internal fun ScheduleScreen(
     val title = stringResource(R.string.schedule)
     when (uiState) {
         ScheduleUiState.Loading -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
-            val description = stringResource(R.string.loading)
-            CircularProgressIndicator(Modifier.semantics { contentDescription = description })
+            ScheduleLoading()
         }
 
         is ScheduleUiState.Offline -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
-            FirstStartFailed(uiState, onRetry = onRefresh)
+            FirstStartFailed(uiState.error, uiState.retrying, onRetry = onRefresh, Modifier.verticalScroll(rememberScrollState()))
         }
 
         is ScheduleUiState.Content -> {
@@ -309,31 +300,4 @@ private fun WithoutSchedule(onOpenSettings: () -> Unit, modifier: Modifier = Mod
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { content() }
     }
-}
-
-@Composable
-private fun FirstStartFailed(state: ScheduleUiState.Offline, onRetry: () -> Unit) {
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(firstStartText(state.error)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(
-            text = stringResource(R.string.first_start_hint),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onRetry, enabled = !state.retrying, shape = MaterialTheme.shapes.medium) {
-            Text(stringResource(if (state.retrying) R.string.loading else R.string.retry))
-        }
-    }
-}
-
-@StringRes
-private fun firstStartText(error: SyncError) = when (error) {
-    SyncError.Offline -> R.string.first_start_offline
-    SyncError.Server -> R.string.first_start_server
-    SyncError.Format -> R.string.first_start_format
-    SyncError.Storage -> R.string.first_start_storage
 }

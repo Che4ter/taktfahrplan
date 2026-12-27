@@ -30,13 +30,7 @@
     <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
     <string name="import_nothing_shared">The shared text contains no talks of 40C3. In the Fahrplan app, open your favourites, tap the share icon and choose “Share as text”.</string>
     <string name="import_understood">Got it</string>
-    <string name="import_loading">Loading the schedule</string>
     <string name="import_needs_schedule">The talks are looked up in the schedule, which is not on this device yet.</string>
-    <string name="import_offline">No connection</string>
-    <string name="import_server">The server does not answer</string>
-    <string name="import_format">The schedule could not be read</string>
-    <string name="import_storage">The schedule could not be stored on this device</string>
-    <string name="import_retry">Try again</string>
     <!-- Shown for a few seconds after the import, with a button to undo it -->
     <plurals name="import_done">
         <item quantity="one">%d talk imported</item>

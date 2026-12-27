@@ -105,4 +105,12 @@
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">Konnte nicht gespeichert werden</string>
     <string name="undo">Rückgängig</string>
+    <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
+    <string name="first_start_loading">Programm wird geladen</string>
+    <string name="first_start_offline">Keine Verbindung</string>
+    <string name="first_start_server">Der Server antwortet nicht</string>
+    <string name="first_start_format">Das Programm ist nicht lesbar</string>
+    <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
+    <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
+    <string name="first_start_retry">Nochmals versuchen</string>
 </resources>
