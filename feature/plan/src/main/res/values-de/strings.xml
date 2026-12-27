@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- The plan of the visitor -->
     <string name="plan_title">Mein Tag</string>
     <!-- Above a list of planned events that were moved or cancelled, and the button that takes the list away -->
@@ -11,7 +11,7 @@
     <!-- In that list: the host has deleted the event and created it anew, and it still takes place -->
     <string name="plan_change_entered_again">Neu eingetragen</string>
     <!-- %1$s: the new title of an event. The old one is above it -->
-    <string name="plan_change_renamed" tools:ignore="Typos">Heisst jetzt «%1$s»</string>
+    <string name="plan_change_renamed">Heisst jetzt «%1$s»</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
     <string name="plan_shortlist">Vorsortieren</string>
     <plurals name="plan_conflicts">
@@ -106,7 +106,7 @@
     <!-- A day such as Sunday, December 27, then the progress -->
     <string name="shortlist_day_progress">%1$s · %2$s</string>
     <!-- reason: the app is written in Swiss German spelling, which has no sharp s -->
-    <string name="shortlist_close" tools:ignore="Typos">Schliessen</string>
+    <string name="shortlist_close">Schliessen</string>
     <!-- The three answers for each event -->
     <string name="shortlist_no">Nein</string>
     <string name="shortlist_maybe">Vielleicht</string>
