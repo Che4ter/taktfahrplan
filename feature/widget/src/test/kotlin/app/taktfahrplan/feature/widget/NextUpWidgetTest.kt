@@ -218,6 +218,16 @@ class NextUpWidgetTest {
     @Test
     fun widget_tapOnOwnEntry_opensThePlan() {
         runBlocking { app.plan.saveOwn(own("Dinner", "27T18:00", "27T19:00")) }
+    @Test
+    fun widget_nothingLeftToday_showsWhatComesTomorrow() {
+        val tomorrow = session("tomorrow", "28T11:00", "28T12:00", title = "Second day")
+        app.schedule.serve(testSessions + tomorrow)
+        runBlocking { app.schedule.sync() }
+        go(tomorrow)
+
+        activity.show(DpSize(Small.width, OneRow)).assertWhole("Mon 11:00: Second day")
+    }
+
 
         assertEquals("plan", activity.tap(activity.show(Small), "Dinner").action)
     }

@@ -387,7 +387,8 @@ private fun Message(state: NextUpWidgetState.NothingNext) {
     val padding = GlanceModifier.padding(horizontal = MessageSidePadding, vertical = MessagePadding)
     if (fits) {
         // What else there is to say only gets what is left.
-        val hasMaybes = height.takeLines(typography.labelMedium.fontSize, max = 1, padding = MessageSpace) > 0
+        val hasMaybes = state.maybes > 0 &&
+            height.takeLines(typography.labelMedium.fontSize, max = 1, padding = MessageSpace) > 0
         val laterLines = height.takeLines(typography.bodySmall.fontSize, max = 2, padding = MessageSpace)
         Column(surface.then(tap).then(padding), verticalAlignment = Alignment.CenterVertically) {
             MessageParts(state, text, hasMaybes, laterLines)
