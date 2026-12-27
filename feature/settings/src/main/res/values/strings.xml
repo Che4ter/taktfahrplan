@@ -21,7 +21,7 @@
 
     <string name="settings_notifications">Notifications</string>
     <string name="settings_reminders">Remind me to leave</string>
-    <string name="settings_reminders_details">15 minutes before you have to go, for every event you are going to</string>
+    <string name="settings_reminders_details">15 minutes before you have to go. Without your room, 10 minutes before the start.</string>
     <string name="settings_notifications_off">Notifications are off</string>
     <string name="settings_notifications_off_details">Android shows no reminders from this app until you allow them.</string>
     <string name="settings_reminder_channel">Sound and display</string>
