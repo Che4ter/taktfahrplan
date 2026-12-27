@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.notifications
 
+import app.taktfahrplan.core.data.ChangeToTell
 import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleSync
@@ -10,6 +11,7 @@ import app.taktfahrplan.core.data.positionCountsFor
 import app.taktfahrplan.core.data.removePick
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.congressDayOf
@@ -56,6 +58,9 @@ private val restoringLimit = 8.seconds
 /** How long after the end of a position the leaving times that followed from it still count. */
 private val waysOutlastPosition = 1.hours
 
+/** How long before its start a visitor may already be on the way to a session. */
+private val mayBeOnTheWay = 60.minutes
+
 /** How long after a restart to look again, if the plan could not be read until then. */
 private val retryAfter = 3.minutes
 
@@ -86,8 +91,14 @@ internal class LeaveReminders(
     /** The sessions with a reminder on screen, which the system lists only later, or `null` before the first look. */
     private var onScreen: Set<SessionId>? = null
 
-    /** The start of the sessions that were cancelled with their reminder on screen, until [takeCancelled] returns them. */
-    private val cancelledOnScreen = mutableMapOf<SessionId, Instant>()
+    /**
+     * The old start of the sessions that were cancelled or moved with their reminder on screen, so that it is gone, until
+     * [takeUrgent] has seen them.
+     */
+    private val lostOnScreen = mutableMapOf<SessionId, Instant>()
+
+    /** Whether the visitor wants reminders. As long as nobody knows, too much is better than too late. */
+    private var remindersOn = true
 
     /** The last moment that a load now is for, or `null` if none comes so soon. */
     private var refreshedFor: Instant? = null
@@ -150,20 +161,25 @@ internal class LeaveReminders(
     }
 
     /**
-     * Returns those of the [cancelled] sessions whose reminder was on screen until now, each only once and only before
-     * its start. The visitor may be on the way already.
+     * Returns the sessions of the [news] that must not go unnoticed, because the visitor may be on the way already: they
+     * are Going to it, and it was cancelled or moved shortly before its old start or while its reminder was on screen.
+     * One that has a reminder on screen for its new time is not among them, because that made a sound of its own.
      */
-    suspend fun takeCancelled(cancelled: Set<SessionId>): Set<SessionId> = oneAtATime.withLock {
+    suspend fun takeUrgent(news: List<ChangeToTell>): Set<SessionId> = oneAtATime.withLock {
         val now = clock.now()
-        val shown = shownIds()
-        val begun = notifications.shown().filter { it.start <= now }.mapTo(HashSet()) { it.sessionId }
+        val cancelled = news.filter { it.unseen.change is PlanChange.Cancelled }.mapTo(HashSet()) { it.id }
         // Usually these are gone already, unless the plan could not be read since.
-        val outdated = shown intersect cancelled
-        outdated.forEach(notifications::cancel)
-        onScreen = shown - outdated
-        val remembered = cancelledOnScreen.filter { (id, start) -> id in cancelled && start > now }.keys
-        cancelledOnScreen -= cancelled
-        outdated - begun + remembered
+        notifications.shown().filter { it.sessionId in cancelled }.associateTo(lostOnScreen) { it.sessionId to it.start }
+        val shown = shownIds()
+        (shown intersect cancelled).forEach(notifications::cancel)
+        val stillShown = shown - cancelled
+        onScreen = stillShown
+
+        val lost = lostOnScreen.filterValues { it > now }.keys.toSet()
+        lostOnScreen -= news.map { it.id }
+        news.filter { it.isNew && it.pick == PickState.Going && it.id !in stillShown && (it.id in lost || it.callsBackAt(now)) }
+            .takeIf { remindersOn }.orEmpty()
+            .mapTo(HashSet()) { it.id }
     }
 
     private fun shownIds(): Set<SessionId> = onScreen ?: notifications.shown().mapTo(HashSet()) { it.sessionId }
@@ -219,11 +235,14 @@ internal class LeaveReminders(
         val (due, later) = reminders.partition { it.showFrom <= now || shown[it.sessionId]?.start == it.start }
         val dismissed = memory.dismissed()
         val wanted = due.filter { it.appointment !in dismissed }
-        val cancelled = sources.cancelled()
-        shown.values.filter { it.sessionId in cancelled }.associateTo(cancelledOnScreen) { it.sessionId to it.start }
-        cancelledOnScreen.keys.retainAll(cancelled)
+        val wantedIds = wanted.mapTo(HashSet()) { it.sessionId }
+        val goingWithoutReminder = sources.going().filter { it.id !in wantedIds }.associateBy { it.id }
+        lostOnScreen.keys.retainAll(goingWithoutReminder.keys)
+        shown.values.filter { old -> goingWithoutReminder[old.sessionId]?.let { it.cancelled || it.start != old.start } == true }
+            .associateTo(lostOnScreen) { it.sessionId to it.start }
+        remindersOn = sources is Sources.On
 
-        (shown.keys - wanted.mapTo(HashSet()) { it.sessionId }).forEach(notifications::cancel)
+        (shown.keys - wantedIds).forEach(notifications::cancel)
         remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
         // One that comes back later, for example because the clock was wrong, is news again.
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
@@ -299,11 +318,17 @@ private fun List<Session>.haveAllPicksOf(plan: Plan): Boolean {
     return going.all { it.id in listed }
 }
 
-/** The sessions that the visitor would go to, if they were not cancelled. */
-private fun Sources.cancelled(): Set<SessionId> = when (this) {
-    Sources.Off -> emptySet()
-    is Sources.On -> outlook.sessions.filter { it.cancelled && outlook.plan.picks[it.id]?.state == PickState.Going }
-        .mapTo(HashSet()) { it.id }
+/** The sessions that the visitor goes to, also those that are cancelled. */
+private fun Sources.going(): List<Session> = when (this) {
+    Sources.Off -> emptyList()
+    is Sources.On -> outlook.sessions.filter { outlook.plan.picks[it.id]?.state == PickState.Going }
+}
+
+/** Whether this says that a session does not begin when the visitor expects it, which is soon. */
+private fun ChangeToTell.callsBackAt(now: Instant): Boolean {
+    val change = unseen.change
+    val isOff = change is PlanChange.Cancelled || change is PlanChange.Moved && change.newStart != expectedStart
+    return isOff && expectedStart > now && expectedStart - now < mayBeOnTheWay
 }
 
 private sealed interface Sources {

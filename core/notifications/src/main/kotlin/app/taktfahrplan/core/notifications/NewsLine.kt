@@ -40,14 +40,18 @@ private fun Context.newsText(unseen: UnseenChange): String = when (val change = 
     is PlanChange.Reinstated -> joined(getString(R.string.changes_reinstated), timeText(change.start), unseen.place)
     is PlanChange.Moved -> {
         val time = timeText(change.newStart)
+        val isOnlyEnd = change.newStart == change.oldStart
         val day = if (change.oldStart.berlinDate() == change.newStart.berlinDate()) null else weekday(change.newStart)
         when {
             unseen.isTakenBack -> joined(
-                if (day == null) getString(R.string.changes_moved_back, time) else getString(R.string.changes_moved_back_day, day, time),
+                when {
+                    isOnlyEnd -> getString(R.string.changes_end_back, timeText(change.newEnd))
+                    day == null -> getString(R.string.changes_moved_back, time)
+                    else -> getString(R.string.changes_moved_back_day, day, time)
+                },
                 unseen.place.takeIf { change.place != null },
             )
-            // Only the end is another one.
-            change.newStart == change.oldStart ->
+            isOnlyEnd ->
                 getString(R.string.changes_moved, joined(getString(R.string.changes_range, time, timeText(change.newEnd)), unseen.place))
             else -> getString(R.string.changes_moved, joined(listOfNotNull(day, time).joinToString(" "), unseen.place))
         }

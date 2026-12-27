@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -75,6 +76,8 @@ internal class OfflineFirstScheduleRepository(
     private val news: PlanNewsStore? = null,
     /** Hears that the plan has new times or places. */
     private val onPlanUpdated: suspend () -> Unit = {},
+    /** The sessions whose recording is out. Not all of them were announced in the schedule. */
+    recorded: Flow<Set<SessionId>> = flowOf(emptySet()),
 ) : ScheduleRepository {
     /** Goes up with every stored schedule, and to read again. */
     private val revision = MutableStateFlow(0)
@@ -92,8 +95,13 @@ internal class OfflineFirstScheduleRepository(
 
     /** Also translated once for all readers. Without any it is dropped, so that the next one does not see an old plan. */
     private val shown: SharedFlow<Shown> =
-        combine(stored.filterNotNull(), planDao.observePicks().retryStorage(emptyList())) { stored, picks ->
-            Shown(stored.revision, stored.schedule.sessionsWith(picks), hasSchedule = !stored.schedule.isEmpty)
+        combine(
+            stored.filterNotNull(),
+            planDao.observePicks().retryStorage(emptyList()),
+            recorded.distinctUntilChanged(),
+        ) { stored, picks, recorded ->
+            val sessions = stored.schedule.sessionsWith(picks).withRecordings(recorded)
+            Shown(stored.revision, sessions, hasSchedule = !stored.schedule.isEmpty)
         }.distinctUntilChanged()
             .flowOn(mapping)
             .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
@@ -323,8 +331,15 @@ private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows?): Schedul
 
 private fun FeedError.toSyncError(): SyncError = when (this) {
     FeedError.Offline -> SyncError.Offline
+    FeedError.Slow -> SyncError.Slow
     FeedError.Server -> SyncError.Server
     FeedError.Format -> SyncError.Format
+}
+
+/** The same list if there is nothing to add to it. */
+private fun List<Session>.withRecordings(recorded: Set<SessionId>): List<Session> {
+    fun Session.lacksRecording() = !recordingPlanned && id in recorded
+    return if (none { it.lacksRecording() }) this else map { if (it.lacksRecording()) it.copy(recordingPlanned = true) else it }
 }
 
 /** The content of the schedule database in the types of the app. */

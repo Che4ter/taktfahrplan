@@ -57,6 +57,7 @@ import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
@@ -180,7 +181,7 @@ private fun EntryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(
-                        onClickLabel = stringResource(if (session == null) R.string.plan_edit_own else UiR.string.session_open),
+                        onClickLabel = stringResource(if (session == null) R.string.own_edit else UiR.string.session_open),
                         role = Role.Button,
                         onClick = when (val item = entry.item) {
                             is PlanItem.Picked -> dropUnlessResumed { onOpenSession(item.session.id) }
@@ -210,7 +211,7 @@ private fun EntryCard(
                 if (isInConflict) Detail(time, colors.onContainerVariant)
                 if (session == null) {
                     val place = entry.room?.let { placeText(it, locationText = null) }
-                    val text = place ?: stringResource(R.string.plan_own_entry)
+                    val text = place ?: stringResource(UiR.string.own_entry)
                     Detail(AnnotatedString(text), colors.onContainerVariant, TaktfahrplanIcons.Person, Modifier.speaksPlace(text))
                 } else {
                     val icon = sessionIcon(session.kind, session.track, colorMode)

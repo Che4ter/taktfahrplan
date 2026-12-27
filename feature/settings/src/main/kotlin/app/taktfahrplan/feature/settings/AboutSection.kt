@@ -31,25 +31,18 @@ private val sources = listOf(
 /** What the app says about itself. Without a [downloadPage] a store takes care of the app. */
 internal class About(val version: String, val downloadPage: String?, val onOpenLicenses: () -> Unit)
 
-/** The part of the settings about the app, without its title. [onNoBrowser] is called if no app opens a link. */
+/** The part of the settings about the app, without its title. */
 @Composable
-internal fun AboutSection(about: About, onNoBrowser: () -> Unit) {
+internal fun AboutSection(about: About) {
     val uriHandler = LocalUriHandler.current
-    val open = { url: String ->
-        try {
-            uriHandler.openUri(url)
-        } catch (_: IllegalArgumentException) {
-            onNoBrowser()
-        }
-    }
     Paragraphs(
         stringResource(R.string.settings_version, about.version),
         stringResource(R.string.settings_unofficial),
     )
     if (about.downloadPage != null) {
-        Link(stringResource(R.string.settings_download), TaktfahrplanIcons.OpenInNew) { open(about.downloadPage) }
+        Link(stringResource(R.string.settings_download), TaktfahrplanIcons.OpenInNew) { uriHandler.openUri(about.downloadPage) }
     }
-    sources.forEach { (text, url) -> Link(stringResource(text), TaktfahrplanIcons.OpenInNew) { open(url) } }
+    sources.forEach { (text, url) -> Link(stringResource(text), TaktfahrplanIcons.OpenInNew) { uriHandler.openUri(url) } }
     Link(stringResource(R.string.settings_licenses), icon = null, about.onOpenLicenses)
 }
 

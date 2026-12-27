@@ -14,6 +14,7 @@ import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.Room
@@ -128,6 +129,10 @@ class NowScreenshotTest {
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_nothingLeftAndFiltered() =
         capture { Now(content("27T21:30", input = NowInput(FreeTime.HalfHour, setOf(SessionKind.Tour)))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_onlyMaybes() = capture { Now(content("27T14:12", planOf(*talks.toTypedArray(), state = PickState.Maybe))) }
 
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")

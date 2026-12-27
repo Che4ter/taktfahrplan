@@ -91,13 +91,22 @@ class ImportScreenTest {
     fun importScreen_nothingShared() = capture(ImportUiState.NothingShared)
 
     @Test
+    @Config(qualifiers = "+de")
+    fun importScreen_textTooLong_namesTheLimit() {
+        capture(ImportUiState.TooLong)
+
+        composeRule.onNodeWithText("Der geteilte Text ist zu lang. Auf einmal gehen höchstens 500 Events.").assertIsDisplayed()
+        composeRule.onNodeWithText("Verstanden").assertIsDisplayed()
+    }
+
+    @Test
     fun importScreen_offline() = capture(ImportUiState.Offline(SyncError.Offline, retrying = false))
 
     @Test
     fun importScreen_onlyPlannedAndMissing_hasNothingToConfirm() {
         show(content.copy(rows = content.rows.filter { it.planned != null }))
 
-        composeRule.onNodeWithText("1 talk found").assertIsDisplayed()
+        composeRule.onNodeWithText("1 event found").assertIsDisplayed()
         composeRule.onNodeWithText("Import 0").assertDoesNotExist()
         composeRule.onNodeWithText("Maybe").assertDoesNotExist()
     }
@@ -112,6 +121,13 @@ class ImportScreenTest {
         composeRule.onNodeWithText("Morning Yoga").assertHasNoClickAction()
         composeRule.onNode(hasText("Morning Yoga") and hasText("Already in your plan as “Going”")).assertIsDisplayed()
         assertEquals(listOf("lessons" to false, "lego" to true), changes)
+    }
+
+    @Test
+    fun importScreen_choice_saysWhatRemindersAreFor() {
+        show(content)
+
+        composeRule.onNodeWithText("You are only reminded of what you mark as “Going”.").assertIsDisplayed()
     }
 
     @Test
@@ -134,7 +150,7 @@ class ImportScreenTest {
     @Test
     fun importScreen_watchLaterWithoutRecording_saysWhatBecomesOfThem() {
         show(watchLater)
-        composeRule.onNodeWithText("1 talk will not be recorded, so it is imported as “Maybe”.").assertIsDisplayed()
+        composeRule.onNodeWithText("1 event will not be recorded, so it is imported as “Maybe”.").assertIsDisplayed()
     }
 
     @Test
@@ -182,7 +198,7 @@ class ImportScreenTest {
         composeRule.setContent {
             Snackbar(ImportedPicks(1, count = 23, undoFailed = false))
         }
-        composeRule.onNodeWithText("23 talks imported").assertIsDisplayed()
+        composeRule.onNodeWithText("23 events imported").assertIsDisplayed()
     }
 
     @Test
@@ -204,18 +220,18 @@ class ImportScreenTest {
         composeRule.setContent {
             Snackbar(ImportedPicks(1, count = 23, undoFailed = false), onShown = { timesShown++ }, isCovered = isCovered)
         }
-        composeRule.onNodeWithText("23 talks imported").assertIsDisplayed()
+        composeRule.onNodeWithText("23 events imported").assertIsDisplayed()
 
         isCovered = true
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(11_000)
-        composeRule.onNodeWithText("23 talks imported").assertDoesNotExist()
+        composeRule.onNodeWithText("23 events imported").assertDoesNotExist()
         assertEquals(0, timesShown)
 
         isCovered = false
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(9_000)
-        composeRule.onNodeWithText("23 talks imported").assertIsDisplayed()
+        composeRule.onNodeWithText("23 events imported").assertIsDisplayed()
         composeRule.mainClock.advanceTimeBy(2_000)
         assertEquals(1, timesShown)
     }

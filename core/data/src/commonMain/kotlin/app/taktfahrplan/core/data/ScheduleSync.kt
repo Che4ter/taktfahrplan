@@ -42,7 +42,7 @@ public class ScheduleSync(
         val age = ageOfSchedule()
         when {
             age == null -> withTimeoutOrNull(usuallyCurrentFor) {
-                repository.syncState.first { it.error == SyncError.Offline }
+                repository.syncState.first { it.error == SyncError.Offline || it.error == SyncError.Slow }
                 delay(1.minutes)
             }
             age.isWithin(usuallyCurrentFor) -> delay(usuallyCurrentFor - age + 1.seconds)

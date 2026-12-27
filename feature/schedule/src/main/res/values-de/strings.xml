@@ -76,7 +76,7 @@
     <string name="evening">Abend</string>
     <string name="night">Nacht</string>
     <string name="fits_plan">Passt in meinen Plan</string>
-    <string name="fits_plan_hint">Blendet aus, was mit fixen Einträgen kollidiert</string>
+    <string name="fits_plan_hint">Blendet aus, was sich mit fixen Terminen überschneidet</string>
     <string name="not_recorded">Nur ohne Aufzeichnung</string>
     <string name="not_recorded_hint">Was du im Hauptprogramm später nicht nachschauen kannst</string>
     <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
@@ -90,12 +90,11 @@
     <string name="language_en">Englisch</string>
     <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
     <string name="stage">Saal</string>
-    <string name="other_rooms">Weitere Räume</string>
     <string name="reset">Zurücksetzen</string>
     <!-- Closes the filters. The number is what the list will show. -->
     <plurals name="show_hits">
-        <item quantity="one">%1$d Event anzeigen</item>
-        <item quantity="other">%1$d Events anzeigen</item>
+        <item quantity="one">%1$d anzeigen</item>
+        <item quantity="other">%1$d anzeigen</item>
     </plurals>
 
     <!-- Buttons that switch between the two views of the schedule -->
@@ -109,11 +108,18 @@
     <string name="calendar_main_stages">Hauptbühnen</string>
     <string name="calendar_main_stages_short">Haupt</string>
     <!-- Header above rooms whose hall is not known -->
-    <string name="calendar_other_rooms">Weitere Räume</string>
     <string name="calendar_no_room">Ohne Raum</string>
     <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">Ost</string>
     <string name="calendar_entrance_short">Ein</string>
+    <!-- One letter for the same two, for columns too narrow for four -->
+    <string name="calendar_foyer_shortest">F</string>
+    <string name="calendar_entrance_shortest">E</string>
+    <!-- Short for the conference rooms on the upper floor of hall A4, at most four letters -->
+    <string name="calendar_conference_short">Conf</string>
+    <!-- One sign each for the other rooms and for events without a room -->
+    <string name="calendar_other_rooms_short">+</string>
+    <string name="calendar_no_room_short">\?</string>
     <plurals name="calendar_rooms">
         <item quantity="one">%1$d Raum</item>
         <item quantity="other">%1$d Räume</item>

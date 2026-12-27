@@ -29,7 +29,7 @@ class SettingsViewModel(
     private val notifications = MutableStateFlow(notificationAccess.current())
     private val saveFailed = MutableStateFlow(false)
 
-    val uiState: StateFlow<SettingsUiState> =
+    internal val uiState: StateFlow<SettingsUiState> =
         combine(
             language,
             settingsRepository.settings,

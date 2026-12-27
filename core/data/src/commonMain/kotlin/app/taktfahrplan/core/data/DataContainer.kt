@@ -7,6 +7,7 @@ import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.network.FeedResult
 import app.taktfahrplan.core.data.network.MediaFeed
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 
 /** What the data layer offers. The app holds one instance, because the databases and repositories must exist only once. */
@@ -47,6 +48,12 @@ internal class StoredDataContainer(
     private val storedPlan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, scope, newsMemory::forget)
     override val planRepository: PlanRepository = storedPlan
 
+    private val newRecordings = StoredRecordingNews(newsStore, planDatabase.dao(), clock)
+    override val recordingNews: RecordingNews = newRecordings
+
+    override val mediaRepository: MediaRepository =
+        CachedMediaRepository(mediaFeed, scheduleDatabase.mediaDao(), clock, newRecordings::add)
+
     override val scheduleRepository: ScheduleRepository = OfflineFirstScheduleRepository(
         fetch = fetchSchedule,
         scheduleDao = scheduleDatabase.dao(),
@@ -58,17 +65,12 @@ internal class StoredDataContainer(
         appVersion = appVersion,
         news = newsMemory,
         onPlanUpdated = storedPlan::refresh,
+        recorded = mediaRepository.media.map { it.recordings.keys },
     )
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
 
     override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
-
-    private val newRecordings = StoredRecordingNews(newsStore, planDatabase.dao(), clock)
-    override val recordingNews: RecordingNews = newRecordings
-
-    override val mediaRepository: MediaRepository =
-        CachedMediaRepository(mediaFeed, scheduleDatabase.mediaDao(), clock, newRecordings::add)
 
     override val planNews: PlanNewsRepository = StoredPlanNewsRepository(
         store = newsMemory,

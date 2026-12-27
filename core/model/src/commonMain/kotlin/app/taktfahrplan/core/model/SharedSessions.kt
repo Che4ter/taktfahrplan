@@ -29,6 +29,9 @@ public data class SharedSessions(
     public companion object {
         public val None: SharedSessions = SharedSessions(emptyList())
 
+        /** For a text so long that nobody looked for sessions in it. */
+        public val TooLong: SharedSessions = SharedSessions(emptyList(), omitted = 1)
+
         /** Cleans up what an app shared: short enough to be saved, without empty entries and duplicates. */
         public fun of(sessions: List<SharedSession>): SharedSessions {
             val usable = sessions.mapNotNull { it.cleaned() }.distinctBy { it.identity() }

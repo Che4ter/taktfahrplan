@@ -112,8 +112,8 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
         }
-        waitForText("Add your own entry", isThere = true)
-        composeRule.onNodeWithText("Add your own entry").performScrollTo().performClick()
+        waitForText("Add own entry", isThere = true)
+        composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
         composeRule.onNodeWithText("Title").performTextInput("Night shift")
 
         clock.advanceBy(30.minutes)
@@ -138,8 +138,8 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
         }
-        waitForText("Add your own entry", isThere = true)
-        composeRule.onNodeWithText("Add your own entry").performScrollTo().performClick()
+        waitForText("Add own entry", isThere = true)
+        composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
         composeRule.onNodeWithText("Title").performTextInput("Night shift")
 
         // The success arrives before the sessions.

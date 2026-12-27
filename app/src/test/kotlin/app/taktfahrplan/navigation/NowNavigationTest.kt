@@ -73,7 +73,7 @@ class NowNavigationTest {
     fun now_scrolledThenEventThenBackThenRotated_isWhereItWas() {
         val activity = launch()
         waitFor(hasText("Starting soon"))
-        list().performScrollToNode(hasText("On now"))
+        list().performScrollToNode(hasText("Running now"))
         val position = scrollPosition()
         val row = hasContentDescription("Plan “", substring = true)
         val title = composeRule.onAllNodes(row).fetchSemanticsNodes()[1]
@@ -83,14 +83,14 @@ class NowNavigationTest {
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
         waitFor(isScreen(title))
         composeRule.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
-        waitFor(hasText("On now"))
+        waitFor(hasText("Running now"))
         assertTrue(position > 0)
         assertEquals(position, scrollPosition())
 
         rotate(activity, "w891dp-h411dp-land-420dpi")
         assertTrue(scrollPosition() > 0)
         rotate(activity, "w411dp-h891dp-port-420dpi")
-        composeRule.onNodeWithText("On now").assertIsDisplayed()
+        composeRule.onNodeWithText("Running now").assertIsDisplayed()
     }
 
     private fun rotate(activity: ActivityController<MainActivity>, qualifiers: String) {

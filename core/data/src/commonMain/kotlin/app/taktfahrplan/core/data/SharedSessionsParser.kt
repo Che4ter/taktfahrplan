@@ -15,11 +15,11 @@ private const val MAX_TEXT_LENGTH = 1_000_000
 private val exportJson = Json { ignoreUnknownKeys = true }
 
 /**
- * The sessions in a [text] that the Fahrplan app shared, as text or as JSON. Anything else and texts of more than a
- * million characters give none.
+ * The sessions in a [text] that the Fahrplan app shared, as text or as JSON. Anything else gives none, and more than a
+ * million characters are [SharedSessions.TooLong].
  */
 public fun parseSharedSessions(text: String): SharedSessions = when {
-    text.length > MAX_TEXT_LENGTH -> SharedSessions.None
+    text.length > MAX_TEXT_LENGTH -> SharedSessions.TooLong
     text.trimStart().startsWith('{') -> parseExport(text) ?: parseSharedText(text)
     else -> parseSharedText(text)
 }
