@@ -1,6 +1,5 @@
 package app.taktfahrplan.core.data
 
-import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -16,6 +15,9 @@ private val usuallyCurrentFor = 15.minutes
 
 /** The server writes the whole schedule anew every few minutes, so nearly every look at it costs a megabyte. */
 private val currentForOnMetered = 30.minutes
+
+/** How long an open app waits after failures in a row, because the network can be back soon and a server in trouble needs time. */
+private val pausesAfterFailures = listOf(1.minutes, 2.minutes, 5.minutes, 15.minutes)
 
 /** Keeps the schedule current while the app is in use. */
 public class ScheduleSync(
@@ -33,31 +35,41 @@ public class ScheduleSync(
      * network that may cost something.
      */
     public fun start() {
-        scope.launch { syncIfOutdated() }
-    }
-
-    /**
-     * Does what [start] does whenever the schedule has grown old, until the caller is cancelled. It begins with a pause,
-     * because the app starts with [start], and it waits as long after a failure. Only the first schedule comes soon after
-     * the network does.
-     */
-    public suspend fun keepCurrent() {
-        while (true) {
-            pause()
-            // In the other scope, so that a rotation does not end an update.
-            scope.launch { syncIfOutdated() }.join()
+        scope.launch {
+            // It began before the visitor came, and the system can have cut off its connection since.
+            val joinsAnother = repository.syncState.first().running
+            if (!syncIfOutdated() && joinsAnother) syncIfOutdated()
         }
     }
 
-    private suspend fun pause() {
+    /**
+     * Updates the schedule whenever it has grown old, until the caller is cancelled. After a failure it tries again soon,
+     * but less and less often. It begins with a pause, because the app starts with [start].
+     */
+    public suspend fun keepCurrent() {
+        // Counts the first attempt of [start], which matters only if it fails.
+        var failures = 1
+        while (true) {
+            pause(pausesAfterFailures[(failures - 1).coerceIn(pausesAfterFailures.indices)])
+            // In the other scope, so that a rotation does not end an update.
+            var isCurrent = false
+            scope.launch { isCurrent = syncIfOutdated() }.join()
+            failures = if (isCurrent) 0 else failures + 1
+        }
+    }
+
+    /** Returns when the schedule has grown old, or [afterFailure] later than the update of an old one has failed. */
+    private suspend fun pause(afterFailure: Duration) {
+        val currentFor = currentForWhileOpen
         val age = ageOfSchedule()
-        when {
-            age == null -> withTimeoutOrNull(usuallyCurrentFor) {
-                repository.syncState.first { it.error == SyncError.Offline }
-                delay(1.minutes)
+        if (age?.isWithin(currentFor) == true) {
+            delay(currentFor - age + 1.seconds)
+        } else {
+            // While another one runs there is nothing to do, and its success makes the schedule current.
+            withTimeoutOrNull(currentFor) {
+                repository.syncState.first { it.error != null && !it.running }
+                delay(afterFailure)
             }
-            age.isWithin(currentForWhileOpen) -> delay(currentForWhileOpen - age + 1.seconds)
-            else -> delay(usuallyCurrentFor)
         }
     }
 
