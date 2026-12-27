@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlin.random.Random
 import kotlin.time.Clock
 
 /** Everything about notifications. The app holds one instance, because two would show and cancel against each other. */
@@ -25,13 +26,15 @@ public class NotificationsContainer internal constructor(
     clock: Clock,
     openEvent: (SessionId) -> Intent,
     openPlan: () -> Intent,
+    random: Random = Random,
 ) {
-    private val memory = StoredReminderMemory(store)
+    private val memory = StoredReminderMemory(store, random)
     private val systemAccess = SystemNotificationAccess(context)
 
     private val leaveReminders = LeaveReminders(
         planRepository = data.planRepository,
         scheduleRepository = data.scheduleRepository,
+        scheduleSync = data.scheduleSync,
         positionRepository = data.positionRepository,
         settingsRepository = data.settingsRepository,
         measuredWalks = { data.measuredWalks },

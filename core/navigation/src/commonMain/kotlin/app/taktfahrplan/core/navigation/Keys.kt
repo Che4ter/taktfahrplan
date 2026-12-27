@@ -15,29 +15,48 @@ import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 
 /** A place in the app. Features reach each other through these keys only. */
-public sealed interface TaktfahrplanKey : NavKey
+public sealed interface TaktfahrplanKey : NavKey {
+    /** Whether the visitor sees there what has changed in their plan. After that it is no news any more. */
+    public val showsPlanChanges: Boolean
+        get() = false
+}
 
 /** What is on now and what comes next. */
 @Serializable
-public data object NowKey : TaktfahrplanKey
+public data object NowKey : TaktfahrplanKey {
+    override val showsPlanChanges: Boolean
+        get() = true
+}
 
 /** The whole schedule. */
 @Serializable
-public data object ScheduleKey : TaktfahrplanKey
+public data object ScheduleKey : TaktfahrplanKey {
+    override val showsPlanChanges: Boolean
+        get() = true
+}
 
 /** The visitor's plan. */
 @Serializable
-public data object PlanKey : TaktfahrplanKey
+public data object PlanKey : TaktfahrplanKey {
+    override val showsPlanChanges: Boolean
+        get() = true
+}
 
 /** One session in detail. */
 @Serializable
 public data class EventKey(
     @Serializable(with = SessionIdSerializer::class) val sessionId: SessionId,
-) : TaktfahrplanKey
+) : TaktfahrplanKey {
+    override val showsPlanChanges: Boolean
+        get() = true
+}
 
 /** The sessions of one day, one at a time, to keep or to drop. */
 @Serializable
-public data class ShortlistKey(val day: CongressDay) : TaktfahrplanKey
+public data class ShortlistKey(val day: CongressDay) : TaktfahrplanKey {
+    override val showsPlanChanges: Boolean
+        get() = true
+}
 
 /** The settings. */
 @Serializable

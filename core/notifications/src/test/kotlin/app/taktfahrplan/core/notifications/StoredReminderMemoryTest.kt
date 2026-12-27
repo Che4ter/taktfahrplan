@@ -17,6 +17,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 class StoredReminderMemoryTest {
     @get:Rule
@@ -68,6 +70,23 @@ class StoredReminderMemoryTest {
     }
 
     @Test
+    fun refreshOffset_isRandomPerDeviceAndStays() = runTest {
+        val offsets = List(20) { device ->
+            val file = folder.root.resolve("$device.preferences_pb")
+            var first: Duration? = null
+            inProcess(file) {
+                first = it.refreshOffset()
+                assertEquals(first, it.refreshOffset())
+            }
+            inProcess(file) { assertEquals(first, it.refreshOffset()) }
+            checkNotNull(first)
+        }
+
+        assertTrue("$offsets", offsets.all { it in Duration.ZERO..4.minutes })
+        assertTrue("$offsets", offsets.distinct().size > 10)
+    }
+
+    @Test
     fun permissionAsked_newProcess_isRemembered() = runTest {
         val file = folder.root.resolve("reminders.preferences_pb")
         inProcess(file) {
@@ -88,6 +107,7 @@ class StoredReminderMemoryTest {
             it.rememberWays(ways)
 
             assertEquals(ways, it.knownWays())
+            assertEquals(it.refreshOffset(), it.refreshOffset())
             assertEquals(setOf(talk.appointment), it.dismissed())
             assertTrue(it.permissionAsked.first())
         }

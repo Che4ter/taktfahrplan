@@ -18,6 +18,7 @@ import app.taktfahrplan.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
 import org.robolectric.Shadows.shadowOf
+import kotlin.random.Random
 
 /** An app with its data in memory, whose visitor allows notifications. Its coroutines run when [scope] is told to. */
 class TestApplication : Application(), NotificationsOwner {
@@ -28,9 +29,16 @@ class TestApplication : Application(), NotificationsOwner {
     val data = InMemoryData(schedule, scope.backgroundScope, clock)
 
     override val notifications by lazy {
-        NotificationsContainer(this, data, reminderStore(this, scope.backgroundScope), scope.backgroundScope, clock, { id -> Intent("open").putExtra("id", id.value) }) {
-            Intent("plan")
-        }
+        NotificationsContainer(
+            this,
+            data,
+            reminderStore(this, scope.backgroundScope),
+            scope.backgroundScope,
+            clock,
+            openEvent = { id -> Intent("open").putExtra("id", id.value) },
+            openPlan = { Intent("plan") },
+            random = NoRandom,
+        )
     }
 
     override fun onCreate() {
@@ -43,7 +51,7 @@ class InMemoryData(override val scheduleRepository: FakeScheduleRepository, scop
     DataContainer {
     override val planRepository = FakePlanRepository(scheduleRepository)
     override val settingsRepository = FakeSettingsRepository()
-    override val positionRepository = FakePositionRepository()
+    override val positionRepository = FakePositionRepository(clock)
     override val mediaRepository = FakeMediaRepository(clock = clock)
     override val scheduleSync = ScheduleSync(scheduleRepository, scope, clock)
     override val mediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
@@ -51,4 +59,9 @@ class InMemoryData(override val scheduleRepository: FakeScheduleRepository, scop
     override val recordingNews = FakeRecordingNews()
     override val backgroundSync = BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
     override val measuredWalks = measured
+}
+
+/** Always the lowest number, so that the tests know when the schedule is loaded. */
+private object NoRandom : Random() {
+    override fun nextBits(bitCount: Int): Int = 0
 }
