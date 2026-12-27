@@ -1,6 +1,8 @@
 package app.taktfahrplan.feature.plan.shortlist
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,6 +70,7 @@ internal fun ShortlistScreen(
     onSelectTopic: (Topic) -> Unit,
     onVote: (SessionId, Vote) -> Unit,
     onUndo: () -> Unit,
+    onShowSkipped: () -> Unit,
     onFailureShown: (PickChange.Failed) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onBack: () -> Unit,
@@ -77,7 +80,8 @@ internal fun ShortlistScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            Column {
+            // A card that is swiped up goes behind it.
+            Column(Modifier.background(MaterialTheme.colorScheme.background)) {
                 TaktfahrplanTopAppBar(
                     title = stringResource(R.string.shortlist_title),
                     navigationIcon = {
@@ -93,7 +97,7 @@ internal fun ShortlistScreen(
             }
         },
         snackbarHost = {
-            // Only failures. What was stored shows in the next card, and undo is always beside the answers.
+            // Only failures. What was stored shows in the next card, and undo is always below the answers.
             PickSnackbarHost(content?.failure, onUndo, onShown = { if (it is PickChange.Failed) onFailureShown(it) })
         },
     ) { padding ->
@@ -109,7 +113,7 @@ internal fun ShortlistScreen(
         }
         val card = content.card
         if (card == null) {
-            Done(content, onSelectTopic, onUndo, onBack, Modifier.padding(padding))
+            Done(content, onSelectTopic, onUndo, onShowSkipped, onBack, Modifier.padding(padding))
         } else {
             Column(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 CardStack(
@@ -185,42 +189,55 @@ private fun Progress(content: ShortlistUiState.Content) {
 }
 
 /**
- * The answers as buttons, for everyone who does not swipe, and undo in reach of the same thumb. Below each other if the
- * labels need the room.
+ * The answers as buttons, for everyone who does not swipe, below each other if the labels need the room. Undo and skip
+ * are quieter and in reach of the same thumb.
  */
 @Composable
 private fun VoteBar(onVote: (Vote) -> Unit, canUndo: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier) {
-    val votes = Vote.entries
+    val votes = Vote.entries - Vote.Skip
     val labels = votes.map { stringResource(it.label) }
-    BoxWithConstraints(modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+    val undo = stringResource(UiR.string.undo)
+    val skip = stringResource(Vote.Skip.label)
+    BoxWithConstraints(modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
         val spacing = Arrangement.spacedBy(6.dp)
-        val isRow = widthOf(labels) + 16.dp <= (maxWidth - UndoSize - 18.dp) / votes.size
+        val isRow = widthOf(labels) + 16.dp <= (maxWidth - 12.dp) / votes.size
+        val hasLabels = widthOf(listOf(undo, skip)) + QuietButtonExtra <= maxWidth / 2
         val buttons = @Composable { buttonModifier: Modifier ->
             votes.forEachIndexed { index, vote -> VoteButton(vote, labels[index], isIconAbove = isRow, { onVote(vote) }, buttonModifier) }
         }
-        if (isRow) {
-            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onUndo, Modifier.size(UndoSize), enabled = canUndo, shape = MaterialTheme.shapes.medium) {
-                    Icon(painterResource(TaktfahrplanIcons.Undo), stringResource(UiR.string.undo))
-                }
-                buttons(Modifier.weight(1f))
+        Column {
+            if (isRow) {
+                Row(horizontalArrangement = spacing) { buttons(Modifier.weight(1f)) }
+            } else {
+                Column(verticalArrangement = spacing) { buttons(Modifier.fillMaxWidth()) }
             }
-        } else {
-            Column(verticalArrangement = spacing) {
-                buttons(Modifier.fillMaxWidth())
-                UndoButton(onUndo, Modifier.fillMaxWidth(), enabled = canUndo)
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                QuietButton(undo, TaktfahrplanIcons.Undo, onUndo, enabled = canUndo, hasLabel = hasLabels)
+                QuietButton(skip, Vote.Skip.icon, { onVote(Vote.Skip) }, hasLabel = hasLabels)
             }
         }
     }
 }
 
-private val UndoSize = 48.dp
+/** What a [QuietButton] needs beside its label. */
+private val QuietButtonExtra = 56.dp
 
 @Composable
-private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    TextButton(onClick, modifier.heightIn(min = UndoSize), enabled, shape = MaterialTheme.shapes.medium) {
-        Icon(painterResource(TaktfahrplanIcons.Undo), contentDescription = null)
-        Text(stringResource(UiR.string.undo), Modifier.padding(start = 8.dp))
+private fun QuietButton(
+    label: String,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    hasLabel: Boolean = true,
+) {
+    val shape = MaterialTheme.shapes.medium
+    if (hasLabel) {
+        TextButton(onClick, Modifier.heightIn(min = 48.dp), enabled, shape, contentPadding = PaddingValues(horizontal = 12.dp)) {
+            Icon(painterResource(icon), contentDescription = null)
+            Text(label, Modifier.padding(start = 8.dp))
+        }
+    } else {
+        IconButton(onClick, Modifier.size(48.dp), enabled, shape = shape) { Icon(painterResource(icon), label) }
     }
 }
 
@@ -260,6 +277,7 @@ internal val Vote.label: Int
         Vote.No -> R.string.shortlist_no
         Vote.Maybe -> R.string.shortlist_maybe
         Vote.Going -> R.string.shortlist_going
+        Vote.Skip -> R.string.shortlist_skip
     }
 
 internal val Vote.icon: Int
@@ -267,28 +285,38 @@ internal val Vote.icon: Int
         Vote.No -> TaktfahrplanIcons.Close
         Vote.Maybe -> TaktfahrplanIcons.StarHalf
         Vote.Going -> TaktfahrplanIcons.StarFilled
+        Vote.Skip -> TaktfahrplanIcons.Skip
     }
 
-/** The end of a topic, with the way to the next one or back to the plan. */
+/** The end of a topic, with the way to the next one or back to the plan, and first to what was skipped. */
 @Composable
 private fun Done(
     content: ShortlistUiState.Content,
     onSelectTopic: (Topic) -> Unit,
     onUndo: () -> Unit,
+    onShowSkipped: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = stringResource(if (content.totalCount > 0) R.string.shortlist_done else R.string.shortlist_nothing_open)
+    val skippedCount = content.skipped.size
+    val title = when {
+        skippedCount > 0 -> pluralStringResource(R.plurals.shortlist_only_skipped, skippedCount, skippedCount)
+        content.totalCount > 0 -> stringResource(R.string.shortlist_done)
+        else -> stringResource(R.string.shortlist_nothing_open)
+    }
+    val icon = if (skippedCount > 0) Vote.Skip.icon else TaktfahrplanIcons.Done
     // Read out when it takes the place of the last card.
     Box(modifier.fillMaxSize().semantics { paneTitle = title }, contentAlignment = Alignment.Center) {
-        EmptyState(TaktfahrplanIcons.Done, title, Modifier.verticalScroll(rememberScrollState())) {
+        EmptyState(icon, title, Modifier.verticalScroll(rememberScrollState())) {
+            if (skippedCount > 0) EmptyStateButton(stringResource(R.string.shortlist_again), onShowSkipped, isMain = true)
             val next = content.nextTopic
             if (next != null) {
                 val name = stringResource(R.string.shortlist_next, stringResource(topicName(next)))
-                EmptyStateButton(name, { onSelectTopic(next) }, isMain = true)
+                EmptyStateButton(name, { onSelectTopic(next) }, isMain = skippedCount == 0)
             }
-            EmptyStateButton(stringResource(R.string.shortlist_to_plan), dropUnlessResumed(block = onBack), isMain = next == null)
-            if (content.canUndo) UndoButton(onUndo)
+            val isMain = next == null && skippedCount == 0
+            EmptyStateButton(stringResource(R.string.shortlist_to_plan), dropUnlessResumed(block = onBack), isMain = isMain)
+            if (content.canUndo) QuietButton(stringResource(UiR.string.undo), TaktfahrplanIcons.Undo, onUndo)
         }
     }
 }

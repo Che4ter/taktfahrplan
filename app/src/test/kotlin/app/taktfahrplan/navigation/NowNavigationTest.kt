@@ -153,10 +153,10 @@ class NowNavigationTest {
     @Test
     fun now_nothingPlanned_leadsToTheShortlistAndBack() {
         launch()
-        waitFor(hasText("Shortlist"))
+        waitFor(hasText("Plan"))
 
-        composeRule.onNodeWithText("Shortlist").performClick()
-        waitFor(isScreen("Shortlist"))
+        composeRule.onNodeWithText("Plan").performClick()
+        waitFor(isScreen("Plan"))
         composeRule.onNodeWithContentDescription("Close").performClick()
 
         waitFor(isScreen("Now"))

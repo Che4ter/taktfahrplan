@@ -26,7 +26,7 @@ internal sealed interface ShortlistUiState {
         val openCount: Int,
         /** How many sessions of [topic] there are, decided or not. */
         val totalCount: Int,
-        /** `null` if no session of [topic] is open. */
+        /** `null` if no session of [topic] is open, or all of those were [skipped]. */
         val card: ShortlistCard?,
         /** The next topic with open sessions, if [topic] has none. */
         val nextTopic: Topic?,
@@ -36,6 +36,8 @@ internal sealed interface ShortlistUiState {
         val colorMode: ColorMode,
         /** Goes up with everything the visitor does here and with every decision that could not be stored. */
         val turn: Int = 0,
+        /** The [repeat keys][Session.repeatKey] of the open sessions of [topic] that the visitor skipped in this pass. */
+        val skipped: Set<String> = emptySet(),
     ) : ShortlistUiState
 }
 
@@ -53,8 +55,8 @@ internal data class ShortlistCard(
     val repeats: List<Instant>,
 )
 
-/** What the visitor thinks of a session. */
-internal enum class Vote { No, Maybe, Going }
+/** What the visitor does with a card. [Skip] decides nothing, the session stays open and comes again later. */
+internal enum class Vote { No, Maybe, Going, Skip }
 
 /** The sessions of one kind or of one track. */
 internal sealed interface Topic {

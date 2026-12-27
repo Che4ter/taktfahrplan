@@ -13,15 +13,15 @@
     <!-- %1$s: the new title of an event. The old one is above it -->
     <string name="plan_change_renamed">Now called “%1$s”</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
-    <string name="plan_shortlist">Shortlist</string>
+    <string name="plan_shortlist">Plan</string>
     <plurals name="plan_conflicts">
         <item quantity="one">Conflict</item>
         <item quantity="other">Conflicts</item>
     </plurals>
     <string name="plan_watch_later">Watch later</string>
     <plurals name="plan_shortlist_count">
-        <item quantity="one">Shortlist, %d open event</item>
-        <item quantity="other">Shortlist, %d open events</item>
+        <item quantity="one">Plan, %d open event</item>
+        <item quantity="other">Plan, %d open events</item>
     </plurals>
     <plurals name="plan_conflict_count">
         <item quantity="one">%d conflict</item>
@@ -31,8 +31,8 @@
         <item quantity="one">Watch later, %d event</item>
         <item quantity="other">Watch later, %d events</item>
     </plurals>
-    <!-- The first one is shown above a button named Shortlist, the second one when the day has nothing left to choose. -->
-    <string name="plan_empty_day">Nothing planned for this day yet. Shortlisting is the quickest way to start.</string>
+    <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
+    <string name="plan_empty_day">Nothing planned for this day yet. “Plan” takes you through the events one by one.</string>
     <string name="plan_empty_past">Nothing planned for this day.</string>
     <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->
     <string name="plan_share_day">Share day</string>
@@ -98,7 +98,7 @@
     <string name="own_ok">OK</string>
     <string name="own_cancel">Cancel</string>
     <!-- The screen that goes through the events of a day one by one. The numbers are the events still to decide about and all of them. -->
-    <string name="shortlist_title">Shortlist</string>
+    <string name="shortlist_title">Plan</string>
     <plurals name="shortlist_progress">
         <item quantity="one">%1$d of %2$d left</item>
         <item quantity="other">%1$d of %2$d left</item>
@@ -110,6 +110,8 @@
     <string name="shortlist_no">No</string>
     <string name="shortlist_maybe">Maybe</string>
     <string name="shortlist_going">Going</string>
+    <!-- Puts the event away without an answer. It comes again after the others -->
+    <string name="shortlist_skip">Skip</string>
     <!-- Titles in quotes, joined like a list -->
     <string name="shortlist_overlaps">Overlaps with %1$s</string>
     <!-- The same for what the visitor marked as Maybe -->
@@ -117,6 +119,11 @@
     <!-- Times such as Mon 10:00, separated by commas -->
     <string name="shortlist_repeats">Also runs %1$s</string>
     <string name="shortlist_done">All done</string>
+    <plurals name="shortlist_only_skipped">
+        <item quantity="one">Only %d skipped event left</item>
+        <item quantity="other">Only %d skipped events left</item>
+    </plurals>
+    <string name="shortlist_again">Go through them again</string>
     <string name="shortlist_nothing_open">Nothing open here</string>
     <!-- The argument is a kind or a track such as Workshop. -->
     <string name="shortlist_next">Next up is %1$s</string>

@@ -21,6 +21,7 @@ fun ShortlistRoute(
         onSelectTopic = viewModel::selectTopic,
         onVote = viewModel::vote,
         onUndo = viewModel::undo,
+        onShowSkipped = viewModel::showSkipped,
         onFailureShown = viewModel::onFailureShown,
         onOpenSession = onOpenSession,
         onBack = onBack,

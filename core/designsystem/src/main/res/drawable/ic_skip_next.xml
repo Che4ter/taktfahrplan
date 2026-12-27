@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for this app after Material Symbols Rounded "skip_next". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:autoMirrored="true">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M240,290C240,254 276,238 304,257L578,447C602,463 602,497 578,513L304,703C276,722 240,706 240,670ZM660,285A45,45 0,0 1,750 285L750,675A45,45 0,0 1,660 675Z" />
+</vector>

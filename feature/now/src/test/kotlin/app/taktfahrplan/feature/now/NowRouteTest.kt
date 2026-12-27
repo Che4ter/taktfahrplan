@@ -419,7 +419,7 @@ class NowRouteTest {
     fun nothingPlanned_leadsToTheShortlist() {
         show()
 
-        composeRule.onNodeWithText("Shortlist").performClick()
+        composeRule.onNodeWithText("Plan").performClick()
 
         assertEquals(listOf<Any>(CongressDay.Day1), opened)
     }

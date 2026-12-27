@@ -5,12 +5,16 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,10 +48,13 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -60,12 +67,15 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
@@ -87,7 +97,6 @@ import app.taktfahrplan.core.ui.withStrongPlace
 import app.taktfahrplan.feature.plan.R
 import app.taktfahrplan.feature.plan.quotedTitles
 import kotlin.math.abs
-import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import app.taktfahrplan.core.ui.R as UiR
@@ -97,7 +106,7 @@ private const val THRESHOLD = 0.33f
 
 private const val MAX_TILT = 6f
 
-/** The card to decide about. Swiping it to the right is a yes, to the left a no. */
+/** The card to decide about. Swiping it to the right is a yes, to the left a no, and up leaves it for later. */
 @Composable
 internal fun CardStack(
     card: ShortlistCard,
@@ -140,6 +149,7 @@ private fun SwipeableCard(
     onOpen: () -> Unit,
 ) {
     val swipe = rememberSwipe(onVote)
+    val scroll = rememberScrollState()
     // Undo and a vote that could not be stored bring back a card that is leaving, even before another one was there.
     LaunchedEffect(isActive, turn) { if (isActive) swipe.settle() }
 
@@ -150,15 +160,21 @@ private fun SwipeableCard(
             .padding(horizontal = 12.dp, vertical = 8.dp)
             // Every new card is read out as soon as it is there.
             .semantics { if (isActive) paneTitle = title }
-            .then(if (isActive) Modifier.swipeable(swipe) else Modifier)
+            .then(if (isActive) Modifier.swipeable(swipe).liftable(swipe, isAtItsEnd = { !scroll.canScrollForward }) else Modifier)
             .graphicsLayer {
-                translationX = swipe.offset
-                rotationZ = swipe.progress * MAX_TILT
+                translationX = swipe.offset.x
+                translationY = swipe.offset.y
+                rotationZ = swipe.tilt * MAX_TILT
             },
     ) {
-        CardContent(card, colorMode, onOpen)
+        CardContent(card, colorMode, scroll, onVote, onOpen)
         // On the side that leaves the screen last.
-        VoteBadge(swipe, Modifier.align(if (swipe.offset > 0) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight))
+        val side = when (swipe.leaning) {
+            Vote.Going -> AbsoluteAlignment.TopLeft
+            Vote.Skip -> Alignment.BottomCenter
+            else -> AbsoluteAlignment.TopRight
+        }
+        VoteBadge(swipe, Modifier.align(side))
     }
 }
 
@@ -178,50 +194,73 @@ private fun rememberSwipe(onVote: (Vote) -> Unit): Swipe {
 /** How far a card is moved and what that means. */
 private class Swipe(
     private val scope: CoroutineScope,
-    private val animation: () -> FiniteAnimationSpec<Float>,
+    private val animation: () -> FiniteAnimationSpec<Offset>,
     private val onVote: (Vote) -> Unit,
 ) {
-    private val position = Animatable(0f)
+    private val position = Animatable(Offset.Zero, Offset.VectorConverter)
 
-    var width by mutableIntStateOf(0)
+    var size by mutableStateOf(IntSize.Zero)
 
-    val offset: Float
+    val offset: Offset
         get() = position.value
 
     /** From -1 for a clear no to 1 for a clear yes. */
+    val tilt: Float
+        get() = shareOf(offset.x)
+
+    /** How much of the way to a vote the card is moved, from 0 to 1. */
     val progress: Float
-        get() = if (width == 0) 0f else (offset / (width * THRESHOLD)).coerceIn(-1f, 1f)
+        get() = maxOf(abs(tilt), -shareOf(offset.y))
+
+    /** Where the card is moved to, however little. */
+    val leaning: Vote? by derivedStateOf { voteTowards(offset) }
 
     /** What letting go now would mean. */
-    val vote: Vote? by derivedStateOf { voteOf(progress.toInt()) }
+    val vote: Vote? by derivedStateOf { leaning.takeIf { progress == 1f } }
 
-    fun moveBy(distance: Float) {
-        scope.launch { position.snapTo(position.value + distance) }
+    /** The same distance counts in every direction. */
+    private fun shareOf(distance: Float) = if (size.width == 0) 0f else (distance / (size.width * THRESHOLD)).coerceIn(-1f, 1f)
+
+    /** Up, but not further down than its place. */
+    fun moveBy(distance: Offset) {
+        scope.launch {
+            val (x, y) = position.value + distance
+            position.snapTo(Offset(x, y.coerceAtMost(0f)))
+        }
     }
 
-    /** Decides if the card is far enough or was flicked, unless it was on its way back to the middle. */
-    fun release(velocity: Float, flickVelocity: Float) {
-        val isFlick = abs(velocity) >= flickVelocity
+    /**
+     * Decides if the card is far enough or was flicked, unless it was on its way back to the middle. The [velocity] is the
+     * one along the direction that the finger took.
+     */
+    fun release(velocity: Offset, flickVelocity: Float) {
+        val isFlick = velocity.getDistance() >= flickVelocity
         val decision = when {
-            isFlick && velocity * offset < 0 -> null
-            isFlick -> voteOf(velocity.sign.toInt())
+            isFlick && velocity.x * offset.x + velocity.y * offset.y < 0 -> null
+            isFlick -> voteTowards(velocity)
             else -> vote
         }
         if (decision == null) {
             settle(velocity)
         } else {
-            scope.launch { position.animateTo(width * FAR_OUT * if (decision == Vote.Going) 1 else -1, animation(), velocity) }
+            val target = when (decision) {
+                Vote.Going -> Offset(size.width * FAR_OUT, 0f)
+                Vote.Skip -> Offset(0f, -size.height * FAR_OUT)
+                else -> Offset(-size.width * FAR_OUT, 0f)
+            }
+            scope.launch { position.animateTo(target, animation(), velocity) }
             onVote(decision)
         }
     }
 
-    fun settle(velocity: Float = 0f) {
-        scope.launch { position.animateTo(0f, animation(), velocity) }
+    fun settle(velocity: Offset = Offset.Zero) {
+        scope.launch { position.animateTo(Offset.Zero, animation(), velocity) }
     }
 
-    private fun voteOf(direction: Int): Vote? = when (direction) {
-        1 -> Vote.Going
-        -1 -> Vote.No
+    private fun voteTowards(way: Offset): Vote? = when {
+        -way.y > abs(way.x) -> Vote.Skip
+        way.x > 0 -> Vote.Going
+        way.x < 0 -> Vote.No
         else -> null
     }
 }
@@ -238,7 +277,7 @@ private fun Modifier.swipeable(swipe: Swipe): Modifier {
     val windowWidth = LocalWindowInfo.current.containerSize.width
     var left by remember { mutableFloatStateOf(0f) }
     return this
-        .onSizeChanged { swipe.width = it.width }
+        .onSizeChanged { swipe.size = it }
         .onGloballyPositioned { left = it.positionInWindow().x }
         .pointerInput(swipe, edges, density, direction, windowWidth) {
             val velocity = VelocityTracker()
@@ -250,17 +289,55 @@ private fun Modifier.swipeable(swipe: Swipe): Modifier {
                     isFollowing = x >= edges.getLeft(density, direction) && x <= windowWidth - edges.getRight(density, direction)
                     velocity.resetTracking()
                 },
-                onDragEnd = { if (isFollowing) swipe.release(velocity.calculateVelocity().x, FlickVelocity.toPx()) },
+                onDragEnd = { if (isFollowing) swipe.release(Offset(velocity.calculateVelocity().x, 0f), FlickVelocity.toPx()) },
                 // The system took over, for example for its back gesture. That is no vote.
                 onDragCancel = { swipe.settle() },
             ) { change, amount ->
                 if (isFollowing) {
                     velocity.addPointerInputChange(change)
                     change.consume()
-                    swipe.moveBy(amount.x)
+                    swipe.moveBy(amount.copy(y = 0f))
                 }
             }
         }
+}
+
+/**
+ * Lifts the card with a finger that goes up. The text of the card scrolls the same way, so this only takes a finger that
+ * comes down when the text [is at its end][isAtItsEnd], and takes it before the text can.
+ */
+private fun Modifier.liftable(swipe: Swipe, isAtItsEnd: () -> Boolean): Modifier = pointerInput(swipe) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (!isAtItsEnd()) return@awaitEachGesture
+        val velocity = VelocityTracker()
+        var isLifting = false
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.find { it.id == down.id } ?: break
+            if (!change.pressed) {
+                when {
+                    !isLifting -> Unit
+                    // The system took over.
+                    change.isConsumed -> swipe.settle()
+                    else -> {
+                        change.consume()
+                        swipe.release(Offset(0f, velocity.calculateVelocity().y), FlickVelocity.toPx())
+                    }
+                }
+                return@awaitEachGesture
+            }
+            velocity.addPointerInputChange(change)
+            val (x, y) = change.position - down.position
+            if (!isLifting) {
+                if (maxOf(abs(x), abs(y)) <= viewConfiguration.touchSlop) continue
+                if (-y <= abs(x)) return@awaitEachGesture
+                isLifting = true
+            }
+            swipe.moveBy(Offset(0f, change.positionChange().y))
+            change.consume()
+        }
+        if (isLifting) swipe.settle()
+    }
 }
 
 /** Per second. */
@@ -269,16 +346,7 @@ private val FlickVelocity = 600.dp
 /** Names the vote while the card is moved, and stands out as soon as it would count. */
 @Composable
 private fun VoteBadge(swipe: Swipe, modifier: Modifier = Modifier) {
-    val leaning by remember(swipe) {
-        derivedStateOf {
-            when {
-                swipe.offset > 0 -> Vote.Going
-                swipe.offset < 0 -> Vote.No
-                else -> null
-            }
-        }
-    }
-    val vote = leaning ?: return
+    val vote = swipe.leaning ?: return
     val scheme = MaterialTheme.colorScheme
     val plan = TaktfahrplanTheme.colors
     val (container, content) = when {
@@ -288,7 +356,7 @@ private fun VoteBadge(swipe: Swipe, modifier: Modifier = Modifier) {
     }
     Surface(
         // The buttons say the same to the screen reader.
-        modifier = modifier.padding(12.dp).graphicsLayer { alpha = abs(swipe.progress) }.clearAndSetSemantics {},
+        modifier = modifier.padding(12.dp).graphicsLayer { alpha = swipe.progress }.clearAndSetSemantics {},
         shape = MaterialTheme.shapes.medium,
         color = container,
         contentColor = content,
@@ -305,8 +373,14 @@ private fun VoteBadge(swipe: Swipe, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CardContent(card: ShortlistCard, colorMode: ColorMode, onOpen: () -> Unit) {
+private fun CardContent(card: ShortlistCard, colorMode: ColorMode, scroll: ScrollState, onVote: (Vote) -> Unit, onOpen: () -> Unit) {
     val session = card.session
+    val votes = Vote.entries.map { vote ->
+        CustomAccessibilityAction(stringResource(vote.label)) {
+            onVote(vote)
+            true
+        }
+    }
     val colors = sessionColors(session, colorMode)
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -315,7 +389,7 @@ private fun CardContent(card: ShortlistCard, colorMode: ColorMode, onOpen: () ->
         contentColor = colors.onContainer,
     ) {
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val category = listOfNotNull(stringResource(kindName(session.kind)), session.track?.let { stringResource(trackName(it)) })
@@ -330,6 +404,7 @@ private fun CardContent(card: ShortlistCard, colorMode: ColorMode, onOpen: () ->
                         role = Role.Button,
                         onClick = dropUnlessResumed(block = onOpen),
                     )
+                    .semantics { customActions = votes }
                     .heightIn(min = 48.dp)
                     .wrapContentHeight(),
                 style = MaterialTheme.typography.headlineSmall,

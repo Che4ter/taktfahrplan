@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
@@ -26,13 +27,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -50,6 +52,7 @@ import app.taktfahrplan.feature.plan.berlin
 import app.taktfahrplan.feature.plan.capture
 import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -93,6 +96,8 @@ class ShortlistScreenTest {
         failure = null,
         colorMode = ColorMode.Kind,
     )
+    private val short = content.copy(card = card.copy(englishText = null, overlaps = PlanOverlaps(emptyList(), emptyList())))
+    private val onlySkipped = content.copy(openCount = 2, card = null, skipped = setOf("a", "b"))
     private val done = content.copy(openCount = 0, card = null, nextTopic = Topic.OfKind(SessionKind.Workshop))
 
     @Test
@@ -116,6 +121,17 @@ class ShortlistScreenTest {
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-420dpi")
     fun shortlistScreen_done_german() = capture(done)
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp-420dpi", fontScale = 2f)
+    fun shortlistScreen_smallPhone_fontScale200() = capture(content)
+
+    @Test
+    fun shortlistScreen_onlySkipped() = capture(onlySkipped.copy(nextTopic = Topic.OfKind(SessionKind.Workshop)))
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp-420dpi", fontScale = 2f)
+    fun shortlistScreen_onlySkipped_german_fontScale200() = capture(onlySkipped)
 
     @Test
     fun shortlistScreen_neverLoaded() = capture(ShortlistUiState.Offline(SyncError.Offline, retrying = false))
@@ -145,6 +161,17 @@ class ShortlistScreenTest {
     }
 
     @Test
+    fun shortlistScreen_halfLifted() {
+        show(short)
+        composeRule.onNode(isCard(talk.title)).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -width * 0.045f)) }
+        }
+        // Without the checks, because the title is half behind the bar for this moment.
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
     fun shortlistScreen_overlaps_setTheMaybeApart() {
         show(content)
 
@@ -155,9 +182,19 @@ class ShortlistScreenTest {
     @Test
     fun shortlistScreen_buttons_vote() {
         show(content)
-        listOf("No", "Maybe", "Going").forEach { composeRule.onNodeWithText(it).performClick() }
+        listOf("No", "Maybe", "Going", "Skip").forEach { composeRule.onNodeWithText(it).performClick() }
 
-        assertEquals(listOf<Any?>(talk.id to Vote.No, talk.id to Vote.Maybe, talk.id to Vote.Going), events)
+        assertEquals(Vote.entries.map { talk.id to it }, events)
+    }
+
+    @Test
+    fun shortlistScreen_cardForAScreenReader_hasTheAnswersAsActions() {
+        show(content)
+        val actions = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        composeRule.runOnIdle { actions.forEach { assertTrue(it.action()) } }
+
+        assertEquals(listOf("No", "Maybe", "Going", "Skip"), actions.map { it.label })
+        assertEquals(Vote.entries.map { talk.id to it }, events)
     }
 
     /** Yellow says that something is in the plan, so not before that. */
@@ -192,13 +229,81 @@ class ShortlistScreenTest {
     }
 
     @Test
-    fun shortlistScreen_swipedTooShortOrVertically_doesNotVote() {
-        show(content)
+    fun shortlistScreen_swipedTooShortOrDown_doesNotVote() {
+        show(short)
         swipeCard(0.4f, 0.6f)
-        composeRule.onNode(isCard(talk.title)).performTouchInput { swipeUp() }
+        liftCard(0.6f, 0.45f)
+        liftCard(0.3f, 0.8f)
 
         assertTrue(events.isEmpty())
-        composeRule.onNodeWithText("No").assertIsDisplayed()
+        composeRule.onNodeWithText(talk.title).assertIsDisplayed()
+    }
+
+    @Test
+    fun shortlistScreen_swipedUp_skips() {
+        show(short)
+        liftCard(0.8f, 0.3f)
+
+        assertEquals(listOf<Any?>(talk.id to Vote.Skip), events)
+        composeRule.onNodeWithText(talk.title).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun shortlistScreen_swipedUpAndBack_doesNotSkip() {
+        show(short)
+        composeRule.onNode(isCard(talk.title)).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -width * 0.05f)) }
+            repeat(10) { moveBy(Offset(0f, width * 0.05f)) }
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertTrue(events.isEmpty())
+    }
+
+    /** The finger that reaches the end of the text only skips when it comes again. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-420dpi")
+    fun shortlistScreen_longTextSwipedUp_scrollsToItsEndFirst() {
+        show(content)
+        assertTrue("the text has to be longer than the card", scrolled().let { it.value() == 0f && it.maxValue() > 0f })
+
+        liftCard(0.8f, 0.6f)
+        assertTrue(scrolled().value() > 0f)
+        repeat(8) {
+            if (scrolled().value() < scrolled().maxValue()) liftCard(0.9f, 0.1f, durationMillis = 200)
+            assertTrue("skipped while it scrolled", events.isEmpty())
+        }
+        assertEquals(scrolled().maxValue(), scrolled().value())
+
+        liftCard(0.8f, 0.3f)
+        assertEquals(listOf<Any?>(talk.id to Vote.Skip), events)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-420dpi")
+    fun shortlistScreen_longTextAtItsEnd_scrollsBackUp() {
+        show(content)
+        repeat(8) { if (scrolled().value() < scrolled().maxValue()) liftCard(0.9f, 0.1f, durationMillis = 200) }
+        liftCard(0.3f, 0.8f)
+
+        assertTrue(scrolled().value() < scrolled().maxValue())
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun shortlistScreen_liftTakenOverBySystem_doesNotSkip() {
+        show(short)
+        composeRule.onNode(isCard(talk.title)).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -width * 0.045f)) }
+            cancel()
+        }
+        composeRule.waitForIdle()
+
+        assertTrue(events.isEmpty())
+        composeRule.onNodeWithText(talk.title).assertIsDisplayed()
     }
 
     @Test
@@ -283,7 +388,7 @@ class ShortlistScreenTest {
     fun shortlistScreen_barAndChips_undoCloseAndSelect() {
         show(content)
         composeRule.onNodeWithText("Main stage").assertIsSelected()
-        composeRule.onNodeWithContentDescription("Undo").performClick()
+        composeRule.onNodeWithText("Undo").performClick()
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Security"))
         composeRule.onNodeWithText("Security").performClick()
         composeRule.onNodeWithContentDescription("Close").performClick()
@@ -292,12 +397,28 @@ class ShortlistScreenTest {
     }
 
     @Test
-    fun shortlistScreen_undo_isBesideTheAnswers() {
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun shortlistScreen_buttons_areThreeEqualAnswersAboveUndoAndSkip() {
         show(content)
 
-        val undo = composeRule.onNodeWithContentDescription("Undo").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).getBoundsInRoot()
-        val answer = composeRule.onNodeWithText("Maybe").getBoundsInRoot()
-        assertTrue("$undo is not beside $answer", undo.top < answer.bottom && undo.bottom > answer.top)
+        val (no, maybe, going) = listOf("Nein", "Vielleicht", "Dabei").map { composeRule.onNodeWithText(it).getBoundsInRoot() }
+        assertEquals(listOf(no.top, no.top), listOf(maybe.top, going.top))
+        listOf(maybe, going).forEach { assertEquals(no.width.value, it.width.value, 1f) }
+        val (undo, skip) = listOf("Rückgängig", "Überspringen")
+            .map { composeRule.onNodeWithText(it).assertHeightIsAtLeast(48.dp).getBoundsInRoot() }
+        assertTrue("$undo is not below $no", undo.top >= no.bottom && skip.top == undo.top)
+        assertTrue("$undo and $skip are not at the ends", undo.left <= no.left && skip.right >= going.right)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp-420dpi", fontScale = 2f)
+    fun shortlistScreen_largeText_keepsTheNamesOfUndoAndSkip() {
+        show(content)
+        listOf("Rückgängig", "Überspringen").forEach {
+            composeRule.onNodeWithContentDescription(it).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        }
+
+        assertEquals(listOf<Any?>("undo", talk.id to Vote.Skip), events)
     }
 
     @Test
@@ -312,7 +433,7 @@ class ShortlistScreenTest {
     fun shortlistScreen_nothingToUndo_disablesTheButton() {
         show(content.copy(canUndo = false))
 
-        composeRule.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+        composeRule.onNodeWithText("Undo").assertIsNotEnabled()
     }
 
     @Test
@@ -327,6 +448,16 @@ class ShortlistScreenTest {
         composeRule.onNodeWithText("Next up is Workshop").assertDoesNotExist()
     }
 
+    @Test
+    fun shortlistScreen_onlySkippedLeft_offersThemAgain() {
+        show(onlySkipped)
+        composeRule.onNodeWithText("Only 2 skipped events left").assertIsDisplayed()
+        composeRule.onNodeWithText("Go through them again").performClick()
+        composeRule.onNodeWithText("Undo").performClick()
+
+        assertEquals(listOf<Any?>("again", "undo"), events)
+    }
+
     private var state by mutableStateOf<ShortlistUiState>(ShortlistUiState.Loading)
 
     private fun isCard(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
@@ -337,6 +468,16 @@ class ShortlistScreenTest {
         }
         composeRule.waitForIdle()
     }
+
+    private fun liftCard(from: Float, to: Float, durationMillis: Long = 800) {
+        composeRule.onNode(isCard(talk.title)).performTouchInput {
+            swipe(center.copy(y = height * from), center.copy(y = height * to), durationMillis)
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun scrolled() = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
 
     private fun capture(uiState: ShortlistUiState) {
         show(uiState)
@@ -356,6 +497,7 @@ class ShortlistScreenTest {
             onSelectTopic = events::add,
             onVote = { id: SessionId, vote: Vote -> events += id to vote },
             onUndo = { events += "undo" },
+            onShowSkipped = { events += "again" },
             onFailureShown = {},
             onOpenSession = events::add,
             onBack = { events += "back" },

@@ -248,15 +248,15 @@ class EventSheetTest {
         data = small()
         launch()
         tab("My day").performClick()
-        waitFor(hasContentDescription("Shortlist, ", substring = true))
-        composeRule.onNode(hasContentDescription("Shortlist, ", substring = true)).performClick()
+        waitFor(hasContentDescription("Plan, ", substring = true))
+        composeRule.onNode(hasContentDescription("Plan, ", substring = true)).performClick()
         waitFor(hasText("Workshop"))
         composeRule.onNodeWithText("Workshop").performClick()
         waitFor(hasText("Event") and hasClickAction())
 
         composeRule.onNode(hasText("Event") and hasClickAction()).performClick()
         assertSheet("Event")
-        assertBehind("Shortlist")
+        assertBehind("Plan")
         tapOutside()
 
         assertNoSheet()
