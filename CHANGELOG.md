@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Links to events can open here instead of the Fahrplan app, the settings show how
+- “Open in the Hub” always opens the browser
+- Looks for updates every 15 minutes, or at once with the button in the settings
+
 ## 0.0.9 (2026-12-27)
 
 - Filter by a single room, such as the c3lounge
