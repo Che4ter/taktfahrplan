@@ -10,6 +10,8 @@ import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
@@ -22,6 +24,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,7 +48,7 @@ class WhatsNextTest {
     /** Was added after the walking times were measured. */
     private val added = Room(RoomId("added"), "Added", Hall.B7, point = null)
     private val measured = MeasuredWalks(
-        minutes = mapOf(here.id to mapOf(near.id to 2, far.id to 20)),
+        minutes = mapOf(here.id to mapOf(near.id to 2, far.id to 20), near.id to mapOf(here.id to 2)),
         halls = mapOf(here.id to here.hall, near.id to near.hall, far.id to far.hall),
     )
 
@@ -61,6 +64,18 @@ class WhatsNextTest {
 
     private fun TestScope.whatsNext(position: PositionRepository = this@WhatsNextTest.position) =
         WhatsNext(plan, schedule, position, clock, StandardTestDispatcher(testScheduler)) { measured }
+
+    /** Adds these [sessions] to the schedule and to the plan. */
+    private suspend fun given(vararg sessions: Session) {
+        schedule.serve((schedule.sessions.first() + sessions).distinctBy { it.id })
+        assertEquals(SyncResult.Updated, schedule.sync())
+        plan(*sessions)
+    }
+
+    private suspend fun TestScope.momentAfter(time: Duration): Moment {
+        clock.advanceBy(time)
+        return whatsNext().moments.first()
+    }
 
     private suspend fun plan(vararg sessions: Session) = sessions.forEach { plan.setPick(it.id, PickState.Going) }
 
@@ -149,8 +164,94 @@ class WhatsNextTest {
         advanceTimeBy(1.minutes)
         runCurrent()
 
-        assertEquals(setOf(null), seen.filter { it.now > noon }.map { it.outlook.room }.toSet())
+        assertEquals(setOf(null), seen.filter { it.now > noon }.map { it.place }.toSet())
         assertEquals("near", seen.last().next.id)
+    }
+
+    @Test
+    fun place_sessionBegunAfterTheRoomWasSet_isItsRoomAsAnEstimate() = runTest {
+        val before = session("before", start = noon + 10.minutes).copy(roomId = here.id)
+        given(before, inNear, inFar)
+        position.setRoom(near.id)
+        assertEquals(Place(near, isEstimate = false), momentAfter(9.minutes).place)
+
+        val moment = momentAfter(1.minutes)
+
+        assertEquals(Place(here, isEstimate = true), moment.place)
+        assertEquals(Triple("before", 2.minutes, false), moment.next?.let { Triple(it.id, it.walk, it.isWalkEstimate) })
+        val later = momentAfter(5.minutes).next
+        assertEquals(Triple("far", 20.minutes, true), later?.let { Triple(it.id, it.walk, it.isWalkEstimate) })
+    }
+
+    @Test
+    fun place_roomSetAfterTheSessionBegan_isThatRoom() = runTest {
+        given(session("before", start = noon + 10.minutes).copy(roomId = here.id), inNear, inFar)
+        momentAfter(11.minutes)
+
+        position.setRoom(near.id)
+
+        assertEquals(Place(near, isEstimate = false), momentAfter(1.minutes).place)
+    }
+
+    @Test
+    fun place_noRoomWasEverSet_isTheRoomOfTheLastSession() = runTest {
+        given(
+            session("first", start = noon + 10.minutes).copy(roomId = near.id),
+            session("second", start = noon + 20.minutes).copy(roomId = here.id),
+            session("nowhere", start = noon + 30.minutes).copy(roomId = null),
+            session("cancelled", start = noon + 40.minutes).copy(roomId = far.id, cancelled = true),
+        )
+        assertNull(momentAfter(9.minutes).place)
+        assertEquals(near, momentAfter(1.minutes).place?.room)
+
+        assertEquals(here, momentAfter(50.minutes).place?.room)
+    }
+
+    @Test
+    fun place_onlyMaybe_isUnknown() = runTest {
+        given(session("maybe", start = noon + 10.minutes).copy(roomId = here.id))
+        plan.setPick(SessionId("maybe"), PickState.Maybe)
+
+        assertNull(momentAfter(20.minutes).place)
+    }
+
+    /** Like a position, but as long as the session goes on, the visitor is probably still there. */
+    @Test
+    fun place_threeHoursAfterTheSession_isUnknown() = runTest {
+        given(session("long", start = noon).copy(end = noon + 5.hours, roomId = here.id))
+        assertEquals(here, momentAfter(4.hours).place?.room)
+        assertEquals(here, momentAfter(4.hours - 1.minutes).place?.room)
+
+        assertNull(momentAfter(1.minutes).place)
+    }
+
+    @Test
+    fun place_nextCongressDay_isUnknown() = runTest {
+        given(session("night", start = noon + 16.hours).copy(roomId = here.id))
+        assertEquals(here, momentAfter(18.hours - 1.minutes).place?.room)
+
+        assertNull(momentAfter(1.minutes).place)
+    }
+
+    @Test
+    fun plannedAhead_sessionBegun_hasTheWaysFromThere() = runTest {
+        given(session("before", start = noon + 10.minutes).copy(roomId = here.id), inFar)
+        val outlook = whatsNext().outlook.first()
+
+        assertEquals(listOf(null, null), outlook.plannedAhead(noon).map { it.walk })
+        val far = outlook.plannedAhead(noon + 10.minutes).last()
+
+        assertEquals(20.minutes to true, far.walk to far.isWalkEstimate)
+    }
+
+    @Test
+    fun nextPlaceAfter_isTheStartOfTheNextSessionWithARoom() = runTest {
+        given(session("nowhere", start = noon + 5.minutes).copy(roomId = null), inNear, inFar)
+        val outlook = whatsNext().outlook.first()
+
+        assertEquals(inNear.start, outlook.nextPlaceAfter(noon))
+        assertEquals(inFar.start, outlook.nextPlaceAfter(inNear.start))
+        assertNull(outlook.nextPlaceAfter(inFar.start))
     }
 
     @Test

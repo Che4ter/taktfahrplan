@@ -73,6 +73,20 @@ class NowContentTest {
         assertEquals(near.id, contentAt("27T14:04", listOf(near, far), planOf(near, far), room = null).next?.id)
     }
 
+    /** The visitor has not chosen a room, but sits in a talk of the plan. */
+    @Test
+    fun room_plannedSessionHasBegun_isItsRoomWithEstimatedWays() {
+        val begun = session("begun", "27T13:30", "27T14:30", access)
+        val next = session("next", "27T14:35", "27T15:00", fork)
+        val open = session("open", "27T14:20", "27T14:30", fork)
+
+        val content = contentAt("27T14:04", listOf(begun, next, open), planOf(begun, next), room = null)
+
+        assertEquals(access, content.spontaneous?.room)
+        assertEquals(10.minutes to true, content.next?.let { it.walk to it.isWalkEstimate })
+        assertEquals(listOf(10.minutes to true), content.spontaneous?.startingSoon?.rows?.map { it.walk to it.isWalkEstimate })
+    }
+
     @Test
     fun next_ownEntry_hasNoSession() {
         val content = contentAt("27T14:04", listOf(talk), planOf(talk, own = listOf(own("Lunch", "27T14:10", "27T14:30"))))

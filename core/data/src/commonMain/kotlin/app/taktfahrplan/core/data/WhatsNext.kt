@@ -3,16 +3,20 @@ package app.taktfahrplan.core.data
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.NextUp
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Position
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.nextUp
 import app.taktfahrplan.core.model.plannedAhead
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +48,7 @@ public class WhatsNext(
         scheduleRepository.sessions,
         scheduleRepository.rooms,
         flow { emit(measuredWalks()) },
+        positionRepository.lastSetAt,
         ::Known,
     )
 
@@ -69,12 +74,14 @@ public class WhatsNext(
         private val sessions: List<Session>,
         private val rooms: Map<RoomId, Room>,
         private val walks: MeasuredWalks,
+        private val positionSetAt: Instant?,
     ) {
         fun from(position: Position?) = Outlook(
             plan = (planState as? PlanState.Readable)?.plan ?: Plan(emptyMap(), emptyList(), emptySet()),
             sessions = sessions,
             rooms = rooms,
             position = position,
+            positionSetAt = positionSetAt,
             measuredWalks = walks,
             isPlanRead = planState is PlanState.Readable,
         )
@@ -90,23 +97,74 @@ public class Outlook(
     public val rooms: Map<RoomId, Room>,
     /** The one that still counts, if there is any. */
     public val position: Position?,
+    /** Also of a position that no longer counts. */
+    public val positionSetAt: Instant?,
     measuredWalks: MeasuredWalks,
     /** `false` as long as nobody knows whether there is anything in the [plan]. */
     public val isPlanRead: Boolean = true,
 ) {
-    /** Where the visitor is, or `null` if that is unknown or no room of the schedule. */
-    public val room: Room? = position?.roomId?.let(rooms::get)
-
     /** The walking times among all [rooms], also those that were added after the times were measured. */
     public val walking: WalkingTimes = measuredWalks.among(rooms.values)
 
+    /** The Going picks in a known room, in the order in which the visitor goes there. */
+    private val visits: List<Session> by lazy {
+        sessions
+            .filter { !it.cancelled && it.roomId in rooms && plan.picks[it.id]?.state == PickState.Going }
+            .sortedWith(compareBy({ it.start }, { it.end }, { it.id.value }))
+    }
+
     /** Everything planned that is not over at [now], see [app.taktfahrplan.core.model.plannedAhead]. */
-    public fun plannedAhead(now: Instant): List<NextUp> = plannedAhead(sessions, now, room?.id, plan, walking)
+    public fun plannedAhead(now: Instant): List<NextUp> =
+        plannedAhead(sessions, now, placeAt(now)?.room?.id, plan, walking).map { it.seenAt(now) }
+
+    /**
+     * Where the visitor is at [now], or `null` if that is unknown or no room of the schedule.
+     *
+     * A session of the plan that has begun since the [position] was set says more than the position does. Like the
+     * position it counts only for some time after it, and only on the same day of the congress.
+     */
+    public fun placeAt(now: Instant): Place? = placeFrom(visitAt(now))
+
+    /** When the visitor goes to the first session in a known room that begins after [now], if there is any. */
+    public fun nextPlaceAfter(now: Instant): Instant? = visits.firstOrNull { it.start > now }?.start
+
+    internal fun nextUp(now: Instant): NextUp? =
+        nextUp(sessions, now, placeAt(now)?.room?.id, plan, walking)?.seenAt(now)
+
+    private fun visitAt(now: Instant, before: Session? = null): Session? = visits
+        .lastOrNull { it.start <= now && it != before }
+        ?.takeIf { positionSetAt == null || it.start > positionSetAt }
+        ?.takeIf { now - it.end < positionCountsFor && congressDayOf(it.start) == congressDayOf(now) }
+
+    private fun placeFrom(visit: Session?): Place? = if (visit != null) {
+        Place(rooms.getValue(checkNotNull(visit.roomId)), isEstimate = true)
+    } else {
+        position?.roomId?.let(rooms::get)?.let { Place(it, isEstimate = false) }
+    }
+
+    private fun NextUp.seenAt(now: Instant): NextUp {
+        val visit = visitAt(now) ?: return this
+        if ((item as? PlanItem.Picked)?.session != visit) return copy(isWalkEstimate = walk != null)
+        // Those who are late for it are still on the way from where they were before.
+        val from = placeFrom(visitAt(now, before = visit))
+        val way = walking.between(from?.room?.id, visit.roomId)
+        return copy(walk = way?.minutes?.minutes, isWalkEstimate = way != null && (way.isEstimate || from?.isEstimate == true))
+    }
 }
+
+/** Where the visitor is. */
+public data class Place(
+    val room: Room,
+    /** Whether nobody has said so, and it only follows from the plan. Then every way from here is an estimate too. */
+    val isEstimate: Boolean,
+)
 
 /** An [outlook] at the time [now], and what is next then. */
 public class Moment(public val now: Instant, public val outlook: Outlook) {
-    private val upcoming: NextUp? = nextUp(outlook.sessions, now, outlook.room?.id, outlook.plan, outlook.walking)
+    /** Where the visitor is, see [Outlook.placeAt]. */
+    public val place: Place? = outlook.placeAt(now)
+
+    private val upcoming: NextUp? = outlook.nextUp(now)
 
     // Early in the morning it can be time to leave for the next day while this one is not over yet.
     private val isForToday: Boolean = upcoming != null && upcoming.leaveAt < endOfDay(now)

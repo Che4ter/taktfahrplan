@@ -144,6 +144,15 @@ class DayPlanTest {
     }
 
     @Test
+    fun rows_plannedSessionHasBegun_nextIsSeenFromItsRoom() {
+        val begun = picked("begun", "27T12:30", "27T13:30")
+        val near = picked("near", "27T14:00", "27T15:00")
+        val far = picked("far", "27T14:05", "27T15:00", lab.id)
+
+        assertEquals(listOf("far"), nextIn(rowsOf(begun, near, far, now = "27T13:20")))
+    }
+
+    @Test
     fun rows_ownEntry_canBeNext() {
         val rows = rowsOf(picked("talk", "27T14:00", "27T15:00"), own = listOf(own(1, "27T13:00", "27T13:30")), now = "27T12:00")
 
@@ -269,7 +278,14 @@ class DayPlanTest {
         day: CongressDay = CongressDay.Day1,
     ): List<PlanRow> {
         val position = from?.let { Position(it.id, PositionSource.Manual, precisionMeters = null) }
-        val outlook = Outlook(planOf(picks.asList(), own, dismissed), picks.map { it.session } + others, rooms, position, walking)
+        val outlook = Outlook(
+            plan = planOf(picks.asList(), own, dismissed),
+            sessions = picks.map { it.session } + others,
+            rooms = rooms,
+            position = position,
+            positionSetAt = from?.let { berlin(now) },
+            measuredWalks = walking,
+        )
         return rowsOf(day, Moment(berlin(now), outlook))
     }
 

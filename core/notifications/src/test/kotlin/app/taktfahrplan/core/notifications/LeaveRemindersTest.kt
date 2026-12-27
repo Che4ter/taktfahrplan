@@ -672,6 +672,40 @@ class LeaveRemindersTest {
     }
 
     @Test
+    fun reminder_sessionInAnotherRoomHasBegun_leavesFromThere() = runTest {
+        memory.offset = 2.minutes
+        val first = session("first", "13:00", here)
+        schedule(first, talk)
+        val reminders = planned(first, talk, from = null)
+        reminders.reschedule()
+        assertEquals(mapOf("first" to at("12:50"), "talk" to at("14:10")), alarms.times)
+
+        moveTo("12:58")
+        reminders.reschedule()
+        assertEquals(at("13:02"), alarms.updateAt)
+        moveTo("13:02")
+        reminders.onAlarm(null)
+
+        assertEquals(mapOf("talk" to at("13:55")), alarms.times)
+        assertEquals(at("14:10") to true, alarms.reminders.single().let { it.leaveAt to it.isEstimate })
+    }
+
+    @Test
+    fun reminder_sessionHasBegunAndThePositionExpires_forgetsTheLeavingTime() = runTest {
+        val first = session("first", "13:00", modify)
+        schedule(first, talk)
+        val reminders = planned(first, talk)
+        reminders.reschedule()
+        assertEquals(at("13:55"), alarms.times["talk"])
+
+        moveTo("13:10")
+        position.expire()
+        reminders.reschedule()
+
+        assertEquals(at("14:10"), alarms.times["talk"])
+    }
+
+    @Test
     fun reminder_visitorSomewhereElse_forgetsTheLeavingTime() = runTest {
         val reminders = planned(talk)
         reminders.reschedule()
@@ -839,7 +873,6 @@ class LeaveRemindersTest {
         planRepository = plan,
         whatsNext = WhatsNext(plan, schedule, position, clock, StandardTestDispatcher(testScheduler)) { measured },
         scheduleSync = ScheduleSync(schedule, backgroundScope, clock),
-        positionRepository = position,
         settingsRepository = settings,
         alarms = alarms,
         notifications = notifications,

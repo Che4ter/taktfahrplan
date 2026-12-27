@@ -35,7 +35,6 @@ public class NotificationsContainer internal constructor(
         planRepository = data.planRepository,
         whatsNext = data.whatsNext,
         scheduleSync = data.scheduleSync,
-        positionRepository = data.positionRepository,
         settingsRepository = data.settingsRepository,
         alarms = SystemReminderAlarms(context),
         notifications = SystemReminderNotifications(context, systemAccess::canPromote, openEvent),

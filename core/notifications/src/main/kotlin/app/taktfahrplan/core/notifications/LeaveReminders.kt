@@ -2,7 +2,6 @@ package app.taktfahrplan.core.notifications
 
 import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.data.PlanRepository
-import app.taktfahrplan.core.data.PositionRepository
 import app.taktfahrplan.core.data.ScheduleSync
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
@@ -70,7 +69,6 @@ internal class LeaveReminders(
     private val planRepository: PlanRepository,
     whatsNext: WhatsNext,
     private val scheduleSync: ScheduleSync,
-    positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
     private val alarms: ReminderAlarms,
     private val notifications: ReminderNotifications,
@@ -100,13 +98,12 @@ internal class LeaveReminders(
     /** What the reminders follow from, as soon as all of it could be read. */
     private val sources: Flow<Sources> = combine(
         whatsNext.outlook,
-        positionRepository.lastSetAt,
         settingsRepository.settings.map { it.reminders }.distinctUntilChanged(),
-    ) { outlook, positionSetAt, enabled ->
+    ) { outlook, enabled ->
         when {
             !enabled -> Sources.Off
             !outlook.isPlanRead || !outlook.sessions.haveAllPicksOf(outlook.plan) -> null
-            else -> Sources.On(outlook, positionSetAt)
+            else -> Sources.On(outlook)
         }
     }.filterNotNull()
 
@@ -232,10 +229,15 @@ internal class LeaveReminders(
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
         val leaving = wanted.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
         val starting = wanted.filter { it.phaseAt(now) == Phase.StartsSoon }.map { it.start }
-        val lead = refreshBefore + memory.refreshOffset()
+        val offset = memory.refreshOffset()
+        val lead = refreshBefore + offset
         val refreshes = (leaving + starting + later.map { it.showFrom }).associateWith { it - lead }
         refreshedFor = refreshes.filter { (moment, refresh) -> refresh <= now && moment > now }.keys.maxOrNull()
-        alarms.set(later.sortedBy { it.showFrom }, updateAt = (leaving + refreshes.values).filter { it > now }.minOrNull())
+        // Then the ways to the later ones are others. With the offset, because the alarm can ask the server.
+        val moved = (sources as? Sources.On)?.outlook?.nextPlaceAfter(now - offset)
+            ?.takeIf { moment -> reminders.any { it.start > moment } }?.plus(offset)
+        val updates = leaving + refreshes.values + listOfNotNull(moved)
+        alarms.set(later.sortedBy { it.showFrom }, updateAt = updates.filter { it > now }.minOrNull())
         memory.rememberWays(reminders.knownWays())
     }
 
@@ -269,8 +271,9 @@ internal class LeaveReminders(
      */
     private suspend fun List<Reminder>.withKnownWays(sources: Sources.On, now: Instant): List<Reminder> {
         // A position from the future means that the clock was set back, so nobody knows how old it is.
-        val setAt = sources.positionSetAt?.takeIf { it <= now }
-        if (sources.outlook.position != null || setAt == null) return this
+        val setAt = sources.outlook.positionSetAt?.takeIf { it <= now }
+        val isPlaceKnown = sources.outlook.position != null || sources.outlook.placeAt(now) != null
+        if (isPlaceKnown || setAt == null) return this
         val ways = memory.knownWays()
         val lastDue = setAt + positionCountsFor + waysOutlastPosition
         return map { reminder ->
@@ -307,9 +310,5 @@ private sealed interface Sources {
     /** The visitor wants no reminders. */
     data object Off : Sources
 
-    class On(
-        val outlook: Outlook,
-        /** Also of a position that no longer counts. */
-        val positionSetAt: Instant?,
-    ) : Sources
+    class On(val outlook: Outlook) : Sources
 }

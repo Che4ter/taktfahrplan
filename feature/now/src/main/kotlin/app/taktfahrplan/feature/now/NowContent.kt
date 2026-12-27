@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.now
 
 import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.Outlook
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.NextUp
@@ -52,9 +53,9 @@ internal fun contentOf(
         later = moment.later?.let { LaterEvent(it.item.title, it.item.start) },
         dayToSort = today?.takeIf { moment.next == null && it.isToSort(outlook.sessions, outlook.plan, now) },
         spontaneous = today?.let {
-            val search = Search(outlook, changes, now, input)
+            val search = Search(outlook, moment.place, changes, now, input)
             Spontaneous(
-                room = outlook.room,
+                room = moment.place?.room,
                 rooms = RoomChoice(recent = recentRooms.mapNotNull(outlook.rooms::get), halls = outlook.rooms.values.byHall()),
                 freeTime = input.freeTime,
                 kinds = input.kinds,
@@ -107,12 +108,13 @@ private fun Session.speakerNames(): String? = speakers.joinToString().ifEmpty { 
 /** Finds what the visitor can join, or why there is nothing. */
 private class Search(
     private val outlook: Outlook,
+    private val place: Place?,
     private val changes: Map<SessionId, UnseenChange>,
     private val now: Instant,
     private val input: NowInput,
 ) {
     private val sessions = outlook.sessions
-    private val room = outlook.room
+    private val room = place?.room
     private val plan = outlook.plan
     private val walking = outlook.walking
     private val found = reachable()
@@ -161,7 +163,7 @@ private class Search(
             room = outlook.rooms[session.roomId],
             locationText = session.locationText,
             walk = found.walk,
-            isWalkEstimate = found.isWalkEstimate,
+            isWalkEstimate = found.isWalkEstimate || (found.walk != null && place?.isEstimate == true),
             languages = session.languages,
             kind = session.kind,
             track = session.track,

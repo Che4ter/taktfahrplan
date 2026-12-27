@@ -610,7 +610,8 @@ class PlanScreenTest {
         )
         val roomsById = rooms.associateBy { it.id }
         val walking = MeasuredWalks(mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)))
-        val rows = rowsOf(CongressDay.Day1, Moment(now, Outlook(plan, sessions.toList(), roomsById, position = null, walking)))
+        val outlook = Outlook(plan, sessions.toList(), roomsById, position = null, positionSetAt = null, walking)
+        val rows = rowsOf(CongressDay.Day1, Moment(now, outlook))
         return PlanUiState.Content(
             day = CongressDay.Day1,
             plannedDays = plan.plannedDays(),

@@ -44,7 +44,7 @@ internal val walking = MeasuredWalks(
 /** [time] is in Berlin, such as `27T14:00` in December 2026. */
 internal fun at(time: String) = Instant.parse("2026-12-$time:00+01:00")
 
-/** The moment for a visitor who is in this [room], or nowhere known. */
+/** The moment for a visitor who has just said to be in this [room], or nothing. */
 internal fun momentOf(
     now: Instant,
     sessions: List<Session>,
@@ -52,7 +52,17 @@ internal fun momentOf(
     room: Room? = null,
     allRooms: Map<RoomId, Room> = rooms,
     walks: MeasuredWalks = walking,
-) = Moment(now, Outlook(plan, sessions, allRooms, room?.let { Position(it.id, PositionSource.Manual, precisionMeters = null) }, walks))
+) = Moment(
+    now = now,
+    outlook = Outlook(
+        plan = plan,
+        sessions = sessions,
+        rooms = allRooms,
+        position = room?.let { Position(it.id, PositionSource.Manual, precisionMeters = null) },
+        positionSetAt = room?.let { now },
+        measuredWalks = walks,
+    ),
+)
 
 internal fun clockAt(time: String) = FakeClock(at(time))
 
