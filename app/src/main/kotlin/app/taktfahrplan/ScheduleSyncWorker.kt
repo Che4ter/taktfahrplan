@@ -35,6 +35,7 @@ class ScheduleSyncWorker(context: Context, parameters: WorkerParameters) : Corou
         // because they decide which changes are left to tell.
         container.notifications.reminders.reschedule()
         container.notifications.news.announce()
+        container.widgets.refresh()
         // It can be time for another rhythm, or for none any more.
         applicationContext.scheduleSync(container.clock.now())
         return if (isCurrent || runAttemptCount >= MAX_RETRIES) Result.success() else Result.retry()

@@ -32,6 +32,7 @@ class ReminderSyncWorker(context: Context, parameters: WorkerParameters) : Corou
         // As in the regular work, the process can end right after this.
         container.notifications.reminders.reschedule()
         container.notifications.news.announce()
+        container.widgets.refresh()
         return if (isCurrent || runAttemptCount >= MAX_RETRIES) Result.success() else Result.retry()
     }
 }

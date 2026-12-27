@@ -250,6 +250,26 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_widget_canBeAdded() {
+        var added = 0
+        show(content, onAddWidget = { added++ })
+
+        composeRule.onNodeWithText("Add widget").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(1, added)
+    }
+
+    @Test
+    fun settingsScreen_launcherWithoutWidgets_doesNotMentionThem() {
+        show(content, onAddWidget = null)
+
+        composeRule.onNodeWithText("Add widget").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsScreen_saveFailed_saysSoAndReportsBack() {
         var shown = 0
         var uiState by mutableStateOf(content)
@@ -324,6 +344,7 @@ class SettingsScreenTest {
         onSetReminders: (Boolean) -> Unit = {},
         onOpenNotificationPage: (NotificationPage) -> Unit = {},
         onBack: () -> Unit = {},
+        onAddWidget: (() -> Unit)? = {},
         about: About = this.about,
         uriHandler: (String) -> Unit = {},
     ) = composeRule.setContent {
@@ -342,6 +363,7 @@ class SettingsScreenTest {
                     onOpenNotificationPage = onOpenNotificationPage,
                     onSaveFailedShown = {},
                     onBack = onBack,
+                    onAddWidget = onAddWidget,
                 )
             }
         }

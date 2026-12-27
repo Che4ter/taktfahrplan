@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
         val isNew = intent.isNewFor(savedInstanceState)
         val sharedText = if (isNew) intent.sharedText() else null
         val event = if (isNew) intent.eventToOpen() else null
-        val opensPlan = isNew && intent.opensPlan
+        val destination = if (isNew) intent.destinationToOpen() else null
         // Every ViewModel gets the extras of this intent as its first saved state. Any app can start this activity,
         // and the system brings the original intent back each time, so this comes before anything else.
         intent = intent.withoutContent()
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (sharedText != null) shareInbox.receive(sharedText)
         if (event != null) eventInbox.receive(event)
-        if (opensPlan) eventInbox.receivePlan()
+        if (destination != null) eventInbox.receive(destination)
         val container = (application as AppContainerOwner).container
         val uiModeManager = getSystemService(UiModeManager::class.java)
         lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
@@ -67,10 +67,10 @@ class MainActivity : ComponentActivity() {
                     eventInbox.onOpened()
                 }
             }
-            val opensPlan = eventInbox.opensPlan
-            LaunchedEffect(opensPlan) {
-                if (opensPlan) {
-                    navigator.openPlan()
+            val destination = eventInbox.destination
+            LaunchedEffect(destination) {
+                if (destination != null) {
+                    navigator.openRoot(destination)
                     eventInbox.onOpened()
                 }
             }
@@ -102,6 +102,6 @@ class MainActivity : ComponentActivity() {
         // The activity keeps its first intent, so nothing else sees the extras of this one.
         intent.sharedText()?.let(shareInbox::receive)
         intent.eventToOpen()?.let(eventInbox::receive)
-        if (intent.opensPlan) eventInbox.receivePlan()
+        intent.destinationToOpen()?.let(eventInbox::receive)
     }
 }

@@ -35,6 +35,7 @@ class BackupTest {
         "filesDir reminders.preferences_pb" to Saved.No,
         "filesDir seen_sessions.preferences_pb" to Saved.No,
         "filesDir news.preferences_pb" to Saved.No,
+        "noBackupFilesDir widget_preview" to Saved.No,
     )
 
     private enum class Saved { Yes, No }

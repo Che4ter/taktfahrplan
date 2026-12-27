@@ -31,6 +31,11 @@
     <string name="settings_live_updates_on">Der Countdown steht auch in der Statusleiste und auf dem Sperrbildschirm.</string>
     <string name="settings_live_updates_off">Aus, deshalb kommen Erinnerungen als normale Benachrichtigungen</string>
 
+    <!-- Only if the launcher takes widgets from an app -->
+    <string name="settings_widget">Startbildschirm</string>
+    <string name="settings_widget_add">Widget hinzufügen</string>
+    <string name="settings_widget_add_details">Zeigt, wohin du als Nächstes gehst und wann du losmusst</string>
+
     <string name="settings_data">Deine Daten</string>
     <string name="settings_data_private">Kein Account, kein Tracking. Die App lädt Programm, Streams und Aufzeichnungen, alle öffentlich, und schickt nichts über dich.</string>
     <string name="settings_data_transfer">Das Backup von Android sichert deinen Plan und die Einstellungen etwa einmal am Tag verschlüsselt in der Cloud, wenn es eingeschaltet ist und das Handy eine Bildschirmsperre hat. Der Gerätetransfer nimmt sie direkt auf ein neues Handy mit.</string>

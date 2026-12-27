@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Name of the widget and what it does, in the list of widgets of the launcher -->
+    <string name="widget_name">Als Nächstes</string>
+    <string name="widget_description">Wohin du als Nächstes gehst und wann du losmusst</string>
+
+    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11, or about 14:11. -->
+    <string name="widget_leave_at">Los um %1$s</string>
+    <string name="widget_starts_at">Beginn um %1$s</string>
+    <!-- The event has begun a few minutes ago -->
+    <string name="widget_running_since">Läuft seit %1$s</string>
+    <!-- The same in the badge beside the title, in a small line of its own above the time -->
+    <string name="widget_badge_leave">los um</string>
+    <string name="widget_badge_leave_about">los\netwa um</string>
+    <string name="widget_badge_starts">Beginn</string>
+    <string name="widget_badge_running">läuft seit</string>
+
+    <!-- An estimated time in front of a picture, where there is no room for words. The argument is a time such as 14:11. -->
+    <string name="widget_about">~%1$s</string>
+
+    <!-- The start of the event such as 14:20, then its place -->
+    <string name="widget_time_place">%1$s · %2$s</string>
+
+    <!-- Time between two events. The argument is one of the durations below, with a space that does not break the line. -->
+    <string name="widget_free">%1$s frei</string>
+    <string name="widget_minutes">%1$d\u00A0min</string>
+    <string name="widget_hours">%1$d\u00A0h</string>
+    <string name="widget_hours_minutes">%1$d\u00A0h %2$d\u00A0min</string>
+
+    <!-- Instead of the next event -->
+    <string name="widget_nothing_left">Für heute ist nichts mehr geplant.</string>
+    <string name="widget_plan_empty">Dein Plan ist noch leer.</string>
+    <!-- Below that one, looks like a button -->
+    <string name="widget_to_schedule">Programm öffnen</string>
+    <!-- The argument is a date such as Sunday, December 27. -->
+    <string name="widget_congress_before">Der 40C3 beginnt am %1$s.</string>
+    <string name="widget_congress_after">Der 40C3 ist vorbei.</string>
+    <string name="widget_no_schedule">Öffne die App einmal, damit sie das Programm lädt.</string>
+    <string name="widget_plan_unreadable">Dein Plan ist nicht lesbar. Öffne die App, um es nochmals zu versuchen.</string>
+    <!-- Below the first ones. The next event on another day: weekday such as Mon, time such as 11:00, title -->
+    <string name="widget_later">%1$s %2$s: %3$s</string>
+    <!-- How many events are only marked as Maybe. The second argument is that word. -->
+    <string name="widget_maybe">%1$d × %2$s</string>
+
+    <!-- Made-up events for the preview in the list of widgets -->
+    <string name="widget_sample_1">Eröffnung</string>
+    <string name="widget_sample_2">Schlösser knacken</string>
+    <string name="widget_sample_3">Abendessen mit der Crew</string>
+</resources>

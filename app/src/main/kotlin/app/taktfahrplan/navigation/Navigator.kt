@@ -100,10 +100,10 @@ internal class Navigator(
         selected = TopLevelDestination.Start
     }
 
-    /** Shows the plan itself, whatever is open there. */
-    fun openPlan() {
-        stackOf(TopLevelDestination.Plan).keepFirst(1)
-        selected = TopLevelDestination.Plan
+    /** Shows [destination] itself, whatever is open there. */
+    fun openRoot(destination: TopLevelDestination) {
+        stackOf(destination).keepFirst(1)
+        selected = destination
     }
 
     /** Returns to the root of the plan, whatever was open there before the import. */

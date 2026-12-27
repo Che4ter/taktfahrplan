@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Without [updates], which is a section of its own, and [downloadPage] something else updates the app.
+ * Without [onAddWidget] the launcher takes no widget from an app.
  */
 @Composable
 fun SettingsRoute(
@@ -21,6 +22,7 @@ fun SettingsRoute(
     modifier: Modifier = Modifier,
     updates: (@Composable () -> Unit)? = null,
     downloadPage: String? = null,
+    onAddWidget: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -41,6 +43,7 @@ fun SettingsRoute(
         onBack = onBack,
         modifier = modifier,
         updates = updates,
+        onAddWidget = onAddWidget,
     )
 }
 

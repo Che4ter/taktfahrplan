@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
@@ -13,20 +14,26 @@ import kotlin.time.toJavaInstant
 @Composable
 public fun dayText(instant: Instant): String {
     val locale = LocalLocale.current.platformLocale
-    val format = remember(locale) {
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).withZone(berlin)
-    }
-    return format.format(instant.toJavaInstant())
+    return remember(instant, locale) { dayText(instant, locale) }
 }
+
+/** Like the other [dayText], for texts outside of a screen. */
+public fun dayText(instant: Instant, locale: Locale): String =
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
+        .withZone(berlin)
+        .format(instant.toJavaInstant())
 
 /** The short weekday in Berlin, such as `Sun`. */
 @Composable
 public fun weekdayText(instant: Instant): String {
     val locale = LocalLocale.current.platformLocale
-    // The form for use on its own, which has no full stop in German.
-    val format = remember(locale) { DateTimeFormatter.ofPattern("ccc", locale).withZone(berlin) }
-    return format.format(instant.toJavaInstant())
+    return remember(instant, locale) { weekdayText(instant, locale) }
 }
+
+/** Like the other [weekdayText], for texts outside of a screen. */
+public fun weekdayText(instant: Instant, locale: Locale): String =
+    // The form for use on its own, which has no full stop in German.
+    DateTimeFormatter.ofPattern("ccc", locale).withZone(berlin).format(instant.toJavaInstant())
 
 /** The day of the month in Berlin, such as `27`. */
 public fun dayOfMonth(instant: Instant): String = instant.toJavaInstant().atZone(berlin).dayOfMonth.toString()

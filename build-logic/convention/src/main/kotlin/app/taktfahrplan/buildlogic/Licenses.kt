@@ -43,6 +43,7 @@ private val LOOKED_UP = mapOf(
 /** Copyright lines that belong to a license and are missing in the archive, from the source of the library. */
 private val COPYRIGHTS = mapOf(
     "androidx.datastore:datastore-preferences-external-protobuf" to "Copyright 2008 Google Inc. All rights reserved.",
+    "androidx.glance:glance-appwidget-external-protobuf" to "Copyright 2008 Google Inc. All rights reserved.",
 )
 
 /** What is in the APK without being a library of its own. */

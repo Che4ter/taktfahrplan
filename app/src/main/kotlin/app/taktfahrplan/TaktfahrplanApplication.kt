@@ -38,7 +38,8 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner, Configura
             requestSync = ::syncForReminder,
             openPlan = { planIntent(this) },
         )
-        AppContainer(data, clock, notifications, updatesOf(this, applicationScope))
+        val widgets = widgetsOf(this, data, notifications, clock, applicationScope)
+        AppContainer(data, clock, notifications, widgets, updatesOf(this, applicationScope))
     }
 
     override fun onCreate() {
@@ -49,6 +50,7 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner, Configura
         ProcessLifecycleOwner.get().lifecycle.addObserver(UpdatesInForeground { container.updates })
         // Also without any screen, because an alarm can be what starts the process.
         notifications.start()
+        widgets.start()
     }
 }
 
