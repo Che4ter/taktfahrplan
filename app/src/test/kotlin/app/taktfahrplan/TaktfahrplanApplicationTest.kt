@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +51,9 @@ class TaktfahrplanApplicationTest {
     }
 
     private val app = RuntimeEnvironment.getApplication() as StartedApplication
+
+    @After
+    fun tearDown() = endProcess()
 
     @Test
     fun application_start_schedulesTheBackgroundSync() {

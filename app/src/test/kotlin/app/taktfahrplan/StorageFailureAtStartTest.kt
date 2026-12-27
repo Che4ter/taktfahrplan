@@ -42,7 +42,10 @@ class StorageFailureAtStartTest {
     }
 
     @After
-    fun reset() = (RuntimeEnvironment.getApplication() as BrokenStorageApplication).reset()
+    fun reset() {
+        endProcess()
+        (RuntimeEnvironment.getApplication() as BrokenStorageApplication).reset()
+    }
 
     @Test
     fun application_brokenWorkDatabase_starts() {
