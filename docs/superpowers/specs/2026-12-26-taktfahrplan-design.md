@@ -70,7 +70,7 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim
 - **Zoom:** drei Stufen, stufenlos mit Pinch. Übersicht, Titel und Speaker, Detail mit Zeit.
 - **Farbe:** Gelb nur für den eigenen Plan. Sonst nach Art oder Track, gleiche Helligkeit, immer mit Icon. Ob Art oder Track, steht nur in den Einstellungen.
 - **Gemerktes in Listen:** die ganze Zeile hat einen gelben Rand, bei «Nachschauen» gestrichelt. Im Widget ist nur das nächste Event gelb, die anderen haben einen gelben Streifen, und ein «Vielleicht» hat keine eigene Fläche.
-- **Mein Tag:** Neben den vier Tagen steht der Tab «Nachschauen» für alle Tage zusammen. Freie Zeit steht ab 30 min dazwischen, als schmale Zeile, wenn nichts hineinpasst. Teilen nimmt heute nur, was noch läuft oder kommt, und sonst den ganzen Tag.
+- **Mein Tag:** Neben den vier Tagen steht der Tab «Nachschauen» für alle Tage zusammen. Freie Zeit steht ab 30 min dazwischen, als schmale Zeile, wenn nichts hineinpasst. Teilen nimmt heute nur, was noch läuft oder kommt, und sonst den ganzen Tag. Eigene Einträge und der Import stehen im Menü hinter dem Plus im Kopf, nicht am Ende der Liste.
 - **Querformat auf dem Telefon:** eine Spalte statt zwei, die Navigation am Rand statt unten und nur eine Zeile über dem Kalender. Das gilt unter 480 dp Höhe.
 - **Kamera durchgestrichen:** nur im Hauptprogramm, wenn keine Aufzeichnung geplant ist (12 Events).
 - **Nein beim Vorsortieren** gilt auch für Wiederholungen (gleicher normalisierter Titel). Im Hauptprogramm gibt es keine Wiederholungen, «Lightning Talks – Tag 2» und «Tag 3» sind verschiedene Events.

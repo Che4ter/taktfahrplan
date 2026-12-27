@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.plan
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -113,8 +114,9 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}, onImport = {}) }
         }
-        waitForText("Add own entry", isThere = true)
-        composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
+        composeRule.waitUntil { composeRule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithContentDescription("Add").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Night shift")
 
         clock.advanceBy(30.minutes)
@@ -139,8 +141,9 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}, onImport = {}) }
         }
-        waitForText("Add own entry", isThere = true)
-        composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
+        composeRule.waitUntil { composeRule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithContentDescription("Add").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Night shift")
 
         // The success arrives before the sessions.

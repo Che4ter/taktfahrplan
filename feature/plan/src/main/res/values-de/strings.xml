@@ -42,6 +42,8 @@
     <!-- Instead of a day, after a restore from a phone with a newer version of the app -->
     <string name="plan_from_newer_app">Dein Plan stammt aus einer neueren Version der App. Aktualisiere sie, dann siehst du ihn wieder.</string>
     <!-- Actions on entries of the timeline -->
+    <!-- The plus in the top bar. It opens a menu with an own entry and the import. -->
+    <string name="plan_add">Hinzufügen</string>
     <string name="plan_add_own">Eigenen Eintrag hinzufügen</string>
     <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
     <string name="plan_walk">%1$s Weg</string>

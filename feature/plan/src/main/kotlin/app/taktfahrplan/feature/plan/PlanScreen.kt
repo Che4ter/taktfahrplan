@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -107,7 +105,13 @@ internal fun PlanScreen(
                 TaktfahrplanTopAppBar(
                     title = stringResource(R.string.plan_title),
                     actions = {
-                        if (content != null && !showsWatchLater) ShareDayButton(content.day, content.now, content.rows, content.watchLater)
+                        if (content != null && !showsWatchLater) {
+                            ShareDayButton(content.day, content.now, content.rows, content.watchLater)
+                            // Nothing could be saved in a plan of a newer version.
+                            if (!content.isPlanFromNewerApp) {
+                                AddButton(onAddOwn = { openOwnEntry = NEW_ENTRY }, onImport = dropUnlessResumed(block = onImport))
+                            }
+                        }
                         SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings))
                     },
                 )
@@ -300,16 +304,6 @@ private fun Day(
                     onRemovePick = onRemovePick,
                     modifier = Modifier.animateItem(),
                 )
-                DayItem.AddOwn -> FilledTonalButton(
-                    onClick = { onOpenOwn(NEW_ENTRY) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
-                    shape = MaterialTheme.shapes.medium,
-                ) { Text(stringResource(R.string.plan_add_own), textAlign = TextAlign.Center) }
-                DayItem.Import -> FilledTonalButton(
-                    onClick = dropUnlessResumed(block = onImport),
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
-                    shape = MaterialTheme.shapes.medium,
-                ) { Text(stringResource(UiR.string.import_events), textAlign = TextAlign.Center) }
             }
         }
     }
@@ -372,10 +366,6 @@ private sealed class DayItem(val key: String, val contentType: Any) {
     data object Empty : DayItem("empty", "empty")
 
     data class Row(val row: PlanRow) : DayItem(row.key, row::class)
-
-    data object AddOwn : DayItem("add own", "button")
-
-    data object Import : DayItem("import", "button")
 }
 
 /** From top to bottom. */
@@ -383,9 +373,6 @@ private fun PlanUiState.Content.dayItems(): List<DayItem> = buildList {
     add(DayItem.Tiles)
     if (rows.isEmpty()) add(DayItem.Empty)
     rows.mapTo(this, DayItem::Row)
-    add(DayItem.AddOwn)
-    // An empty day offers it further up.
-    if (rows.isNotEmpty()) add(DayItem.Import)
 }
 
 /**

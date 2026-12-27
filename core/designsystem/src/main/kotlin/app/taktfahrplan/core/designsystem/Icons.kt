@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 
 /** The icons of the app, for `painterResource`. Material Symbols Rounded, weight 500, Apache License 2.0. */
 public object TaktfahrplanIcons {
+    @DrawableRes public val Add: Int = R.drawable.ic_add
     @DrawableRes public val AddCircle: Int = R.drawable.ic_add_circle
     @DrawableRes public val ArrowBack: Int = R.drawable.ic_arrow_back
     @DrawableRes public val Balance: Int = R.drawable.ic_balance
@@ -18,6 +19,8 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Conflict: Int = R.drawable.ic_call_split
     @DrawableRes public val Diversity: Int = R.drawable.ic_diversity_3
     @DrawableRes public val Done: Int = R.drawable.ic_task_alt
+    @DrawableRes public val Download: Int = R.drawable.ic_download
+    @DrawableRes public val Edit: Int = R.drawable.ic_edit
     @DrawableRes public val ExpandMore: Int = R.drawable.ic_expand_more
     @DrawableRes public val Filter: Int = R.drawable.ic_tune
     @DrawableRes public val Flag: Int = R.drawable.ic_tour

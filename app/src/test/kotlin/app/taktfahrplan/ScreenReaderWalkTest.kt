@@ -130,7 +130,8 @@ class ScreenReaderWalkTest {
     @Test
     fun ownEntry_isAccessible() {
         openMyDay()
-        composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Add").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         waitFor(isDialog())
         walk()
     }

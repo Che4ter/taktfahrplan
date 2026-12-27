@@ -149,7 +149,8 @@ class ShareTest {
     fun share_sheetOpenOnMyDay_showsTheMessageOnceItIsClosed() {
         val activity = launch(Intent(Intent.ACTION_MAIN))
         composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
-        waitFor("Add own entry")
+        waitFor(hasContentDescription("Add"))
+        composeRule.onNodeWithContentDescription("Add").performClick()
         composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
 

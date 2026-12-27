@@ -76,6 +76,8 @@ import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.plannedDays
 import app.taktfahrplan.core.testing.startShareProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -159,6 +161,7 @@ class PlanScreenTest {
         composeRule.onNodeWithText("Nothing planned for this day.").assertDoesNotExist()
         composeRule.onNodeWithText("Try again").performClick()
         assertEquals(listOf<Any?>("retry"), events)
+        composeRule.onNodeWithContentDescription("Add").performClick()
         composeRule.onNodeWithText("Add own entry").assertIsDisplayed()
     }
 
@@ -176,6 +179,7 @@ class PlanScreenTest {
 
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Add").performClick()
         composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").assertIsDisplayed()
     }
@@ -522,8 +526,21 @@ class PlanScreenTest {
     fun planScreen_dayWithPicks_canImportMore() {
         show(content)
 
-        composeRule.onNodeWithText("Import events").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Add").performClick()
+        composeRule.onNodeWithText("Import events").performClick()
+        composeRule.onNodeWithText("Import events").assertDoesNotExist()
         assertEquals(listOf<Any?>("import"), events)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only way to capture a menu
+    @Test
+    @Config(qualifiers = "de-w411dp-h900dp-night-420dpi")
+    fun planScreen_addMenu_germanDark() {
+        show(content)
+        composeRule.onNodeWithContentDescription("Hinzufügen").performSemanticsAction(SemanticsActions.OnClick)
+
+        composeRule.onNodeWithText("Eigenen Eintrag hinzufügen").assertIsDisplayed()
+        captureScreenRoboImage()
     }
 
     @Test
@@ -640,7 +657,7 @@ class PlanScreenTest {
         show(contentOf(emptyMap(), emptyList()).copy(isPlanFromNewerApp = true))
 
         composeRule.onNodeWithText("Your plan comes from a newer version of the app. Update the app to see it again.").assertIsDisplayed()
-        composeRule.onNodeWithText("Add own entry").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Add").assertDoesNotExist()
         composeRule.onNodeWithText("Plan").assertDoesNotExist()
         composeRule.capture()
     }
@@ -663,6 +680,7 @@ class PlanScreenTest {
     fun planScreen_ownEntry_isAddedAfterFixingWhatIsWrong() {
         show(content)
 
+        composeRule.onNodeWithContentDescription("Add").performClick()
         composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Save").performScrollTo().performClick()
         composeRule.onNodeWithText("Enter a title.").assertExists()
@@ -735,16 +753,17 @@ class PlanScreenTest {
         restoration.setContent { Screen(content) }
         composeRule.onNodeWithContentDescription("Now, 12:00").assertIsDisplayed()
 
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Import events"))
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(dinner.title))
         restoration.emulateSavedInstanceStateRestore()
 
-        composeRule.onNodeWithText("Import events").assertIsDisplayed()
+        composeRule.onNodeWithText(dinner.title).assertIsDisplayed()
     }
 
     @Test
     fun planScreen_ownEntrySheet_survivesProcessDeath() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { Screen(content) }
+        composeRule.onNodeWithContentDescription("Add").performClick()
         composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
         restoration.emulateSavedInstanceStateRestore()
