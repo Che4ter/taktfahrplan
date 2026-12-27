@@ -4,6 +4,7 @@
 
 - My day is yellow now, and the next event counts down
 - Calendar shows whole titles and marks your next event
+- A tap in the calendar opens the event at once, double tap zooms only on free space
 - Now, My day, calendar and reminders agree on what is next
 - The app assumes you are in the room of your current event, tap to correct it
 - Share events as text or picture, or a whole day as text

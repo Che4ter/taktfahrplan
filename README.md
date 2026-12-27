@@ -2,7 +2,11 @@
 
 Android app for the 40C3. It shows the schedule, helps you plan your day and tells you when to leave.
 
-<!-- screenshots -->
+<p>
+  <img src="docs/images/now.png" width="32%" alt="Now: countdown to the next event and what fits in before it">
+  <img src="docs/images/calendar.png" width="32%" alt="Calendar with the main stages side by side">
+  <img src="docs/images/my-day.png" width="32%" alt="My day with picked events, gaps and an overlap">
+</p>
 
 - Calendar and list with main stages, workshops and self-organized sessions
 - Filters by kind, track, language, time and «not recorded»
