@@ -222,13 +222,14 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun setColorMode_storageFails_keepsTheMode() = runTest(dispatcher) {
+    fun setColorMode_storageFails_keepsTheModeAndSaysSo() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.settings.failing = true
 
         screen.act { setColorMode(ColorMode.Track) }
 
         assertEquals(ColorMode.Kind, screen.content.colorMode)
+        assertTrue(screen.content.lastChange is PickChange.Failed)
     }
 
     @Test
@@ -628,13 +629,14 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun setView_storageFails_switchesAllTheSame() = runTest(dispatcher) {
+    fun setView_storageFails_switchesAllTheSameAndSaysSo() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.settings.failing = true
 
         screen.act { setView(ScheduleView.List) }
 
         assertNull(screen.content.calendar)
+        assertTrue(screen.content.lastChange is PickChange.Failed)
     }
 
     /** What is left of the saved state after the system wrote it down and read it again. */

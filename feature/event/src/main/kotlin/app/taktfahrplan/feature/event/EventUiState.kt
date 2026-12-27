@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
 import kotlin.time.Instant
 
@@ -18,7 +19,7 @@ sealed interface EventUiState {
     data object NotFound : EventUiState
 
     /** The session is unknown, because no schedule could be loaded yet. */
-    data class NotLoaded(val isOffline: Boolean) : EventUiState
+    data class NotLoaded(val error: SyncError, val retrying: Boolean) : EventUiState
 
     data class Content(
         val session: Session,

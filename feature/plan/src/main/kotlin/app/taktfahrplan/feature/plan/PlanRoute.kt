@@ -24,6 +24,7 @@ fun PlanRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     PlanScreen(
         uiState = uiState,
+        onRetry = viewModel::retry,
         onSelectDay = viewModel::selectDay,
         onSetPick = viewModel::setPick,
         onTurnDown = viewModel::turnDown,

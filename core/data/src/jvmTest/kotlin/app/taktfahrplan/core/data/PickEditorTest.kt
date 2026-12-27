@@ -65,6 +65,16 @@ class PickEditorTest {
     }
 
     @Test
+    fun attempt_storageFails_isReportedWithoutUndo() = runTest {
+        editor.attempt { }
+        assertNull(editor.lastChange.first())
+
+        editor.attempt { throw StorageException(IllegalStateException("The test asked for it")) }
+
+        assertFalse(assertIs<PickChange.Failed>(editor.lastChange.first()).canUndo)
+    }
+
+    @Test
     fun toggle_twoOverlappingCalls_seeEachOther() = runTest {
         editor.set(talk, PickState.WatchLater)
 

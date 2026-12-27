@@ -20,6 +20,7 @@ import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.plannedDays
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
@@ -103,8 +104,7 @@ internal fun contentOf(
     return ScheduleUiState.Content(
         day = day,
         today = today,
-        plannedDays = (plan.picks.values.filter { it.state in timedPicks }.map { it.start } + plan.own.map { it.start })
-            .mapTo(HashSet()) { nearestCongressDay(it) },
+        plannedDays = plan.plannedDays(),
         listGroups = parts.past.takeIf { input.showEarlier }.orEmpty() + listOfNotNull(parts.running) + parts.upcoming,
         earlier = parts.past.sumOf { it.count }.takeIf { it > 0 }?.let { Earlier(it, input.showEarlier) },
         nowGroupId = (parts.running ?: parts.upcoming.firstOrNull() ?: parts.past.lastOrNull())

@@ -104,7 +104,7 @@ class ImportScreenTest {
         composeRule.onNodeWithText("Lessons learned").assertIsOn().performClick()
         composeRule.onNodeWithText("Lego for grown-ups").assertIsOff().performClick()
         composeRule.onNodeWithText("Morning Yoga").assertHasNoClickAction()
-        composeRule.onNode(hasText("Morning Yoga") and hasText("Already in your plan: Going")).assertIsDisplayed()
+        composeRule.onNode(hasText("Morning Yoga") and hasText("Already in your plan as “Going”")).assertIsDisplayed()
         assertEquals(listOf("lessons" to false, "lego" to true), changes)
     }
 

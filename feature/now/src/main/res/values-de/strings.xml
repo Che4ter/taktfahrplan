@@ -2,14 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Title of the screen that says what to do right now -->
     <string name="now_title">Jetzt</string>
-    <string name="now_loading">Programm wird geladen</string>
     <!-- Shown on the first start when the schedule could not be loaded -->
-    <string name="now_failed_offline">Keine Verbindung</string>
-    <string name="now_failed_server">Der Server antwortet nicht</string>
-    <string name="now_failed_format">Das Programm ist nicht lesbar</string>
-    <string name="now_failed_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
-    <string name="now_failed_hint">Einmal geladen, ist das Programm auch offline da.</string>
-    <string name="now_retry">Nochmals versuchen</string>
 
     <!-- Durations, with a space that does not break the line -->
     <string name="now_minutes">%1$d\u00A0min</string>

@@ -13,7 +13,6 @@ import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
-import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
@@ -140,13 +139,7 @@ class ScheduleViewModel(
     internal fun setColorMode(mode: ColorMode) = store { it.copy(colorMode = mode) }
 
     private fun store(edit: (Settings) -> Settings) {
-        viewModelScope.launch {
-            try {
-                settingsRepository.update(edit)
-            } catch (_: StorageException) {
-                // What needs the storage stays as it is on the screen, which shows it.
-            }
-        }
+        viewModelScope.launch { picks.attempt { settingsRepository.update(edit) } }
     }
 
     /** Loads the current schedule. */
