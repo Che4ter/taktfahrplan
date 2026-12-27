@@ -150,7 +150,7 @@ private fun single(@StringRes text: Int, @StringRes spoken: Int) =
 
 /** In full words for the screen reader, such as `1 hour, 20 minutes`. */
 @Composable
-private fun spokenDuration(duration: Duration): String {
+public fun spokenDuration(duration: Duration): String {
     val format = MeasureFormat.getInstance(LocalLocale.current.platformLocale, MeasureFormat.FormatWidth.WIDE)
     return duration.toComponents { hours, minutes, _, _ ->
         val parts = listOf(Measure(hours, MeasureUnit.HOUR), Measure(minutes, MeasureUnit.MINUTE)).filter { it.number.toInt() > 0 }

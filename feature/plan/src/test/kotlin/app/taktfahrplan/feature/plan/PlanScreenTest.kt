@@ -451,7 +451,7 @@ class PlanScreenTest {
         show(content)
 
         composeRule.onNodeWithText("9 min walk to fork · B7").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("9 min walk to fork, B7").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("9 minutes walk to fork, B7").assertIsDisplayed()
         composeRule.onNodeWithText("9 min walk, you only have 5 min").assertIsDisplayed()
     }
 

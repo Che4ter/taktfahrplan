@@ -68,6 +68,7 @@ internal data class NextEvent(
     val overlapping: List<String>,
     /** The stream, once it has started. */
     val stream: MediaState.Live? = null,
+    val languages: List<String> = emptyList(),
     /** What the visitor does not know yet about it. */
     val change: UnseenChange? = null,
 )

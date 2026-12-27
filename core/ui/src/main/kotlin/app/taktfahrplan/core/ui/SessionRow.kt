@@ -71,6 +71,8 @@ public data class SessionRowState(
     val title: String,
     val speakers: String?,
     val timeText: String,
+    /** The time for a screen reader, which goes from row to row and leaves out what stands above them. */
+    val spokenTimeText: String = timeText,
     val placeText: String,
     /** Language codes, such as `de`. Without any, the row says that the language is not known. */
     val languages: List<String>,
@@ -228,7 +230,7 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = state.title,
+                text = titleText(state.title, state.languages),
                 style = MaterialTheme.typography.titleSmall,
                 textDecoration = if (state.cancelled) TextDecoration.LineThrough else null,
             )
@@ -294,7 +296,8 @@ private fun TimeAndPlace(state: SessionRowState) {
     val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
     val isNotRecorded = canOnlyBeSeenLive(state.kind, state.recordingPlanned)
     val spoken = listOfNotNull(
-        timeAndPlace,
+        state.spokenTimeText,
+        state.placeText,
         languages,
         stringResource(kindName(state.kind)),
         stringResource(R.string.session_not_recorded).takeIf { isNotRecorded },

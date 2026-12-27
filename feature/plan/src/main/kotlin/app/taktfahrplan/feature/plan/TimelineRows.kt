@@ -71,6 +71,7 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
+import app.taktfahrplan.core.ui.titleText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Duration.Companion.minutes
@@ -229,7 +230,7 @@ private fun EntryTexts(entry: PlanEntry, look: EntryLook, colorMode: ColorMode, 
     val isCancelled = session?.cancelled == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-            text = entry.item.title,
+            text = titleText(entry.item.title, session?.languages.orEmpty()),
             style = if (entry.isNext) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             textDecoration = if (isCancelled) TextDecoration.LineThrough else null,
         )
@@ -416,15 +417,21 @@ private fun Walk(walk: PlanRow.Walk, modifier: Modifier = Modifier) {
     val target = walk.to?.let { room ->
         if (room.isMainStage) placeText(room, locationText = null) else hallName(room.hall)?.let { stringResource(it) }
     }
-    val exact = durationText(walk.minutes.minutes)
+    val text = walkText(walk, target, isSpoken = false)
+    val spoken = walkText(walk, target, isSpoken = true)
+    Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp).speaksPlace(spoken)) {
+        Detail(text, if (isWarning) scheme.error else scheme.onSurfaceVariant, TaktfahrplanIcons.Walk, isBold = isWarning)
+    }
+}
+
+@Composable
+private fun walkText(walk: PlanRow.Walk, target: String?, isSpoken: Boolean): String {
+    val exact = durationText(walk.minutes.minutes, isSpoken)
     val time = if (walk.isEstimate) stringResource(UiR.string.about, exact) else exact
-    val text = when {
+    return when {
         walk.available != null -> stringResource(R.string.plan_walk_short, time, walk.available)
         target != null -> stringResource(R.string.plan_walk_to, time, target)
         else -> stringResource(R.string.plan_walk, time)
-    }
-    Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp).speaksPlace(text)) {
-        Detail(text, if (isWarning) scheme.error else scheme.onSurfaceVariant, TaktfahrplanIcons.Walk, isBold = isWarning)
     }
 }
 
@@ -432,9 +439,11 @@ private fun Walk(walk: PlanRow.Walk, modifier: Modifier = Modifier) {
 @Composable
 private fun Gap(gap: PlanRow.Gap, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val free = stringResource(R.string.plan_free, durationText(gap.until - gap.from))
+    val spokenFree = stringResource(R.string.plan_free, durationText(gap.until - gap.from, isSpoken = true))
+    val speaksFree = Modifier.semantics { contentDescription = spokenFree }
     if (gap.events.isEmpty()) {
         FlowRow(modifier.padding(horizontal = CardPadding, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
-            Detail(free, MaterialTheme.colorScheme.onSurfaceVariant, isBold = true)
+            Detail(AnnotatedString(free), MaterialTheme.colorScheme.onSurfaceVariant, icon = null, speaksFree, isBold = true)
             Detail(stringResource(R.string.plan_fitting_none), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
@@ -452,7 +461,7 @@ private fun Gap(gap: PlanRow.Gap, onClick: () -> Unit, modifier: Modifier = Modi
         ) {
             Icon(painterResource(TaktfahrplanIcons.AddCircle), contentDescription = null)
             Column {
-                Text(free, style = MaterialTheme.typography.titleSmall)
+                Text(free, speaksFree, style = MaterialTheme.typography.titleSmall)
                 Text(
                     text = pluralStringResource(R.plurals.plan_fitting, gap.events.size, gap.events.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

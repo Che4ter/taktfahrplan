@@ -127,6 +127,15 @@ class SessionRowTest {
     )
 
     @Test
+    fun sessionRow_title_isInTheLanguageOfTheEvent() {
+        composeRule.setContent { TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}, onSetPick = {}) } }
+
+        val title = composeRule.onNodeWithText(talk.title, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single()
+        assertEquals(listOf("en"), title.spanStyles.mapNotNull { it.item.localeList?.single()?.language })
+    }
+
+    @Test
     fun sessionRow_light() = captureSamples()
 
     @Test

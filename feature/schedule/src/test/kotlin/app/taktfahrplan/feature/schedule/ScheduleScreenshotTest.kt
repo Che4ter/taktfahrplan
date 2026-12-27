@@ -5,8 +5,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -50,6 +52,8 @@ import com.google.android.apps.common.testing.accessibility.framework.checks.Tou
 import org.hamcrest.CoreMatchers.anything
 import org.hamcrest.CoreMatchers.not
 import org.hamcrest.Matcher
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +70,17 @@ class ScheduleScreenshotTest {
     @Test
     @Config(qualifiers = "w411dp-h900dp-420dpi")
     fun scheduleScreen_list_light() = capture { TestScreen(content()) }
+
+    /** What stands above the rows is out of reach for someone who goes from row to row. */
+    @Test
+    fun scheduleScreen_list_speaksTheStartOfEveryRow() {
+        composeRule.setContent { TaktfahrplanTheme { TestScreen(content()) } }
+
+        val times = composeRule.onAllNodes(hasContentDescription(":", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+        assertTrue(times.isNotEmpty())
+        assertEquals(emptyList<String>(), times.filter { it.startsWith("until") })
+    }
 
     @Test
     @Config(qualifiers = "de-w411dp-h900dp-night-420dpi")

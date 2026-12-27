@@ -196,6 +196,7 @@ internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean
     title = row.title,
     speakers = row.speakers,
     timeText = if (isRunning) timeRangeText(row.start, row.end) else untilText(row.end),
+    spokenTimeText = timeRangeText(row.start, row.end),
     placeText = placeText(row.room, row.locationText),
     languages = row.languages,
     kind = row.kind,

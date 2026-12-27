@@ -28,6 +28,7 @@ import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.speaksPlace
+import app.taktfahrplan.core.ui.titleText
 import app.taktfahrplan.core.ui.untilText
 import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
@@ -41,6 +42,7 @@ internal data class LiveStream(
     val media: MediaState.Live,
     /** Whether the visitor is not sure yet. */
     val isMaybe: Boolean = false,
+    val languages: List<String> = emptyList(),
 )
 
 /** The planned sessions that are streamed at [now], ordered by start. */
@@ -53,7 +55,7 @@ internal fun liveStreamsOf(outlook: Outlook, media: Media, now: Instant): List<L
             val live = media.stateOf(session, now) as? MediaState.Live
             live?.let {
                 val isMaybe = outlook.plan.picks[session.id]?.state == PickState.Maybe
-                LiveStream(session.id, session.title, outlook.rooms[session.roomId], session.end, it, isMaybe)
+                LiveStream(session.id, session.title, outlook.rooms[session.roomId], session.end, it, isMaybe, session.languages)
             }
         }
 
@@ -90,7 +92,7 @@ internal fun LiveStreamCard(stream: LiveStream, onOpenSession: (SessionId) -> Un
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(stringResource(R.string.live_in_plan), color = variant, style = MaterialTheme.typography.labelMedium)
-                Text(stream.title, style = MaterialTheme.typography.titleSmall)
+                Text(titleText(stream.title, stream.languages), style = MaterialTheme.typography.titleSmall)
                 val placeAndEnd = placeText(stream.room, locationText = null) + " · " + untilText(stream.end)
                 Text(placeAndEnd, Modifier.speaksPlace(placeAndEnd), color = variant, style = MaterialTheme.typography.bodySmall)
             }

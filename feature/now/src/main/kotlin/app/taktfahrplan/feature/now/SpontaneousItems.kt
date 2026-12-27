@@ -26,6 +26,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -175,12 +176,12 @@ internal fun NowSessionRow(
 
 /** When to leave for a session that starts soon. */
 @Composable
-private fun LeaveLine(row: NowRow, now: () -> Instant) = Lead(leaveText(row, now()))
+private fun LeaveLine(row: NowRow, now: () -> Instant) = Lead(leaveText(row, now()), leaveText(row, now(), isSpoken = true))
 
 /** What is left of a running session, also as a bar. */
 @Composable
 private fun LeftLine(row: NowRow, now: () -> Instant) {
-    Lead(leftText(row, now()))
+    Lead(leftText(row, now()), leftText(row, now(), isSpoken = true))
     LinearProgressIndicator(
         progress = { ((now() - row.start) / (row.end - row.start)).toFloat() },
         // The line above says it in words.
@@ -191,8 +192,13 @@ private fun LeftLine(row: NowRow, now: () -> Instant) {
 }
 
 @Composable
-private fun Lead(text: String) {
-    Text(text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+private fun Lead(text: String, spoken: String) {
+    Text(
+        text = text,
+        modifier = Modifier.semantics { contentDescription = spoken },
+        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable
