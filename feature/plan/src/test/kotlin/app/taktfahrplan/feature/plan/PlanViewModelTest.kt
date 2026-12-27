@@ -306,7 +306,16 @@ class PlanViewModelTest {
     private suspend fun states() = plan.plan.first().picks.entries.associate { (id, pick) -> id.value to pick.state }
 
     private fun viewModel() =
-        PlanViewModel(savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), { MeasuredWalks(emptyMap()) }, clock, dispatcher)
+        PlanViewModel(
+            savedState,
+            schedule,
+            LatePlanRepository(plan),
+            FakeSettingsRepository(),
+            media,
+            { MeasuredWalks(emptyMap()) },
+            clock,
+            dispatcher,
+        )
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()
