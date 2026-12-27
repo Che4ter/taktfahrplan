@@ -277,7 +277,7 @@ private fun Refreshable(isRefreshing: Boolean, onRefresh: () -> Unit, content: @
         state = pull,
         indicator = {
             if (isRefreshing) {
-                Loading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                ScheduleLoading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             } else {
                 PullToRefreshDefaults.LoadingIndicator(pull, isRefreshing = false, Modifier.align(Alignment.TopCenter))
             }

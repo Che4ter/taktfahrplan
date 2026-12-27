@@ -53,8 +53,8 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.PickMenu
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.feature.schedule.EmptyResult
-import app.taktfahrplan.feature.schedule.Loading
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -131,7 +131,7 @@ internal fun CalendarPane(
                     )
                 }
             }
-            if (state.refreshing) Loading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            if (state.refreshing) ScheduleLoading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         }
     }
 
