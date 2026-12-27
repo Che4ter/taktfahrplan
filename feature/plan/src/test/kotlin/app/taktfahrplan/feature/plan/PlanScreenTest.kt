@@ -232,12 +232,9 @@ class PlanScreenTest {
         composeRule.onNodeWithText(fab.title).assertIsDisplayed()
     }
 
-    private fun showWatchLater(name: String = "Watch later") {
-        composeRule.onNodeWithContentDescription(name, substring = true).performClick()
-        // Else a picture shows the tab shortly before it has its last colour.
-        composeRule.mainClock.advanceTimeBy(2_000)
-        composeRule.waitForIdle()
-    }
+    /** Without a touch. Its ripple fades in real time, whatever the clock of the test says, and would be in a picture. */
+    private fun showWatchLater(name: String = "Watch later") =
+        composeRule.onNodeWithContentDescription(name, substring = true).performSemanticsAction(SemanticsActions.OnClick)
 
     @Test
     fun planScreen_watchLater_isATabBesideTheDays() {
