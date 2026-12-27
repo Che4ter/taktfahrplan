@@ -322,6 +322,44 @@ class ReachableTest {
     }
 
     @Test
+    fun reachable_running_putsUnknownWalksAfterKnownAndNoPlaceLast() {
+        val noPlace = session("noPlace", "14:59", "17:00", room = null)
+        val blank = session("blank", "14:58", "17:00", room = null).copy(locationText = " ")
+        val assembly = session("assembly", "14:30", "17:00", room = null).copy(locationText = "SoS Prag")
+        val unmeasured = session("unmeasured", "14:20", "17:00", room = "nowhere")
+        val mid = session("mid", "14:00", "17:00", room = "mid")
+
+        val sessions = listOf(noPlace, blank, assembly, unmeasured, mid)
+
+        assertEquals(
+            listOf("mid", "assembly", "unmeasured", "noPlace", "blank"),
+            result(sessions).stillWorthJoining.ids(),
+        )
+        // Without a room every walk is unknown, and what has no place is still the last.
+        assertEquals(
+            listOf("assembly", "unmeasured", "mid", "noPlace", "blank"),
+            result(sessions, from = null).stillWorthJoining.ids(),
+        )
+    }
+
+    @Test
+    fun reachable_startingSoon_putsUnknownWalksAfterKnownAndNoPlaceLast() {
+        val noPlace = session("noPlace", "15:05", "16:00", room = null)
+        val unmeasured = session("unmeasured", "15:10", "16:00", room = "nowhere")
+        val mid = session("mid", "15:40", "16:30", room = "mid")
+
+        assertEquals(listOf("mid", "unmeasured", "noPlace"), soon(noPlace, unmeasured, mid))
+    }
+
+    @Test
+    fun reachable_repeats_keepsTheOneWithAKnownWalk() {
+        val unknown = session("unknown", "14:50", "17:00", room = null).copy(repeatKey = "yoga")
+        val known = session("known", "14:00", "17:00", room = "mid").copy(repeatKey = "yoga")
+
+        assertEquals(listOf("known"), result(listOf(unknown, known)).stillWorthJoining.ids())
+    }
+
+    @Test
     fun reachable_newRoomInKnownHall_hasEstimatedWalk() {
         val walking = MeasuredWalks(
             minutes = mapOf(RoomId("here") to mapOf(RoomId("near") to 5, RoomId("far") to 30)),

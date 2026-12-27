@@ -39,6 +39,10 @@ public data class Session(
     val cancelled: Boolean,
 )
 
+/** Whether the schedule says where it takes place, in whatever form. */
+public val Session.hasPlace: Boolean
+    get() = roomId != null || !locationText.isNullOrBlank()
+
 /** Whether the only way to see it is to go there: a talk of the main stage without a planned recording. */
 public val Session.canOnlyBeSeenLive: Boolean
     get() = canOnlyBeSeenLive(kind, recordingPlanned)
