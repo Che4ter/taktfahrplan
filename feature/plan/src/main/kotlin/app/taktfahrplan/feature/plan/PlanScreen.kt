@@ -97,7 +97,10 @@ internal fun PlanScreen(
             Column {
                 TaktfahrplanTopAppBar(
                     title = stringResource(R.string.plan_title),
-                    actions = { SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings)) },
+                    actions = {
+                        if (content != null) ShareDayButton(content.day, content.rows)
+                        SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings))
+                    },
                 )
                 if (content != null) {
                     DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp), marked = content.plannedDays)

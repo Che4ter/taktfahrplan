@@ -1,0 +1,127 @@
+package app.taktfahrplan.feature.plan
+
+import android.app.Application
+import android.content.Intent
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.Session
+import java.util.TimeZone
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+class DaySharingTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val app: Application = RuntimeEnvironment.getApplication()
+    private val original = TimeZone.getDefault()
+
+    @Before
+    fun travelToBerlin() = TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
+
+    @After
+    fun travelBack() = TimeZone.setDefault(original)
+
+    private val talk = entry(session("talk", title = "Celestial navigation"), PickState.Going)
+    private val film = entry(session("film", "27T14:40", "27T15:30", title = "Film"), PickState.Going)
+    private val party = entry(session("party", "28T00:30", "28T02:00", title = "Party"), PickState.Going)
+    private val maybe = entry(session("maybe", title = "Perhaps"), PickState.Maybe)
+    private val gone = entry(session("gone", title = "Gone").copy(cancelled = true), PickState.Going)
+    private val dinner = PlanEntry(
+        PlanItem.Own(1, "Dinner with the crew", berlin("27T17:10"), berlin("27T18:00"), lab.id), lab, isOver = false, isNext = false,
+    )
+
+    private fun entry(session: Session, state: PickState) = PlanEntry(PlanItem.Picked(session, state), fork, isOver = false, isNext = false)
+
+    private fun show(vararg rows: PlanRow) = composeRule.setContent {
+        TaktfahrplanTheme { ShareDayButton(CongressDay.Day1, rows.toList()) }
+    }
+
+    private fun tapShare() = composeRule.onNodeWithContentDescription("Share day").performClick()
+
+    private fun sharedText(): String {
+        composeRule.waitForIdle()
+        val sheet = checkNotNull(shadowOf(app).nextStartedActivity) { "No share sheet" }
+        return checkNotNull(sheet.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun shareDay_onlyEvents_listsWhatIsSureWithTimesAndPlaces() {
+        show(PlanRow.Conflict(listOf(talk, film, maybe), resolution = null), PlanRow.Entry(gone), PlanRow.Entry(party))
+        tapShare()
+
+        val expected = """
+            My 40C3 on Sunday, December 27
+
+            14:20 to 15:00
+            Celestial navigation
+            fork · B7
+
+            14:40 to 15:30
+            Film
+            fork · B7
+
+            Mon 00:30 to 02:00
+            Party
+            fork · B7
+        """.trimIndent()
+        assertEquals(expected, sharedText())
+    }
+
+    @Test
+    fun shareDay_withOwnEntries_asksAndLeavesThemOut() {
+        show(PlanRow.Entry(talk), PlanRow.Entry(dinner))
+        tapShare()
+
+        composeRule.onNodeWithText("Share your own entries too?").assertExists()
+        assertNull("Shared without an answer", shadowOf(app).peekNextStartedActivity())
+        composeRule.onNodeWithText("Events only").performClick()
+
+        val text = sharedText()
+        assertEquals(text, true, "Celestial navigation" in text)
+        assertEquals(text, false, "Dinner" in text)
+        composeRule.onNodeWithText("Events only").assertDoesNotExist()
+    }
+
+    @Test
+    fun shareDay_ownEntriesAllowed_goAlong() {
+        show(PlanRow.Entry(talk), PlanRow.Entry(dinner))
+        tapShare()
+        composeRule.onNodeWithText("Own entries too").performClick()
+
+        assertEquals("17:10 to 18:00\nDinner with the crew\nQuantum Lab · B1", sharedText().substringAfterLast("\n\n"))
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun shareDay_phoneInAnotherZone_saysWhichTimeCounts() {
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+        show(PlanRow.Entry(talk))
+        composeRule.onNodeWithContentDescription("Tag teilen").performClick()
+
+        assertEquals("Mein 40C3 am Sonntag, 27. Dezember (Zeit in Hamburg)", sharedText().lines().first())
+    }
+
+    @Test
+    fun shareDay_nothingSure_isNotOffered() {
+        show(PlanRow.Entry(maybe), PlanRow.Entry(gone), PlanRow.Entry(dinner))
+
+        composeRule.onNodeWithContentDescription("Share day").assertDoesNotExist()
+    }
+}

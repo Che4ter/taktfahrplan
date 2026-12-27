@@ -30,6 +30,14 @@
     <!-- The first one is shown above a button named Shortlist, the second one when the day has nothing left to choose. -->
     <string name="plan_empty_day">Für diesen Tag ist noch nichts geplant. Am schnellsten geht es mit Vorsortieren.</string>
     <string name="plan_empty_past">Für diesen Tag ist nichts geplant.</string>
+    <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->
+    <string name="plan_share_day">Tag teilen</string>
+    <string name="plan_share_title">Mein 40C3 am %1$s</string>
+    <!-- Asked before a day with own entries is shared, then why, then the two answers -->
+    <string name="plan_share_own">Eigene Einträge auch teilen?</string>
+    <string name="plan_share_own_why">An diesem Tag stehen auch Einträge von dir. Sie können privat sein.</string>
+    <string name="plan_share_events_only">Nur Events</string>
+    <string name="plan_share_with_own">Eigene auch</string>
     <!-- Actions on entries of the timeline -->
     <string name="plan_add_own">Eigenen Eintrag hinzufügen</string>
     <string name="plan_edit_own">Eintrag bearbeiten</string>
