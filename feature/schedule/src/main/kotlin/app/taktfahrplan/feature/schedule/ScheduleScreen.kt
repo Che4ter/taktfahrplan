@@ -159,6 +159,11 @@ internal fun ScheduleScreen(
                 searchOpen = true
                 onSearch(search)
                 showBars()
+                // Whoever comes for a room wants to know what is on there now. Not in this effect, which ends with the search.
+                scope.launch {
+                    val results = snapshotFlow { currentState }.first { it.filter.query == search }
+                    lists.of(results).scrollToItem(results.indexOfResultAhead())
+                }
                 onSearchShown()
             }
 

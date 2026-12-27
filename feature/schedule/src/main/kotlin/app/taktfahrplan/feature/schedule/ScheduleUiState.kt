@@ -35,6 +35,8 @@ internal sealed interface ScheduleUiState {
         val earlier: Earlier?,
         /** The group to show for the current time, or `null` if [day] is another day. */
         val nowGroupId: String?,
+        /** Among the results of a search, the first group with something that is not over, or `null` if there is none. */
+        val firstResultAheadId: String?,
         val counts: ScheduleCounts,
         val filter: ScheduleFilter,
         /** The filter preset for the next two hours, or `null` if [day] is another day. */

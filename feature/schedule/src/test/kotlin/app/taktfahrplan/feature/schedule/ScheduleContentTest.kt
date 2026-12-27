@@ -214,6 +214,25 @@ class ScheduleContentTest {
     }
 
     @Test
+    fun search_someAreOver_knowsTheFirstOneThatIsNot() {
+        val sessions = listOf(
+            session("over", "27T10:00", "27T11:00", title = "CTF"),
+            session("running", "27T13:00", "27T15:00", title = "CTF"),
+            session("next", "27T18:00", title = "CTF"),
+        )
+        fun ahead(now: String, query: String = "ctf") =
+            content(sessions, now = now, input = ScheduleInput(filter = ScheduleFilter(query = query))).run {
+                listGroups.find { it.id == firstResultAheadId }?.rows?.single()?.id?.value
+            }
+
+        assertEquals("over", ahead("27T09:00"))
+        assertEquals("running", ahead("27T14:05"))
+        assertEquals("next", ahead("27T15:00"))
+        assertNull(ahead("28T12:00"))
+        assertNull("without a search", ahead("27T14:05", query = ""))
+    }
+
+    @Test
     fun search_largeGroup_isShownWhole() {
         val sessions = List(9) { session("$it", "27T14:00", title = "CTF") }
 

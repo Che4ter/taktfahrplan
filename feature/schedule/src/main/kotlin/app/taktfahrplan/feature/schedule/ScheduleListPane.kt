@@ -173,6 +173,9 @@ internal fun ScheduleUiState.Content.indexToStartAtNow(): Int = indexOfNow()?.ta
 internal fun ScheduleUiState.Content.indexOfDay(day: CongressDay): Int =
     indexOfGroup(listGroups.firstOrNull { it.day >= day }?.id) ?: 0
 
+/** Where in the results the first one is that still runs or comes. If all are over, they start like those of any search. */
+internal fun ScheduleUiState.Content.indexOfResultAhead(): Int = indexOfGroup(firstResultAheadId) ?: indexOfDay(day)
+
 /** Where the first group is that starts at [time] or later, or the last one. */
 internal fun ScheduleUiState.Content.indexAt(time: Instant): Int {
     val group = listGroups.firstOrNull { it.start != null && it.start >= time } ?: listGroups.lastOrNull()

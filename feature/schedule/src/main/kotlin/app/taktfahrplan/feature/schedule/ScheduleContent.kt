@@ -149,6 +149,7 @@ internal fun contentOf(
         earlier = parts.past.sumOf { it.count }.takeIf { it > 0 }?.let { Earlier(it, input.showEarlier) },
         nowGroupId = (parts.running ?: parts.upcoming.firstOrNull() ?: parts.past.lastOrNull())
             ?.id?.takeIf { !searching && day == today },
+        firstResultAheadId = parts.upcoming.takeIf { searching }?.find { group -> group.rows.any { it.end > now } }?.id,
         counts = ScheduleCounts(
             hits = listed.size,
             hitsPerDay = hits.groupingBy { nearestCongressDay(it.start) }.eachCount(),

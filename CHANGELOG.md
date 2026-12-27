@@ -12,6 +12,7 @@
 - Landscape on a phone gives the calendar the whole width
 - Sharing today only has what still runs or comes next
 - Free time in My day shows from 30 minutes
+- Opening a room from Congress Navi starts at what is on now, not in the morning
 - Suggests Congress Navi once, when you want the way and don't have it
 - Own entries and the import are behind the plus at the top of My day
 - The bar at the bottom moves like the rest of the app

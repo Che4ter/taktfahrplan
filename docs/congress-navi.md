@@ -39,7 +39,7 @@ The link goes to the package `app.congressnavi` only, so no other app can catch 
 
 | Link | Opens |
 |---|---|
-| `taktfahrplan://room/<slug or name>` | the schedule with a search for the events there |
+| `taktfahrplan://room/<slug or name>` | the schedule with a search for the events there, from what is on now or next |
 | `taktfahrplan://event/<guid>` | the event, `guid` as in the schedule of the congress |
 
 - A name is percent-encoded and has at most 100 characters. Upper and lower case do not matter.

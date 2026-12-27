@@ -616,6 +616,23 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun search_fromOutside_startsAtWhatIsOnNowEachTime() {
+        val hours = (10..23).map { session("$it", "27T$it:00", title = "Talk at $it") }
+        val search = mutableStateOf<String?>("talk")
+        show(FakeScheduleRepository(hours + session("tomorrow", "28T10:00", title = "Talk tomorrow"), rooms, clock), search = search)
+        composeRule.onNodeWithText("Talk at 14").assertIsDisplayed()
+        composeRule.onNodeWithText("Talk at 13").assertIsNotDisplayed()
+
+        // What is over is still above it.
+        list().performScrollToIndex(0)
+        composeRule.onNodeWithText("Talk at 10").assertIsDisplayed()
+
+        composeRule.runOnIdle { search.value = "talk" }
+        composeRule.onNodeWithText("Talk at 14").assertIsDisplayed()
+        composeRule.onNodeWithText("Talk at 13").assertIsNotDisplayed()
+    }
+
+    @Test
     fun search_tapOnDay_scrollsToItsHits() {
         show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
         composeRule.onNodeWithContentDescription("Search").performClick()
