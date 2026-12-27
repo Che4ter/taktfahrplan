@@ -29,6 +29,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
@@ -64,8 +65,8 @@ internal fun SessionBlock(
     val time = timeRangeText(row.start, row.end)
     val kind = stringResource(row.track?.takeIf { colorMode == ColorMode.Track }?.let(::trackName) ?: kindName(row.kind))
     val place = if (row.room == null) placeText(row.room, row.locationText) else null
-    val painter = remember(row, item.isPast, colors, style, time, kind, place, colorMode) {
-        SessionPainter(row, item.isPast, colors, sessionIcon(row.kind, row.track, colorMode), time, kind, place, style)
+    val painter = remember(row, item.isPast, item.overlay, colors, style, time, kind, place, colorMode) {
+        SessionPainter(row, item.isPast, colors, sessionIcon(row.kind, row.track, colorMode), time, kind, place, style, item.overlay)
     }
     // Keeps the title in view while the block leaves at the top. Constant for every block that is in view as a whole.
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
@@ -114,6 +115,11 @@ internal fun barColor(accent: Color, scheme: ColorScheme): Color =
 private const val BAR_STRENGTH_LIGHT = 0.9f
 private const val BAR_STRENGTH_DARK = 0.7f
 
+/** Narrower picks are drawn this wide, with a [PickHalo] around them. Side by side they find less room beside the number. */
+internal fun narrowestPick(lanes: Int): Dp = if (lanes > 1) 5.dp else 7.dp
+
+internal val PickHalo = 1.dp
+
 /** Draws a session and keeps its texts until they need another layout. */
 internal class SessionPainter(
     private val row: ScheduleRow,
@@ -125,7 +131,10 @@ internal class SessionPainter(
     /** Set if the column does not already say where it is. */
     private val place: String?,
     private val style: CalendarStyle,
+    overlay: Overlay? = null,
 ) {
+    private val narrowestPick = narrowestPick(overlay?.lanes ?: 1)
+
     /** The symbol before the title. */
     private val mark: Int? = when {
         row.pick == PickState.WatchLater -> TaktfahrplanIcons.Play
@@ -182,21 +191,30 @@ internal class SessionPainter(
 
     fun DrawScope.draw(cardness: Float, hiddenAbove: Float) {
         val isPick = row.pick == PickState.Going || row.pick == PickState.Maybe
-        if (isPick && size.width < NarrowestPick.toPx()) return drawNarrowPick()
-        drawRoundRect(lerp(bar, card, cardness), cornerRadius = CornerRadius(style.radius))
+        if (isPick && size.width < narrowestPick.toPx()) return drawNarrowPick()
+        val asCard = if (cardness > 0f && fitsCard(size)) cardness else 0f
+        drawRoundRect(background(asCard), cornerRadius = CornerRadius(style.radius))
         when (row.pick) {
             PickState.Going -> outline(1.dp.toPx())
             PickState.Maybe -> outline(2.dp.toPx())
             PickState.WatchLater, null -> Unit
         }
-        if (cardness > 0f) drawTexts(cardness, hiddenAbove)
+        if (asCard > 0f) drawTexts(asCard, hiddenAbove)
+    }
+
+    internal fun background(asCard: Float): Color = lerp(bar, card, asCard)
+
+    /** In a wide pane the columns are as wide as cards while the sessions are still as low as bars. A card without text is too pale. */
+    internal fun fitsCard(size: Size): Boolean {
+        layOut(size)
+        return plan?.isEmpty == false || size.width >= style.iconSize && size.height >= style.iconSize
     }
 
     /** With hundreds of thin bars around it, a pick needs more than its own width to be found. */
     private fun DrawScope.drawNarrowPick() {
-        val width = NarrowestPick.toPx()
+        val width = narrowestPick.toPx()
         val left = (size.width - width) / 2
-        val halo = 1.dp.toPx()
+        val halo = PickHalo.toPx()
         val corner = CornerRadius(width / 2)
         drawRoundRect(style.scheme.surface, Offset(left - halo, -halo), Size(width + 2 * halo, size.height + 2 * halo), corner)
         drawRoundRect(style.colors.plan, Offset(left, 0f), Size(width, size.height), corner)
@@ -222,7 +240,6 @@ internal class SessionPainter(
     }
 
     private fun DrawScope.drawTexts(alpha: Float, hiddenAbove: Float) {
-        layOut(size)
         val plan = plan ?: return
         if (plan.isEmpty) return drawOnlyIcon(alpha)
         val top = style.padding.y + hiddenAbove.coerceIn(0f, max(0f, size.height - textHeight - 2 * style.padding.y))
@@ -244,7 +261,6 @@ internal class SessionPainter(
     }
 
     private fun DrawScope.drawOnlyIcon(alpha: Float) {
-        if (size.width < style.iconSize || size.height < style.iconSize) return
         val left = (size.width - style.iconSize) / 2
         val top = ((size.height - style.iconSize) / 2).coerceAtMost(style.padding.y)
         with(style) { drawIcon(icon, Offset(left, top), onContainerVariant, alpha) }
@@ -333,7 +349,6 @@ internal class SessionPainter(
 
         /** Short parts as in "E-Mail" stay together. */
         val LongAfterHyphen = Regex("-(?=\\p{L}{5})")
-        val NarrowestPick = 7.dp
 
         /** In lines, because that grows with the font. */
         const val NARROWEST_TEXT_IN_LINES = 2.4f

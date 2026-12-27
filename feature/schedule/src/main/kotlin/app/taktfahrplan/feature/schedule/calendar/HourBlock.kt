@@ -96,6 +96,7 @@ internal class HourPainter(
 ) {
     private val total = style.measure(item.count.toString(), style.count)
     private val counts = kinds.map { style.measure(it.count.toString(), style.body) }
+    private val blankAroundDigits = with(style.density) { 1.dp.toPx() }
     private var names: List<TextLayoutResult> = emptyList()
     private var width = 0
     private val totalOfBar = style.narrow.map { style.measure(item.count.toString(), it) }
@@ -111,14 +112,24 @@ internal class HourPainter(
     }
 
     /** What picks leave free in a cell of [size]. */
-    private fun freeWidth(size: Size, cardness: Float) = if (item.isCovered) size.width * overlayStart(cardness) else size.width
+    internal fun freeWidth(size: Size, cardness: Float): Float {
+        if (item.pickLanes == 0) return size.width
+        val gap = style.metrics.gapOf(cardness)
+        val column = size.width + 2 * gap
+        val start = column * overlayStart(cardness)
+        val pick = (column - start) / item.pickLanes - 2 * gap
+        return with(style.density) {
+            val narrowest = narrowestPick(item.pickLanes).toPx()
+            if (pick < narrowest) start - (narrowest - pick) / 2 - PickHalo.toPx() else start
+        }
+    }
 
     internal fun fitsCard(size: Size, cardness: Float): Boolean =
         total.size.width <= freeWidth(size, cardness) - 2 * style.padding.x && total.size.height + style.padding.y <= size.height
 
     /** The number that stands alone in a cell of [size] which is no card. `null` if even the smallest one is too large. */
     internal fun totalOfBar(size: Size, cardness: Float): TextLayoutResult? =
-        totalOfBar.firstOrNull { it.size.width <= freeWidth(size, cardness) + style.metrics.gap && it.size.height * SHARE_OF_DIGITS <= size.height }
+        totalOfBar.firstOrNull { it.size.width - blankAroundDigits <= freeWidth(size, cardness) && it.size.height * SHARE_OF_DIGITS <= size.height }
 
     private fun DrawScope.drawTotalOfBar(cardness: Float, alpha: Float) {
         val text = totalOfBar(size, cardness) ?: return

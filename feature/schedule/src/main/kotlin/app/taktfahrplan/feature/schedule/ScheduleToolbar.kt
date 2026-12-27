@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -198,21 +197,15 @@ private fun ToolbarButton(
         elevation = null,
         contentPadding = ButtonPadding,
     ) {
-        val badge = @Composable {
-            if (number > 0) {
-                Badge(
-                    modifier = Modifier.clearAndSetSemantics {},
-                    containerColor = MaterialTheme.colorScheme.onPrimary,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ) { Text(number.toString()) }
-            }
-        }
-        if (hasName) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(IconSize))
-            Text(name, Modifier.padding(horizontal = IconGap), maxLines = 1)
-            badge()
-        } else {
-            BadgedBox({ badge() }) { Icon(painterResource(icon), contentDescription = null, Modifier.size(IconSize)) }
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(IconSize))
+        if (hasName) Text(name, Modifier.padding(horizontal = IconGap), maxLines = 1)
+        // Beside the icon and not on its corner, because a large number would not fit into the button there.
+        if (number > 0) {
+            Badge(
+                modifier = Modifier.padding(start = if (hasName) 0.dp else IconGap).clearAndSetSemantics {},
+                containerColor = MaterialTheme.colorScheme.onPrimary,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) { Text(number.toString()) }
         }
     }
 }

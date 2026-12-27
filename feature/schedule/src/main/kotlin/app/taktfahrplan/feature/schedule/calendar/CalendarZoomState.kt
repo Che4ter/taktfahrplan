@@ -30,7 +30,7 @@ private const val SHARE_ABOVE_NOW = 0.25f
 private const val MINUTES_BEFORE_NOW = 45f
 
 /** Picks in a folded hall leave this part of the cells below them free. A bar needs more of it for its number. */
-internal fun overlayStart(cardness: Float): Float = lerp(0.6f, 0.5f, cardness)
+internal fun overlayStart(cardness: Float): Float = lerp(0.64f, 0.5f, cardness)
 
 /**
  * Which part of the calendar is in view, and how large. The position is kept as a time and a column and not in pixels,
@@ -136,7 +136,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** The state as of now, for the bounds of many items. */
     private fun geometry(): Geometry? {
         val metrics = metrics ?: return null
-        val gap = metrics.gap * lerp(GAP_OF_BARS, 1f, cardness)
+        val gap = metrics.gapOf(cardness)
         return Geometry(columnMap ?: return null, foldProgress, scale, first, gap, overlayStart(cardness))
     }
 
@@ -430,9 +430,6 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         /** Springs end a hundredth before their target, which must not be seen. */
         private const val PROGRESS_STEPS = 1000f
         private const val MIDDLE = 0.5f
-
-        /** The gap between bars, compared to that between cards. */
-        private const val GAP_OF_BARS = 0.35f
 
         val Saver: Saver<CalendarZoomState, Any> = listSaver(
             save = { listOf(it.zoom, it.top, it.left) },
