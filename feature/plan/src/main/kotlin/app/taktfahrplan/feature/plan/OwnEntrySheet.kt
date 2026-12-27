@@ -60,6 +60,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.rememberClosableSheet
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Instant
@@ -81,7 +82,7 @@ internal fun OwnEntrySheet(
     onDelete: (Long) -> Unit,
     onClosed: () -> Unit,
 ) {
-    val sheet = rememberSheet()
+    val sheet = rememberClosableSheet()
     // Outside of the sheet, which is a window of its own and would not restore it.
     val input = rememberOwnEntryInput(entry, suggestedStart)
     ModalBottomSheet(onClosed, sheetState = sheet.state, containerColor = MaterialTheme.colorScheme.surface) {

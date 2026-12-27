@@ -339,6 +339,27 @@ class SessionRowPickTest {
     }
 
     @Test
+    fun nudge_grabbed_leavesTheRowToTheFinger() {
+        composeRule.mainClock.autoAdvance = false
+        show(talk, nudge = true)
+        // The row stands still to show the side of Going.
+        composeRule.mainClock.advanceTimeBy(1_700)
+        composeRule.onNodeWithText("Going").assertExists()
+
+        row.performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(-100f, 0f)) }
+        }
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithText("Maybe").assertExists()
+        row.performTouchInput { up() }
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(listOf("set Maybe"), events)
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+    }
+
+    @Test
     fun nudge_barelySeen_isNotKnownYet() {
         composeRule.mainClock.autoAdvance = false
         show(talk, nudge = true)

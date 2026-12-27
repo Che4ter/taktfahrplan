@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.TouchInjectionScope
@@ -321,6 +322,28 @@ class PlanScreenTest {
         composeRule.onNodeWithText("1 event fits").performClick()
         composeRule.onNodeWithText(fits.title).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits to PickState.Going), events)
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    @Test
+    fun planScreen_gapDraggedWhileItCloses_choosesOnce() {
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        repeat(2) { composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick() }
+        // Less than half of the way out.
+        composeRule.mainClock.advanceTimeBy(32)
+        composeRule.onNodeWithContentDescription("Drag handle").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
         assertEquals(listOf<Any?>(fits to PickState.Going), events)

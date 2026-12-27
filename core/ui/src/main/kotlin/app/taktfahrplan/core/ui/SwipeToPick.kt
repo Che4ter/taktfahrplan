@@ -55,6 +55,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -91,11 +92,9 @@ internal fun SwipeToPick(
         snapshotFlow { currentNudge }.first { it }
         // Whoever swipes needs no hint.
         if (swipe.isGrabbed) return@LaunchedEffect
-        launch {
-            delay(HINT_SEEN_MILLIS)
-            currentOnGestureKnown()
-        }
         swipe.nudge()
+        delay(HINT_SEEN_MILLIS)
+        currentOnGestureKnown()
     }
     val gesture = Modifier.swipeable(
         swipe = swipe,
@@ -139,16 +138,20 @@ private class RowSwipe(
         get() = position.value
 
     /** What letting go now would choose. */
-    val reached: PickState? by derivedStateOf { side.takeIf { threshold > 0 && abs(pulled) >= threshold } }
+    val reached: PickState? by derivedStateOf { sideOf(pulled).takeIf { threshold > 0 && abs(pulled) >= threshold } }
+
+    /** The row on its way without a finger. */
+    private var movement: Job? = null
 
     fun grab() {
         isGrabbed = true
+        movement?.cancel()
         pulled = offset
     }
 
     fun moveBy(distance: Float) {
         pulled += distance
-        show(if (pulled < 0) PickState.Maybe else PickState.Going)
+        show(sideOf(pulled))
         val beyond = (abs(pulled) - threshold).coerceAtLeast(0f)
         val resisted = pulled - pulled.sign * beyond * (1 - RESISTANCE)
         scope.launch { position.snapTo(resisted) }
@@ -156,24 +159,28 @@ private class RowSwipe(
 
     fun settle() {
         pulled = 0f
-        scope.launch {
+        movement = scope.launch {
             position.animateTo(0f, animation())
             side = null
         }
     }
 
-    /** Shows what is behind the row, first on one side, then on the other. */
-    suspend fun nudge() {
-        delay(NUDGE_PAUSE_MILLIS)
-        for (shown in listOf(PickState.Going, PickState.Maybe)) {
-            show(shown)
-            val direction = if (shown == PickState.Maybe) -1 else 1
-            position.animateTo(threshold * NUDGE_REACH * direction, animation())
+    /** Shows what is behind the row, first on one side, then on the other, until the visitor takes over. */
+    fun nudge() {
+        movement = scope.launch {
             delay(NUDGE_PAUSE_MILLIS)
-            position.animateTo(0f, animation())
+            for (shown in listOf(PickState.Going, PickState.Maybe)) {
+                show(shown)
+                val direction = if (shown == PickState.Maybe) -1 else 1
+                position.animateTo(threshold * NUDGE_REACH * direction, animation())
+                delay(NUDGE_PAUSE_MILLIS)
+                position.animateTo(0f, animation())
+            }
+            side = null
         }
-        side = null
     }
+
+    private fun sideOf(distance: Float) = if (distance < 0) PickState.Maybe else PickState.Going
 
     private fun show(newSide: PickState) {
         if (newSide == side) return
