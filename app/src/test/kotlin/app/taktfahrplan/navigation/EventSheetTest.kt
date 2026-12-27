@@ -264,7 +264,7 @@ class EventSheetTest {
     }
 
     @Test
-    fun eventSheet_fromAGap_takesThePlaceOfItsSheet() {
+    fun eventSheet_fromAGap_goesBackToItsSheet() {
         data = small()
         plan("early")
         plan("yoga1")
@@ -275,7 +275,11 @@ class EventSheetTest {
         waitFor(inSheet and hasText("Event"))
 
         composeRule.onNode(inSheet and hasText("Event") and hasClickAction()).performClick()
-        assertSheet("Event")
+        waitFor(inSheet and hasText("Event") and isHeading())
+        back()
+
+        waitUntil { composeRule.onAllNodes(inSheet and hasText("Event") and isHeading()).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNode(inSheet and hasText("Event") and hasClickAction()).assertIsDisplayed()
         back()
 
         assertNoSheet()
@@ -283,7 +287,7 @@ class EventSheetTest {
     }
 
     @Test
-    fun eventSheet_fromAFoldedHall_takesThePlaceOfItsSheet() {
+    fun eventSheet_fromAFoldedHall_goesBackToItsSheet() {
         launch()
         tab("Schedule").performClick()
         val hour = SemanticsMatcher("shows the events of an hour") {
@@ -306,7 +310,11 @@ class EventSheetTest {
             .first { it.text in titles }.text
 
         composeRule.onAllNodes(row)[0].performClick()
-        assertSheet(title)
+        waitFor(inSheet and hasText(title) and isHeading())
+        back()
+
+        waitUntil { composeRule.onAllNodes(inSheet and hasText(title) and isHeading()).fetchSemanticsNodes().isEmpty() }
+        composeRule.onAllNodes(row)[0].assertIsDisplayed()
         back()
 
         assertNoSheet()
@@ -855,7 +863,7 @@ class EventSheetTest {
         composeRule.runOnIdle { dispatcher().onBackPressed() }
     }
 
-    private fun dispatcher() = (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher
+    private fun dispatcher() = (ShadowDialog.getShownDialogs().last { it.isShowing } as ComponentDialog).onBackPressedDispatcher
 
     private fun backEvent(progress: Float) =
         BackEventCompat(touchX = progress * 500, touchY = 800f, progress = progress, swipeEdge = BackEvent.EDGE_LEFT)

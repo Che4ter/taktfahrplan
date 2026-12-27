@@ -8,6 +8,8 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SharedSessions
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
+import app.taktfahrplan.core.navigation.ImportSourceKey
+import app.taktfahrplan.core.navigation.LicensesKey
 import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
@@ -105,8 +107,8 @@ class NavigatorTest {
         navigator.navigate(from = ScheduleKey, to = PlanKey)
         navigator.navigate(from = PlanKey, to = shortlist)
         navigator.navigate(from = shortlist, to = eventA)
-        navigator.select(TopLevelDestination.Schedule)
 
+        navigator.openImport(import)
         navigator.openImport(import)
         assertEquals(TopLevelDestination.Plan, navigator.selected)
         assertEquals(listOf(PlanKey, shortlist, eventA, import), navigator.backStack)
@@ -116,28 +118,88 @@ class NavigatorTest {
     }
 
     @Test
-    fun finishImport_shortlistOpen_showsThePlan() {
-        navigator.navigate(from = ScheduleKey, to = PlanKey)
-        navigator.navigate(from = PlanKey, to = shortlist)
+    fun openRoot_afterAnImportFromTheSettingsOfNow_goesBackToNowItself() {
+        navigator.select(TopLevelDestination.Now)
+        navigator.navigate(from = NowKey, to = SettingsKey)
+        navigator.navigate(from = SettingsKey, to = ImportSourceKey)
         navigator.openImport(import)
-        navigator.finishImport()
 
+        navigator.goBack()
+        assertEquals(listOf(NowKey, SettingsKey, ImportSourceKey), navigator.backStack)
+
+        navigator.openImport(import)
+        navigator.openRoot(TopLevelDestination.Plan)
+        assertEquals(TopLevelDestination.Plan, navigator.selected)
+        assertEquals(listOf(PlanKey), navigator.backStack)
+        navigator.goBack()
+        assertEquals(listOf(NowKey), navigator.backStack)
+    }
+
+    @Test
+    fun openRoot_eventOpenInAnotherDestination_closesIt() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.openRoot(TopLevelDestination.Plan)
+        navigator.select(TopLevelDestination.Schedule)
+
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+    }
+
+    @Test
+    fun openEvent_whateverIsOpen_goesBackToIt() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.openEvent(eventB)
+        // A second reminder for the same event.
+        navigator.openEvent(eventB)
+        assertEquals(TopLevelDestination.Schedule, navigator.selected)
+        assertEquals(listOf(ScheduleKey, eventA, eventB), navigator.backStack)
+
+        navigator.openEvent(eventA)
+        assertEquals(listOf(ScheduleKey, eventB, eventA), navigator.backStack)
+        navigator.goBack()
+        navigator.goBack()
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+    }
+
+    @Test
+    fun select_settingsOpen_closesThem() {
+        navigator.select(TopLevelDestination.Plan)
+        navigator.navigate(from = PlanKey, to = SettingsKey)
+        navigator.navigate(from = SettingsKey, to = LicensesKey)
+
+        navigator.select(TopLevelDestination.Schedule)
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+        navigator.select(TopLevelDestination.Plan)
         assertEquals(listOf(PlanKey), navigator.backStack)
     }
 
     @Test
-    fun openEvent_whateverIsOpen_showsItOnTopOfNow() {
-        navigator.navigate(from = ScheduleKey, to = SettingsKey)
-        navigator.openEvent(eventA)
-        navigator.openEvent(eventB)
+    fun goBack_settingsWereOpenInNow_showsNowItself() {
+        navigator.select(TopLevelDestination.Now)
+        navigator.navigate(from = NowKey, to = SettingsKey)
+        navigator.select(TopLevelDestination.Plan)
+        navigator.goBack()
 
         assertEquals(TopLevelDestination.Now, navigator.selected)
-        assertEquals(listOf(NowKey, eventB), navigator.backStack)
-
-        navigator.goBack()
         assertEquals(listOf(NowKey), navigator.backStack)
+    }
+
+    @Test
+    fun navigate_toTopLevel_closesThePagesThatAreLeft() {
+        navigator.navigate(from = ScheduleKey, to = SettingsKey)
+        navigator.navigate(from = SettingsKey, to = PlanKey)
         navigator.select(TopLevelDestination.Schedule)
-        assertEquals(listOf(ScheduleKey, SettingsKey), navigator.backStack)
+
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+    }
+
+    /** Beside the list on a large screen, where the bar stays in reach. */
+    @Test
+    fun select_eventOpen_keepsIt() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.select(TopLevelDestination.Plan)
+        navigator.select(TopLevelDestination.Schedule)
+
+        assertEquals(listOf(ScheduleKey, eventA), navigator.backStack)
     }
 
     @Test

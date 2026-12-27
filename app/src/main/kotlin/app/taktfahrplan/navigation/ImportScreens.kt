@@ -17,14 +17,10 @@ import app.taktfahrplan.feature.plan.importing.ImportedPicksViewModel
 
 /** The screens for sessions from another app. */
 internal fun EntryProviderScope<NavKey>.importEntries(container: AppContainer, navigator: Navigator) {
-    entry<ImportSourceKey> { key ->
+    entry<ImportSourceKey> {
         ImportSourceRoute(
             viewModel = viewModel { ImportSourceViewModel() },
-            onShared = {
-                // What was found takes the place of the page, so going back does not return to it.
-                navigator.close(key)
-                navigator.openImport(ImportKey(it))
-            },
+            onShared = { navigator.openImport(ImportKey(it)) },
             onBack = navigator::goBack,
         )
     }
@@ -40,7 +36,7 @@ internal fun EntryProviderScope<NavKey>.importEntries(container: AppContainer, n
                 ),
             ),
             onBack = navigator::goBack,
-            onImported = navigator::finishImport,
+            onImported = { navigator.openRoot(TopLevelDestination.Plan) },
         )
     }
 }

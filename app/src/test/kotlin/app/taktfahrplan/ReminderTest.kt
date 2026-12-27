@@ -94,6 +94,8 @@ class ReminderTest {
 
         waitFor(hasText("Hacking trains") and isHeading())
         assertNull(activity.get().intent.extras)
+        closeSheet()
+        waitForScreen("My day")
     }
 
     @Test

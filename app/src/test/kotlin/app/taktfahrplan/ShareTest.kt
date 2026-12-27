@@ -69,9 +69,9 @@ class ShareTest {
         launch(share("lego", "yoga"))
 
         waitFor("2 events found")
-        composeRule.onNode(hasText("My day") and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasText("Now") and hasClickAction()).assertIsSelected()
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForScreen("My day")
+        waitForScreen("Now")
         assertEquals(emptyMap<Any, Any>(), picks())
     }
 
@@ -86,7 +86,7 @@ class ShareTest {
         activity.newIntent(share("yoga", "talk"))
         waitFor("2 events found")
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForScreen("My day")
+        waitForScreen("Now")
     }
 
     @Test
@@ -214,7 +214,7 @@ class ShareTest {
         waitFor("Import 1")
         composeRule.onNodeWithText("The lego").assertIsOff()
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForScreen("My day")
+        waitForScreen("Now")
     }
 
     @Test
@@ -242,7 +242,7 @@ class ShareTest {
         waitFor("Import 1")
         composeRule.onNodeWithText("The lego").assertIsOff()
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForScreen("My day")
+        waitForScreen("Now")
     }
 
     @Test
@@ -259,7 +259,7 @@ class ShareTest {
 
         waitFor(hasText("Share as text", substring = true))
         composeRule.onNodeWithText("Got it").performClick()
-        waitForScreen("My day")
+        waitForScreen("Now")
     }
 
     @Test
@@ -410,7 +410,7 @@ class ShareTest {
         waitFor("1 event found")
         assertEquals(1, reads)
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForScreen("My day")
+        waitForScreen("Now")
     }
 
     /** The Fahrplan app can hand over its JSON as a text too. */

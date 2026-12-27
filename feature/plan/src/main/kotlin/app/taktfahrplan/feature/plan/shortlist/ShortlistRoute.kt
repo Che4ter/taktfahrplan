@@ -12,6 +12,7 @@ fun ShortlistRoute(
     viewModel: ShortlistViewModel,
     onOpenSession: (SessionId) -> Unit,
     onBack: () -> Unit,
+    onOpenPlan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -25,6 +26,7 @@ fun ShortlistRoute(
         onFailureShown = viewModel::onFailureShown,
         onOpenSession = onOpenSession,
         onBack = onBack,
+        onOpenPlan = onOpenPlan,
         modifier = modifier,
     )
 }

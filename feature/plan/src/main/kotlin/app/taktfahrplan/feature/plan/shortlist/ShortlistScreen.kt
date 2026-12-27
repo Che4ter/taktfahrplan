@@ -74,6 +74,7 @@ internal fun ShortlistScreen(
     onFailureShown: (PickChange.Failed) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onBack: () -> Unit,
+    onOpenPlan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val content = uiState as? ShortlistUiState.Content
@@ -113,7 +114,7 @@ internal fun ShortlistScreen(
         }
         val card = content.card
         if (card == null) {
-            Done(content, onSelectTopic, onUndo, onShowSkipped, onBack, Modifier.padding(padding))
+            Done(content, onSelectTopic, onUndo, onShowSkipped, onOpenPlan, Modifier.padding(padding))
         } else {
             Column(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 CardStack(
@@ -295,7 +296,7 @@ private fun Done(
     onSelectTopic: (Topic) -> Unit,
     onUndo: () -> Unit,
     onShowSkipped: () -> Unit,
-    onBack: () -> Unit,
+    onOpenPlan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val skippedCount = content.skipped.size
@@ -315,7 +316,7 @@ private fun Done(
                 EmptyStateButton(name, { onSelectTopic(next) }, isMain = skippedCount == 0)
             }
             val isMain = next == null && skippedCount == 0
-            EmptyStateButton(stringResource(R.string.shortlist_to_plan), dropUnlessResumed(block = onBack), isMain = isMain)
+            EmptyStateButton(stringResource(R.string.shortlist_to_plan), dropUnlessResumed(block = onOpenPlan), isMain = isMain)
             if (content.canUndo) QuietButton(stringResource(UiR.string.undo), TaktfahrplanIcons.Undo, onUndo)
         }
     }

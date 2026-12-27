@@ -65,7 +65,7 @@ class ImportNavigationTest {
     }
 
     @Test
-    fun import_backFromWhatWasFound_showsMyDayWithoutThePage() {
+    fun import_backFromWhatWasFound_returnsToTheTextAndThenToMyDay() {
         composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
         waitFor(hasText("Import events"))
         composeRule.onNodeWithText("Import events").performScrollTo().performClick()
@@ -73,6 +73,8 @@ class ImportNavigationTest {
         composeRule.onNodeWithText("Paste").performScrollTo().performClick()
         waitFor(hasText("1 event found"))
 
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitFor(hasText("Copied text"))
         composeRule.onNodeWithContentDescription("Back").performClick()
 
         waitFor(isScreen("My day"))

@@ -441,7 +441,7 @@ class ShortlistScreenTest {
         show(done)
         composeRule.onNodeWithText("Next up is Workshop").performClick()
         composeRule.onNodeWithText("To My day").performClick()
-        assertEquals(listOf(Topic.OfKind(SessionKind.Workshop), "back"), events)
+        assertEquals(listOf(Topic.OfKind(SessionKind.Workshop), "plan"), events)
 
         composeRule.runOnIdle { state = done.copy(totalCount = 0, nextTopic = null) }
         composeRule.onNodeWithText("Nothing open here").assertIsDisplayed()
@@ -501,6 +501,7 @@ class ShortlistScreenTest {
             onFailureShown = {},
             onOpenSession = events::add,
             onBack = { events += "back" },
+            onOpenPlan = { events += "plan" },
         )
     }
 }

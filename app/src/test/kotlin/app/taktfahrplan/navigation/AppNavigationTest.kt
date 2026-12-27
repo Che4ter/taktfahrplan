@@ -587,6 +587,26 @@ class AppNavigationTest {
     }
 
     @Test
+    fun navigation_settingsLeftByATab_areClosedAndDoNotComeBack() {
+        showApp()
+        tab("Now").performClick()
+        click(hasContentDescription("Settings"))
+        assertScreen("Settings")
+        tab("My day").performClick()
+        assertScreen("My day")
+        click(hasContentDescription("Settings"))
+        assertScreen("Settings")
+
+        tab("Schedule").performClick()
+        assertScreen("Schedule")
+        tab("My day").performClick()
+        assertScreen("My day")
+
+        back()
+        assertScreen("Now")
+    }
+
+    @Test
     fun navigation_eventOpenedAgainWhileItsSheetLeaves_staysOpen() {
         showApp()
         open(from = ScheduleKey, to = event)

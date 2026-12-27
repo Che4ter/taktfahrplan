@@ -15,11 +15,12 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.ContentSheet
+import app.taktfahrplan.core.ui.openFromSheet
 import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.rememberClosableSheet
 import app.taktfahrplan.core.ui.timeRangeText
 
-/** What fits a gap. Any choice for a session closes the sheet. */
+/** What fits a gap. Any choice for a session closes the sheet, but back from an event on top of it returns here. */
 @Composable
 internal fun GapSheet(
     gap: PlanRow.Gap,
@@ -31,6 +32,7 @@ internal fun GapSheet(
     onClosed: () -> Unit,
 ) {
     val sheet = rememberClosableSheet()
+    val openSession = openFromSheet(onClosed, onOpenSession)
     ContentSheet(sheet, onClosed) {
         GapSheetContent(
             gap = gap,
@@ -48,10 +50,7 @@ internal fun GapSheet(
                 }
             },
             onGestureKnown = onGestureKnown,
-            onOpenSession = { id ->
-                onClosed()
-                onOpenSession(id)
-            },
+            onOpenSession = openSession,
         )
     }
 }

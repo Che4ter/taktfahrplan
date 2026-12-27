@@ -115,6 +115,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             onOpenSession = { onNavigate(key, EventKey(it)) },
             // An event can be open beside it, and going back would close only that.
             onBack = { onClose(key) },
+            onOpenPlan = { navigator.openRoot(TopLevelDestination.Plan) },
         )
     }
     entry<EventKey> { key ->

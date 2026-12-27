@@ -31,7 +31,10 @@ internal fun rememberNavigator(): Navigator {
     return remember { Navigator(selected, backStacks) }
 }
 
-/** Where the visitor is. Every top level destination has its own back stack and keeps it when another one is shown. */
+/**
+ * Where the visitor is. Every top level destination has its own back stack. Leaving a destination closes the pages that
+ * were opened from it, so that its button always leads to what it says, and back never to something from long ago.
+ */
 internal class Navigator(
     selected: MutableState<TopLevelDestination>,
     private val backStacks: Map<TopLevelDestination, NavBackStack<NavKey>>,
@@ -47,9 +50,13 @@ internal class Navigator(
     val isAtStart: Boolean
         get() = selected == TopLevelDestination.Start && backStack.size == 1
 
-    /** Shows [destination] as it was left. Selecting the one already shown returns to its root. */
+    /**
+     * Shows [destination]. The events beside the list that is left stay there. Selecting the destination already shown
+     * returns to its root.
+     */
     fun select(destination: TopLevelDestination) {
-        if (destination == selected) stackOf(destination).keepFirst(1)
+        val left = stackOf(selected)
+        if (destination == selected || left.drop(1).any { it !is EventKey }) left.keepFirst(1)
         selected = destination
     }
 
@@ -62,7 +69,7 @@ internal class Navigator(
     fun navigate(from: TaktfahrplanKey, to: TaktfahrplanKey) {
         val topLevel = TopLevelDestination.entries.firstOrNull { it.key == to }
         if (topLevel != null) {
-            selected = topLevel
+            if (topLevel != selected) select(topLevel)
             return
         }
         val stack = stackOf(selected)
@@ -82,22 +89,20 @@ internal class Navigator(
         stack.add(to)
     }
 
-    /** Opens [key] on top of the plan, in the place of an earlier import that is still open. */
+    /** Opens [key] on top of what is shown, in the place of an earlier import that is still open. */
     fun openImport(key: ImportKey) {
-        with(stackOf(TopLevelDestination.Plan)) {
+        with(stackOf(selected)) {
             removeAll { it is ImportKey }
             add(key)
         }
-        selected = TopLevelDestination.Plan
     }
 
-    /** Opens [key] on top of the start, in the place of an event that is still open there. */
+    /** Opens [key] on top of what is shown, so that back returns there. One that is open below moves up. */
     fun openEvent(key: EventKey) {
-        with(stackOf(TopLevelDestination.Start)) {
-            removeAll { it is EventKey }
+        with(stackOf(selected)) {
+            remove(key)
             add(key)
         }
-        selected = TopLevelDestination.Start
     }
 
     /** What the schedule is to search for, until it does. */
@@ -106,8 +111,7 @@ internal class Navigator(
 
     /** Shows the schedule itself with the results for [query]. */
     fun openSearch(query: String) {
-        stackOf(TopLevelDestination.Schedule).keepFirst(1)
-        selected = TopLevelDestination.Schedule
+        openRoot(TopLevelDestination.Schedule)
         search = query
     }
 
@@ -115,14 +119,12 @@ internal class Navigator(
         search = null
     }
 
-    /** Shows [destination] itself, whatever is open there. */
+    /** Shows [destination] itself, whatever is open there or where the visitor comes from. */
     fun openRoot(destination: TopLevelDestination) {
+        stackOf(selected).keepFirst(1)
         stackOf(destination).keepFirst(1)
         selected = destination
     }
-
-    /** Returns to the root of the plan, whatever was open there before the import. */
-    fun finishImport() = stackOf(TopLevelDestination.Plan).keepFirst(1)
 
     /** Closes the current screen. From the root of a destination it returns to the start. */
     fun goBack() {
