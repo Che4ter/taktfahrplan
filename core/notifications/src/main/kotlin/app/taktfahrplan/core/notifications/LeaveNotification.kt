@@ -15,6 +15,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
+import app.taktfahrplan.core.ui.R as UiR
 
 private const val REMINDER = "app.taktfahrplan.reminder"
 
@@ -75,7 +76,7 @@ internal class SystemReminderNotifications(
             .setPublicVersion(publicVersion(reminder, phase, target))
             .setContentIntent(activity(reminder.code, openEvent(reminder.sessionId)))
             .setDeleteIntent(context.reminderIntent(ReminderAction.Dismissed, reminder.code, reminder))
-        reminder.way?.let { builder.addAction(0, context.getString(R.string.reminder_show_way), activity(reminder.code, showWay(it))) }
+        reminder.way?.let { builder.addAction(0, context.getString(UiR.string.way_show), activity(reminder.code, showWay(it))) }
         builder.addAction(skip(reminder))
         builder.extras.putBundle(REMINDER, reminder.toBundle())
         if (Build.VERSION.SDK_INT >= 36 && canPromote()) builder.promote(reminder, phase, target, note, age)

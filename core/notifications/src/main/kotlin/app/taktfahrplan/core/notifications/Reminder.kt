@@ -7,7 +7,6 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.Way
 import app.taktfahrplan.core.model.wayTo
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -64,6 +63,6 @@ internal fun NextUp.toReminder(rooms: Map<RoomId, Room>): Reminder? {
         start = session.start,
         leaveAt = leaveAt.takeIf { walk != null },
         isEstimate = isWalkEstimate,
-        wayTarget = item.wayTo(rooms[session.roomId]).takeUnless { walk == Duration.ZERO && !isWalkEstimate }?.target,
+        wayTarget = wayTo(rooms[session.roomId])?.target,
     )
 }
