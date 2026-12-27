@@ -10,10 +10,13 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.at
@@ -61,6 +64,41 @@ class CalendarDayTest {
 
         assertEquals(all.first to all.last, filtered.first to filtered.last)
         assertEquals(1, filtered.items.size)
+    }
+
+    /** The congress with every session a second time, in as many new rooms. */
+    @Test
+    fun day_twiceAsManySessionsAndRooms_hasAPlaceForEach() {
+        val newRooms = congressRooms().values.map { it.copy(id = RoomId("new ${it.id.value}"), name = "New ${it.name}") }
+        val copies = congressSessions().map { session ->
+            session.copy(
+                id = SessionId("new ${session.id.value}"),
+                roomId = session.roomId?.let { RoomId("new ${it.value}") },
+                repeatKey = "new ${session.repeatKey}",
+            )
+        }
+        val rooms = congressRooms() + newRooms.associateBy { it.id }
+        val now = at("28T14:05")
+        val input = ScheduleInput(unfolded = Hall.entries.map { CalendarGroup.InHall(it) }.toSet() + CalendarGroup.NoRoom)
+        fun dayOf(sessions: List<Session>, new: Set<SessionId> = emptySet()) = checkNotNull(
+            contentOf(Schedule(sessions, rooms, new), planOf(), Settings(), SyncState(now, false, null), now, input).calendar,
+        )
+
+        val before = dayOf(congressSessions())
+        val after = dayOf(congressSessions() + copies, new = copies.map { it.id }.toSet())
+
+        assertEquals(2 * before.items.size, after.items.size)
+        assertEquals(after.items.size, after.items.map { it.key }.toSet().size)
+        assertEquals(before.strip.layers.sumOf { it.counts.sum() } * 2, after.strip.layers.sumOf { it.counts.sum() })
+        after.items.groupBy { it.column }.values.forEach { column ->
+            val overlapping = column.sortedBy { it.from }.zipWithNext().filter { (above, below) -> above.until > below.from }
+            assertEquals(emptyList<Pair<CalendarItem, CalendarItem>>(), overlapping)
+        }
+        fun composed(day: CalendarDay) = CalendarZoomState().apply {
+            measured(phone, metrics())
+            show(day)
+        }.visibleItems.size
+        assertTrue(composed(after) <= 2 * composed(before))
     }
 
     @Test
