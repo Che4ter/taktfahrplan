@@ -105,6 +105,7 @@ class ShortlistScreenTest {
     @Test
     fun shortlistScreen_loading_saysSo() {
         show(ShortlistUiState.Loading)
+        composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
     }
 
