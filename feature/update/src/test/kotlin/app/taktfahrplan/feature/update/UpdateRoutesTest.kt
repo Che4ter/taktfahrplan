@@ -33,13 +33,14 @@ class UpdateRoutesTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val updates = FakeAppUpdates()
+    private val viewModel = UpdateViewModel(updates)
     private var atStart by mutableStateOf(true)
 
     private val activity
         get() = shadowOf(composeRule.activity)
 
     private fun showFrame() = composeRule.setContent {
-        TaktfahrplanTheme { UpdateFrame(UpdateViewModel(updates), atStart) { Text("Programme") } }
+        TaktfahrplanTheme { UpdateFrame(viewModel, atStart) { Text("Programme") } }
     }
 
     private fun click(text: String) = composeRule.onNodeWithText(text).performClick()
@@ -160,7 +161,7 @@ class UpdateRoutesTest {
     @Test
     fun updateSettings_hiddenVersion_isShownWithoutLater() {
         updates.state.value = UpdateState(enabled = true, offer.copy(isHidden = true))
-        composeRule.setContent { TaktfahrplanTheme { UpdateSettings(UpdateViewModel(updates)) } }
+        composeRule.setContent { TaktfahrplanTheme { UpdateSettings(viewModel) } }
 
         composeRule.onNodeWithText("New version 0.0.6 available").assertIsDisplayed()
         composeRule.onNodeWithText("Later").assertDoesNotExist()
@@ -169,7 +170,7 @@ class UpdateRoutesTest {
 
     @Test
     fun updateSettings_switch_turnsTheSearchOff() {
-        composeRule.setContent { TaktfahrplanTheme { UpdateSettings(UpdateViewModel(updates)) } }
+        composeRule.setContent { TaktfahrplanTheme { UpdateSettings(viewModel) } }
 
         composeRule.onNodeWithText("Look for updates").assertIsOn()
         assertEquals(listOf("enabled false"), callsAfter { click("Look for updates") })

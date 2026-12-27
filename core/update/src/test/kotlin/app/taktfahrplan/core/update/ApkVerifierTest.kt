@@ -71,11 +71,15 @@ class ApkVerifierTest {
     fun verify_newerAndroidThanAnnounced_isUntrusted() =
         assertVerifies(UpdateFailure.Untrusted, "needs-newer-android")
 
+    @Test
+    fun verify_deviceOlderThanTheMinSdkOfTheApk_isUntrusted() =
+        assertEquals(UpdateFailure.Untrusted, verify(apk("update"), release(), sdk = 33))
+
     private fun assertVerifies(expected: UpdateFailure?, name: String) =
         assertEquals(expected, verify(apk(name), release()))
 
-    private fun verify(file: File, release: Release) =
-        runBlocking { ApkVerifier(packageManager, "app.taktfahrplan", sdk = 37, Dispatchers.IO).verify(file, release) }
+    private fun verify(file: File, release: Release, sdk: Int = 37) =
+        runBlocking { ApkVerifier(packageManager, "app.taktfahrplan", sdk, Dispatchers.IO).verify(file, release) }
 
     private fun apk(name: String): File = folder.root.resolve("$name.apk").apply {
         writeBytes(checkNotNull(ApkVerifierTest::class.java.getResource("/apks/$name.bin")).readBytes())

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The argument is a version number such as 1.0.0. -->
     <string name="update_available">Neue Version %1$s verfügbar</string>
     <string name="update_start">Aktualisieren</string>
@@ -7,7 +7,7 @@
     <string name="update_later">Später</string>
     <string name="update_cancel">Abbrechen</string>
     <string name="update_retry">Nochmals versuchen</string>
-    <string name="update_close">Schliessen</string>
+    <string name="update_close" tools:ignore="Typos">Schliessen</string>
 
     <!-- Before the app leads to the system settings, where Android lets the visitor allow this -->
     <string name="update_needs_permission">Android lässt die App ihr Update erst installieren, wenn du das in den Einstellungen des Systems erlaubst.</string>
@@ -22,7 +22,7 @@
     <string name="update_verifying">Datei wird geprüft</string>
     <string name="update_confirm">Android fragt dich, ob du die App aktualisieren willst.</string>
     <string name="update_continue">Fortfahren</string>
-    <string name="update_installing">Wird installiert. Die App schliesst sich am Ende, danach kannst du sie wieder öffnen.</string>
+    <string name="update_installing" tools:ignore="Typos">Wird installiert. Die App schliesst sich am Ende, danach kannst du sie wieder öffnen.</string>
 
     <string name="update_failed_offline">Die Verbindung ist abgebrochen. Deine App läuft weiter wie bisher.</string>
     <string name="update_failed_intercepted">Dieses Netz lässt die App nicht zu GitHub durch. Vielleicht musst du dich zuerst im Browser anmelden.</string>
