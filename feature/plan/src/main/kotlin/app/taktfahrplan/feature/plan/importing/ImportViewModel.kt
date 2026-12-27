@@ -75,7 +75,11 @@ class ImportViewModel(
         }
 
     internal val uiState: StateFlow<ImportUiState> =
-        (if (shared.sessions.isEmpty()) flowOf(ImportUiState.NothingShared) else content)
+        when {
+            shared == SharedSessions.TooLong -> flowOf(ImportUiState.TooLong)
+            shared.sessions.isEmpty() -> flowOf(ImportUiState.NothingShared)
+            else -> content
+        }
             .flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState.Loading)
 

@@ -91,6 +91,15 @@ class ImportScreenTest {
     fun importScreen_nothingShared() = capture(ImportUiState.NothingShared)
 
     @Test
+    @Config(qualifiers = "+de")
+    fun importScreen_textTooLong_namesTheLimit() {
+        capture(ImportUiState.TooLong)
+
+        composeRule.onNodeWithText("Der geteilte Text ist zu lang. Auf einmal gehen höchstens 500 Events.").assertIsDisplayed()
+        composeRule.onNodeWithText("Verstanden").assertIsDisplayed()
+    }
+
+    @Test
     fun importScreen_offline() = capture(ImportUiState.Offline(SyncError.Offline, retrying = false))
 
     @Test

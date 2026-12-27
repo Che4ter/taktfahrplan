@@ -154,6 +154,11 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun uiState_textTooLong_saysSoInsteadOfNothingShared() = runTest {
+        assertEquals(ImportUiState.TooLong, open(SharedSessions.TooLong).uiState.value)
+    }
+
+    @Test
     fun uiState_noSchedule_waitsAndOffersRetry() = runTest {
         schedule = FakeScheduleRepository()
         schedule.syncError = SyncError.Offline
