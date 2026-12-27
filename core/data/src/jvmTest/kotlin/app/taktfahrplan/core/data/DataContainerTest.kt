@@ -56,6 +56,7 @@ class DataContainerTest {
             planDatabase = planDatabase(folder.root.resolve("plan.db")),
             settingsStore = preferencesStore(scope) { folder.root.resolve("settings.preferences_pb").toOkioPath() },
             positionStore = preferencesStore(scope) { folder.root.resolve("position.preferences_pb").toOkioPath() },
+            seenStore = preferencesStore(scope) { folder.root.resolve("seen.preferences_pb").toOkioPath() },
             newsStore = preferencesStore(scope) { folder.root.resolve("news.preferences_pb").toOkioPath() },
             fetchSchedule = ScheduleFeed(client, server.url("/"))::fetch,
             mediaFeed = HttpMediaFeed({ client }, server.url("/streams"), server.url("/recordings")),

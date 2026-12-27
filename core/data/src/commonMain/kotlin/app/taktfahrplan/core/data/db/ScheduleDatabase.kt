@@ -92,6 +92,9 @@ internal interface ScheduleDao {
     @Query("SELECT * FROM session ORDER BY position")
     suspend fun sessions(): List<SessionEntity>
 
+    @Query("SELECT id FROM session WHERE NOT cancelled")
+    suspend fun listedIds(): List<String>
+
     @Query("SELECT * FROM room")
     suspend fun rooms(): List<RoomEntity>
 

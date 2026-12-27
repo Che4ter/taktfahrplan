@@ -11,6 +11,7 @@ import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.UnseenChange
@@ -48,6 +49,7 @@ internal class Schedule(
     val sessions: List<Session>,
     val rooms: Map<RoomId, Room>,
     val changes: Map<SessionId, UnseenChange> = emptyMap(),
+    private val added: Set<SessionId> = emptySet(),
 ) {
     val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
 
@@ -59,6 +61,10 @@ internal class Schedule(
         .filter { !it.cancelled }
         .groupBy({ it.repeatKey }, { it.start })
         .filterValues { it.size > 1 }
+
+    /** What joined the schedule lately and is not over at [now]. */
+    fun newAt(now: Instant): Set<SessionId> =
+        if (added.isEmpty()) emptySet() else sessions.filter { it.id in added && !it.cancelled && it.end > now }.mapTo(HashSet()) { it.id }
 
     /** The next repetition of [session] that is still to come. */
     fun nextRepeat(session: Session, now: Instant): Instant? =
@@ -88,13 +94,14 @@ internal fun contentOf(
         filter { nearestCongressDay(it.start) == day || day == today && it.isRunning(now) }
     }
 
+    val new = schedule.newAt(now)
     val anyTopic = filter.copy(kinds = emptySet(), tracks = emptySet())
-    val hitsOfAnyTopic = schedule.sessions.filteredBy(anyTopic, plan, schedule.rooms)
-    val hits = if (filter == anyTopic) hitsOfAnyTopic else schedule.sessions.filteredBy(filter, plan, schedule.rooms)
+    val hitsOfAnyTopic = schedule.sessions.filteredBy(anyTopic, plan, schedule.rooms, new)
+    val hits = if (filter == anyTopic) hitsOfAnyTopic else schedule.sessions.filteredBy(filter, plan, schedule.rooms, new)
     val listed = hits.listed()
     val listedOfAnyTopic = hitsOfAnyTopic.listed()
 
-    val grouping = Grouping(schedule, plan, now, input, showsAll = searching)
+    val grouping = Grouping(schedule, plan, new, now, input, showsAll = searching)
     val parts = if (!searching && day == today) grouping.around(now, day, listed) else Parts(upcoming = grouping.byStart(listed))
 
     fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, settings.colorMode, grouping::row)
@@ -114,6 +121,7 @@ internal fun contentOf(
             kinds = listedOfAnyTopic.groupingBy { it.kind }.eachCount(),
             tracks = listedOfAnyTopic.mapNotNull { it.track }.groupingBy { it }.eachCount(),
             dismissed = schedule.sessions.listed().count { it.repeatKey in plan.dismissed && it.id !in plan.picks },
+            new = listed.count { it.id in new },
         ),
         filter = filter,
         nextTwoHours = nextTwoHours,
@@ -142,6 +150,7 @@ private class Parts(
 private class Grouping(
     private val schedule: Schedule,
     private val plan: Plan,
+    private val new: Set<SessionId>,
     private val now: Instant,
     private val input: ScheduleInput,
     private val showsAll: Boolean,
@@ -187,6 +196,7 @@ private class Grouping(
         recordingPlanned = session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
+        isNew = session.id in new,
         turnedDown = session.repeatKey in plan.dismissed && session.id !in plan.picks,
         change = schedule.changes[session.id],
     )

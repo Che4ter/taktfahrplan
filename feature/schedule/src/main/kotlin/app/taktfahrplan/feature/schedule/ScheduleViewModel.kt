@@ -72,9 +72,12 @@ class ScheduleViewModel(
     }.distinctUntilChanged()
 
     private val shown: Flow<ScheduleUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, planNews.changes) { sessions, rooms, changes ->
-            Schedule(sessions, rooms, changes.associateBy { it.id })
-        },
+        combine(
+            scheduleRepository.sessions,
+            scheduleRepository.rooms,
+            planNews.changes,
+            scheduleRepository.newSessions,
+        ) { sessions, rooms, changes, added -> Schedule(sessions, rooms, changes.associateBy { it.id }, added) },
         planRepository.plan,
         shownSettings,
         scheduleRepository.syncState,

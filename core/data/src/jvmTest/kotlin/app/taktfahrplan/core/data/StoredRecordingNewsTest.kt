@@ -54,6 +54,9 @@ class StoredRecordingNewsTest {
             scheduleDao = scheduleDatabase.dao(),
             planDao = planDatabase.dao(),
             copying = Mutex(),
+            seen = SeenSessions(
+                preferencesStore(test.backgroundScope) { folder.root.resolve("seen.preferences_pb").toOkioPath() }, clock,
+            ),
             scope = test.backgroundScope,
             clock = clock,
             appVersion = 1,

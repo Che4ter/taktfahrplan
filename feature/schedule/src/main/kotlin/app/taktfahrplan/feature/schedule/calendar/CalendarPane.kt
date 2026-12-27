@@ -50,16 +50,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.PickMenu
 import app.taktfahrplan.core.ui.ScheduleRefreshing
 import app.taktfahrplan.feature.schedule.EmptyResult
 import app.taktfahrplan.feature.schedule.ScheduleUiState
-import kotlin.math.roundToInt
+import app.taktfahrplan.feature.schedule.ToolbarClearance
+import app.taktfahrplan.feature.schedule.choice
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
-/** The [day] as a calendar with rooms side by side, and the whole day in small above it. */
+/**
+ * The [day] as a calendar with rooms side by side, and the whole day in small above it. [onFilter] is called with another
+ * day or filter and says whether the calendar may move to the nearest event that is left.
+ */
 @Composable
 internal fun CalendarPane(
     state: ScheduleUiState.Content,
@@ -71,6 +78,8 @@ internal fun CalendarPane(
     onGestureKnown: () -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     onResetFilter: () -> Unit,
+    onSelectDay: (CongressDay) -> Unit,
+    onFilter: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     val style = rememberCalendarStyle()
@@ -91,12 +100,22 @@ internal fun CalendarPane(
         launch { zoomState.springIntoCards(cardSpec) }
         launch { zoomState.fades.run(fadeSpec) }
     }
+    val entrance = remember(zoomState) { Entrance() }
+    LaunchedEffect(zoomState, day.day, state.choice) {
+        if (state.filter.activeCount > 0) {
+            // A day that comes in is at the right place from the start.
+            zoomState.showNearestIfEmpty(animated = entrance.isOver, onFilter)
+        } else {
+            val _ = onFilter()
+        }
+        entrance.isOver = true
+    }
 
     Column(modifier.fillMaxSize()) {
         if (day.items.isNotEmpty()) TimeScrubber(day, state.colorMode, zoomState, style)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (day.items.isEmpty()) {
-                EmptyResult(state, onResetFilter, Modifier.fillMaxSize())
+                EmptyResult(state, onResetFilter, onSelectDay, Modifier.fillMaxSize(), bottomPadding = ToolbarClearance)
             } else {
                 CalendarGrid(
                     day = day,
@@ -149,6 +168,8 @@ internal fun CalendarPane(
         )
     }
 }
+
+private class Entrance(var isOver: Boolean = false)
 
 /** Lays [content] over the part of the block of [item] that is in view. */
 @Composable

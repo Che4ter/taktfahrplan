@@ -29,6 +29,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /**
  * Keeps the schedule in memory. Pass [congressSessions] and [congressRooms] for the real programme.
@@ -46,6 +48,9 @@ public class FakeScheduleRepository(
     private val _rooms = MutableStateFlow(rooms)
     private val _syncState =
         MutableStateFlow(SyncState(lastSuccess = clock.now().takeIf { sessions.isNotEmpty() }, running = false, error = null))
+
+    /** The sessions after the first schedule that were not opened. */
+    private val addedAt = MutableStateFlow(emptyMap<SessionId, Instant>())
 
     private val oneAtATime = Mutex()
     private var finished: Finished? = null
@@ -78,6 +83,12 @@ public class FakeScheduleRepository(
     override val rooms: Flow<Map<RoomId, Room>> = _rooms.asStateFlow()
 
     override val syncState: Flow<SyncState> = _syncState.asStateFlow()
+
+    /** Reads the clock only when it is collected or changes. */
+    override val newSessions: Flow<Set<SessionId>> =
+        addedAt.map { added -> added.filterValues { clock.now() - it < 24.hours }.keys }.distinctUntilChanged()
+
+    override suspend fun markOpened(id: SessionId): Unit = addedAt.update { it - id }
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
@@ -124,6 +135,11 @@ public class FakeScheduleRepository(
 
         served = null
         val ids = sessions.mapTo(HashSet()) { it.id }
+        if (known.value.isNotEmpty()) {
+            val now = clock.now()
+            val before = known.value.mapTo(HashSet()) { it.id }
+            addedAt.update { added -> added + (ids - before).associateWith { now } }
+        }
         known.update { old -> sessions + old.filter { it.id !in ids }.map { it.copy(cancelled = true) } }
         val stillUsed = (known.value.filter { it.cancelled }.map { it.roomId } + plan.value.own.map { it.roomId }).toSet()
         _rooms.update { old -> rooms + old.filterKeys { it in stillUsed && it !in rooms } }

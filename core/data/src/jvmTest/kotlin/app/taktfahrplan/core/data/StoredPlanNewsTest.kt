@@ -91,6 +91,7 @@ class StoredPlanNewsTest {
             scheduleDao = scheduleDao,
             planDao = planDao,
             copying = copying,
+            seen = SeenSessions(preferencesStore(scope) { folder.root.resolve("seen.preferences_pb").toOkioPath() }, clock),
             scope = scope,
             clock = clock,
             appVersion = 1,

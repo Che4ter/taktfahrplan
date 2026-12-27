@@ -134,6 +134,14 @@ internal fun FilterSheetContent(
                 checked = filter.onlyWithoutRecording,
                 onChange = { change(filter.copy(onlyWithoutRecording = it)) },
             )
+            if (state.counts.new > 0 || filter.onlyNew) {
+                SwitchRow(
+                    title = stringResource(R.string.only_new, state.counts.new),
+                    hint = null,
+                    checked = filter.onlyNew,
+                    onChange = { change(filter.copy(onlyNew = it)) },
+                )
+            }
             if (state.counts.dismissed > 0 || filter.showDismissed) {
                 SwitchRow(
                     title = stringResource(R.string.show_dismissed, state.counts.dismissed),

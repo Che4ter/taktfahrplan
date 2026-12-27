@@ -91,6 +91,8 @@ internal data class ScheduleRow(
     /** The next start of a repetition. */
     val nextRepeat: Instant?,
     val cancelled: Boolean,
+    /** Whether it joined the schedule lately and the visitor has not opened it. */
+    val isNew: Boolean,
     /** Whether the visitor turned it down and did not pick it. The filter and the search can show it all the same. */
     val turnedDown: Boolean,
     val change: UnseenChange?,
@@ -107,6 +109,8 @@ internal data class ScheduleCounts(
     val tracks: Map<Track, Int>,
     /** Sessions that the visitor turned down. */
     val dismissed: Int,
+    /** The new sessions under the rest of the filter. */
+    val new: Int,
 )
 
 /** How old the schedule is. */

@@ -10,10 +10,20 @@ import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.HallGroup
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
+import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.at
+import app.taktfahrplan.feature.schedule.contentOf
+import app.taktfahrplan.feature.schedule.session
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -293,6 +303,143 @@ class CalendarZoomStateTest {
         assertEquals(state.zoom, restored.zoom, 0f)
         assertEquals(state.scrollX, restored.scrollX, 0.01f)
         assertEquals(state.scrollY, restored.scrollY, 0.01f)
+    }
+
+    private val rooms = (1..8).map { Room(RoomId("b1-$it"), "Room $it", Hall.B1, point = null) }
+
+    /** Two o'clock on the second day, with one session in the room [column] for each of [starts]. */
+    private fun dayWith(vararg starts: Pair<String, Int>): CalendarDay {
+        val now = at("28T14:05")
+        val sessions = starts.map { (start, column) -> session("$start in $column", start, room = rooms[column]) }
+        // The columns and hours stay when a filter leaves less.
+        val all = rooms.map { session("first in ${it.name}", "28T10:00", room = it) } + session("last", "29T03:00", room = rooms[0])
+        val schedule = Schedule(all + sessions, rooms.associateBy { it.id })
+        val content = contentOf(schedule, planOf(), Settings(scheduleView = ScheduleView.Calendar), SyncState(now, false, null), now, ScheduleInput())
+        val day = checkNotNull(content.calendar)
+        return day.copy(items = day.items.filter { (it as SessionItem).row.id.value in sessions.map { session -> session.id.value } })
+    }
+
+    private fun CalendarZoomState.position() = Offset(scrollX, scrollY)
+
+    private fun CalendarZoomState.showsWhole(id: String): Boolean {
+        val bounds = boundsOf(checkNotNull(day).items.first { it.key == id }).translate(-scrollX, -scrollY)
+        return bounds.left >= 0 && bounds.top >= 0 && bounds.right <= phone.width - metrics().railWidth && bounds.bottom <= phone.height - headerHeight
+    }
+
+    @Test
+    fun showNearestIfEmpty_somethingInView_staysThere() = run {
+        val state = stateFor(dayWith("28T14:30" to 1, "28T20:00" to 0))
+        val before = state.position()
+
+        state.showNearestIfEmpty()
+
+        assertEquals(before, state.position())
+    }
+
+    @Test
+    fun showNearestIfEmpty_somethingLater_movesToTheNextOfIt() = run {
+        val state = stateFor(dayWith("28T12:00" to 0, "28T20:00" to 6, "28T23:00" to 0))
+
+        state.showNearestIfEmpty()
+
+        assertTrue(state.showsWhole("28T20:00 in 6"))
+        assertEquals(ZoomLevel.Titles, state.level)
+    }
+
+    @Test
+    fun showNearestIfEmpty_sameTimeInAnotherRoom_movesOnlySideways() = run {
+        val state = stateFor(dayWith("28T14:30" to 5, "28T20:00" to 0))
+        val before = state.scrollY
+
+        state.showNearestIfEmpty()
+
+        assertTrue(state.showsWhole("28T14:30 in 5"))
+        assertEquals(before, state.scrollY, 0.5f)
+    }
+
+    /** The edge of a block says no more than an empty calendar. */
+    @Test
+    fun showNearestIfEmpty_onlyASliverInView_movesToIt() = run {
+        val state = stateFor(dayWith("28T17:30" to 0, "28T14:30" to 3))
+        assertFalse(state.showsWhole("28T14:30 in 3"))
+
+        state.showNearestIfEmpty()
+
+        assertTrue(state.showsWhole("28T14:30 in 3"))
+    }
+
+    @Test
+    fun showNearestIfEmpty_onlyThePastIsLeft_movesBack() = run {
+        val state = stateFor(dayWith("28T10:30" to 0, "28T11:30" to 4))
+
+        state.showNearestIfEmpty()
+
+        assertTrue(state.showsWhole("28T11:30 in 4"))
+    }
+
+    @Test
+    fun showNearestIfEmpty_pastNearerThanTheRest_movesToWhatIsStillToCome() = run {
+        val state = stateFor(dayWith("28T13:00" to 7, "28T22:00" to 0))
+
+        state.showNearestIfEmpty()
+
+        assertTrue(state.showsWhole("28T22:00 in 0"))
+    }
+
+    @Test
+    fun showNearestIfEmpty_nothingLaterInTheEvening_movesBackToWhatIsStillToCome() = run {
+        val state = stateFor(dayWith("28T13:00" to 0, "28T16:00" to 0))
+        state.scrubTo(state.minuteAt(0f) + 8 * MINUTES_PER_HOUR)
+
+        state.showNearestIfEmpty()
+
+        assertTrue(state.showsWhole("28T16:00 in 0"))
+    }
+
+    @Test
+    fun showNearestIfEmpty_notAnimated_isThereWithoutAFrame() = run {
+        val state = stateFor(dayWith("28T20:00" to 6))
+        state.motionSpec = tween(300)
+        var frames = 0
+
+        withContext(ImmediateFrames { frames++ }) { state.showNearestIfEmpty(animated = false) }
+
+        assertEquals(0, frames)
+        assertTrue(state.showsWhole("28T20:00 in 6"))
+    }
+
+    @Test
+    fun showNearestIfEmpty_duringAZoom_letsItEndFirst() = run {
+        val state = stateFor(dayWith("28T20:00" to 6))
+        state.motionSpec = tween(300)
+
+        coroutineScope {
+            launch(start = CoroutineStart.UNDISPATCHED) { state.animateTo(ZoomLevel.Details, Offset(200f, 300f)) }
+            state.showNearestIfEmpty()
+        }
+
+        assertEquals(ZoomLevel.Details, state.level)
+        assertTrue(state.showsWhole("28T20:00 in 6"))
+    }
+
+    @Test
+    fun showNearestIfEmpty_notWantedAnyMore_staysThere() = run {
+        val state = stateFor(dayWith("28T20:00" to 6))
+        val before = state.position()
+
+        state.showNearestIfEmpty { false }
+
+        assertEquals(before, state.position())
+    }
+
+    @Test
+    fun showNearestIfEmpty_emptyDay_doesNothing() = run {
+        val state = stateFor(dayWith())
+        val before = state.position()
+
+        state.showNearestIfEmpty()
+
+        assertEquals(before, state.position())
     }
 
     @Test

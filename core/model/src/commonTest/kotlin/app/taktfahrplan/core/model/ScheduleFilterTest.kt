@@ -192,6 +192,21 @@ class ScheduleFilterTest {
     }
 
     @Test
+    fun filter_onlyNew_worksWithTheOtherFilters() {
+        val sessions = listOf(
+            session("new"),
+            session("new-workshop", kind = SessionKind.Workshop),
+            session("old-workshop", kind = SessionKind.Workshop),
+        )
+        val new = setOf(SessionId("new"), SessionId("new-workshop"))
+        fun ids(filter: ScheduleFilter) = sessions.filteredBy(filter, plan(), rooms, new).map { it.id.value }
+
+        assertEquals(listOf("new", "new-workshop"), ids(ScheduleFilter(onlyNew = true)))
+        assertEquals(listOf("new-workshop"), ids(ScheduleFilter(onlyNew = true, kinds = setOf(SessionKind.Workshop))))
+        assertEquals(3, ids(ScheduleFilter()).size)
+    }
+
+    @Test
     fun filter_fittingPlan_hidesOnlyOverlapsWithGoing() {
         val sessions = listOf(
             session("going", start = "12:00"),
@@ -369,9 +384,10 @@ class ScheduleFilterTest {
             onlyWithoutRecording = true,
             onlyFittingPlan = true,
             showDismissed = true,
+            onlyNew = true,
         )
 
-        assertEquals(7, filter.activeCount)
+        assertEquals(8, filter.activeCount)
     }
 
     @Test

@@ -20,7 +20,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -28,8 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -60,6 +61,8 @@ import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.feature.schedule.calendar.CalendarPane
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
 import app.taktfahrplan.feature.schedule.calendar.rememberCalendarZoomStates
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -124,7 +127,17 @@ internal fun ScheduleScreen(
             val hint = uiState.hint?.takeIf { !isScreenReaderOn() }
             val nudges = hint == PickHint.Swipe && areAnimationsOn()
             var filterOpen by rememberSaveable { mutableStateOf(false) }
-            var nowRequested by remember { mutableStateOf(false) }
+            val currentState by rememberUpdatedState(uiState)
+            val filterMoves = rememberSaveable(saver = FilterMoves.Saver) { FilterMoves() }
+            val nowJob = remember { mutableStateOf<Job?>(null) }
+            val selectDay = { day: CongressDay ->
+                nowJob.value?.cancel()
+                filterMoves.isGoingToNow = false
+                onSelectDay(day)
+                dayInView.onTap(day)
+                showBars()
+                if (uiState.searching) scope.launch { listState.scrollToItem(uiState.indexOfDay(day)) }
+            }
             val closeSearch = {
                 searchOpen = false
                 onSearch("")
@@ -133,17 +146,25 @@ internal fun ScheduleScreen(
             // A message about the plan goes first.
             HintLine(hint, canShow = !nudges && uiState.lastChange == null, snackbars, onSeen = onGestureKnown)
             BackHandler(enabled = searchOpen, onBack = closeSearch)
-            LaunchedEffect(nowRequested, uiState) {
-                // The list for today may arrive later than the tap.
-                val isThere = uiState.day == uiState.today && !uiState.searching && uiState.filter.startWindow == StartWindow.Any
-                if (nowRequested && isThere) {
-                    if (uiState.calendar != null) {
-                        // Outlives this effect, which ends with the next state.
-                        scope.launch { calendarState.goToNow() }
-                    } else {
-                        uiState.indexOfNow()?.let { listState.scrollToItem(it) }
+            val showNow = {
+                searchOpen = false
+                filterMoves.isGoingToNow = true
+                onShowNow()
+                nowJob.value?.cancel()
+                nowJob.value = scope.launch {
+                    // The schedule for today may arrive later than the tap.
+                    val today = snapshotFlow { currentState }.first {
+                        it.day == it.today && !it.searching && it.filter.startWindow == StartWindow.Any
                     }
-                    nowRequested = false
+                    if (today.calendar != null) {
+                        val calendar = calendars[today.day]
+                        val _ = snapshotFlow { calendar.day?.day }.first { it == today.day }
+                        filterMoves.stayAtNow(today)
+                        calendar.goToNow()
+                    } else {
+                        today.indexOfNow()?.let { lists.of(today).scrollToItem(it) }
+                        filterMoves.stayAtNow(today)
+                    }
                 }
             }
 
@@ -170,12 +191,8 @@ internal fun ScheduleScreen(
                             onSetView(view)
                         },
                         onRefresh = onRefresh,
-                        onSelectDay = { day ->
-                            onSelectDay(day)
-                            dayInView.onTap(day)
-                            showBars()
-                            if (uiState.searching) scope.launch { listState.scrollToItem(uiState.indexOfDay(day)) }
-                        },
+                        onSelectDay = selectDay,
+                        onToggleNew = { onSetFilter(uiState.filter.copy(onlyNew = !uiState.filter.onlyNew), uiState.followsNow) },
                         onToggleKind = onToggleKind,
                         onToggleTrack = onToggleTrack,
                         onSetColorMode = onSetColorMode,
@@ -205,6 +222,8 @@ internal fun ScheduleScreen(
                                 onGestureKnown = onGestureKnown,
                                 onToggleHall = onToggleHall,
                                 onResetFilter = onResetFilter,
+                                onSelectDay = selectDay,
+                                onFilter = { filterMoves.begin(uiState) },
                             )
                         } else {
                             Refreshable(shown.refreshing, onRefresh) {
@@ -217,6 +236,7 @@ internal fun ScheduleScreen(
                                     onSetPick = onSetPick,
                                     onSetTurnedDown = onSetTurnedDown,
                                     onResetFilter = onResetFilter,
+                                    onSelectDay = selectDay,
                                     nudges = nudges,
                                     onGestureKnown = onGestureKnown,
                                     modifier = Modifier.nestedScroll(dayInView),
@@ -229,11 +249,7 @@ internal fun ScheduleScreen(
                         showsNow = uiState.today != null,
                         activeFilters = uiState.filter.activeCount,
                         scrollBehavior = toolbar,
-                        onShowNow = {
-                            searchOpen = false
-                            nowRequested = true
-                            onShowNow()
-                        },
+                        onShowNow = showNow,
                         onOpenFilter = { filterOpen = true },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -291,14 +307,43 @@ private fun Refreshable(isRefreshing: Boolean, onRefresh: () -> Unit, content: @
 }
 
 /** What the visitor chose, so without the start window that moves with the time. */
-private data class FilterChoice(val filter: ScheduleFilter, val followsNow: Boolean) {
+internal data class FilterChoice(val filter: ScheduleFilter, val followsNow: Boolean) {
     fun withoutQuery() = copy(filter = filter.copy(query = ""))
 }
 
-private val ScheduleUiState.Content.choice: FilterChoice
+internal val ScheduleUiState.Content.choice: FilterChoice
     get() = FilterChoice(if (followsNow) filter.with(StartWindow.Any) else filter, followsNow)
 
 private class Shown(var choice: FilterChoice)
+
+private val ScheduleUiState.Content.dayAndChoice: Pair<CongressDay, FilterChoice>
+    get() = day to choice
+
+/**
+ * Lets the calendar look for the nearest event once for each day and filter, also if it left the screen in between.
+ * Not where the visitor asked for the current time.
+ */
+internal class FilterMoves(private var handled: String? = null) {
+    /** From the tap until the day of today is there. */
+    var isGoingToNow = false
+
+    /** Whether the day and the filter of [state] are new. The next call says no. */
+    fun begin(state: ScheduleUiState.Content): Boolean {
+        val key = state.dayAndChoice.toString()
+        if (isGoingToNow || key == handled) return false
+        handled = key
+        return true
+    }
+
+    fun stayAtNow(state: ScheduleUiState.Content) {
+        handled = state.dayAndChoice.toString()
+        isGoingToNow = false
+    }
+
+    companion object {
+        val Saver: Saver<FilterMoves, String> = Saver(save = { it.handled }, restore = ::FilterMoves)
+    }
+}
 
 @Composable
 private fun rememberDayInView(state: ScheduleUiState.Content, listState: LazyListState): DayInView {

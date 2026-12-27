@@ -192,6 +192,21 @@ class ScheduleMotionTest {
         .minBy { it.positionInRoot.y }.config[SemanticsProperties.Text].first().text
 
     @Test
+    fun now_anotherDayChosenBeforeTodayIsThere_isForgotten() {
+        showContent(dayOf(CongressDay.Day3))
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 700f)) }
+        composeRule.mainClock.advanceTimeBy(5_000)
+        val time = composeRule.runOnIdle { timeInCalendar() }
+
+        composeRule.onNodeWithText("Now").performClick()
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+        change(dayOf(CongressDay.Day2))
+
+        assertEquals(time, composeRule.runOnIdle { timeInCalendar() })
+    }
+
+    @Test
     fun view_calendarScrolledToTheEvening_listStartsThere() {
         showRoute(ScheduleView.Calendar)
         composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 700f)) }

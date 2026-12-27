@@ -65,6 +65,7 @@ internal class OfflineFirstScheduleRepository(
     private val scheduleDao: ScheduleDao,
     private val planDao: PlanDao,
     private val copying: Mutex,
+    private val seen: SeenSessions,
     scope: CoroutineScope,
     private val clock: Clock,
     /** Goes up with every update of the app. */
@@ -100,6 +101,8 @@ internal class OfflineFirstScheduleRepository(
     override val rooms: Flow<Map<RoomId, Room>> =
         stored.filterNotNull().map { it.schedule.rooms }.distinctUntilChanged()
 
+    override val newSessions: Flow<Set<SessionId>> = seen.new
+
     override val syncState: Flow<SyncState> =
         combine(
             scheduleDao.observeState().retryStorage(null),
@@ -114,6 +117,8 @@ internal class OfflineFirstScheduleRepository(
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
+
+    override suspend fun markOpened(id: SessionId): Unit = seen.markOpened(id)
 
     override fun knownSession(id: SessionId): SessionWithRoom? {
         val session = shown.replayCache.lastOrNull()?.sessions?.find { it.id == id } ?: return null
@@ -164,6 +169,8 @@ internal class OfflineFirstScheduleRepository(
             FeedResult.NotModified -> {
                 storage { scheduleDao.setLastSuccess(clock.now()) }
                 updatePlan()
+                // The last update can have stored its schedule and then been cut off.
+                seen.record(storage { scheduleDao.listedIds() }.map(::SessionId))
                 SyncResult.Unchanged
             }
             is FeedResult.Fresh -> if (store(answer)) SyncResult.Updated else SyncResult.Failed(SyncError.Format)
@@ -185,6 +192,7 @@ internal class OfflineFirstScheduleRepository(
             remember { afterReplace(old, rows) }
             revision.update { it + 1 }
             updatePlan()
+            seen.record(fresh.sessions.map { it.id })
         }
         return true
     }

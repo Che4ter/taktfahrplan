@@ -37,6 +37,9 @@ public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenC
         positionStore = preferencesStore(scope + Dispatchers.IO) {
             app.filesDir.resolve("position.preferences_pb").toOkioPath()
         },
+        seenStore = preferencesStore(scope + Dispatchers.IO) {
+            app.filesDir.resolve("seen_sessions.preferences_pb").toOkioPath()
+        },
         newsStore = preferencesStore(scope + Dispatchers.IO) {
             app.filesDir.resolve("news.preferences_pb").toOkioPath()
         },

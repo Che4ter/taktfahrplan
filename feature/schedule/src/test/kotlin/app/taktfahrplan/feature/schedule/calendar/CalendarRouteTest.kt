@@ -41,6 +41,7 @@ import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
 import app.taktfahrplan.feature.schedule.clockAt
+import app.taktfahrplan.feature.schedule.session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -51,6 +52,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.minutes
 
 private const val TALK = "Breaking AES"
 
@@ -187,6 +189,84 @@ class CalendarRouteTest {
         composeRule.onNodeWithText("Now").performClick()
 
         block(TALK).assertIsDisplayed()
+    }
+
+    private val added = session("added", "28T21:00", title = "Added in the evening", room = congressRooms().values.last())
+
+    /** Only [added] is new. */
+    private fun grow() {
+        schedule.serve(congressSessions() + added, congressRooms())
+        runBlocking { schedule.sync() }
+    }
+
+    @Test
+    fun filter_nothingLeftInView_movesOnceToTheNearestEvent() {
+        grow()
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("New, 1 event").performClick()
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsDisplayed()
+
+        repeat(3) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 900f), Offset(600f, 1700f)) } }
+        val time = composeRule.runOnIdle { timeInView() }
+        clock.advanceBy(1.minutes)
+        composeRule.mainClock.advanceTimeBy(61_000)
+        assertEquals(time, composeRule.runOnIdle { timeInView() })
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+    }
+
+    private fun showOnlyNew() = composeRule.onNodeWithContentDescription("New, 1 event").performClick()
+
+    /** 14:05 is in the upper part. */
+    private fun assertShowsNow() {
+        assertTrue(timeInView(), timeInView().take(5) in "12:30".."14:05")
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun filter_calendarLeavesAndComesBack_staysWhereItWas() {
+        grow()
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Screen() }
+        showOnlyNew()
+        repeat(3) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 900f), Offset(600f, 1700f)) } }
+        val time = composeRule.runOnIdle { timeInView() }
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertEquals(time, composeRule.runOnIdle { timeInView() })
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun now_fromAnotherDayWithAFilter_winsOverTheNearestEvent() {
+        grow()
+        composeRule.setContent { Screen() }
+        showOnlyNew()
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+
+        composeRule.onNodeWithText("Now").performClick()
+
+        composeRule.runOnIdle { assertShowsNow() }
+        clock.advanceBy(1.minutes)
+        composeRule.mainClock.advanceTimeBy(61_000)
+        composeRule.runOnIdle { assertShowsNow() }
+    }
+
+    @Test
+    fun now_thenTheFilterAgain_movesToTheNearestEvent() {
+        grow()
+        composeRule.setContent { Screen() }
+        showOnlyNew()
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithText("Now").performClick()
+        composeRule.runOnIdle { assertShowsNow() }
+
+        showOnlyNew()
+        showOnlyNew()
+
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsDisplayed()
     }
 
     @Test

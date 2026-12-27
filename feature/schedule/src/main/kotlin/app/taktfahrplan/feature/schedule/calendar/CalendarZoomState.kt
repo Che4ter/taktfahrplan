@@ -368,12 +368,12 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     private val isHalfFaded: Boolean
         get() = cardness > 0f && cardness < 1f
 
+    private val isAtRest: Boolean
+        get() = motion == Motion.None && !isHeld && foldProgress == 1f
+
     /** Whether nothing moves and the zoom is still where it must not stay. */
     private val needsToSettle: Boolean
-        get() {
-            val isAtRest = motion == Motion.None && !isHeld && foldProgress == 1f
-            return isAtRest && path != null && zoom > 0f && (zoom < ALMOST_OVERVIEW || isHalfFaded && zoom < ZoomLevel.Titles.zoom())
-        }
+        get() = isAtRest && path != null && zoom > 0f && (zoom < ALMOST_OVERVIEW || isHalfFaded && zoom < ZoomLevel.Titles.zoom())
 
     /**
      * Never lets the calendar rest with half faded texts, whatever ended the last movement or changed the columns.
@@ -398,12 +398,55 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) }
     }
 
-    /** For screen readers, which scroll without a finger. */
+    /** Scrolls without a finger. */
     suspend fun animateScrollBy(distance: Offset) = move(Motion.Scroll) {
         val start = Offset(scrollX, scrollY)
         animateProgress { scrollBy(start + distance * it - Offset(scrollX, scrollY)) }
         snapToColumn(scrollX, 0f)
     }
+
+    /**
+     * If no session is in view, moves to the nearest one: first to what comes later that day, then to what was earlier,
+     * and to what is over only if nothing else is left. A running zoom ends first, and [isWanted] is asked after it.
+     */
+    suspend fun showNearestIfEmpty(animated: Boolean = true, isWanted: () -> Boolean = { true }) {
+        val _ = snapshotFlow { path != null && isAtRest && !needsToSettle }.first { it }
+        if (!isWanted()) return
+        val geometry = geometry() ?: return
+        val items = day?.items.orEmpty().map { it to geometry.boundsOf(it) }
+        if (items.any { (_, bounds) -> isWideInView(bounds) && isHighInView(bounds) }) return
+
+        val from = minuteAt(headerHeight)
+        val until = minuteAt(headerHeight + uncoveredHeight)
+        val (_, nearest) = items.minWithOrNull(
+            compareBy<Pair<CalendarItem, Rect>> { (item) -> item.isPast }
+                .thenBy { (item) -> item.until <= from }
+                .thenBy { (item) -> maxOf(item.from - until, from - item.until, 0f) }
+                .thenBy { (_, bounds) -> maxOf(bounds.left - (scrollX + bodyWidth), scrollX - bounds.right, 0f) }
+                .thenBy { (item) -> item.from },
+        ) ?: return
+        val width = scale.columnWidth
+        val x = when {
+            isWideInView(nearest) -> scrollX
+            snaps -> snappedColumn(nearest.left / width, lastLeft) * width
+            else -> nearest.left
+        }
+        val y = if (isHighInView(nearest)) scrollY else nearest.top - bodyHeight * SHARE_ABOVE_NOW
+        val way = Offset(x - scrollX, y - scrollY)
+        if (animated) animateScrollBy(way) else scrollBy(way)
+    }
+
+    /** The body without what the toolbar covers. */
+    private val uncoveredHeight: Float
+        get() = bodyHeight - (metrics?.endPadding ?: 0f)
+
+    private fun isWideInView(bounds: Rect) = isInView(bounds.left, bounds.right, scrollX, bodyWidth)
+
+    private fun isHighInView(bounds: Rect) = isInView(bounds.top, bounds.bottom, scrollY, uncoveredHeight)
+
+    /** Whether so much lies in the [pane] pixels after [scroll] that it is noticed, and not only an edge. */
+    private fun isInView(start: Float, end: Float, scroll: Float, pane: Float): Boolean =
+        minOf(end, scroll + pane) - maxOf(start, scroll) >= minOf(end - start, pane / 4) / 2
 
     private suspend fun animateProgress(block: (Float) -> Unit) =
         animate(0f, PROGRESS_STEPS, animationSpec = motionSpec) { value, _ -> block(value / PROGRESS_STEPS) }
