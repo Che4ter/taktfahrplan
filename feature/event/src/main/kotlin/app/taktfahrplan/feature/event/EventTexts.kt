@@ -7,7 +7,7 @@ import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.markdown
 
 /** The long texts of a session, formatted and marked with their language. `null` if there is none. */
-data class EventTexts(val abstract: AnnotatedString?, val description: AnnotatedString?)
+internal data class EventTexts(val abstract: AnnotatedString?, val description: AnnotatedString?)
 
 /** The texts for the BCP 47 [language] of the app. Formatting long ones takes a moment, so do not call it on the main thread. */
 internal fun Session.textsIn(language: String): EventTexts {

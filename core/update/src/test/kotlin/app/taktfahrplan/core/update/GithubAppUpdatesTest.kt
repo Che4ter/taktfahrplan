@@ -130,16 +130,16 @@ class GithubAppUpdatesTest {
             server.enqueue(MockResponse(body = it))
             check()
             assertNull(stateWhen { true }.offer)
-            clock.advanceBy(13.hours)
+            clock.advanceBy(61.minutes)
         }
         assertEquals(3, server.requestCount)
     }
 
     @Test
-    fun check_withinTwelveHours_asksOnlyOnceAndKeepsTheOffer() {
+    fun check_withinAnHour_asksOnlyOnceAndKeepsTheOffer() {
         offered()
 
-        clock.advanceBy(11.hours)
+        clock.advanceBy(59.minutes)
         startProcess()
         check()
 
@@ -164,7 +164,7 @@ class GithubAppUpdatesTest {
     }
 
     @Test
-    fun check_noRepository_staysSilentForTwelveHours() {
+    fun check_noRepository_staysSilentForAnHour() {
         server.enqueue(MockResponse(404))
         check()
         check()
@@ -195,7 +195,7 @@ class GithubAppUpdatesTest {
         updates.setEnabled(false)
         assertEquals(UpdateState(enabled = false, offer = null), stateWhen { !it.enabled })
 
-        clock.advanceBy(13.hours)
+        clock.advanceBy(61.minutes)
         check()
         updates.update()
 
@@ -222,7 +222,7 @@ class GithubAppUpdatesTest {
         startProcess()
         assertTrue(checkNotNull(stateWhen { it.offer != null }.offer).isHidden)
 
-        clock.advanceBy(13.hours)
+        clock.advanceBy(61.minutes)
         server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
         check()
         assertFalse(checkNotNull(stateWhen { it.offer?.versionName == "0.0.7" }.offer).isHidden)
@@ -389,7 +389,7 @@ class GithubAppUpdatesTest {
         enqueueApk()
         updates.update()
         stepWhen<UpdateStep.Ready>()
-        clock.advanceBy(13.hours)
+        clock.advanceBy(61.minutes)
         server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
         check()
         stateWhen { it.offer?.versionName == "0.0.7" }

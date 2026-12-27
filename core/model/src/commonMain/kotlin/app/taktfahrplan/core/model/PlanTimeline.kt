@@ -128,6 +128,13 @@ internal val itemOrder: Comparator<PlanItem> = compareBy(
     { (it as? PlanItem.Picked)?.session?.id?.value },
 )
 
+/** What this item is called. */
+public val PlanItem.title: String
+    get() = when (this) {
+        is PlanItem.Picked -> session.title
+        is PlanItem.Own -> title
+    }
+
 /** When this item begins. */
 public val PlanItem.start: Instant
     get() = when (this) {

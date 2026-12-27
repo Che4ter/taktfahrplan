@@ -17,6 +17,7 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.feature.schedule.chosen
 import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.at
@@ -25,10 +26,11 @@ import app.taktfahrplan.feature.schedule.fork
 import app.taktfahrplan.feature.schedule.session
 import kotlinx.datetime.LocalTime
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.days
 
 class CalendarDayTest {
     private val b1Rooms = (1..16).map { Room(RoomId("b1-$it"), "Room $it", Hall.B1, point = null) }
@@ -157,34 +159,70 @@ class CalendarDayTest {
     }
 
     @Test
+    fun next_ofTheVisitor_isTheFirstFirmEventToday() {
+        val sessions = listOf(
+            session("over", "27T12:00"), session("maybe", "27T15:00"), session("next", "27T16:00"), session("after", "27T18:00"),
+        )
+        val plan = planOf(*sessions.map { it to if (it.id.value == "maybe") PickState.Maybe else PickState.Going }.toTypedArray())
+        fun next(sessions: List<Session>, day: CongressDay? = null) =
+            dayOf(sessions, plan, ScheduleInput(day = day?.let(::chosen))).items.filterIsInstance<SessionItem>().filter { it.isNext }.map { it.key }
+
+        assertEquals(listOf("next"), next(sessions))
+        assertEquals("tomorrow is not next", emptyList<String>(), next(sessions.map { it.copy(start = it.start + 1.days, end = it.end + 1.days) }, CongressDay.Day2))
+    }
+
+    @Test
     fun strip_countsWhatIsOn_andShowsThePlan() {
         val sessions = listOf(
             session("a", "27T14:00", "27T15:00", kind = SessionKind.MainStage, room = fork),
             session("b", "27T14:30", "27T15:00"),
             session("off", "27T14:00", "27T15:00", cancelled = true),
         )
-        val strip = dayOf(sessions, planOf(sessions[0] to PickState.Going)).strip
+        val strip = dayOf(sessions, planOf(sessions[0] to PickState.Going, sessions[1] to PickState.Maybe)).strip
 
         assertEquals(listOf(SessionKind.MainStage, SessionKind.Workshop), strip.layers.map { it.kind })
         assertEquals(listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)), strip.layers.map { it.counts })
         assertEquals(2, strip.peak)
-        assertEquals(listOf(MinuteSpan(480f, 540f)), strip.plan)
+        assertEquals(listOf(PlanSpan(480f, 540f, isFirm = true), PlanSpan(510f, 540f, isFirm = false)), strip.plan)
     }
 
     @Test
     fun now_onAnotherDayOrInTheNight_isNotShown() {
         val sessions = crowd + session("other", "28T14:00")
 
-        assertNotNull(dayOf(sessions).now)
-        assertNull(dayOf(sessions, input = ScheduleInput(day = CongressDay.Day2)).now)
+        assertEquals(dayOf(sessions).minuteAt(now), contentOf(sessions).closestToNow)
+        assertNull(contentOf(sessions, input = ScheduleInput(day = chosen(CongressDay.Day2))).closestToNow)
     }
 
     @Test
     fun closestToNow_beforeTheFirstSession_isTheStart() {
-        val day = dayOf(listOf(session("evening", "27T20:00")))
+        val content = contentOf(listOf(session("evening", "27T20:00")))
+        val day = checkNotNull(content.calendar)
 
-        assertNull(day.now)
-        assertEquals(day.first.toFloat(), day.closestToNow)
+        assertEquals(day.first.toFloat(), content.closestToNow)
+        assertNull(CalendarZoomState().apply { show(day, content.closestToNow) }.minuteOfNow)
+    }
+
+    @Test
+    fun reusing_aMinuteLater_isTheSameDay() {
+        val before = congressDay(now = "28T14:05")
+
+        assertSame(before, congressDay(now = "28T14:06").reusing(before))
+        assertSame(before, before.reusing(congressDay(now = "29T14:05")))
+    }
+
+    @Test
+    fun reusing_anHourEnds_keepsTheOthers() {
+        val before = congressDay(now = "28T14:59")
+        val now = congressDay(now = "28T15:00")
+
+        val after = now.reusing(before)
+
+        assertEquals(now, after)
+        val others = after.items.zip(before.items).filter { (new, old) -> new == old }
+        assertTrue(others.size < after.items.size)
+        others.forEach { (new, old) -> assertSame(old, new) }
+        assertSame(after, now.reusing(after))
     }
 
     @Test

@@ -7,6 +7,7 @@ import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
+import app.taktfahrplan.core.data.db.isNewerPlan
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -83,9 +85,9 @@ class DatabaseFileTest {
         val written = writePlan(file)
         file.setSchemaVersion(99)
         val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
-        assertEquals(PlanState.Unreadable, plan.planState.first())
+        assertEquals(PlanState.FromNewerApp, plan.planState.first())
 
-        file.setSchemaVersion(2)
+        file.setSchemaVersion(3)
 
         assertEquals(PlanState.Readable(written), plan.planState.first())
     }
@@ -105,6 +107,30 @@ class DatabaseFileTest {
         assertEquals(setOf("lego"), plan.plan.first().dismissed)
         plan.saveOwn(shift.copy(roomId = RoomId("fork")))
         assertEquals(RoomId("fork"), plan.plan.first().own.single().roomId)
+    }
+
+    /** As 0.0.5 wrote it. */
+    @Test
+    fun planDatabase_secondVersion_keepsEverything() = runTest {
+        val file = folder.root.resolve("plan.db")
+        BundledSQLiteDriver().open(file.path).use { database ->
+            database.createSchema("${PlanDatabase::class.qualifiedName}/2.json")
+            val (start, end) = (0..1).map { (noon + it.hours).toEpochMilliseconds() }
+            database.execSQL("INSERT INTO pick VALUES ('talk', 'Going', 'Lessons learned', $start, $end, 'fork')")
+            database.execSQL("INSERT INTO own_item VALUES (7, 'Shift', $start, $end, 'room-fork')")
+            database.execSQL("INSERT INTO dismissed VALUES ('lego', 'Lego 2'), ('yoga full', NULL), ('talk id', 'Talk (FULL)')")
+            database.execSQL("INSERT INTO dismissed VALUES ('knots full', 'Knots (FULL)'), ('knots', 'Knots'), ('ropes ausgebucht', 'Ropes [ausgebucht] 1')")
+            database.execSQL("PRAGMA user_version = 2")
+        }
+
+        val repository = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
+
+        val plan = repository.plan.first()
+        val talk = PlannedSession(SessionId("talk"), PickState.Going, "Lessons learned", noon, noon + 1.hours, "fork", previousId = null)
+        assertEquals(mapOf(talk.id to talk), plan.picks)
+        assertEquals(listOf(PlanItem.Own(7, "Shift", noon, noon + 1.hours, RoomId("room-fork"))), plan.own)
+        // Without the words about the state in the brackets, and as they were where nobody knows how they were made.
+        assertEquals(setOf("lego", "yoga full", "talk id", "knots", "ropes"), plan.dismissed)
     }
 
     /** As the first release created it, with two picks, one own entry and one dismissed title. */
@@ -150,10 +176,11 @@ class DatabaseFileTest {
         writePlan(file)
         file.setSchemaVersion(99)
 
-        assertFailsWith<IllegalStateException> { openPlan(file).dao().read() }
+        val failure = assertFailsWith<Exception> { openPlan(file).dao().read() }
+        assertTrue(failure.isNewerPlan())
 
         databases.close()
-        file.setSchemaVersion(2)
+        file.setSchemaVersion(3)
         assertEquals(1, openPlan(file).dao().read().picks.size)
     }
 

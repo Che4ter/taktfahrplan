@@ -201,7 +201,7 @@ Flow: Event ansehen (trace: eventViewModel_setWatchLater_updatesPlan; query-coun
 **Files:** Create `feature/event/.../{EventViewModel,EventUiState,EventRoute,EventScreen}.kt`
 
 **Interfaces:**
-- Consumes: `ScheduleRepository.session`, `PlanRepository.setPick`
+- Consumes: `ScheduleRepository.session`, `PickEditor`
 - Produces: `EventRoute(viewModel, onOpenSession: (SessionId) -> Unit)`, ab Medium neben der Liste
 
 - [ ] Tests schreiben: `eventViewModel_setWatchLater_updatesPlan`, `uiState_notRecorded_hidesWatchLater`, `uiState_repeats_listsOnlyFuture`, `uiState_unknownId_showsNotFound`, Roborazzi hell, dunkel, 200%
@@ -428,4 +428,25 @@ Model tier: strongest, Review über alles.
 
 ## Danach, eigene Pläne
 
-Plan als Datei exportieren und importieren, Suche mit on-device AI (ML Kit Embeddings, heute Alpha), Widget, Orte mit Karte und Navigation.
+Plan als Datei exportieren und importieren, Suche mit on-device AI (ML Kit Embeddings, heute Alpha), Orte mit Karte und Navigation.
+
+### Task 34: Widget (nach 1.0, vor den Orten)
+
+**Ziel:** Auf dem Homescreen steht, wohin es als Nächstes geht und wann man los muss, ohne die App zu öffnen.
+
+**Files:** Create Modul `:feature:widget` mit `NextUpWidget.kt`, `NextUpWidgetReceiver.kt`, `NextUpWidgetState.kt`, `res/xml/next_up_widget_info.xml`; Modify `app/build.gradle.kts`, `settings.gradle.kts`, `gradle/libs.versions.toml`
+
+**Interfaces:**
+- Consumes: `PlanRepository.plan`, `ScheduleRepository`, die Berechnung von «Jetzt» (nächster Termin, Losgehzeit) und die gemeinsame Funktion für Laufzeiten
+- Produces: `fun nextUpWidgetState(now, plan, schedule, place): NextUpWidgetState`, ohne Android, damit sie als Unit Test läuft
+
+**Entscheide:**
+- Jetpack Glance, zum Zeitpunkt der Umsetzung die neuste stabile Version (heute 1.2.0). Aufbau nach den Canonical Layouts von Android, `SizeMode.Exact`.
+- Drei Grössen. Klein zeigt den nächsten Termin mit Bühne und Losgehzeit, mittel die nächsten drei Termine, gross den restlichen Tag mit Lücken.
+- Aktualisiert wird bei einer Änderung am Plan, nach jedem Sync und zum Zeitpunkt des nächsten Wechsels, zusammen mit dem Wecker der Erinnerungen. Kein Takt im Minutenabstand. Darum steht die Uhrzeit im Widget und kein Countdown.
+- Farben folgen der Darstellung der App (hell, dunkel, System). Ein Tipp auf einen Termin öffnet das Event, einer auf den Rest öffnet «Jetzt».
+- Leerer Plan, vor und nach dem Kongress und fehlende Daten haben je einen eigenen Text.
+
+- [ ] Tests schreiben: `widgetState_nextGoing_showsLeavingTime`, `widgetState_emptyPlan_offersProgramme`, `widgetState_afterCongress_isQuiet`, `widgetState_overlap_showsTheOneToLeaveForFirst`, `widget_planChanged_isUpdated`, `widget_tapOnEvent_opensEvent`
+- [ ] Fehlschlagen sehen, implementieren, Vorschau für die Widget-Auswahl, Texte de und en, Tests grün
+- [ ] Commit `feat(widget): next up on the home screen`

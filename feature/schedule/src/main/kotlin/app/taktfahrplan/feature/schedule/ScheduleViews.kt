@@ -95,7 +95,7 @@ internal class TimeInView(private val lists: ListStates, private val calendars: 
         if (view == ScheduleView.List && calendar != null) {
             val shown = calendars[state.day]
             val inView = shown.minutesInView
-            val now = calendar.closestToNow
+            val now = state.closestToNow
             // Near the lower edge it is not what the visitor looks at.
             val lastNow = if (shown.level == ZoomLevel.Overview) inView.endInclusive else (inView.start + inView.endInclusive) / 2
             goal = if (now != null && now in inView.start..lastNow) {
@@ -123,15 +123,14 @@ internal class TimeInView(private val lists: ListStates, private val calendars: 
                 return
             }
             val index = when (goal) {
-                // Else the button for what is over would be out of view.
-                Goal.Now -> state.indexOfNow()?.takeIf { state.earlier?.shown == true } ?: 0
+                Goal.Now -> state.indexToStartAtNow()
                 is Goal.Time -> state.indexAt(goal.time)
             }
             lists.of(state).requestScrollToItem(index)
             arrivedAt = state.day to index
         } else {
             val minute = when (goal) {
-                Goal.Now -> calendar.closestToNow?.minus(MINUTES_BEFORE_NOW)
+                Goal.Now -> state.closestToNow?.minus(MINUTES_BEFORE_NOW)
                 is Goal.Time -> calendar.minuteAt(goal.time)
             }
             if (minute != null) calendars[state.day].startAt(minute)

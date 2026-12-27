@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -31,6 +35,9 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
@@ -40,6 +47,7 @@ import app.taktfahrplan.feature.plan.capture
 import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,7 +70,12 @@ class ShortlistScreenTest {
         room = fork,
         germanText = AnnotatedString("Wir zeigen, wie offene Chips in einer geschlossenen Fabrik entstehen. ".repeat(12)),
         englishText = AnnotatedString("We show how open chips are made in a closed factory. ".repeat(12)),
-        overlaps = listOf("Calculating on Real Quantum Computers"),
+        overlaps = PlanOverlaps(
+            certain = listOf(PlanItem.Own(1, "Coffee", berlin("27T15:30"), berlin("27T16:00"))),
+            possible = listOf(
+                PlanItem.Picked(session("qubits", "27T16:00", "27T17:00", title = "Calculating on Real Quantum Computers"), PickState.Maybe),
+            ),
+        ),
         repeats = listOf(berlin("28T10:00"), berlin("29T20:00")),
     )
     private val content = ShortlistUiState.Content(
@@ -90,7 +103,15 @@ class ShortlistScreenTest {
     fun shortlistScreen_fontScale200() = capture(content)
 
     @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun shortlistScreen_german() = capture(content)
+
+    @Test
     fun shortlistScreen_done() = capture(done)
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun shortlistScreen_done_german() = capture(done)
 
     @Test
     fun shortlistScreen_neverLoaded() = capture(ShortlistUiState.Offline(SyncError.Offline, retrying = false))
@@ -120,11 +141,34 @@ class ShortlistScreenTest {
     }
 
     @Test
+    fun shortlistScreen_overlaps_setTheMaybeApart() {
+        show(content)
+
+        composeRule.onNodeWithText("Overlaps with “Coffee”").assertExists()
+        composeRule.onNodeWithText("Overlaps with “Calculating on Real Quantum Computers”, marked as maybe").assertExists()
+    }
+
+    @Test
     fun shortlistScreen_buttons_vote() {
         show(content)
         listOf("No", "Maybe", "Going").forEach { composeRule.onNodeWithText(it).performClick() }
 
         assertEquals(listOf<Any?>(talk.id to Vote.No, talk.id to Vote.Maybe, talk.id to Vote.Going), events)
+    }
+
+    /** Yellow says that something is in the plan, so not before that. */
+    @Test
+    fun shortlistScreen_buttons_areNotYellow() {
+        var plan = Color.Unspecified
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                plan = TaktfahrplanTheme.colors.plan
+                Screen(content)
+            }
+        }
+
+        val button = composeRule.onNodeWithText("Going").captureToImage().toPixelMap()
+        assertFalse(button.buffer.any { it == plan.toArgb() })
     }
 
     @Test

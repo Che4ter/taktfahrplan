@@ -5,6 +5,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
@@ -162,7 +165,7 @@ class ScheduleScreenshotTest {
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
     fun calendar_nothingNewThatDay_fontScale200() = capture {
-        val input = ScheduleInput(day = CongressDay.Day4, filter = ScheduleFilter(onlyNew = true))
+        val input = ScheduleInput(day = chosen(CongressDay.Day4), filter = ScheduleFilter(onlyNew = true))
         val new = congressSessions().filter { it.start < CongressDay.Day4.start }.map { it.id }.toSet()
         TestScreen(content(input, new = new, view = ScheduleView.Calendar))
     }
@@ -198,8 +201,20 @@ class ScheduleScreenshotTest {
     fun filterSheet_dark() = capture { Sheet() }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h1200dp-420dpi")
+    fun filterSheet_smallPhone_german() = capture { Sheet() }
+
+    @Test
     @Config(qualifiers = "de-w411dp-h2200dp-420dpi", fontScale = 2f)
     fun filterSheet_fontScale200() = capture { Sheet() }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h1200dp-420dpi")
+    fun filterSheet_buttonWithShortLabel_isSpokenInFull() {
+        composeRule.setContent { TaktfahrplanTheme { Sheet() } }
+
+        composeRule.onNodeWithContentDescription("33 Events anzeigen").assert(hasText("33 anzeigen")).assertHasClickAction()
+    }
 
     private val picks = mapOf("Glory Nails" to PickState.Going, "Blind Date mit dem Texteditor" to PickState.Maybe)
 

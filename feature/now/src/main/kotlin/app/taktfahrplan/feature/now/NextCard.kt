@@ -1,45 +1,30 @@
 package app.taktfahrplan.feature.now
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.MediaButton
+import app.taktfahrplan.core.ui.WithDepartureBadge
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
@@ -47,8 +32,7 @@ import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.weekdayText
 import kotlin.time.Duration
-
-private const val MAX_FONT_SCALE_BESIDE_BADGE = 1.3f
+import app.taktfahrplan.core.ui.R as UiR
 
 /** The top of the screen: what to leave for, or what else there is to know about the plan and the congress. */
 @Composable
@@ -75,9 +59,11 @@ internal fun NextUpSection(
                 onClick = onOpenSchedule,
             )
             Phase.During -> if (state.next == null) {
+                val maybes = state.maybes
+                val nextMaybe = maybes?.let { stringResource(R.string.next_maybe, it.title, formatTime(it.start)) }
                 Message(
-                    text = stringResource(R.string.nothing_left),
-                    detail = later,
+                    text = if (maybes == null) stringResource(R.string.nothing_left) else stringResource(R.string.only_maybes, maybes.count),
+                    detail = listOfNotNull(nextMaybe, later).joinToString("\n").ifEmpty { null },
                     button = stringResource(if (state.dayToSort == null) R.string.to_plan else R.string.to_shortlist),
                     onClick = { state.dayToSort?.let(onOpenShortlist) ?: onOpenPlan() },
                 )
@@ -97,61 +83,8 @@ private fun NextCard(next: NextEvent, onClick: () -> Unit) {
         color = colors.plan,
         contentColor = colors.onPlan,
     ) {
-        if (LocalDensity.current.fontScale > MAX_FONT_SCALE_BESIDE_BADGE) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Badge(next.departure, next.isWalkEstimate)
-                NextTexts(next)
-            }
-        } else {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Badge(next.departure, next.isWalkEstimate)
-                NextTexts(next, Modifier.weight(1f))
-            }
-        }
+        WithDepartureBadge(next.departure, next.isWalkEstimate, small = false, Modifier.padding(16.dp)) { NextTexts(next, it) }
     }
-}
-
-/** Is read out once with the card. It does not speak up when the minute changes. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class) // reason: Material's shapes have no stable API yet
-@Composable
-private fun Badge(departure: Departure, isWalkEstimate: Boolean) {
-    val text = badgeText(departure, isWalkEstimate)
-    // Grows with the text, but leaves room for the title.
-    val size = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
-    val small = MaterialTheme.typography.labelSmall
-    Box(
-        modifier = Modifier
-            .size(size)
-            .background(TaktfahrplanTheme.colors.onPlan, MaterialShapes.Cookie12Sided.toShape())
-            .clearAndSetSemantics { contentDescription = text.spoken }
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            text.before?.let { BadgeLine(it, small) }
-            BadgeLine(
-                text = text.value,
-                style = if (text.before == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineLarge,
-            )
-            text.after?.let { BadgeLine(it, small) }
-        }
-    }
-}
-
-@Composable
-private fun BadgeLine(text: String, style: TextStyle) {
-    Text(
-        text = text,
-        color = TaktfahrplanTheme.colors.plan,
-        textAlign = TextAlign.Center,
-        maxLines = text.count { it == '\n' } + 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
-        style = style,
-    )
 }
 
 @Composable
@@ -163,7 +96,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
             Text(next.speakers, color = variant, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
         }
         val place = if (next.id == null && next.room == null) {
-            stringResource(R.string.next_own_entry)
+            stringResource(UiR.string.own_entry)
         } else {
             placeText(next.room, next.locationText)
         }
@@ -177,7 +110,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
         if (next.walk != null) {
             Text(
                 text = if (next.walk == Duration.ZERO) {
-                    stringResource(R.string.next_here)
+                    stringResource(if (next.isWalkEstimate) R.string.next_here_assumed else R.string.next_here)
                 } else {
                     stringResource(R.string.next_walk, walkText(next.walk, next.isWalkEstimate))
                 },

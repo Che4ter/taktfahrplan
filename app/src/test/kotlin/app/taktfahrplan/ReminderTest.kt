@@ -10,10 +10,12 @@ import android.service.notification.StatusBarNotification
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -92,6 +94,40 @@ class ReminderTest {
 
         waitFor(hasText("Hacking trains") and isHeading())
         assertNull(activity.get().intent.extras)
+    }
+
+    @Test
+    fun eventIntent_roomSheetOpen_opensTheEventWithoutIt() = openEventOverTheRoomSheet()
+
+    @Test
+    @Config(qualifiers = "w600dp-h960dp-320dpi")
+    fun eventIntent_roomSheetOpenOnMediumWidth_opensTheEventWithoutIt() = openEventOverTheRoomSheet()
+
+    private fun openEventOverTheRoomSheet() {
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        openRoomSheet()
+
+        // The system pauses an activity in front before it gets another intent.
+        activity.pause().newIntent(eventIntent(application, talk.id)).resume()
+
+        waitFor(hasText("Hacking trains") and isHeading())
+        composeRule.onNode(hasText("Where are you?") and isHeading()).assertDoesNotExist()
+    }
+
+    @Test
+    fun roomSheet_rotated_staysOpen() {
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        openRoomSheet()
+
+        activity.recreate()
+
+        waitFor(hasText("Where are you?") and isHeading())
+    }
+
+    private fun openRoomSheet() {
+        waitFor(hasContentDescription("Choose your room"))
+        composeRule.onNodeWithContentDescription("Choose your room").performClick()
+        waitFor(hasText("Where are you?") and isHeading())
     }
 
     @Test

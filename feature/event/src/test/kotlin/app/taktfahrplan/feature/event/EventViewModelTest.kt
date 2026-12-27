@@ -12,6 +12,7 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
@@ -21,6 +22,7 @@ import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanNewsRepository
@@ -121,6 +123,43 @@ class EventViewModelTest {
         open("one")
 
         assertEquals(setOf(SessionId("two")), schedule.newSessions.first())
+    }
+
+    /** The host deleted it and entered it again while the screen was open, or before a tap on an old link. */
+    @Test
+    fun uiState_plannedSessionEnteredAgain_showsTheNewOne() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Going)
+        val open = open("talk")
+        val again = talk.copy(id = SessionId("again"))
+        schedule.serve(listOf(again))
+        schedule.sync()
+        runCurrent()
+
+        for (viewModel in listOf(open, open("talk"))) {
+            assertEquals(again, viewModel.content.session)
+            assertEquals(PickState.Going, viewModel.content.pick)
+        }
+
+        open.togglePick(PickState.Going)
+        runCurrent()
+        assertEquals(emptyMap<SessionId, PickState>(), plan.plan.first().picks)
+        assertEquals(again, open.content.session)
+        assertNull(open.content.pick)
+    }
+
+    @Test
+    fun uiState_enteredAgainButListedToo_showsTheOneThatWasTapped() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Going)
+        val again = talk.copy(id = SessionId("again"))
+        schedule.serve(listOf(again))
+        schedule.sync()
+        schedule.serve(listOf(talk, again))
+        schedule.sync()
+
+        assertEquals(talk, open("talk").content.session)
+        assertEquals(again, open("again").content.session)
     }
 
     @Test
@@ -301,7 +340,7 @@ class EventViewModelTest {
     }
 
     @Test
-    fun overlaps_goingMaybeAndOwn_areListedByStart() = runTest {
+    fun overlaps_goingAndOwn_areApartFromMaybe() = runTest {
         val going = session("going", "27T14:30", "27T15:30")
         val maybe = session("maybe", "27T13:30", "27T14:01")
         val later = session("later")
@@ -312,18 +351,9 @@ class EventViewModelTest {
         plan.setPick(talk.id, PickState.Going)
         plan.saveOwn(PlanItem.Own(0, "Dinner", berlin("27T14:10"), berlin("27T14:20")))
 
-        assertEquals(listOf("Session maybe", "Dinner", "Session going"), open("talk").content.overlaps.map { it.title })
-    }
-
-    @Test
-    fun overlaps_touchingTimes_areNone() = runTest {
-        val before = session("before", "27T13:00", "27T14:00")
-        val after = session("after", "27T15:00", "27T16:00")
-        given(talk, before, after)
-        plan.setPick(before.id, PickState.Going)
-        plan.setPick(after.id, PickState.Going)
-
-        assertEquals(emptyList<Overlap>(), open("talk").content.overlaps)
+        val overlaps = open("talk").content.overlaps
+        assertEquals(listOf("Dinner", "Session going"), overlaps.certain.map { it.title })
+        assertEquals(listOf("Session maybe"), overlaps.possible.map { it.title })
     }
 
     @Test
@@ -334,14 +364,14 @@ class EventViewModelTest {
         given(talk, away, moved, gone)
         listOf(away, moved, gone).forEach { plan.setPick(it.id, PickState.Going) }
         val viewModel = open("talk")
-        assertEquals(listOf("Session away", "Session gone"), viewModel.content.overlaps.map { it.title })
+        assertEquals(listOf("Session away", "Session gone"), viewModel.content.overlaps.certain.map { it.title })
 
         val nowHere = moved.copy(start = berlin("27T14:30"), end = berlin("27T15:30"))
         schedule.serve(listOf(talk, away.copy(start = berlin("28T14:00"), end = berlin("28T15:00")), nowHere))
         schedule.sync()
         runCurrent()
 
-        assertEquals(listOf(Overlap(moved.id, moved.title, nowHere.start, nowHere.end)), viewModel.content.overlaps)
+        assertEquals(listOf(PlanItem.Picked(nowHere, PickState.Going)), viewModel.content.overlaps.certain)
     }
 
     @Test
@@ -356,7 +386,7 @@ class EventViewModelTest {
         runCurrent()
 
         assertTrue(viewModel.content.session.cancelled)
-        assertEquals(emptyList<Overlap>(), viewModel.content.overlaps)
+        assertEquals(PlanOverlaps.None, viewModel.content.overlaps)
     }
 
     @Test

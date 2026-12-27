@@ -106,7 +106,7 @@ internal fun ScheduleScreen(
             val listState = lists.of(uiState)
             val dayInView = rememberDayInView(uiState, listState)
             val calendars = rememberCalendarZoomStates()
-            val calendarState = calendars.show(uiState.day)
+            val calendarState = calendars.show(uiState.day, uiState.today)
             val timeInView = remember(lists, calendars) { TimeInView(lists, calendars) }
             SideEffect { timeInView.arrive(uiState, onShowEarlier = onToggleEarlier) }
             val scope = rememberCoroutineScope()
@@ -129,9 +129,11 @@ internal fun ScheduleScreen(
             var filterOpen by rememberSaveable { mutableStateOf(false) }
             val currentState by rememberUpdatedState(uiState)
             val filterMoves = rememberSaveable(saver = FilterMoves.Saver) { FilterMoves() }
+            SideEffect { filterMoves.show(uiState.day) }
             val nowJob = remember { mutableStateOf<Job?>(null) }
             val selectDay = { day: CongressDay ->
-                nowJob.value?.cancel()
+                // A zoom that is running goes on, the other day takes it over.
+                if (filterMoves.isGoingToNow) nowJob.value?.cancel()
                 filterMoves.isGoingToNow = false
                 onSelectDay(day)
                 dayInView.onTap(day)
@@ -217,6 +219,7 @@ internal fun ScheduleScreen(
                                 state = shown,
                                 day = shown.calendar,
                                 zoomState = calendars[shown.day],
+                                isCurrent = shown === uiState,
                                 onOpenSession = onOpenSession,
                                 onSetPick = onSetPick,
                                 onSetTurnedDown = onSetTurnedDown,
@@ -246,6 +249,7 @@ internal fun ScheduleScreen(
                         }
                     }
                     ScheduleToolbar(
+                        isCalendar = uiState.calendar != null,
                         zoom = calendarState.takeIf { uiState.calendar?.items?.isNotEmpty() == true },
                         showsNow = uiState.today != null,
                         activeFilters = uiState.filter.activeCount,
@@ -266,7 +270,8 @@ internal fun ScheduleScreen(
 
 /**
  * Each day keeps its scroll position, also during a search. When the filter changes, all lists start from the top, else
- * they would stay at the session they showed before. The results of a search start at the selected day.
+ * they would stay at the session they showed before. The results of a search start at the selected day. The list of a new
+ * congress day starts at the current time, wherever the visitor had scrolled it before.
  */
 @Composable
 private fun rememberListStates(state: ScheduleUiState.Content): ListStates {
@@ -274,13 +279,27 @@ private fun rememberListStates(state: ScheduleUiState.Content): ListStates {
     val search = rememberLazyListState()
     val lists = remember { ListStates(days, search) }
     val shown = remember { Shown(state.choice) }
+    val started = rememberSaveable(saver = StartedDay.Saver) { StartedDay(state.today) }
     SideEffect {
         val choice = state.choice
         if (shown.choice.withoutQuery() != choice.withoutQuery()) days.forEach { it.requestScrollToItem(0) }
         if (shown.choice != choice && state.searching) search.requestScrollToItem(state.indexOfDay(state.day))
         shown.choice = choice
+        val isListOfToday = state.day == state.today && !state.searching && state.calendar == null
+        if (isListOfToday && started.day != state.today) {
+            lists.of(state).requestScrollToItem(state.indexToStartAtNow())
+            started.day = state.today
+        }
     }
     return lists
+}
+
+/** The last congress day whose list has started at the current time. */
+private class StartedDay(var day: CongressDay?) {
+    companion object {
+        val Saver: Saver<StartedDay, String> =
+            Saver(save = { it.day?.name.orEmpty() }, restore = { name -> StartedDay(CongressDay.entries.find { it.name == name }) })
+    }
 }
 
 internal class ListStates(private val days: List<LazyListState>, private val search: LazyListState) {
@@ -317,28 +336,46 @@ internal val ScheduleUiState.Content.choice: FilterChoice
 
 private class Shown(var choice: FilterChoice)
 
-private val ScheduleUiState.Content.dayAndChoice: Pair<CongressDay, FilterChoice>
-    get() = day to choice
-
 /**
  * Lets the calendar look for the nearest event once for each day and filter, also if it left the screen in between.
  * Not where the visitor asked for the current time.
  */
 internal class FilterMoves(private var handled: String? = null) {
+    private var day: CongressDay? = null
+
     /** From the tap until the day of today is there. */
     var isGoingToNow = false
 
+    /** Every day looks again when the visitor comes back to it, also if the other one had no time to look. */
+    fun show(day: CongressDay) {
+        if (this.day != null && this.day != day) handled = null
+        this.day = day
+    }
+
     /** Whether the day and the filter of [state] are new. The next call says no. */
     fun begin(state: ScheduleUiState.Content): Boolean {
-        val key = state.dayAndChoice.toString()
+        val key = keyOf(state)
         if (isGoingToNow || key == handled) return false
         handled = key
         return true
     }
 
     fun stayAtNow(state: ScheduleUiState.Content) {
-        handled = state.dayAndChoice.toString()
+        handled = keyOf(state)
         isGoingToNow = false
+    }
+
+    /** The same after the end of the process, when a set can have another order. */
+    private fun keyOf(state: ScheduleUiState.Content): String {
+        val (filter, followsNow) = state.choice
+        val sorted = filter.copy(
+            kinds = filter.kinds.sorted().toSet(),
+            tracks = filter.tracks.sorted().toSet(),
+            languages = filter.languages.sorted().toSet(),
+            stages = filter.stages.sorted().toSet(),
+            halls = filter.halls.sorted().toSet(),
+        )
+        return "${state.day} $followsNow $sorted"
     }
 
     companion object {

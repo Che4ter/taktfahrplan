@@ -8,8 +8,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +23,9 @@ import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -91,6 +97,39 @@ class AppearanceTest {
         assertLooks(activity, dark = false)
     }
 
+    @Test
+    fun days_onBothScreens_areInTheSamePlace() = assertSameDays()
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-420dpi")
+    fun days_onANarrowPhone_areInTheSamePlace() = assertSameDays()
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-320dpi")
+    fun days_withoutRoomBesideThem_areInTheSamePlace() = assertSameDays()
+
+    private fun assertSameDays() {
+        val clock = FakeClock()
+        launch(FakeDataContainer(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock))
+        open("Schedule")
+        val inSchedule = placesOfDays()
+        open("My day")
+        val inPlan = placesOfDays()
+
+        assertEquals(inSchedule, inPlan)
+    }
+
+    private fun open(screen: String) {
+        composeRule.onNode(hasText(screen) and isSelectable()).performClick()
+        waitFor(hasContentDescription("Sunday, December 27", substring = true) and isSelectable())
+        composeRule.waitForIdle()
+    }
+
+    private fun placesOfDays() = listOf("Sunday, December 27", "Wednesday, December 30").map { day ->
+        val bounds = composeRule.onNode(hasContentDescription(day, substring = true) and isSelectable()).getUnclippedBoundsInRoot()
+        bounds.left to bounds.right
+    }
+
     /** Robolectric keeps the mode but leaves it to the test to change the configuration. */
     private fun applyAsTheSystem(activity: ActivityController<MainActivity>, qualifier: String) {
         RuntimeEnvironment.setQualifiers(qualifier)
@@ -110,7 +149,7 @@ class AppearanceTest {
     private fun store(appearance: Appearance) =
         runBlocking { data.settingsRepository.update { it.copy(appearance = appearance) } }
 
-    private fun launch(): ActivityController<MainActivity> {
+    private fun launch(data: FakeDataContainer = this.data): ActivityController<MainActivity> {
         application.container = AppContainer(data, FakeClock())
         return Robolectric.buildActivity(MainActivity::class.java).setup().also { composeRule.waitForIdle() }
     }

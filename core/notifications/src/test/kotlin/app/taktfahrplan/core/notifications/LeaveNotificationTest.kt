@@ -16,7 +16,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
 /** What the system gets, checked against the real classes of each Android version. */
@@ -29,6 +31,7 @@ class LeaveNotificationTest {
     private val unknownWay = talk.copy(leaveAt = null)
 
     @Test
+    @Config(sdk = [37])
     fun notification_api37_usesMetricStyle() {
         val shown = show(talk, "13:55")
 
@@ -48,6 +51,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_api37AtLeavingTime_countsToTheStartAndSaysGo() {
         val shown = show(talk, "14:10")
 
@@ -60,6 +64,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_api37WithoutWayAndRoom_hasOnlyWhatIsKnown() {
         val shown = show(unknownWay.copy(place = null), "14:10")
 
@@ -120,6 +125,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_estimatedWay_saysAbout() {
         val estimated = talk.copy(isEstimate = true)
 
@@ -143,10 +149,15 @@ class LeaveNotificationTest {
             "Los etwa um 14:10 · fork · etwa 10 min Weg",
             show(talk.copy(isEstimate = true), "13:55", canPromote = false).text,
         )
+        assertEquals(
+            "Jetzt los · Beginn um 14:20 · fork · Stand 09:40",
+            show(talk, "14:12", canPromote = false, scheduleFrom = at("09:40")).text,
+        )
         assertEquals("Auslassen", show(talk, "14:12").actions.single().title)
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_skipFailed_saysSo() {
         val standard = show(talk, "13:55", canPromote = false, skipFailed = true)
         assertEquals("Skip not saved · Leave at 14:10 · fork · 10 min walk", standard.text)
@@ -154,6 +165,20 @@ class LeaveNotificationTest {
         val live = { time: String -> show(talk, time, skipFailed = true).extras.getCharSequence(Notification.EXTRA_SUB_TEXT) }
         assertEquals("Skip not saved", live("13:55"))
         assertEquals("Skip not saved · Leave now", live("14:10"))
+    }
+
+    @Test
+    @Config(sdk = [37])
+    fun notification_oldSchedule_saysFromWhen() {
+        val standard = { from: Instant -> show(talk, "13:55", canPromote = false, scheduleFrom = from).text }
+        assertEquals("Leave at 14:10 · fork · 10 min walk · as of 09:40", standard(at("09:40")))
+        assertEquals("Leave at 14:10 · fork · 10 min walk · as of Sat 22:15", standard(at("22:15") - 1.days))
+
+        val live = { time: String ->
+            show(talk, time, scheduleFrom = at("09:40")).extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+        }
+        assertEquals("as of 09:40", live("13:55"))
+        assertEquals("Leave now · as of 09:40", live("14:10"))
     }
 
     @Test
@@ -237,8 +262,9 @@ class LeaveNotificationTest {
         alert: Boolean = true,
         canPromote: Boolean = true,
         skipFailed: Boolean = false,
+        scheduleFrom: Instant? = null,
     ): Notification {
-        assertTrue(notifications(canPromote).show(reminder, at(time), alert, skipFailed))
+        assertTrue(notifications(canPromote).show(reminder, at(time), alert, skipFailed, scheduleFrom))
         return manager.activeNotifications.single { it.id == reminder.sessionId.value.hashCode() }.notification
     }
 

@@ -189,12 +189,22 @@ class SessionRowPickTest {
     }
 
     @Test
+    fun menu_share_sharesAndLeavesThePlanAlone() {
+        show(talk)
+        row.performTouchInput { longClick() }
+        composeRule.onNodeWithText("Share").performClick()
+
+        assertEquals(listOf("share"), events)
+        composeRule.onNodeWithText("Share").assertDoesNotExist()
+    }
+
+    @Test
     fun turnedDownSession_saysSoAndOffersTheWayBackToScreenReaders() {
         show(talk.copy(turnedDown = true))
 
         row.assert(hasText("Dismissed"))
         val actions = row.fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Going", "Maybe", "Watch later", "Show again"), actions.map { it.label })
+        assertEquals(listOf("Going", "Maybe", "Watch later", "Share", "Show again"), actions.map { it.label })
     }
 
     @Test
@@ -311,7 +321,7 @@ class SessionRowPickTest {
         show(talk.copy(pick = PickState.Going))
 
         val actions = row.fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Maybe", "Watch later", "No", "Remove from plan"), actions.map { it.label })
+        assertEquals(listOf("Maybe", "Watch later", "No", "Share", "Remove from plan"), actions.map { it.label })
         composeRule.runOnIdle { actions.last().action() }
         assertEquals(listOf("set null"), events)
     }
@@ -477,6 +487,7 @@ class SessionRowPickTest {
                 onPick = { events += "pick" },
                 onSetPick = { events += "set $it" },
                 onSetTurnedDown = { events += if (it) "no" else "show again" },
+                onShare = { events += "share" },
                 nudge = nudge,
                 onGestureKnown = { timesKnown++ },
             )

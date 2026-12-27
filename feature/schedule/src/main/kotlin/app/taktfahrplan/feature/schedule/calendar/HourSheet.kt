@@ -8,30 +8,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.ui.ContentSheet
 import app.taktfahrplan.core.ui.SessionRow
+import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.rememberClosableSheet
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.rowState
+import app.taktfahrplan.feature.schedule.toShare
 
 /** What a folded hall offers within one hour. Any choice for a session closes the sheet, which would cover the way to undo it. */
-@OptIn(ExperimentalMaterial3Api::class) // reason: bottom sheets have no stable API yet
 @Composable
 internal fun HourSheet(
     hour: HourItem,
@@ -50,7 +50,7 @@ internal fun HourSheet(
             action()
         }
     }
-    ModalBottomSheet(onDismiss, sheetState = sheet.state, shape = MaterialTheme.shapes.large) {
+    ContentSheet(sheet, onDismiss) {
         HourSheetContent(
             hour = hour,
             colorMode = colorMode,
@@ -74,6 +74,7 @@ internal fun HourSheetContent(
     onUnfold: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val share = rememberSessionSharing(colorMode)
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
@@ -86,15 +87,25 @@ internal fun HourSheetContent(
                 onPick = { onSetPick(row.id, PickState.Going) },
                 onSetPick = { onSetPick(row.id, it) },
                 onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+                onShare = { share(row.toShare()) },
                 onGestureKnown = onGestureKnown,
             )
         }
         item(key = "title") {
-            Title(stringResource(R.string.calendar_hour_title, groupName(hour.group), formatTime(hour.start)), MaterialTheme.typography.titleLarge)
+            SheetTitle(
+                text = stringResource(R.string.calendar_hour_title, groupName(hour.group), formatTime(hour.start)),
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+            )
         }
         sessions(hour.starting)
         if (hour.running.isNotEmpty()) {
-            item(key = "running") { Title(stringResource(R.string.calendar_already_running), MaterialTheme.typography.titleMedium) }
+            item(key = "running") {
+                Text(
+                    text = stringResource(R.string.calendar_already_running),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
             sessions(hour.running)
         }
         item(key = "unfold") {
@@ -105,9 +116,4 @@ internal fun HourSheetContent(
             ) { Text(stringResource(R.string.calendar_all_rooms)) }
         }
     }
-}
-
-@Composable
-private fun Title(text: String, style: TextStyle) {
-    Text(text, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).semantics { heading() }, style = style)
 }

@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -20,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.changeText
@@ -65,21 +67,29 @@ private fun ChangedEvent(event: PlannedEvent, onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(session.title, style = MaterialTheme.typography.titleSmall)
+        // The one that the visitor knows. A line below has the new one.
+        Text(event.change?.oldTitle ?: session.title, style = MaterialTheme.typography.titleSmall)
         val time = timeRangeText(session.start, session.end)
         val now = listOf(
             stringResource(UiR.string.weekday_time, weekdayText(session.start), time),
             placeText(event.room, session.locationText),
         ).joinToString(" · ")
         Text(now, Modifier.speaksPlace(now), style = MaterialTheme.typography.bodySmall)
-        val change = event.change?.let { changeText(it) }
-        val text = change ?: stringResource(UiR.string.session_cancelled)
-        Text(
-            text = text,
-            modifier = Modifier.speaksPlace(text),
-            color = if (change == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.bodySmall,
-        )
+        val change = event.change ?: return@Column
+        if (change.change is PlanChange.Cancelled) News(stringResource(UiR.string.session_cancelled), MaterialTheme.colorScheme.error)
+        if (change.change !is PlanChange.Renamed) changeText(change)?.let { News(it) }
+        if (change.oldTitle != null) News(stringResource(R.string.plan_change_renamed, session.title))
+        if (change.isEnteredAgain) News(stringResource(R.string.plan_change_entered_again))
     }
+}
+
+@Composable
+private fun News(text: String, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Text(
+        text = text,
+        modifier = Modifier.speaksPlace(text),
+        color = color,
+        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }

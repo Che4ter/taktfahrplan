@@ -29,7 +29,15 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner, Configura
     override val container: AppContainer by lazy {
         val clock = ScreenClock()
         val data = DataContainer(this, applicationScope, clock)
-        val notifications = NotificationsContainer(this, data, applicationScope, clock, { eventIntent(this, it) }) { planIntent(this) }
+        val notifications = NotificationsContainer(
+            context = this,
+            data = data,
+            scope = applicationScope,
+            clock = clock,
+            openEvent = { eventIntent(this, it) },
+            requestSync = ::syncForReminder,
+            openPlan = { planIntent(this) },
+        )
         val widgets = widgetsOf(this, data, notifications, clock, applicationScope)
         AppContainer(data, clock, notifications, widgets, updatesOf(this, applicationScope))
     }

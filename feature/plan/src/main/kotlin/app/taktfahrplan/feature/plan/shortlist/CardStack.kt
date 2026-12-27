@@ -73,6 +73,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
@@ -337,17 +338,18 @@ private fun CardContent(card: ShortlistCard, colorMode: ColorMode, onOpen: () ->
             val place = placeText(card.room, session.locationText)
             Fact(withStrongPlace(place, place), TaktfahrplanIcons.Place, colors.onContainerVariant, Modifier.speaksPlace(place))
             if (session.recordingPlanned) {
-                Fact(stringResource(R.string.shortlist_recorded), TaktfahrplanIcons.Recording, colors.onContainerVariant)
+                Fact(stringResource(UiR.string.session_recorded), TaktfahrplanIcons.Recording, colors.onContainerVariant)
             } else if (session.canOnlyBeSeenLive) {
                 Fact(stringResource(UiR.string.session_not_recorded), TaktfahrplanIcons.NotRecorded, colors.onContainerVariant)
             }
-            if (card.overlaps.isNotEmpty()) {
-                Fact(
-                    text = stringResource(R.string.shortlist_overlaps, quotedTitles(card.overlaps)),
-                    icon = TaktfahrplanIcons.Conflict,
-                    color = colors.onContainer,
-                    weight = FontWeight.SemiBold,
-                )
+            val (certain, possible) = card.overlaps
+            if (certain.isNotEmpty()) {
+                val text = stringResource(R.string.shortlist_overlaps, quotedTitles(certain.map { it.title }))
+                Fact(text, TaktfahrplanIcons.Conflict, colors.onContainer, FontWeight.SemiBold)
+            }
+            if (possible.isNotEmpty()) {
+                val text = stringResource(R.string.shortlist_overlaps_maybe, quotedTitles(possible.map { it.title }))
+                Fact(text, TaktfahrplanIcons.Conflict, colors.onContainerVariant)
             }
             if (card.repeats.isNotEmpty()) {
                 val times = card.repeats.take(MAX_REPEATS).map { weekdayTimeText(it) }.joinToString()

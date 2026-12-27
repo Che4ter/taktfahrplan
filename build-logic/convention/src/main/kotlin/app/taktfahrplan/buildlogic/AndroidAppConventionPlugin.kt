@@ -28,6 +28,7 @@ class AndroidAppConventionPlugin : Plugin<Project> {
         }
         extensions.configure<ApplicationAndroidComponentsExtension> {
             checkStoreDistribution(this)
+            keepOnlyPhones(this)
             generateLicenses(this)
         }
         registerDebugAliases()

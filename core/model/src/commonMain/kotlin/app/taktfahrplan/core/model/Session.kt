@@ -32,12 +32,17 @@ public data class Session(
     val interpretation: List<String>,
     val abstract: LocalizedText,
     val description: LocalizedText,
+    /** Whether the schedule announces a recording, or one is out without that. */
     val recordingPlanned: Boolean,
     val hubUrl: String,
     /** Equal for sessions that repeat each other, see [repeatKeyOf]. */
     val repeatKey: String,
     val cancelled: Boolean,
 )
+
+/** Whether the schedule says where it takes place, in whatever form. */
+public val Session.hasPlace: Boolean
+    get() = roomId != null || !locationText.isNullOrBlank()
 
 /** Whether the only way to see it is to go there: a talk of the main stage without a planned recording. */
 public val Session.canOnlyBeSeenLive: Boolean

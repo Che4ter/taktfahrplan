@@ -354,13 +354,13 @@ private fun SheetSurface(
     }
 }
 
-/** How far the gesture back has come, or `null` without one. */
+/** How far the gesture back has come, or `null` without one. Nothing follows it if the visitor wants no motion. */
 @Composable
 private fun rememberBackGesture(isEnabled: Boolean, onBack: () -> Unit): Float? {
     val state = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(state, isBackEnabled = isEnabled, onBackCompleted = onBack)
     val transition = state.transitionState
-    return if (transition is NavigationEventTransitionState.InProgress) {
+    return if (transition is NavigationEventTransitionState.InProgress && hasMotion()) {
         BackEasing.transform(transition.latestEvent.progress)
     } else {
         null

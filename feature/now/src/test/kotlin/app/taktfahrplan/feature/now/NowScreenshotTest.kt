@@ -14,9 +14,11 @@ import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
@@ -76,7 +78,8 @@ class NowScreenshotTest {
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_stream() {
         val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
-        capture { Now(content("27T14:40", planOf(talks[1])).withStreams(listOf(live))) }
+        val maybe = live.copy(id = SessionId("maybe"), title = "A talk that may be worth it", isMaybe = true)
+        capture { Now(content("27T14:40", planOf(talks[1])).withStreams(listOf(live, maybe))) }
     }
 
     @Test
@@ -124,10 +127,22 @@ class NowScreenshotTest {
     @Config(qualifiers = "de-w411dp-h2000dp-420dpi")
     fun nowScreen_wholeWithoutRoom() = capture { Now(content("27T14:12", room = null)) }
 
+    /** Nobody chose a room, but the visitor should be in a talk, and the next one is in the same room. */
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_assumedRoom() {
+        val next = sessions.first { it.roomId == talks[0].roomId && it.start >= talks[0].end }
+        capture { Now(content("27T14:40", planOf(talks[0], next), room = null)) }
+    }
+
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_nothingLeftAndFiltered() =
         capture { Now(content("27T21:30", input = NowInput(FreeTime.HalfHour, setOf(SessionKind.Tour)))) }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_onlyMaybes() = capture { Now(content("27T14:12", planOf(*talks.toTypedArray(), state = PickState.Maybe))) }
 
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")

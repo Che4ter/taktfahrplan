@@ -61,7 +61,7 @@ class ShareTest {
     fun share_appClosed_opensTheImport() {
         launch(share("lego", "yoga"))
 
-        waitFor("2 talks found")
+        waitFor("2 events found")
         composeRule.onNode(hasText("My day") and hasClickAction()).assertIsSelected()
         composeRule.onNodeWithContentDescription("Back").performClick()
         waitForScreen("My day")
@@ -74,10 +74,10 @@ class ShareTest {
         waitForScreen("Now")
 
         activity.newIntent(share("lego"))
-        waitFor("1 talk found")
+        waitFor("1 event found")
 
         activity.newIntent(share("yoga", "talk"))
-        waitFor("2 talks found")
+        waitFor("2 events found")
         composeRule.onNodeWithContentDescription("Back").performClick()
         waitForScreen("My day")
     }
@@ -90,13 +90,13 @@ class ShareTest {
         waitFor("Import 2")
 
         composeRule.onNodeWithText("Import 2").performClick()
-        waitFor("2 talks imported")
+        waitFor("2 events imported")
         waitForScreen("My day")
         assertEquals(sessions.map { it.id }.toSet(), picks().keys)
 
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil(5_000) { picks() == before }
-        composeRule.onNodeWithText("2 talks imported").assertDoesNotExist()
+        composeRule.onNodeWithText("2 events imported").assertDoesNotExist()
     }
 
     @Test
@@ -116,26 +116,26 @@ class ShareTest {
         launch(share("lego", "yoga"))
         waitFor("Import 2")
         composeRule.onNodeWithText("Import 2").performClick()
-        waitFor("2 talks imported")
+        waitFor("2 events imported")
         waitFor("Apply")
 
         data.planRepository.failing = true
         composeRule.onNodeWithText("Apply").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("2 talks imported").assertIsDisplayed()
+        composeRule.onNodeWithText("2 events imported").assertIsDisplayed()
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
 
         composeRule.mainClock.advanceTimeBy(11_000)
         composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
-        composeRule.onNodeWithText("2 talks imported").assertDoesNotExist()
+        composeRule.onNodeWithText("2 events imported").assertDoesNotExist()
     }
 
     @Test
     fun share_sheetOpenOnMyDay_showsTheMessageOnceItIsClosed() {
         val activity = launch(Intent(Intent.ACTION_MAIN))
         composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
-        waitFor("Add your own entry")
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        waitFor("Add own entry")
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
 
         activity.newIntent(share("lego"))
@@ -143,12 +143,12 @@ class ShareTest {
         composeRule.onNodeWithText("Import 1").performClick()
         waitFor("Shift")
         composeRule.mainClock.advanceTimeBy(11_000)
-        composeRule.onNodeWithText("1 talk imported").assertDoesNotExist()
+        composeRule.onNodeWithText("1 event imported").assertDoesNotExist()
         composeRule.onNodeWithText("Shift").assertExists()
 
         composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
             .performSemanticsAction(SemanticsActions.Dismiss)
-        waitFor("1 talk imported")
+        waitFor("1 event imported")
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil(5_000) { picks().isEmpty() }
     }
@@ -171,7 +171,7 @@ class ShareTest {
         waitFor("Import 1")
         composeRule.onNodeWithText("Import 1").performClick()
         waitForScreen("My day")
-        waitFor("1 talk imported")
+        waitFor("1 event imported")
     }
 
     @Test
@@ -179,13 +179,13 @@ class ShareTest {
         val activity = launch(share("lego"))
         waitFor("Import 1")
         composeRule.onNodeWithText("Import 1").performClick()
-        waitFor("1 talk imported")
+        waitFor("1 event imported")
 
         activity.recreate()
 
         waitForScreen("My day")
-        composeRule.onNodeWithText("1 talk found").assertDoesNotExist()
-        composeRule.onNodeWithText("1 talk imported").assertExists()
+        composeRule.onNodeWithText("1 event found").assertDoesNotExist()
+        composeRule.onNodeWithText("1 event imported").assertExists()
     }
 
     @Test
@@ -211,7 +211,7 @@ class ShareTest {
         // Without a frame in between, as if the phone had been turned in the other app.
         withoutAFrame { activity.newIntent(share("lego")).recreate() }
 
-        waitFor("1 talk found")
+        waitFor("1 event found")
     }
 
     @Test
@@ -236,7 +236,7 @@ class ShareTest {
         launch(share("lego").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
 
         waitForScreen("Now")
-        composeRule.onNodeWithText("1 talk found").assertDoesNotExist()
+        composeRule.onNodeWithText("1 event found").assertDoesNotExist()
     }
 
     @Test
@@ -252,7 +252,7 @@ class ShareTest {
     fun share_unreadableExtra_opensTheImport() {
         launch(share("lego").putExtra("other", Unreadable()).throughParcel())
 
-        waitFor("1 talk found")
+        waitFor("1 event found")
     }
 
     @Test
@@ -333,7 +333,7 @@ class ShareTest {
 
         launch(share("lego"))
 
-        waitFor("1 talk found")
+        waitFor("1 event found")
     }
 
     /** Names that the ViewModels save under, with values of other types or meanings. */

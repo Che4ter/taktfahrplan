@@ -10,10 +10,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -40,7 +42,9 @@ import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
+import app.taktfahrplan.feature.schedule.at
 import app.taktfahrplan.feature.schedule.clockAt
+import app.taktfahrplan.feature.schedule.whatsNext
 import app.taktfahrplan.feature.schedule.session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -73,7 +77,8 @@ class CalendarRouteTest {
     @Composable
     private fun Screen() {
         val viewModel = remember {
-            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), clock, savedState, Dispatchers.Main)
+            val whatsNext = whatsNext(schedule, plan, clock)
+            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), whatsNext, clock, savedState, Dispatchers.Main)
         }
         TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
     }
@@ -81,6 +86,8 @@ class CalendarRouteTest {
     private fun block(title: String) = composeRule.onNode(
         hasContentDescription(title, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick),
     )
+
+    private fun nowButton() = composeRule.onNodeWithContentDescription("Now, go to the running events")
 
     private fun plan(): Plan {
         composeRule.waitForIdle()
@@ -115,8 +122,6 @@ class CalendarRouteTest {
         composeRule.onRoot().performTouchInput { swipe(Offset(1000f, 1200f), Offset(100f, 1200f)) }
 
         composeRule.onAllNodes(hasClickLabel("Show these events")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-        // Until then it could be a double tap.
-        composeRule.mainClock.advanceTimeBy(300)
         val stars = composeRule.onAllNodes(hasContentDescription("Plan “", substring = true))
         stars.onFirst().performTouchInput { longClick() }
         composeRule.onNodeWithText("No").performClick()
@@ -178,6 +183,51 @@ class CalendarRouteTest {
         assertEquals(time.take(5), composeRule.runOnIdle { timeInView() }.take(5))
     }
 
+    /** The calendar is far below ten in the morning, which is the time after it. */
+    private fun scrollIntoTheEvening() {
+        repeat(2) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 700f)) } }
+        composeRule.runOnIdle { assertTrue(timeInView(), timeInView().take(5) !in "06:00".."16:00") }
+        clock.advanceBy(at("29T10:00") - clock.now())
+    }
+
+    private fun assertStartsAtTen() {
+        composeRule.onNodeWithContentDescription("Tuesday, December 29").assertIsSelected()
+        composeRule.runOnIdle { assertTrue(timeInView(), timeInView().take(5) in "09:00".."10:00") }
+    }
+
+    @Test
+    fun nextCongressDay_scrolledTheEveningBefore_startsAtNow() {
+        composeRule.setContent { Screen() }
+        scrollIntoTheEvening()
+
+        clock.onAppVisible()
+
+        assertStartsAtTen()
+    }
+
+    @Test
+    fun nextCongressDay_afterProcessDeath_startsAtNow() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Screen() }
+        scrollIntoTheEvening()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertStartsAtTen()
+    }
+
+    /** The day stays the same, but now it is today. */
+    @Test
+    fun nextCongressDay_lookedAtTheEveningBefore_startsAtNow() {
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithContentDescription("Tuesday, December 29").performClick()
+        scrollIntoTheEvening()
+
+        clock.onAppVisible()
+
+        assertStartsAtTen()
+    }
+
     @Test
     fun now_fromAnotherDay_scrollsToTheCurrentTime() {
         composeRule.setContent { Screen() }
@@ -186,7 +236,7 @@ class CalendarRouteTest {
         // Scrolling away hid the button until now.
         composeRule.mainClock.advanceTimeBy(5_000)
 
-        composeRule.onNodeWithText("Now").performClick()
+        nowButton().performClick()
 
         block(TALK).assertIsDisplayed()
     }
@@ -246,7 +296,7 @@ class CalendarRouteTest {
         showOnlyNew()
         composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
 
-        composeRule.onNodeWithText("Now").performClick()
+        nowButton().performClick()
 
         composeRule.runOnIdle { assertShowsNow() }
         clock.advanceBy(1.minutes)
@@ -255,12 +305,54 @@ class CalendarRouteTest {
     }
 
     @Test
+    fun now_anotherDayWhileItZooms_arrivesAtTheSameZoom() {
+        composeRule.setContent { Screen() }
+        val finished = zoomToNowAndLeave(after = 3_000)
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+
+        val interrupted = zoomToNowAndLeave(after = 48)
+
+        assertEquals(finished, interrupted)
+    }
+
+    private fun zoomToNowAndLeave(after: Long): String {
+        repeat(4) { if (composeRule.onNodeWithContentDescription("Zoom out").isEnabled()) composeRule.onNodeWithContentDescription("Zoom out").performClick() }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        nowButton().performClick()
+        composeRule.mainClock.advanceTimeBy(after)
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+        composeRule.mainClock.autoAdvance = true
+        return composeRule.runOnIdle { timeInView() }
+    }
+
+    private fun SemanticsNodeInteraction.isEnabled() = SemanticsProperties.Disabled !in fetchSemanticsNode().config
+
+    @Test
+    fun filter_backFromAnotherDayWhileItSlides_movesToTheNearestEventAgain() {
+        grow()
+        composeRule.setContent { Screen() }
+        showOnlyNew()
+        repeat(3) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 900f), Offset(600f, 1700f)) } }
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+        composeRule.mainClock.advanceTimeBy(64)
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun now_thenTheFilterAgain_movesToTheNearestEvent() {
         grow()
         composeRule.setContent { Screen() }
         showOnlyNew()
         composeRule.mainClock.advanceTimeBy(5_000)
-        composeRule.onNodeWithText("Now").performClick()
+        nowButton().performClick()
         composeRule.runOnIdle { assertShowsNow() }
 
         showOnlyNew()
@@ -311,6 +403,28 @@ class CalendarRouteTest {
     }
 
     @Test
+    fun toolbar_inTheCalendar_isSmallAndAtTheEnd() {
+        composeRule.setContent { Screen() }
+
+        val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val buttons = listOf("Zoom out", "Zoom in", "Now, go to the running events", "Filter")
+            .map { composeRule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+        assertTrue("$buttons", buttons.first().left > screen.width * 0.4f && buttons.last().right > screen.width * 0.9f)
+    }
+
+    @Test
+    fun toolbar_iconHeld_showsItsName() {
+        composeRule.setContent { Screen() }
+
+        for ((button, name) in listOf("Zoom in" to "Zoom in", "Now, go to the running events" to "Now", "Filter" to "Filter")) {
+            composeRule.onNodeWithText(name).assertDoesNotExist()
+            composeRule.onNodeWithContentDescription(button).performTouchInput { longClick() }
+            composeRule.onNodeWithText(name).assertIsDisplayed()
+            composeRule.mainClock.advanceTimeBy(5_000)
+        }
+    }
+
+    @Test
     fun strip_atTheEdgeOfTheScreen_isNoBackGesture() {
         lateinit var view: View
         composeRule.setContent {
@@ -329,7 +443,7 @@ class CalendarRouteTest {
         composeRule.onNodeWithContentDescription("Zoom out").performClick()
 
         val lowest = composeRule.onAllNodes(hasClickLabel("Show these events")).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot
+        val toolbar = nowButton().fetchSemanticsNode().boundsInRoot
         assertTrue("$lowest is below $toolbar", lowest <= toolbar.top)
     }
 

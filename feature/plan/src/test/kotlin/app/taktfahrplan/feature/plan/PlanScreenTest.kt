@@ -1,5 +1,8 @@
 package app.taktfahrplan.feature.plan
 
+import android.content.Intent
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -7,13 +10,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -34,11 +44,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
 import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -61,12 +73,15 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.plannedDays
+import app.taktfahrplan.core.testing.startShareProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -78,13 +93,16 @@ class PlanScreenTest {
     private val events = mutableListOf<Any?>()
 
     private val over = talk("over", "27T11:00", "27T11:40", "End-to-End Encryption is not the End of the Story")
+        .copy(speakers = listOf("Alice"))
     private val next = talk("next", "27T14:20", "27T15:00", "Celestial navigation with lots of math")
         .copy(speakers = listOf("Trammell Hudson"), recordingPlanned = false)
     private val fab = talk("fab", "27T15:40", "27T16:20", "Building Open Chips in a Closed Fab")
+        .copy(speakers = listOf("Alice", "Bob", "Carol from the chip lab", "Dave from the other chip lab"))
     private val quantum = session("quantum", "27T16:10", "27T17:00", title = "Calculating on Real Quantum Computers").copy(roomId = lab.id)
     private val yoga = session("yoga", "27T19:00", "27T20:00", title = "Yoga")
     private val lego = session("lego", "27T19:10", "27T20:10", SessionKind.Community, "Building with Lego")
-    private val film = talk("film", "27T19:30", "27T20:30", "A SpaceX Odyssey").copy(track = Track.Hardware)
+    private val film = talk("film", "27T19:30", "27T20:30", "A SpaceX Odyssey")
+        .copy(speakers = listOf("Carol"), track = Track.Hardware)
     private val gone = session("gone", "27T21:00", "27T22:00", SessionKind.Community, "CDC Assemblies Intro").copy(cancelled = true)
     private val fits = talk("fits", "27T12:30", "27T13:30", "Hacking washing machines").copy(recordingPlanned = false)
     private val later = talk("later", "29T11:00", "29T12:00", "Lessons learned")
@@ -139,7 +157,7 @@ class PlanScreenTest {
         composeRule.onNodeWithText("Nothing planned for this day.").assertDoesNotExist()
         composeRule.onNodeWithText("Try again").performClick()
         assertEquals(listOf<Any?>("retry"), events)
-        composeRule.onNodeWithText("Add your own entry").assertIsDisplayed()
+        composeRule.onNodeWithText("Add own entry").assertIsDisplayed()
     }
 
     @Test
@@ -156,7 +174,7 @@ class PlanScreenTest {
 
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").assertIsDisplayed()
     }
 
@@ -238,6 +256,36 @@ class PlanScreenTest {
     fun planScreen_changes() = capture(changed)
 
     @Test
+    fun planScreen_newTitle_isToldWithTheOldOne() {
+        val news = changed.changes.first().change?.copy(oldTitle = "Old one")
+        val renamed = UnseenChange(PlanChange.Renamed(gone.id, gone.title), null, oldTitle = "Old two")
+        show(
+            changed.copy(
+                changes = listOf(changed.changes.first().copy(change = news), PlannedEvent(gone, fork, PickState.Going, renamed)),
+                rows = emptyList(),
+            ),
+        )
+
+        composeRule.onNodeWithText("Old one").assertExists()
+        composeRule.onNodeWithText("Now called “${next.title}”").assertExists()
+        composeRule.onNodeWithText("Old two").assertExists()
+        composeRule.onNodeWithText("Now called “${gone.title}”").assertExists()
+        composeRule.onNodeWithText("Cancelled").assertDoesNotExist()
+    }
+
+    @Test
+    fun planScreen_enteredAgain_isALineAndNoCancellation() {
+        val news = listOf(
+            changed.changes.first().run { copy(change = change?.copy(isEnteredAgain = true)) },
+            PlannedEvent(gone, fork, PickState.Maybe, UnseenChange(PlanChange.EnteredAgain(gone.id, gone.title), null, isEnteredAgain = true)),
+        )
+        show(changed.copy(changes = news, rows = emptyList()))
+
+        composeRule.onAllNodesWithText("Entered again by the host").assertCountEquals(2)
+        composeRule.onNodeWithText("Cancelled").assertDoesNotExist()
+    }
+
+    @Test
     fun planScreen_changes_areReadAndOpened() {
         show(changed)
         composeRule.onNodeWithText("2 changes in your plan").assertIsDisplayed()
@@ -309,11 +357,85 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_emptyDay_tellsOfTheImport() {
+        val empty = contentOf(emptyMap(), emptyList())
+        val import = "To import favourites from the Fahrplan app, share them there as text with Taktfahrplan."
+        show(empty)
+        composeRule.onNodeWithText(import).performScrollTo().assertIsDisplayed()
+
+        // A day that is over has no use for it.
+        composeRule.runOnIdle { state = empty.copy(openCount = 0) }
+        composeRule.onNodeWithText(import).assertDoesNotExist()
+    }
+
+    @Test
     fun planScreen_card_opensAndSaysItsTime() {
         show(content)
 
         composeRule.onNodeWithText(next.title).assert(hasStateDescription("14:20 to 15:00")).performClick()
         assertEquals(listOf<Any?>(next.id), events)
+    }
+
+    @Test
+    fun planScreen_card_namesTheSpeakersOnOneLine() {
+        show(content)
+
+        composeRule.onNodeWithText(next.title).assert(hasText("Trammell Hudson"))
+        val names = "Alice, Bob, Carol from the chip lab, Dave from the other chip lab"
+        composeRule.onNodeWithText(fab.title).assert(hasText(names))
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(names, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout -> assertTrue(getLayout(layouts)) }
+        assertEquals(1, layouts.single().lineCount)
+        assertTrue(layouts.single().isLineEllipsized(0))
+    }
+
+    @Test
+    fun planScreen_cards_areYellowIfTheyAreMine() = assertCardColours()
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun planScreen_cardsInTheDark_areYellowIfTheyAreMine() = assertCardColours()
+
+    private fun assertCardColours() {
+        var plan = Color.Unspecified
+        lateinit var scheme: ColorScheme
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                plan = TaktfahrplanTheme.colors.plan
+                scheme = MaterialTheme.colorScheme
+                Screen(content)
+            }
+        }
+
+        listOf(next.title, fab.title, dinner.title, lego.title, club.title).forEach { assertEquals(it, plan.toArgb(), colourOf(it)) }
+        listOf(quantum.title, yoga.title).forEach { assertEquals(it, scheme.surface.toArgb(), colourOf(it)) }
+        assertEquals(lerp(plan, scheme.surface, 0.6f).toArgb(), colourOf(over.title))
+        assertEquals(scheme.surfaceContainer.toArgb(), colourOf(gone.title))
+    }
+
+    /** Of the card, where nothing is written. An event to watch later has a row of its own further down. */
+    private fun colourOf(title: String): Int {
+        val card = composeRule.onAllNodes(hasText(title) and hasClickAction()).onFirst().captureToImage()
+        return card.toPixelMap()[card.width / 2, 8].toArgb()
+    }
+
+    @Test
+    fun planScreen_nextEvent_isTheOnlyOneWithTheTimeUntilThen() {
+        show(content)
+
+        composeRule.onAllNodes(hasContentDescription("Starts in 2 hours, 20 minutes", substring = true), useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h2000dp-240dpi")
+    fun planScreen_nextEventOverlaps_standsAboveTheOther() {
+        show(contentOf(mapOf(fab to PickState.Going, quantum to PickState.Maybe), emptyList()))
+
+        val first = composeRule.onNodeWithText(fab.title).getUnclippedBoundsInRoot()
+        val second = composeRule.onNodeWithText(quantum.title).getUnclippedBoundsInRoot()
+        assertTrue("$first $second", first.bottom <= second.top)
     }
 
     @Test
@@ -357,7 +479,7 @@ class PlanScreenTest {
     fun planScreen_estimatedWalkInGerman_saysThatItIsOne() {
         show(content.copy(rows = listOf(estimatedWalk.copy(to = null, available = null))))
 
-        composeRule.onNodeWithText("etwa 9 min laufen").assertIsDisplayed()
+        composeRule.onNodeWithText("etwa 9 min Weg").assertIsDisplayed()
     }
 
     @Test
@@ -366,10 +488,20 @@ class PlanScreenTest {
 
         val resolution = content.rows.filterIsInstance<PlanRow.Conflict>().last().resolution as Resolution.Suggested
         composeRule.onNodeWithText(
-            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon 10:00.",
+            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon at 10:00.",
         ).assertIsDisplayed()
         composeRule.onAllNodes(hasText("Apply"))[1].performClick()
         assertEquals(listOf<Any?>(resolution.suggestion), events)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun planScreen_suggestionInGerman_quotesTheListAndSaysWhen() {
+        show(content)
+
+        composeRule.onNodeWithText(
+            "«Building with Lego» bleibt. «A SpaceX Odyssey» kommt zu «Nachschauen». «Yoga» fällt weg. «Yoga» läuft nochmals am Mo um 10:00.",
+        ).assertExists()
     }
 
     @Test
@@ -451,6 +583,31 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_gapMenu_sharesTheEvent() {
+        RuntimeEnvironment.getApplication().startShareProvider()
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Share").performClick()
+
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        composeRule.waitUntil(10_000) { app.peekNextStartedActivity() != null }
+        val message = app.nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals(fits.title, message?.getStringExtra(Intent.EXTRA_TITLE))
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun planScreen_planFromANewerApp_offersNothingThatCannotBeSaved() {
+        show(contentOf(emptyMap(), emptyList()).copy(isPlanFromNewerApp = true))
+
+        composeRule.onNodeWithText("Your plan comes from a newer version of the app. Update the app to see it again.").assertIsDisplayed()
+        composeRule.onNodeWithText("Add own entry").assertDoesNotExist()
+        composeRule.onNodeWithText("Shortlist").assertDoesNotExist()
+        composeRule.capture()
+    }
+
+    @Test
     fun planScreen_openGapIsFilledElsewhere_staysClosedWhenThatIsUndone() {
         show(content)
         composeRule.onNodeWithText("1 event fits").performClick()
@@ -468,7 +625,7 @@ class PlanScreenTest {
     fun planScreen_ownEntry_isAddedAfterFixingWhatIsWrong() {
         show(content)
 
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Save").performScrollTo().performClick()
         composeRule.onNodeWithText("Enter a title.").assertExists()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
@@ -550,7 +707,7 @@ class PlanScreenTest {
     fun planScreen_ownEntrySheet_survivesProcessDeath() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { Screen(content) }
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
         restoration.emulateSavedInstanceStateRestore()
 

@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class NextUpTest {
@@ -36,6 +37,9 @@ class NextUpTest {
         assertEquals(Departure.LeaveNow, next?.departureAt(at("14:19")))
         assertEquals(Departure.Running(0.minutes), next?.departureAt(at("14:20")))
         assertEquals(Departure.Running(4.minutes), next?.departureAt(at("14:24")))
+        // In the middle of a minute it is as at its start.
+        assertEquals(Departure.LeaveIn(1.minutes), next?.departureAt(at("14:09") + 30.seconds))
+        assertEquals(Departure.Running(0.minutes), next?.departureAt(at("14:20") + 30.seconds))
     }
 
     @Test

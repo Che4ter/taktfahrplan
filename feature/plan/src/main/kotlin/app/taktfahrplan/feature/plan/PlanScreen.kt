@@ -1,7 +1,7 @@
 package app.taktfahrplan.feature.plan
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
+import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -49,6 +49,9 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.DayTabs
+import app.taktfahrplan.core.ui.DayTabsDefaults
+import app.taktfahrplan.core.ui.EmptyState
+import app.taktfahrplan.core.ui.EmptyStateButton
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.FirstStartFailedLine
 import app.taktfahrplan.core.ui.PickSnackbarHost
@@ -58,6 +61,9 @@ import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
+import app.taktfahrplan.core.ui.share.toShare
+import app.taktfahrplan.core.ui.R as UiR
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -95,17 +101,29 @@ internal fun PlanScreen(
             Column {
                 TaktfahrplanTopAppBar(
                     title = stringResource(R.string.plan_title),
-                    actions = { SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings)) },
+                    actions = {
+                        if (content != null) ShareDayButton(content.day, content.rows)
+                        SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings))
+                    },
                 )
-                if (content != null) {
-                    DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp), marked = content.plannedDays)
-                }
+                if (content != null) Days(content.day, onSelectDay, content.plannedDays)
             }
         },
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },
     ) { padding ->
         if (content == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { ScheduleLoading() }
+            return@Scaffold
+        }
+        // Nothing could be saved, so nothing is offered.
+        if (content.isPlanFromNewerApp) {
+            Box(Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.plan_from_newer_app),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
             return@Scaffold
         }
         CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbarHostState)) {
@@ -157,6 +175,18 @@ internal fun PlanScreen(
     }
 }
 
+@Composable
+private fun Days(selected: CongressDay, onSelect: (CongressDay) -> Unit, marked: Set<CongressDay>) {
+    BoxWithConstraints {
+        val place = if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
+            Modifier.padding(DayTabsDefaults.SharedRowPadding).padding(end = DayTabsDefaults.ButtonsWidth)
+        } else {
+            Modifier.padding(DayTabsDefaults.OwnRowPadding)
+        }
+        DayTabs(selected, onSelect, place, marked = marked)
+    }
+}
+
 private fun PlanRow.ownEntry(id: Long): PlanItem.Own? = when (this) {
     is PlanRow.Entry -> listOf(entry)
     is PlanRow.Conflict -> entries
@@ -181,97 +211,109 @@ private fun Day(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    ShowNowOnce(content.rows, listState, isAllowed = content.changes.isEmpty())
+    val items = remember(content) { content.dayItems() }
+    fun scrollTo(isGoal: (DayItem) -> Boolean) {
+        val index = items.indexOfFirst(isGoal)
+        if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+    }
+    ShowNowOnce(items, listState, isAllowed = content.changes.isEmpty())
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
         contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp),
     ) {
-        item(key = "tiles", contentType = "tiles") {
-            if (content.changes.isNotEmpty()) {
-                PlanChanges(content.changes, onOpenSession, onChangesSeen, Modifier.padding(bottom = 12.dp))
-            }
-            PlanTiles(
-                openCount = content.openCount,
-                conflictCount = content.conflictCount,
-                watchLaterCount = content.watchLater.size,
-                onOpenShortlist = onOpenShortlist,
-                onShowConflict = {
-                    val row = content.rows.indexOfFirst { it is PlanRow.Conflict && it.resolution != null }
-                    scope.launch { listState.animateScrollToItem(ITEMS_ABOVE_ROWS + row) }
-                },
-                onShowWatchLater = { scope.launch { listState.animateScrollToItem(watchLaterIndex(content)) } },
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-            val noSchedule = content.noSchedule
-            if (noSchedule is NoSchedule.Failed && content.rows.isNotEmpty()) {
-                FirstStartFailedLine(noSchedule.error, noSchedule.retrying, onRetry, Modifier.padding(start = 4.dp, bottom = 8.dp))
-            }
-        }
-        if (content.rows.isEmpty()) {
-            item(key = "empty", contentType = "empty") {
-                when (val noSchedule = content.noSchedule) {
+        items(items, key = { it.key }, contentType = { it.contentType }) { item ->
+            when (item) {
+                DayItem.Tiles -> {
+                    if (content.changes.isNotEmpty()) {
+                        PlanChanges(content.changes, onOpenSession, onChangesSeen, Modifier.padding(bottom = 12.dp))
+                    }
+                    PlanTiles(
+                        openCount = content.openCount,
+                        conflictCount = content.conflictCount,
+                        watchLaterCount = content.watchLater.size,
+                        onOpenShortlist = onOpenShortlist,
+                        onShowConflict = { scrollTo { ((it as? DayItem.Row)?.row as? PlanRow.Conflict)?.resolution != null } },
+                        onShowWatchLater = { scrollTo { it == DayItem.WatchLaterHeading } },
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    val noSchedule = content.noSchedule
+                    if (noSchedule is NoSchedule.Failed && content.rows.isNotEmpty()) {
+                        FirstStartFailedLine(noSchedule.error, noSchedule.retrying, onRetry, Modifier.padding(start = 4.dp, bottom = 8.dp))
+                    }
+                }
+                DayItem.Empty -> when (val noSchedule = content.noSchedule) {
                     null -> EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist)
                     NoSchedule.Loading ->
                         Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), Alignment.Center) { ScheduleLoading() }
                     is NoSchedule.Failed ->
                         FirstStartFailed(noSchedule.error, noSchedule.retrying, onRetry, Modifier.fillMaxWidth())
                 }
-            }
-        }
-        items(content.rows, key = { it.key }, contentType = { it::class }) { row ->
-            TimelineRow(
-                row = row,
-                colorMode = content.colorMode,
-                onOpenSession = onOpenSession,
-                onOpenOwn = onOpenOwn,
-                onOpenGap = onOpenGap,
-                onRemovePick = onRemovePick,
-                onApply = onApply,
-                modifier = Modifier.animateItem(),
-            )
-        }
-        item(key = "add own", contentType = "button") {
-            FilledTonalButton(
-                onClick = { onOpenOwn(NEW_ENTRY) },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.plan_add_own), textAlign = TextAlign.Center) }
-        }
-        if (content.watchLater.isNotEmpty()) {
-            item(key = "watch later", contentType = "heading") {
-                Text(
+                is DayItem.Row -> TimelineRow(
+                    row = item.row,
+                    colorMode = content.colorMode,
+                    onOpenSession = onOpenSession,
+                    onOpenOwn = onOpenOwn,
+                    onOpenGap = onOpenGap,
+                    onRemovePick = onRemovePick,
+                    onApply = onApply,
+                    modifier = Modifier.animateItem(),
+                )
+                DayItem.AddOwn -> FilledTonalButton(
+                    onClick = { onOpenOwn(NEW_ENTRY) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.medium,
+                ) { Text(stringResource(R.string.plan_add_own), textAlign = TextAlign.Center) }
+                DayItem.WatchLaterHeading -> Text(
                     text = stringResource(R.string.plan_watch_later),
                     modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
-            }
-            items(content.watchLater, { "watch later ${it.event.session.id.value}" }, { "event" }) { item ->
-                val modifier = Modifier.animateItem().padding(bottom = 3.dp)
-                WatchLaterRow(item, content.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown, modifier)
+                is DayItem.WatchLater -> {
+                    val modifier = Modifier.animateItem().padding(bottom = 3.dp)
+                    WatchLaterRow(item.event, content.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown, modifier)
+                }
             }
         }
     }
 }
 
-/** The tiles. */
-private const val ITEMS_ABOVE_ROWS = 1
+/** What stands in the list. Whoever scrolls looks for the goal in [dayItems]. */
+private sealed class DayItem(val key: String, val contentType: Any) {
+    data object Tiles : DayItem("tiles", "tiles")
 
-/** After the timeline, or the text in its place, and the button below it. */
-private fun watchLaterIndex(content: PlanUiState.Content) = ITEMS_ABOVE_ROWS + maxOf(content.rows.size, 1) + 1
+    data object Empty : DayItem("empty", "empty")
+
+    data class Row(val row: PlanRow) : DayItem(row.key, row::class)
+
+    data object AddOwn : DayItem("add own", "button")
+
+    data object WatchLaterHeading : DayItem("watch later", "heading")
+
+    data class WatchLater(val event: WatchLaterEvent) : DayItem("watch later ${event.event.session.id.value}", "event")
+}
+
+/** From top to bottom. */
+private fun PlanUiState.Content.dayItems(): List<DayItem> = buildList {
+    add(DayItem.Tiles)
+    if (rows.isEmpty()) add(DayItem.Empty)
+    rows.mapTo(this, DayItem::Row)
+    add(DayItem.AddOwn)
+    if (watchLater.isNotEmpty()) add(DayItem.WatchLaterHeading)
+    watchLater.mapTo(this, DayItem::WatchLater)
+}
 
 /**
  * Makes sure that the current time is in view when it is there for the first time, and never again after that. If it is
  * not allowed that time, something above it matters more.
  */
 @Composable
-private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState, isAllowed: Boolean) {
+private fun ShowNowOnce(items: List<DayItem>, listState: LazyListState, isAllowed: Boolean) {
     var isDone by rememberSaveable { mutableStateOf(false) }
-    val now = rows.indexOfFirst { it is PlanRow.Now }
-    if (isDone || now < 0) return
+    val index = items.indexOfFirst { (it as? DayItem.Row)?.row is PlanRow.Now }
+    if (isDone || index < 0) return
     LaunchedEffect(listState) {
-        val index = ITEMS_ABOVE_ROWS + now
         val layout = snapshotFlow { listState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         val isInView = layout.visibleItemsInfo.any { it.index == index && it.offset + it.size <= layout.viewportEndOffset }
         // With the entry before it still in view.
@@ -282,22 +324,15 @@ private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState, isAllowed
 
 @Composable
 private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(if (hasOpen) R.string.plan_empty_day else R.string.plan_empty_past),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+    EmptyState(TaktfahrplanIcons.Star, stringResource(if (hasOpen) R.string.plan_empty_day else R.string.plan_empty_past)) {
         if (hasOpen) {
-            Button(
-                onClick = dropUnlessResumed(block = onOpenShortlist),
-                modifier = Modifier.heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.plan_shortlist)) }
+            EmptyStateButton(stringResource(R.string.plan_shortlist), dropUnlessResumed(block = onOpenShortlist), isMain = true)
+            Text(
+                text = stringResource(UiR.string.import_how),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -316,6 +351,7 @@ internal fun EventRow(
     lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
+    val share = rememberSessionSharing(colorMode)
     SessionRow(
         state = SessionRowState(
             title = session.title,
@@ -338,6 +374,7 @@ internal fun EventRow(
         modifier = modifier,
         // It is not turned down yet, else it would not be here.
         onSetTurnedDown = { onTurnDown() },
+        onShare = { share(session.toShare(event.room)) },
         onGestureKnown = onGestureKnown,
         lead = lead,
     )

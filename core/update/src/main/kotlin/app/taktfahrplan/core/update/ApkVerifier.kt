@@ -3,7 +3,6 @@ package app.taktfahrplan.core.update
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.PackageInfoFlags
-import android.content.pm.Signature
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -28,25 +27,27 @@ internal class ApkVerifier(
         val installed = packageManager.getPackageInfo(packageName, flags)
         val isTrusted = update != null &&
             update.packageName == installed.packageName &&
-            update.signers.isNotEmpty() &&
-            update.signers == installed.signers &&
+            update.isFromTheSignersOf(installed) &&
             update.longVersionCode == release.versionCode.toLong() &&
             update.longVersionCode > installed.longVersionCode &&
             update.minSdk <= sdk
         if (isTrusted) null else UpdateFailure.Untrusted
     }
 
-    /** The certificates in use now. Earlier ones of a changed key do not count. */
-    private val PackageInfo.signers: Set<Signature>
-        get() {
-            val info = signingInfo ?: return emptySet()
-            val signers = if (info.hasMultipleSigners()) {
-                info.apkContentsSigners.orEmpty().toList()
-            } else {
-                info.signingCertificateHistory.orEmpty().takeLast(1)
-            }
-            return signers.toSet()
+    /**
+     * As Android decides it. After a change of the key the new APK proves with its history that the old key agreed, so the
+     * key in use now only has to be somewhere in there. The other way round, an earlier key does not count any more.
+     */
+    private fun PackageInfo.isFromTheSignersOf(installed: PackageInfo): Boolean {
+        val new = signingInfo ?: return false
+        val old = installed.signingInfo ?: return false
+        if (new.hasMultipleSigners() || old.hasMultipleSigners()) {
+            val signers = new.apkContentsSigners.orEmpty().toSet()
+            return signers.isNotEmpty() && signers == old.apkContentsSigners.orEmpty().toSet()
         }
+        val current = old.signingCertificateHistory?.lastOrNull() ?: return false
+        return current in new.signingCertificateHistory.orEmpty()
+    }
 
     private val PackageInfo.minSdk: Int
         get() = applicationInfo?.minSdkVersion ?: Int.MAX_VALUE

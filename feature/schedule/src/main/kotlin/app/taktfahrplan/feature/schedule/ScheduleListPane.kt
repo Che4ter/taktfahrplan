@@ -2,7 +2,6 @@ package app.taktfahrplan.feature.schedule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,9 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
@@ -48,11 +45,14 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.activeCount
+import app.taktfahrplan.core.ui.EmptyState
+import app.taktfahrplan.core.ui.EmptyStateButton
 import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.dayOfMonth
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
@@ -60,7 +60,7 @@ import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
 
-private enum class ItemType { Earlier, Header, Session, More, Empty }
+internal enum class ItemType { Earlier, Header, Session, More, Empty }
 
 @Composable
 internal fun ScheduleListPane(
@@ -78,54 +78,37 @@ internal fun ScheduleListPane(
     modifier: Modifier = Modifier,
 ) {
     val nudged = if (nudges) rowToNudge(state, listState) else null
+    val share = rememberSessionSharing(state.colorMode)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = ToolbarClearance),
     ) {
-        // Changes here have to match itemCount and firstGroupIndex below.
-        if (state.earlier != null) {
-            item(key = "earlier", contentType = ItemType.Earlier) { EarlierButton(state.earlier, onToggleEarlier) }
-        }
-        state.listGroups.forEach { group ->
-            group(group, state, onOpenSession, onExpandGroup, onSetPick, onSetTurnedDown, nudged, onGestureKnown)
-        }
-        if (state.counts.hits == 0) {
-            item(key = "empty", contentType = ItemType.Empty) {
-                EmptyResult(state, onResetFilter, onSelectDay, Modifier.fillParentMaxSize())
+        state.listItems.forEach { entry ->
+            when (entry) {
+                is ListItem.EarlierButton -> item(entry.key, entry.type) { EarlierButton(entry.earlier, onToggleEarlier) }
+                is ListItem.Header -> stickyHeader(entry.key, entry.type) { GroupHeader(entry.group, showDay = state.searching) }
+                is ListItem.Row -> item(entry.key, entry.type) {
+                    val row = entry.row
+                    SessionRow(
+                        state = rowState(row, state.colorMode, isRunning = entry.group.start == null),
+                        onClick = { onOpenSession(row.id) },
+                        onPick = { onSetPick(row.id, PickState.Going) },
+                        modifier = Modifier.animatedIn(this).padding(bottom = 3.dp),
+                        onSetPick = { onSetPick(row.id, it) },
+                        onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+                        onShare = { share(row.toShare()) },
+                        nudge = row.id == nudged,
+                        onGestureKnown = onGestureKnown,
+                    )
+                }
+                is ListItem.More -> item(entry.key, entry.type) {
+                    MoreButton(entry.group, onClick = { onExpandGroup(entry.group.id) }, modifier = Modifier.animatedIn(this))
+                }
+                ListItem.Empty -> item(entry.key, entry.type) {
+                    EmptyResult(state, onResetFilter, onSelectDay, Modifier.fillParentMaxSize())
+                }
             }
-        }
-    }
-}
-
-private fun LazyListScope.group(
-    group: SessionGroup,
-    state: ScheduleUiState.Content,
-    onOpenSession: (SessionId) -> Unit,
-    onExpandGroup: (String) -> Unit,
-    onSetPick: (SessionId, PickState?) -> Unit,
-    onSetTurnedDown: (SessionId, Boolean) -> Unit,
-    nudged: SessionId?,
-    onGestureKnown: () -> Unit,
-) {
-    stickyHeader(key = "header ${group.id}", contentType = ItemType.Header) {
-        GroupHeader(group, showDay = state.searching)
-    }
-    items(group.rows, key = { it.id.value }, contentType = { ItemType.Session }) { row ->
-        SessionRow(
-            state = rowState(row, state.colorMode, isRunning = group.start == null),
-            onClick = { onOpenSession(row.id) },
-            onPick = { onSetPick(row.id, PickState.Going) },
-            modifier = Modifier.animatedIn(this).padding(bottom = 3.dp),
-            onSetPick = { onSetPick(row.id, it) },
-            onSetTurnedDown = { onSetTurnedDown(row.id, it) },
-            nudge = row.id == nudged,
-            onGestureKnown = onGestureKnown,
-        )
-    }
-    if (group.hiddenCount > 0) {
-        item(key = "more ${group.id}", contentType = ItemType.More) {
-            MoreButton(group, onClick = { onExpandGroup(group.id) }, modifier = Modifier.animatedIn(this))
         }
     }
 }
@@ -148,36 +131,56 @@ private fun rowToNudge(state: ScheduleUiState.Content, listState: LazyListState)
     return nudged
 }
 
-private val SessionGroup.itemCount: Int
-    get() = 1 + rows.size + if (hiddenCount > 0) 1 else 0
+/** What stands in the list. Whoever scrolls looks for the goal in [ScheduleUiState.Content.listItems]. */
+internal sealed class ListItem(val key: String, val type: ItemType) {
+    /** `null` for what stands above or instead of the groups. */
+    open val group: SessionGroup? = null
 
-private val ScheduleUiState.Content.firstGroupIndex: Int
-    get() = if (earlier == null) 0 else 1
+    class EarlierButton(val earlier: Earlier) : ListItem("earlier", ItemType.Earlier)
 
-private fun ScheduleUiState.Content.indexOf(groupIndex: Int): Int =
-    firstGroupIndex + listGroups.take(groupIndex).sumOf { it.itemCount }
+    class Header(override val group: SessionGroup) : ListItem(headerKey(group.id), ItemType.Header)
+
+    class Row(override val group: SessionGroup, val row: ScheduleRow) : ListItem(row.id.value, ItemType.Session)
+
+    class More(override val group: SessionGroup) : ListItem("more ${group.id}", ItemType.More)
+
+    data object Empty : ListItem("empty", ItemType.Empty)
+}
+
+private fun headerKey(groupId: String?) = "header $groupId"
+
+internal fun listItemsOf(content: ScheduleUiState.Content): List<ListItem> = buildList {
+    content.earlier?.let { add(ListItem.EarlierButton(it)) }
+    content.listGroups.forEach { group ->
+        add(ListItem.Header(group))
+        group.rows.mapTo(this) { ListItem.Row(group, it) }
+        if (group.hiddenCount > 0) add(ListItem.More(group))
+    }
+    if (content.counts.hits == 0) add(ListItem.Empty)
+}
+
+private fun ScheduleUiState.Content.indexOfGroup(id: String?): Int? =
+    listItems.indexOfFirst { it.key == headerKey(id) }.takeIf { it >= 0 }
 
 /** Where in the list the current time is, or `null` if it is not in it. */
-internal fun ScheduleUiState.Content.indexOfNow(): Int? =
-    listGroups.indexOfFirst { it.id == nowGroupId }.takeIf { it >= 0 }?.let(::indexOf)
+internal fun ScheduleUiState.Content.indexOfNow(): Int? = indexOfGroup(nowGroupId)
+
+/** Where the list starts to show the current time first. What is over stays out of view, or behind its button at the top. */
+internal fun ScheduleUiState.Content.indexToStartAtNow(): Int = indexOfNow()?.takeIf { earlier?.shown == true } ?: 0
 
 /** Where in the results [day] starts, or the next day that has any. */
 internal fun ScheduleUiState.Content.indexOfDay(day: CongressDay): Int =
-    listGroups.indexOfFirst { it.day >= day }.takeIf { it >= 0 }?.let(::indexOf) ?: 0
+    indexOfGroup(listGroups.firstOrNull { it.day >= day }?.id) ?: 0
 
 /** Where the first group is that starts at [time] or later, or the last one. */
 internal fun ScheduleUiState.Content.indexAt(time: Instant): Int {
-    val group = listGroups.indexOfFirst { it.start != null && it.start >= time }
-    return indexOf(if (group >= 0) group else listGroups.lastIndex.coerceAtLeast(0))
+    val group = listGroups.firstOrNull { it.start != null && it.start >= time } ?: listGroups.lastOrNull()
+    return indexOfGroup(group?.id) ?: 0
 }
 
-internal fun ScheduleUiState.Content.groupAt(itemIndex: Int): SessionGroup? {
-    var end = firstGroupIndex
-    return listGroups.firstOrNull { group ->
-        end += group.itemCount
-        itemIndex < end
-    }
-}
+/** The group at [itemIndex], or the first one if that is above all groups. */
+internal fun ScheduleUiState.Content.groupAt(itemIndex: Int): SessionGroup? =
+    (itemIndex..listItems.lastIndex).firstNotNullOfOrNull { listItems[it].group }
 
 @Composable
 private fun Modifier.animatedIn(scope: LazyItemScope): Modifier = with(scope) {
@@ -283,26 +286,22 @@ internal fun EmptyResult(
 ) {
     val filtered = state.filter.activeCount > 0
     val otherDays = CongressDay.entries.filter { it != state.day && (state.counts.hitsPerDay[it] ?: 0) > 0 }
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val hasOtherDays = filtered && otherDays.isNotEmpty()
+    EmptyState(
+        icon = when {
+            state.searching -> TaktfahrplanIcons.Search
+            filtered -> TaktfahrplanIcons.Filter
+            else -> TaktfahrplanIcons.Calendar
+        },
+        text = when {
+            state.searching -> stringResource(R.string.nothing_found, state.filter.query.trim())
+            filtered -> stringResource(R.string.nothing_filtered)
+            else -> stringResource(R.string.nothing_planned)
+        },
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = bottomPadding),
+        hint = if (hasOtherDays) stringResource(R.string.something_on_days) else null,
     ) {
-        Text(
-            text = when {
-                state.searching -> stringResource(R.string.nothing_found, state.filter.query.trim())
-                filtered -> stringResource(R.string.nothing_filtered)
-                else -> stringResource(R.string.nothing_planned)
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (filtered && otherDays.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.something_on_days),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        if (hasOtherDays) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -310,16 +309,11 @@ internal fun EmptyResult(
                 otherDays.forEach { day ->
                     val count = state.counts.hitsPerDay.getValue(day)
                     val hits = pluralStringResource(UiR.plurals.day_hits, count, count)
-                    FilledTonalButton({ onSelectDay(day) }, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                        Text(stringResource(UiR.string.day_with_hits, "${weekdayText(day.start)} ${dayOfMonth(day.start)}", hits))
-                    }
+                    val name = stringResource(UiR.string.day_with_hits, "${weekdayText(day.start)} ${dayOfMonth(day.start)}", hits)
+                    EmptyStateButton(name, { onSelectDay(day) })
                 }
             }
         }
-        if (filtered) {
-            FilledTonalButton(onResetFilter, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                Text(stringResource(R.string.reset_filters))
-            }
-        }
+        if (filtered) EmptyStateButton(stringResource(R.string.reset_filters), onResetFilter, isMain = true)
     }
 }

@@ -38,6 +38,11 @@ public fun weekdayText(instant: Instant, locale: Locale): String =
 /** The day of the month in Berlin, such as `27`. */
 public fun dayOfMonth(instant: Instant): String = instant.toJavaInstant().atZone(berlin).dayOfMonth.toString()
 
+/** When something is, such as `Sunday, December 27, 14:20 to 15:00`. */
+@Composable
+public fun whenText(start: Instant, end: Instant): String =
+    stringResource(R.string.day_and_time, dayText(start), timeRangeText(start, end))
+
 /** Weekday and time, such as `Mon 13:00`. */
 @Composable
 public fun weekdayTimeText(instant: Instant): String =

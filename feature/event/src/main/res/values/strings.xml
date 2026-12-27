@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="event_back">Back</string>
-    <string name="event_share">Share</string>
     <!-- Shown when a link leads to an event that is not in the schedule -->
     <string name="event_not_found">This event is not in the schedule.</string>
     <string name="event_cancelled">This event is cancelled</string>
-    <!-- The arguments are a date such as Sunday, December 27 and a time range such as 14:20 to 15:00. -->
-    <string name="event_when">%1$s, %2$s</string>
-    <string name="event_recording_planned">Recording planned</string>
     <!-- The argument is a list of languages such as German, English. -->
     <string name="event_interpretation">Interpreted into %1$s</string>
     <!-- Followed by buttons with weekday and time such as Mon 13:00 -->
     <string name="event_repeats">Runs again</string>
     <!-- Followed by what the visitor has planned at the same time, one entry per line -->
     <string name="event_overlaps">Overlaps with your plan</string>
+    <!-- The same for what they marked as Maybe -->
+    <string name="event_overlaps_maybe">Marked as maybe for the same time</string>
     <!-- The arguments are a time range such as 14:20 to 15:00 and a title. -->
     <string name="event_overlap">%1$s %2$s</string>
     <!-- The Hub is the website of the congress. -->

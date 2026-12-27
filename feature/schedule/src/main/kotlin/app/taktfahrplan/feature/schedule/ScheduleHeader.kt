@@ -24,11 +24,9 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,7 +73,9 @@ import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.DayTabs
+import app.taktfahrplan.core.ui.DayTabsDefaults
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.kindName
@@ -85,9 +85,6 @@ import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.math.roundToInt
 import app.taktfahrplan.core.ui.R as UiR
-
-/** Below this width the days and the buttons beside them would be too small for a finger. */
-private val NarrowestSharedRow = 360.dp
 
 /**
  * Days, views and search, with the search field above them and the chips below. Only the days and the views stay when
@@ -163,17 +160,17 @@ private fun DaysAndViews(
     }
     val view = if (state.calendar == null) ScheduleView.List else ScheduleView.Calendar
     val namedSwitch = textWidth(stringResource(R.string.view_calendar)) + textWidth(stringResource(R.string.view_list)) + 120.dp
-    val row = Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)
+    val row = Modifier.fillMaxWidth().padding(DayTabsDefaults.SharedRowPadding)
     BoxWithConstraints {
-        if (maxWidth >= NarrowestSharedRow) {
+        if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
             Row(row, verticalAlignment = Alignment.CenterVertically) {
                 days(Modifier.weight(1f))
                 if (onOpenSearch != null) SearchButton(onOpenSearch)
-                ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= NarrowestSharedRow + namedSwitch, onSetView)
+                ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= DayTabsDefaults.NarrowestSharedRow + namedSwitch, onSetView)
             }
         } else {
             Column {
-                days(Modifier.padding(start = 6.dp, top = 4.dp, end = 6.dp))
+                days(Modifier.padding(DayTabsDefaults.OwnRowPadding))
                 Row(row, verticalAlignment = Alignment.CenterVertically) {
                     ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= namedSwitch + 60.dp, onSetView)
                     Spacer(Modifier.weight(1f))
@@ -363,7 +360,7 @@ private fun ColorModeButton(mode: ColorMode, onChange: (ColorMode) -> Unit) {
         colors = with(MaterialTheme.colorScheme) { ButtonDefaults.buttonColors(surfaceContainer, onSurface) },
         contentPadding = PaddingValues(start = 8.dp, end = 16.dp),
     ) {
-        ChipIcon(TaktfahrplanIcons.Palette)
+        Icon(painterResource(TaktfahrplanIcons.Palette), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
         Text(current, Modifier.padding(start = 8.dp).clearAndSetSemantics {})
     }
 }
@@ -410,47 +407,10 @@ private fun TopicChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = description },
-        leadingIcon = { ChipIcon(icon, tint = if (selected) MaterialTheme.colorScheme.onPrimary else accent) },
+        icon = icon,
+        accent = accent,
         trailingIcon = count?.let { { Text(it.toString(), Modifier.clearAndSetSemantics {}) } },
     )
-}
-
-/** A chip that is on or off. */
-@Composable
-internal fun ChoiceChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leadingIcon: @Composable (() -> Unit)? = null,
-    trailingIcon: @Composable (() -> Unit)? = null,
-) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        shapes = MorphingShapes.chip(),
-        modifier = modifier,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        colors = with(MaterialTheme.colorScheme) {
-            FilterChipDefaults.filterChipColors(
-                containerColor = surfaceContainer,
-                labelColor = onSurface,
-                iconColor = onSurfaceVariant,
-                selectedContainerColor = primary,
-                selectedLabelColor = onPrimary,
-                selectedLeadingIconColor = onPrimary,
-                selectedTrailingIconColor = onPrimary,
-            )
-        },
-        border = null,
-    )
-}
-
-@Composable
-private fun ChipIcon(@DrawableRes icon: Int, tint: Color = LocalContentColor.current) {
-    Icon(painterResource(icon), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize), tint)
 }
 
 /** With a button, because only the list can be pulled down for a new try. In the calendar that would be in the way. */

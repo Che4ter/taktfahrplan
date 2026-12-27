@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Prepares a release on GitHub from a signed APK. It writes files and prints the command, but publishes nothing.
 #
-# Usage: tools/release.sh [--previous OLD.apk | --first] APK NOTES_DE NOTES_EN [OUTPUT]
+# Usage: tools/release.sh [--previous OLD.apk | --first] APK CHANGELOG [OUTPUT]
 #
 # APK         app/build/outputs/apk/github/release/app-github-release.apk
-# NOTES_*     text files with what is new, at most 2000 characters each
+# CHANGELOG   CHANGELOG.md with a section "## VERSION" for the version of the APK, at most 2000 characters
 # OUTPUT      folder for taktfahrplan.apk, latest.json and notes.md, by default build/release
 # --previous  compares with this APK instead of downloading the last release
 # --first     there is no release yet, so there is no version to compare with
@@ -16,6 +16,7 @@ set -euo pipefail
 
 readonly PACKAGE=app.taktfahrplan
 readonly UPDATE_PERMISSION=android.permission.REQUEST_INSTALL_PACKAGES
+readonly PROCESSOR=arm64-v8a
 readonly MAX_NOTES=2000
 readonly MAX_SIZE=$((200 * 1024 * 1024))
 
@@ -33,12 +34,12 @@ while [[ ${1:-} == --* ]]; do
         *) fail "unknown option $1" ;;
     esac
 done
-[[ $# == 3 || $# == 4 ]] || fail "usage: tools/release.sh [--previous OLD.apk | --first] APK NOTES_DE NOTES_EN [OUTPUT]"
+[[ $# == 2 || $# == 3 ]] || fail "usage: tools/release.sh [--previous OLD.apk | --first] APK CHANGELOG [OUTPUT]"
 $first && [[ -n $previous ]] && fail "--first and --previous exclude each other"
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-apk=$1 notes_de=$2 notes_en=$3 output=${4:-$root/build/release}
-for file in "$apk" "$notes_de" "$notes_en" ${previous:+"$previous"}; do [[ -f $file ]] || fail "$file does not exist"; done
+apk=$1 changelog=$2 output=${3:-$root/build/release}
+for file in "$apk" "$changelog" ${previous:+"$previous"}; do [[ -f $file ]] || fail "$file does not exist"; done
 
 repository=$(sed -n 's/^taktfahrplan\.releases\.repository=//p' "$root/gradle.properties")
 [[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "gradle.properties names no repository"
@@ -81,11 +82,15 @@ package=$(sed -n "1s/^package: name='\([^']*\)'.*/\1/p" "$work/new")
 grep -q "^uses-permission: name='$UPDATE_PERMISSION'" "$work/new" ||
     fail "$apk cannot update itself, so take the build from assembleGithubRelease"
 
-for notes in "$notes_de" "$notes_en"; do
-    length=$(jq -Rs 'gsub("^\\s+|\\s+$"; "") | length' "$notes")
-    ((length > 0)) || fail "$notes is empty"
-    ((length <= MAX_NOTES)) || fail "$notes has $length characters, the app shows at most $MAX_NOTES"
-done
+processors=$(sed -n "s/^native-code: //p" "$work/new")
+[[ $processors == "'$PROCESSOR'" ]] ||
+    fail "$apk must have libraries for $PROCESSOR alone, but has them for ${processors:-none}"
+
+# From the heading of the version to the next one.
+awk -v version="$version_name" '/^## / { inside = $2 == version; next } inside' "$changelog" >"$work/notes"
+length=$(jq -Rs 'gsub("^\\s+|\\s+$"; "") | length' "$work/notes")
+((length > 0)) || fail "$changelog says nothing about $version_name"
+((length <= MAX_NOTES)) || fail "$changelog has $length characters for $version_name, the app shows at most $MAX_NOTES"
 
 if ! $first; then
     if [[ -z $previous ]]; then
@@ -105,15 +110,13 @@ mkdir -p "$output"
 cp "$apk" "$output/taktfahrplan.apk"
 sha256=$(sha256sum "$output/taktfahrplan.apk" | cut -d' ' -f1)
 jq -n --argjson versionCode "$version_code" --arg versionName "$version_name" --argjson minSdk "$min_sdk" \
-    --argjson size "$size" --arg sha256 "$sha256" --rawfile de "$notes_de" --rawfile en "$notes_en" '
+    --argjson size "$size" --arg sha256 "$sha256" --rawfile en "$work/notes" '
     def trim_all: gsub("^\\s+|\\s+$"; "");
-    {$versionCode, $versionName, $minSdk, $size, $sha256, notes: {de: ($de | trim_all), en: ($en | trim_all)}}
+    {$versionCode, $versionName, $minSdk, $size, $sha256, notes: {en: ($en | trim_all)}}
 ' >"$output/latest.json"
 {
-    cat "$notes_de"
-    printf '\n\n---\n\n'
-    cat "$notes_en"
-    printf '\n\nSHA-256 of taktfahrplan.apk: `%s`\n' "$sha256"
+    jq -Rsr 'gsub("^\\s+|\\s+$"; "")' "$work/notes"
+    printf '\nSHA-256 of taktfahrplan.apk: `%s`\n' "$sha256"
 } >"$output/notes.md"
 
 cat <<TEXT

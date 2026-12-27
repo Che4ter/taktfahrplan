@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /** The update itself belongs to the app and goes on without this. */
 class UpdateViewModel(private val updates: AppUpdates) : ViewModel() {
-    val uiState: StateFlow<UpdateUiState> = updates.state
+    internal val uiState: StateFlow<UpdateUiState> = updates.state
         .map(UpdateUiState::Content)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UpdateUiState.Loading)
 

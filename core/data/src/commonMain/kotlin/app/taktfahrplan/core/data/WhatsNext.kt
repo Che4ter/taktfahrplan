@@ -98,7 +98,7 @@ public class Outlook(
     /** The one that still counts, if there is any. */
     public val position: Position?,
     /** Also of a position that no longer counts. */
-    public val positionSetAt: Instant?,
+    private val positionSetAt: Instant?,
     measuredWalks: MeasuredWalks,
     /** `false` as long as nobody knows whether there is anything in the [plan]. */
     public val isPlanRead: Boolean = true,
@@ -131,9 +131,19 @@ public class Outlook(
     internal fun nextUp(now: Instant): NextUp? =
         nextUp(sessions, now, placeAt(now)?.room?.id, plan, walking)?.seenAt(now)
 
-    private fun visitAt(now: Instant, before: Session? = null): Session? = visits
+    /**
+     * From when to when the visitor was last somewhere for sure or by plan, whether or not that place still counts: from
+     * the start to the end of a session, or the moment at which the position was set. `null` if there was nothing before
+     * [now], and if the position is from the future, because then nobody knows how old it is.
+     */
+    public fun lastStayAt(now: Instant): ClosedRange<Instant>? =
+        lastVisitAt(now)?.let { it.start..it.end } ?: positionSetAt?.takeIf { it <= now }?.let { it..it }
+
+    private fun lastVisitAt(now: Instant, before: Session? = null): Session? = visits
         .lastOrNull { it.start <= now && it != before }
         ?.takeIf { positionSetAt == null || it.start > positionSetAt }
+
+    private fun visitAt(now: Instant, before: Session? = null): Session? = lastVisitAt(now, before)
         ?.takeIf { now - it.end < positionCountsFor && congressDayOf(it.start) == congressDayOf(now) }
 
     private fun placeFrom(visit: Session?): Place? = if (visit != null) {

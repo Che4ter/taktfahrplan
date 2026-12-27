@@ -1,6 +1,6 @@
 # Arbeiten am Code
 
-Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-26-taktfahrplan-design.md). Es gelten die Android-Regeln von `agent-buenzli`.
+Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-26-taktfahrplan-design.md), Build und Release in [docs/building.md](docs/building.md). Was Besucher merken, kommt kurz auf Englisch in `CHANGELOG.md`. Es gelten die Android-Regeln von `agent-buenzli`.
 
 ## Gate
 
@@ -17,6 +17,16 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 - DAOs, Entities und DTOs sind `internal`. In `:core:*` gilt `explicitApi()`, öffentliche Deklarationen haben KDoc.
 - Jeder sichtbare Text steht in `values` (Englisch) und `values-de` (Hochdeutsch mit ss und «»).
 - Tests heissen `unit_state_result` und nutzen Fakes aus `:core:testing`.
+
+## Wörter
+
+- Der Weg zu Fuss heisst «Weg», das Verb dazu ist «laufen». Nach einer Dauer steht «Weg», also «9 min Weg».
+- Was zur gleichen Zeit ist, «überschneidet sich». Das gilt auch für ein «Vielleicht», nur steht dort dabei, dass es als «Vielleicht» gemerkt ist. «Konflikt» steht nur, wo allein ein Hauptwort passt, etwa als Zähler.
+- Events «beginnen», sie starten nicht.
+- «Event» gilt für alles im Programm, «Talk» nur für das Hauptprogramm. Was jemand selbst einträgt, ist ein «Eintrag». «Termin» meint beides, sobald es im Plan steht.
+- Räume ohne bekannte Halle sind «Weitere Räume», auf Englisch "Other rooms".
+- Auf Englisch heisst es "Running now", "Own entry", "Will be recorded" und "System default".
+- Kein Satz wird mit Doppelpunkt oder Gedankenstrich geteilt, und keiner wirbt.
 
 ## Neues Modul
 

@@ -56,10 +56,13 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.PickMenu
 import app.taktfahrplan.core.ui.ScheduleRefreshing
+import app.taktfahrplan.core.ui.share.SessionToShare
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.feature.schedule.EmptyResult
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import app.taktfahrplan.feature.schedule.ToolbarClearance
 import app.taktfahrplan.feature.schedule.choice
+import app.taktfahrplan.feature.schedule.toShare
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -81,19 +84,22 @@ internal fun CalendarPane(
     onSelectDay: (CongressDay) -> Unit,
     onFilter: () -> Boolean,
     modifier: Modifier = Modifier,
+    /** Not while it leaves the screen for another day. */
+    isCurrent: Boolean = true,
 ) {
     val style = rememberCalendarStyle()
     var openHour by rememberSaveable { mutableStateOf<String?>(null) }
     var menuKey by rememberSaveable { mutableStateOf<String?>(null) }
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
+    val share = rememberSessionSharing(state.colorMode)
     val motionSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     SideEffect {
         zoomState.motionSpec = motionSpec
-        zoomState.show(day)
+        zoomState.show(day, state.closestToNow)
     }
     LaunchedEffect(zoomState, day.layout) { zoomState.settleFold() }
     LaunchedEffect(zoomState) { zoomState.keepReadable() }
-    LaunchedEffect(zoomState, day.now) { zoomState.glideToNow() }
+    LaunchedEffect(zoomState, day.day, state.closestToNow) { zoomState.glideToNow() }
     val cardSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     LaunchedEffect(zoomState, cardSpec, fadeSpec) {
@@ -101,7 +107,11 @@ internal fun CalendarPane(
         launch { zoomState.fades.run(fadeSpec) }
     }
     val entrance = remember(zoomState) { Entrance() }
-    LaunchedEffect(zoomState, day.day, state.choice) {
+    LaunchedEffect(zoomState, day.day, state.choice, isCurrent) {
+        if (!isCurrent) {
+            entrance.isOver = false
+            return@LaunchedEffect
+        }
         if (state.filter.activeCount > 0) {
             // A day that comes in is at the right place from the start.
             zoomState.showNearestIfEmpty(animated = entrance.isOver, onFilter)
@@ -131,6 +141,7 @@ internal fun CalendarPane(
                     },
                     onSetPick = onSetPick,
                     onSetTurnedDown = onSetTurnedDown,
+                    onShare = share,
                     onToggleHall = onToggleHall,
                 )
             }
@@ -147,6 +158,7 @@ internal fun CalendarPane(
                         onSetPick = { onSetPick(touched.row.id, it) },
                         onSetTurnedDown = { onSetTurnedDown(touched.row.id, it) },
                         onDismiss = { isMenuOpen = false },
+                        onShare = { share(touched.row.toShare()) },
                     )
                 }
             }
@@ -210,6 +222,7 @@ private fun CalendarGrid(
     onOpenMenu: (SessionItem) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
     onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onShare: (SessionToShare) -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -228,7 +241,8 @@ private fun CalendarGrid(
     val currentOnOpenMenu by rememberUpdatedState(onOpenMenu)
     val currentOnSetPick by rememberUpdatedState(onSetPick)
     val currentOnSetTurnedDown by rememberUpdatedState(onSetTurnedDown)
-    val items = remember(day, colorMode, state, style, gestures) {
+    val currentOnShare by rememberUpdatedState(onShare)
+    val items = remember(day, colorMode, state, style) {
         CalendarItems(day) { index, item ->
             val order = Modifier.semantics { traversalIndex = index.toFloat() }
             when (item) {
@@ -237,10 +251,11 @@ private fun CalendarGrid(
                     colorMode = colorMode,
                     state = state,
                     style = style,
-                    onClick = { gestures.click { currentOnOpenSession(item.row.id) } },
+                    onClick = { currentOnOpenSession(item.row.id) },
                     onOpenMenu = { currentOnOpenMenu(item) },
                     onSetPick = { currentOnSetPick(item.row.id, it) },
                     onSetTurnedDown = { currentOnSetTurnedDown(item.row.id, it) },
+                    onShare = { currentOnShare(item.row.toShare()) },
                     modifier = order,
                 )
                 is HourItem -> HourBlock(
@@ -248,7 +263,7 @@ private fun CalendarGrid(
                     colorMode = colorMode,
                     state = state,
                     style = style,
-                    onClick = { gestures.click { currentOnOpenHour(item) } },
+                    onClick = { currentOnOpenHour(item) },
                     modifier = order,
                 )
             }

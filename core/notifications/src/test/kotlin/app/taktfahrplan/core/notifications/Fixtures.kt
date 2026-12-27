@@ -85,6 +85,9 @@ internal class FakeReminderNotifications : ReminderNotifications {
     /** The sessions whose notifications say that they could not be skipped. */
     val notSkipped = mutableSetOf<String>()
 
+    /** From when the schedule is that the last notification of each session names, if it names one. */
+    val schedulesFrom = mutableMapOf<String, Instant?>()
+
     val ids: List<String>
         get() = visible.keys.map { it.value }
 
@@ -95,9 +98,10 @@ internal class FakeReminderNotifications : ReminderNotifications {
 
     override fun shown(): List<Reminder> = visible.values.toList()
 
-    override fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean): Boolean {
+    override fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean, scheduleFrom: Instant?): Boolean {
         if (!allowed) return false
         visible[reminder.sessionId] = reminder
+        schedulesFrom[reminder.sessionId.value] = scheduleFrom
         if (alert) alerts += reminder.sessionId.value
         if (skipFailed) notSkipped += reminder.sessionId.value else notSkipped -= reminder.sessionId.value
         return true

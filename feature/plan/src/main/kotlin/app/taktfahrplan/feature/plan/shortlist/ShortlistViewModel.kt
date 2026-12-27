@@ -26,6 +26,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.overlapsWith
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.markdown
 import app.taktfahrplan.feature.plan.ShortlistItem
@@ -80,7 +81,7 @@ class ShortlistViewModel(
     private val progressWithPlan: Flow<Pair<Progress, Plan>> =
         progress.flatMapLatest { progress -> planRepository.plan.map { progress to it } }
 
-    val uiState: StateFlow<ShortlistUiState> = combine(
+    internal val uiState: StateFlow<ShortlistUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleRepository.firstLoad(), ::Schedule),
         progressWithPlan,
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::EditState),
@@ -139,17 +140,12 @@ class ShortlistViewModel(
     private fun cardOf(session: Session, sessions: List<Session>, rooms: Map<RoomId, Room>, plan: Plan, now: Instant): ShortlistCard {
         val texts = lastTexts?.takeIf { it.abstract == session.abstract && it.description == session.description }
             ?: CardTexts(session).also { lastTexts = it }
-        val attending = sessions.filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }
-            .map { Triple(it.start, it.end, it.title) } + plan.own.map { Triple(it.start, it.end, it.title) }
         return ShortlistCard(
             session = session,
             room = rooms[session.roomId],
             germanText = texts.german,
             englishText = texts.english,
-            overlaps = attending
-                .filter { (start, end, _) -> start < session.end && session.start < end }
-                .sortedBy { (start) -> start }
-                .map { (_, _, title) -> title },
+            overlaps = plan.overlapsWith(session, sessions),
             repeats = sessions
                 .filter { it.repeatKey == session.repeatKey && it.id != session.id && !it.cancelled && it.start > now }
                 .map { it.start }
@@ -162,10 +158,10 @@ class ShortlistViewModel(
         viewModelScope.launch { scheduleRepository.sync() }
     }
 
-    fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
+    internal fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
 
     /** Decides about the session with this [id]. It does not count if it is no longer on the card, as after a double tap. */
-    fun vote(id: SessionId, vote: Vote) {
+    internal fun vote(id: SessionId, vote: Vote) {
         val content = uiState.value as? ShortlistUiState.Content ?: return
         val turn = progress.value.turn + 1
         val session = content.card?.session?.takeIf { it.id == id && content.turn == progress.value.turn }

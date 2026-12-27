@@ -1,11 +1,14 @@
 package app.taktfahrplan.feature.schedule
 
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties.IsTraversalGroup
 import androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex
@@ -20,11 +23,13 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -61,6 +66,7 @@ import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.startShareProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -71,6 +77,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
@@ -104,8 +111,9 @@ class ScheduleRouteTest {
         settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view, pickHintShown = true)),
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
-        val viewModel =
-            ScheduleViewModel(schedule, plan, settings, FakePlanNewsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
+        val viewModel = ScheduleViewModel(
+            schedule, plan, settings, FakePlanNewsRepository(), whatsNext(schedule, plan, clock), clock, SavedStateHandle(), Dispatchers.Main,
+        )
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed
@@ -285,6 +293,22 @@ class ScheduleRouteTest {
     }
 
     @Test
+    fun longPress_share_opensTheShareSheet() {
+        RuntimeEnvironment.getApplication().startShareProvider()
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Share").performClick()
+
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        composeRule.waitUntil(10_000) { app.peekNextStartedActivity() != null }
+        val message = app.nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals("Running talk", message?.getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals(null, pickOf(plan, "running"))
+    }
+
+    @Test
     fun swipe_bothWays_keepsTheRowAndCanBeUndone() {
         val plan = FakePlanRepository(schedule)
         show(plan = plan)
@@ -460,6 +484,67 @@ class ScheduleRouteTest {
         composeRule.onNodeWithText("Running now").assertIsDisplayed()
     }
 
+    /** The list of Monday is scrolled on Sunday already, and then it is Monday. */
+    private fun scrollTomorrow() {
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        list().performScrollToIndex(200)
+        composeRule.onNodeWithContentDescription("Sunday, December 27").performClick()
+        composeRule.waitForIdle()
+        clock.advanceBy(at("28T14:05") - clock.now())
+    }
+
+    private fun assertStartsAtNow() {
+        composeRule.onNodeWithContentDescription("Monday, December 28").assertIsSelected()
+        composeRule.onNodeWithText("Running now").assertIsDisplayed()
+    }
+
+    @Test
+    fun nextCongressDay_listLookedAtTheEveningBefore_startsAtNow() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        scrollTomorrow()
+
+        clock.onAppVisible()
+
+        assertStartsAtNow()
+    }
+
+    @Test
+    fun nextCongressDay_earlierEventsShown_startsAtNow() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.onNodeWithText("Show 42 earlier events").performClick()
+        composeRule.waitForIdle()
+        clock.advanceBy(at("28T14:05") - clock.now())
+
+        clock.onAppVisible()
+
+        assertStartsAtNow()
+    }
+
+    @Test
+    fun nextCongressDay_listAfterProcessDeath_startsAtNow() {
+        val restoration = StateRestorationTester(composeRule)
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock), setContent = restoration::setContent)
+        scrollTomorrow()
+
+        restoration.emulateSavedInstanceStateRestore()
+        clock.onAppVisible()
+
+        assertStartsAtNow()
+    }
+
+    @Test
+    fun nextCongressDay_whileSearching_listStartsAtNowAfterwards() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        scrollTomorrow()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("a")
+
+        clock.onAppVisible()
+        composeRule.runOnIdle { pressBack() }
+
+        assertStartsAtNow()
+    }
+
     @Test
     fun search_otherDay_isFoundAndCounted() {
         show()
@@ -487,7 +572,7 @@ class ScheduleRouteTest {
         composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).performClick()
 
         composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).assertIsSelected()
-        composeRule.onAllNodesWithText("Tue 29")[0].assertIsDisplayed()
+        composeRule.onNode(hasText("Tue 29") and hasText("10:00")).assertIsDisplayed()
     }
 
     @Test
@@ -543,7 +628,7 @@ class ScheduleRouteTest {
         list().performScrollToIndex(60)
         composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
 
-        composeRule.onNode(hasContentDescription("Main stage, ", substring = true)).performClick()
+        composeRule.onNode(hasContentDescription("Main stage, ", substring = true) and isSelectable()).performClick()
         composeRule.onNodeWithContentDescription("Sunday, December 27").performClick()
 
         assertEquals(0f, scrollPosition())
@@ -778,6 +863,22 @@ class ScheduleRouteTest {
         val entry = composeRule.onNodeWithText(last.title).fetchSemanticsNode().boundsInRoot
         val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot
         assertTrue("$entry is below $toolbar", entry.bottom < toolbar.top)
+    }
+
+    @Test
+    fun filterButton_onlyWithActiveFilters_isFilled() {
+        show()
+        fun isFilled(name: String): Boolean {
+            val button = composeRule.onNodeWithContentDescription(name).captureToImage().toPixelMap()
+            return button[button.width / 2, button.height / 8].luminance() < 0.2f
+        }
+        assertFalse(isFilled("Filter"))
+
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithContentDescription("Tour").performClick()
+        composeRule.onNodeWithText("Show 1 event").performClick()
+
+        assertTrue(isFilled("Filter, 1 active"))
     }
 
     @Test

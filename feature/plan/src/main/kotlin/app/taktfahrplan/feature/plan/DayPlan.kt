@@ -12,22 +12,33 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.TimelineEntry
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.buildTimeline
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.congressDayOf
+import app.taktfahrplan.core.model.departureAt
 import app.taktfahrplan.core.model.end
+import app.taktfahrplan.core.model.hasPlace
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.model.suggest
+import app.taktfahrplan.core.model.title
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 private val bySchedule: Comparator<Session> = compareBy({ it.start }, { it.end }, { it.id.value })
+
+/**
+ * What has no place comes last, because nobody can go there. Of the others the main stage comes first, and there what is
+ * never recorded.
+ */
+private val bestForAGap: Comparator<Session> =
+    compareBy({ !it.hasPlace }, { it.kind != SessionKind.MainStage }, { !it.canOnlyBeSeenLive })
 
 /** The timeline of [day] at this [moment]. */
 internal fun rowsOf(day: CongressDay, moment: Moment, changes: Map<SessionId, UnseenChange> = emptyMap()): List<PlanRow> {
@@ -48,7 +59,7 @@ private class RowBuilder(
     private val changes: Map<SessionId, UnseenChange>,
 ) {
     private val now = moment.now
-    private val next = moment.next?.item
+    private val next = moment.next
     private val sessions = moment.outlook.sessions
     private val rooms = moment.outlook.rooms
     private val byId: Map<SessionId, Session> by lazy { sessions.associateBy { it.id } }
@@ -79,7 +90,8 @@ private class RowBuilder(
             item = item,
             room = rooms[item.roomId],
             isOver = item.end <= now,
-            isNext = item == next,
+            departure = next?.takeIf { it.item == item }?.departureAt(now),
+            isWalkEstimate = next?.isWalkEstimate == true,
             change = (item as? PlanItem.Picked)?.let { changes[it.session.id] },
         )
 
@@ -102,7 +114,7 @@ private class RowBuilder(
             val session = byId.getValue(id)
             PlannedEvent(session, rooms[session.roomId], pick = null)
         }
-        return PlanRow.Gap(gap.from, gap.until, events.sortedByDescending { it.session.canOnlyBeSeenLive })
+        return PlanRow.Gap(gap.from, gap.until, events.sortedWith(compareBy(bestForAGap) { it.session }))
     }
 
     private fun resolutionOf(items: List<PlanItem>): Resolution? {
@@ -141,12 +153,6 @@ private val TimelineEntry.items: List<PlanItem>
 
 private val PlanItem.isCancelled: Boolean
     get() = this is PlanItem.Picked && session.cancelled
-
-internal val PlanItem.title: String
-    get() = when (this) {
-        is PlanItem.Picked -> session.title
-        is PlanItem.Own -> title
-    }
 
 /** A session to decide about, or one that is decided. */
 internal data class ShortlistItem(val session: Session, val isOpen: Boolean)

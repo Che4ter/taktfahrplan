@@ -54,9 +54,9 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | Aufzeichnungen | `https://api.media.ccc.de/public/conferences/40c3`, Join über Event-GUID (39C3: 179 von 180 passten) | `schedule.db` | letzter Stand |
 | Halle, Ebene, Koordinate und Laufzeiten pro Raum-GUID | aus dem c3nav-Wegenetz vorberechnet, weil die Hallen im Feed fehlen oder falsch sind (`inspect` steht dort in A4, ist aber in B4) | Resource in `:core:data` | immer da |
 
-Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim Wechsel auf ein neues Gerät zieht der Plan über den Gerätetransfer von Android mit. Export und Import als Datei kommen nach 1.0.
+Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim Wechsel auf ein neues Gerät zieht der Plan über den Gerätetransfer oder das Backup von Android mit. Ins Backup kommt er nur verschlüsselt, also nur mit Bildschirmsperre. Export und Import als Datei kommen nach 1.0.
 
-**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
+**Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). In einem getakteten Netz sind es 30 min und drei Stunden, und von 03:00 bis 08:00 lädt der stündliche Job dort kein Programm. Nach einem Fehler versucht es die offene App nach 1, 2, 5 und dann alle 15 min wieder, ohne Programm bei fehlendem oder langsamem Netz jede Minute. Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
 
 ## Regeln aus dem Mockup
 
@@ -77,11 +77,11 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim
 
 | Flow | Screen (new/existing) | Route, access scope | Actor, where checked | Reads from | Writes through, dedupe key | Updated by (topic, message) | Reference module, difference |
 |---|---|---|---|---|---|---|---|
-| Programm sichten | `ScheduleScreen` (new) | `ScheduleKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.setPick` (new), Session-ID | `sessions`- und `plan`-Flow | none |
-| Event ansehen | `EventScreen` (new) | `EventKey(sessionId)`, App | Besucher, keine Rollen | `ScheduleRepository.session` (new) | `PlanRepository.setPick` (new), Session-ID | `sessions`- und `plan`-Flow | none |
-| Vorsortieren | `ShortlistScreen` (new) | `ShortlistKey(day)`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.dismiss` (new), Wiederholungsschlüssel | `plan`-Flow | none |
-| Tag planen | `PlanScreen` (new) | `PlanKey`, App | Besucher, keine Rollen | `PlanRepository.plan` (new) | `PlanRepository.apply` (new), Session-IDs | `sessions`- und `plan`-Flow | none |
-| Spontan etwas finden | `NowScreen` (new) | `NowKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PositionRepository.position` (new) | `PlanRepository.setPick` (new), Session-ID | `position`-Flow und Minutentakt | none |
+| Programm sichten | `ScheduleScreen` (new) | `ScheduleKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.change` (new), Session-ID | `sessions`- und `plan`-Flow | none |
+| Event ansehen | `EventScreen` (new) | `EventKey(sessionId)`, App | Besucher, keine Rollen | `ScheduleRepository.session` (new) | `PlanRepository.change` (new), Session-ID | `sessions`- und `plan`-Flow | none |
+| Vorsortieren | `ShortlistScreen` (new) | `ShortlistKey(day)`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PlanRepository.plan` (new) | `PlanRepository.change` (new), Wiederholungsschlüssel | `plan`-Flow | none |
+| Tag planen | `PlanScreen` (new) | `PlanKey`, App | Besucher, keine Rollen | `PlanRepository.plan` (new) | `PlanRepository.change` (new), Session-IDs | `sessions`- und `plan`-Flow | none |
+| Spontan etwas finden | `NowScreen` (new) | `NowKey`, App | Besucher, keine Rollen | `ScheduleRepository.sessions` (new), `PositionRepository.position` (new) | `PlanRepository.change` (new), Session-ID | `position`-Flow und Minutentakt | none |
 | Einstellen | `SettingsScreen` (new) | `SettingsKey`, App | Besucher, keine Rollen | `SettingsRepository.settings` (new) | `SettingsRepository.update` (new), Feldname | `settings`-Flow | none |
 
 Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen als Feld im Inhalt, weil der letzte Stand sichtbar bleibt. Einzig das Programm kennt zusätzlich `Offline`, für den ersten Start ohne Netz. Tag, Filter, Zoom und offene Hallen überleben Rotation und Prozess-Tod im `SavedStateHandle`.
@@ -92,7 +92,7 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
   - Android 17: `MetricStyle` mit «Los in», «Raum», «Weg».
   - Android 16: Live Update mit Countdown. Android 14 und 15: normale Benachrichtigung.
   - Aktion: «Auslassen». Ein Tipp auf die Benachrichtigung öffnet das Event. «Bin unterwegs» ist per Entscheid gestrichen.
-  - Kurz vor der Erinnerung lädt die App das Programm neu, damit Zeit und Raum stimmen. Ohne Netz kommt die Erinnerung trotzdem pünktlich.
+  - Kurz vor der Erinnerung lädt die App das Programm neu, damit Zeit und Raum stimmen. Ohne Netz kommt die Erinnerung trotzdem pünktlich, und das System holt das Laden nach, sobald es wieder ein Netz gibt. Ist das Programm älter als 2 Stunden, steht dabei, von wann es ist.
 - **Planänderung:** neue Zeit, neuer Raum, abgesagt. Eine Meldung pro Sync.
 - **Aufzeichnung da:** gebündelt, höchstens einmal am Tag, nur für die Nachschau-Liste.
 - Exakte Alarme über `USE_EXACT_ALARM` (Kalender-App). Im Manifest zudem `POST_PROMOTED_NOTIFICATIONS` für Live Updates und `RECEIVE_BOOT_COMPLETED` für den Neustart. Sind Live Updates abgeschaltet (`canPostPromotedNotifications`), kommt eine normale Benachrichtigung.

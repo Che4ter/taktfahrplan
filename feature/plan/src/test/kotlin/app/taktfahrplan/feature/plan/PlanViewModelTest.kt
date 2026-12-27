@@ -43,6 +43,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -77,6 +78,15 @@ class PlanViewModelTest {
         assertEquals(CongressDay.Day1, content.day)
         assertEquals(2, content.openCount)
         assertEquals(0, content.conflictCount)
+    }
+
+    @Test
+    fun uiState_planFromANewerApp_saysSoInsteadOfBeingEmpty() = runTest {
+        given(session("a"))
+        assertFalse(open().content.isPlanFromNewerApp)
+
+        plan.comeFromNewerApp()
+        assertTrue(open().content.isPlanFromNewerApp)
     }
 
     @Test
@@ -123,6 +133,40 @@ class PlanViewModelTest {
         open().selectDay(CongressDay.Day3)
 
         assertEquals(CongressDay.Day3, open().content.day)
+    }
+
+    @Test
+    fun selectDay_currentDay_goesOnWithTheDate() = runTest {
+        given(session("a"))
+        val viewModel = open()
+        viewModel.selectDay(CongressDay.Day1)
+        settle()
+        assertEquals(CongressDay.Day1, viewModel.content.day)
+
+        waitUntil("28T06:00")
+        assertEquals(CongressDay.Day2, viewModel.content.day)
+        assertEquals(CongressDay.Day2, open().content.day)
+    }
+
+    @Test
+    fun selectDay_anotherDay_countsUntilTheCurrentOneIsOver() = runTest {
+        given(session("a"))
+        val viewModel = open()
+        viewModel.selectDay(CongressDay.Day3)
+
+        waitUntil("28T05:59")
+        assertEquals(CongressDay.Day3, viewModel.content.day)
+        assertEquals(CongressDay.Day3, open().content.day)
+
+        waitUntil("28T06:00")
+        assertEquals(CongressDay.Day2, viewModel.content.day)
+        assertEquals(CongressDay.Day2, open().content.day)
+    }
+
+    private fun TestScope.waitUntil(time: String) {
+        clock.advanceBy(berlin(time) - clock.now())
+        advanceTimeBy(1.minutes)
+        settle()
     }
 
     @Test
@@ -411,7 +455,7 @@ class PlanViewModelTest {
         val plan = LatePlanRepository(plan)
         val walks = MeasuredWalks(mapOf(fork.id to mapOf(lab.id to 9)))
         val whatsNext = WhatsNext(plan, schedule, position, clock, dispatcher) { walks }
-        return PlanViewModel(savedState, schedule, plan, FakeSettingsRepository(), media, news, whatsNext, dispatcher)
+        return PlanViewModel(savedState, schedule, plan, FakeSettingsRepository(), media, news, whatsNext, clock, dispatcher)
     }
 
     private fun TestScope.open(): PlanViewModel {

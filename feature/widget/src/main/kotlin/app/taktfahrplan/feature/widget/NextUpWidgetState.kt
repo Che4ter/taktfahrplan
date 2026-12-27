@@ -19,6 +19,7 @@ import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.justStarted
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -46,8 +47,9 @@ internal sealed interface NextUpWidgetState {
 /** The time that matters now for the next event. */
 internal sealed interface Lead {
     val time: Instant
+    val isEstimate: Boolean get() = false
 
-    data class LeaveAt(override val time: Instant, val isEstimate: Boolean) : Lead
+    data class LeaveAt(override val time: Instant, override val isEstimate: Boolean) : Lead
 
     /** There is no way to it, or none that is known. */
     data class StartsAt(override val time: Instant) : Lead
@@ -104,20 +106,18 @@ internal fun nextUpWidgetState(moment: Moment): NextUpWidgetState {
  */
 internal fun Outlook.nextChangeAfter(now: Instant): Instant? {
     val current = nextUpWidgetState(Moment(now, this))
-    // This outlook goes on with a position that is too old by then, so nobody can compare what comes after.
-    val positionEnds = positionSetAt?.takeIf { position != null }?.plus(positionCountsFor)
+    // Afterwards nobody knows any more where the visitor is. This outlook goes on with a position, so it cannot tell.
+    val placeEnds = lastStayAt(now)?.let { it.endInclusive + positionCountsFor }
     val planned = plannedAhead(now).flatMap {
         listOf(it.leaveAt, it.item.start, it.item.start + justStarted, it.item.end)
     }
-    // Where the visitor is follows from the last session, also when it is long over.
-    val placeEnds = sessions.filter { plan.picks[it.id]?.state == PickState.Going }.map { it.end + positionCountsFor }
     val maybes = sessions.filter { plan.picks[it.id]?.state == PickState.Maybe }.map { it.start }
     val days = CongressDay.entries.flatMap { listOf(it.start, it.end) }
-    return (planned + placeEnds + maybes + days + listOfNotNull(positionEnds))
+    return (planned + maybes + days + listOfNotNull(placeEnds))
         .filter { it > now }
         .distinct()
         .sorted()
-        .firstOrNull { it == positionEnds || nextUpWidgetState(Moment(it, this)) != current }
+        .firstOrNull { it == placeEnds || nextUpWidgetState(Moment(it, this)) != current }
 }
 
 /** A schedule that does not list a pick could not be read: it has every pick, also those that were cancelled. */
@@ -162,9 +162,3 @@ private fun PlanItem.toEvent(rooms: Map<RoomId, Room>): WidgetEvent {
         locationText = session?.locationText,
     )
 }
-
-private val PlanItem.title: String
-    get() = when (this) {
-        is PlanItem.Picked -> session.title
-        is PlanItem.Own -> title
-    }

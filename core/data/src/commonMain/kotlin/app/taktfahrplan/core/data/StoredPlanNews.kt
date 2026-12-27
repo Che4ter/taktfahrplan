@@ -18,6 +18,7 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.isAnotherTitle
 import app.taktfahrplan.core.model.oldPlace
 import app.taktfahrplan.core.model.planChanges
 import kotlinx.coroutines.flow.Flow
@@ -50,21 +51,43 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
      * Has to be called before [new] replaces [old], because afterwards nobody knows any more what was true before. Until
      * then the additional entries say nothing new.
      *
-     * [picks] is `null` if the plan cannot be read. Then every session can be in it.
+     * [picks] is `null` if the plan cannot be read. Then every session can be in it. They are as they are after the
+     * [moves].
      */
-    suspend fun beforeReplace(old: ScheduleRows, new: ScheduleRows, picks: List<PickEntity>?) {
+    suspend fun beforeReplace(
+        old: ScheduleRows,
+        new: ScheduleRows,
+        picks: List<PickEntity>?,
+        moves: PickMoves = PickMoves(),
+    ) {
         val before = old.sessions.associateBy { it.id }
         val after = new.sessions.associateBy { it.id }
         val roomNames = old.roomNames()
         val newRoomNames = new.roomNames()
         val picksById = picks?.associateBy { it.id }
-        edit { known ->
+        val previousIds = moves.enteredAgain.entries.associate { (old, new) -> new to old }
+        edit { stored ->
+            val storedById = stored.associateBy { it.id }
+            fun knownBefore(id: String) = storedById[id] ?: before[id]?.toKnown(roomNames)
+            val joined = moves.joined.mapNotNull { (old, new) ->
+                knownBefore(old)?.let { knownBefore(new)?.inPlaceOf(it) }
+            }
+            // Something can be left of the time when the visitor had picked the new one.
+            val replaced = joined.mapTo(HashSet()) { it.id } + previousIds.keys
+            val known = joined + stored.filter { it.id !in replaced }
+                .map { entry -> moves.enteredAgain[entry.id]?.let(entry::enteredAgainAs) ?: entry }
             val changed = (picksById ?: before).keys - known.mapTo(HashSet()) { it.id }
             known + changed.mapNotNull { id ->
                 val current = after[id]?.toKnown(newRoomNames) ?: return@mapNotNull null
-                val previous = before[id]?.toKnown(roomNames)
-                    ?: picksById?.getValue(id)?.toKnown(current, newRoomNames[current.roomId])
-                previous?.takeUnless { it.saysTheSameAs(current) || isOver(it, current) }
+                fun inPlan() = picksById?.getValue(id)?.toKnown(current, newRoomNames[current.roomId])
+                val previousId = previousIds[id]
+                val previous = if (previousId == null) {
+                    before[id]?.toKnown(roomNames) ?: inPlan()
+                } else {
+                    // Also if the old schedule has the new one too, because the visitor knows only the other.
+                    (before[previousId]?.toKnown(roomNames) ?: inPlan())?.enteredAgainAs(id)
+                }
+                previous?.takeIf { it.isOutdatedBy(current) && !isOver(it, current) }
             }
         }
     }
@@ -81,12 +104,14 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
                 val current = after[entry.id]?.toKnown(newRoomNames) ?: return@mapNotNull entry.takeUnless { isOver(it, it) }
                 val baseline = if (entry.saysTheSameAs(current)) {
                     // A change that the visitor was told about does not just disappear when it is taken back.
-                    entry.told?.let { it.copy(roomName = roomNames[it.roomId], takenBack = true) }
+                    entry.told?.takeUnless { it.saysTheSameAs(current) }
+                        ?.let { it.copy(roomName = roomNames[it.roomId], takenBack = true, enteredAgain = entry.enteredAgain) }
+                        ?: entry
                 } else {
                     val isStillBack = entry.takenBack && before[entry.id]?.toKnown(roomNames)?.saysTheSameAs(current) == true
                     entry.copy(takenBack = isStillBack)
                 }
-                baseline?.takeUnless { it.saysTheSameAs(current) || isOver(it, current) }
+                baseline.takeIf { it.isOutdatedBy(current) && !isOver(it, current) }
             }
         }
     }
@@ -130,27 +155,56 @@ internal data class KnownSession(
     val roomName: String?,
     val locationText: String?,
     val cancelled: Boolean,
-    /** What [announcement] returned for the state that a notification was about, or `null` without one. */
+    /** What [announcementOf] returned for the state that a notification was about, or `null` without one. */
     val announced: String? = null,
     /** What the visitor last heard, from a screen or a notification, or `null` if there was nothing after this. */
     val told: KnownSession? = null,
     /** Whether the schedule is back at what the visitor knew before they heard of this. */
     val takenBack: Boolean = false,
+    /** Whether the host entered the session again since. The [id] is the new one. */
+    val enteredAgain: Boolean = false,
+    /** `null` in what the first releases stored. Then no title is news. */
+    val title: String? = null,
 ) {
-    /** Tells one new state of a session from another. */
-    fun announcement(): String = if (cancelled) "cancelled" else "$start $end ${roomId ?: locationText?.trim()}"
+    /** Tells one new state of a session, which is [current], from another. */
+    fun announcementOf(current: KnownSession): String {
+        val state = current.state()
+        return if (isRenamedTo(current.title) && !current.cancelled) "$state ${current.title}" else state
+    }
+
+    /** Whether and when and where it takes place. */
+    fun state(): String = if (cancelled) "cancelled" else "$start $end ${roomId ?: locationText?.trim()}"
 
     fun saysTheSameAs(other: KnownSession): Boolean =
-        onlyState() == other.onlyState() || cancelled && other.cancelled
+        cancelled && other.cancelled || onlyState() == other.onlyState() && !isRenamedTo(other.title)
 
-    private fun onlyState() = copy(roomName = null, announced = null, told = null, takenBack = false)
+    fun isRenamedTo(current: String?): Boolean = title != null && current != null && isAnotherTitle(title, current)
+
+    /** Whether there is anything to tell the visitor about [current]. */
+    fun isOutdatedBy(current: KnownSession): Boolean = enteredAgain || !saysTheSameAs(current)
+
+    /** Whatever was announced has to be so once more, because the notification with the old ID goes. */
+    fun enteredAgainAs(newId: String): KnownSession =
+        copy(id = newId, announced = null, told = told?.copy(id = newId), enteredAgain = true)
+
+    /** This session for a visitor who went by its twin [other]. All that they have to hear is another place. */
+    fun inPlaceOf(other: KnownSession): KnownSession {
+        val there = at(other)
+        return if (there.saysTheSameAs(this)) this else there.copy(announced = null, told = other.told?.let(::at))
+    }
+
+    private fun at(other: KnownSession) =
+        copy(roomId = other.roomId, roomName = other.roomName, locationText = other.locationText)
+
+    private fun onlyState() =
+        copy(roomName = null, announced = null, told = null, takenBack = false, enteredAgain = false, title = null)
 }
 
 private fun SessionEntity.toKnown(roomNames: Map<String, String>) =
-    KnownSession(id, startTime, endTime, roomId, roomNames[roomId], locationText, cancelled)
+    KnownSession(id, startTime, endTime, roomId, roomNames[roomId], locationText, cancelled, title = title)
 
 private fun Session.toKnown() =
-    KnownSession(id.value, start, end, roomId?.value, roomName = null, locationText, cancelled)
+    KnownSession(id.value, start, end, roomId?.value, roomName = null, locationText, cancelled, title = title)
 
 /**
  * What the plan remembers, for a schedule that had to be loaded from scratch. It has only the name of the place, and
@@ -166,6 +220,7 @@ private fun PickEntity.toKnown(current: KnownSession, currentRoomName: String?):
         roomName = null,
         locationText = if (samePlace) current.locationText else place,
         cancelled = current.cancelled,
+        title = title,
     )
 }
 
@@ -199,23 +254,35 @@ internal class StoredPlanNewsRepository(
         store.edit { known -> known.map { it.copy(told = it.after(shown[it.id] ?: return@map it)) } }
     }
 
-    override suspend fun tellNew(show: suspend (List<UnseenChange>) -> Set<SessionId>): Unit = telling.withLock {
+    override suspend fun tellNew(show: suspend (List<ChangeToTell>) -> Set<SessionId>): Unit = telling.withLock {
         // Straight from the databases, because the flows can still show the time before an update.
         val rows = storage { scheduleDao.read() }
         val picks = storage { planDao.picks() }.associate { SessionId(it.id) to it.toPlannedSession() }
         val sessions = rows.sessions.map { it.toSession() }
-        val current = sessions.associate { it.id.value to it.toKnown().announcement() }
+        val current = sessions.associate { it.id.value to it.toKnown() }
 
         val known = store.known.first()
+        val knownById = known.associateBy { it.id }
         val changes = changesOf(known, sessions, roomsOf(rows), Plan(picks, own = emptyList(), dismissed = emptySet()))
+            .filter { it.change !is PlanChange.EnteredAgain }
         val changed = changes.associate { it.id.value to it.change }
-        if (known.none { it.id in changed && it.announced != current[it.id] }) return@withLock
+        if (known.none { it.id in changed && it.announced != it.announcementOf(current.getValue(it.id)) }) return@withLock
 
-        val told = show(changes)
+        val told = show(
+            changes.map { unseen ->
+                val entry = knownById.getValue(unseen.id.value)
+                ChangeToTell(
+                    unseen = unseen,
+                    pick = picks.getValue(unseen.id).state,
+                    expectedStart = (entry.told ?: entry).start,
+                    isNew = entry.told?.state() != current.getValue(entry.id).state(),
+                )
+            },
+        )
         store.edit { entries ->
             entries.map { entry ->
                 val change = changed[entry.id]?.takeIf { it.id in told } ?: return@map entry
-                entry.copy(announced = current[entry.id], told = entry.after(change))
+                entry.copy(announced = entry.announcementOf(current.getValue(entry.id)), told = entry.after(change))
             }
         }
     }
@@ -230,7 +297,9 @@ internal class StoredPlanNewsRepository(
         val knownById = known.associateBy { SessionId(it.id) }
         val affected = sessions.filter { it.id in knownById }
         val current = affected.associateBy { it.id }
-        return planChanges(before = affected.map { it.asIn(knownById.getValue(it.id)) }, after = affected, plan)
+        val before = affected.map { it.asIn(knownById.getValue(it.id)) }
+        val enteredAgain = known.filter { it.enteredAgain }.mapTo(HashSet()) { SessionId(it.id) }
+        return planChanges(before, after = affected, plan, enteredAgain)
             .filterNot { store.isOver(knownById.getValue(it.id).end, current.getValue(it.id).end) }
             .map { change ->
                 val entry = knownById.getValue(change.id)
@@ -240,6 +309,8 @@ internal class StoredPlanNewsRepository(
                     oldRoom = change.oldPlace?.roomId?.let { rooms[it] ?: entry.room(it) },
                     place = session.roomId?.let(rooms::get)?.name ?: session.locationText?.takeIf { it.isNotBlank() },
                     isTakenBack = entry.takenBack,
+                    isEnteredAgain = entry.enteredAgain && change !is PlanChange.Cancelled,
+                    oldTitle = entry.title?.takeIf { change !is PlanChange.Cancelled && entry.isRenamedTo(session.title) },
                 )
             }
     }
@@ -249,6 +320,7 @@ internal class StoredPlanNewsRepository(
 private fun KnownSession.room(id: RoomId): Room? = roomName?.let { RoomPlaces.bundled.room(id, it, stated = null) }
 
 private fun Session.asIn(known: KnownSession) = copy(
+    title = known.title ?: title,
     start = known.start,
     end = known.end,
     roomId = known.roomId?.let(::RoomId),
@@ -262,7 +334,8 @@ private fun KnownSession.after(change: PlanChange): KnownSession = when (change)
     is PlanChange.Moved -> copy(start = change.newStart, end = change.newEnd).at(change.place?.new)
     is PlanChange.RoomChanged -> at(change.place.new)
     is PlanChange.Reinstated -> copy(cancelled = false, start = change.start, end = change.end).at(change.place)
-}.copy(announced = null, told = null, takenBack = false)
+    is PlanChange.Renamed, is PlanChange.EnteredAgain -> this
+}.copy(title = change.title, announced = null, told = null, takenBack = false, enteredAgain = false)
 
 private fun KnownSession.at(place: SessionPlace?): KnownSession =
     if (place == null) this else copy(roomId = place.roomId?.value, roomName = null, locationText = place.locationText)

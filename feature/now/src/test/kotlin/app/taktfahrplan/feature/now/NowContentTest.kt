@@ -1,9 +1,11 @@
 package app.taktfahrplan.feature.now
 
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
@@ -82,7 +84,7 @@ class NowContentTest {
 
         val content = contentAt("27T14:04", listOf(begun, next, open), planOf(begun, next), room = null)
 
-        assertEquals(access, content.spontaneous?.room)
+        assertEquals(Place(access, isEstimate = true), content.spontaneous?.place)
         assertEquals(10.minutes to true, content.next?.let { it.walk to it.isWalkEstimate })
         assertEquals(listOf(10.minutes to true), content.spontaneous?.startingSoon?.rows?.map { it.walk to it.isWalkEstimate })
     }
@@ -143,6 +145,32 @@ class NowContentTest {
         assertNull(contentAt("27T13:00", sessions, planOf(sessions[2])).dayToSort)
         // Nothing is left to choose from.
         assertNull(contentAt("27T20:00", sessions, planOf()).dayToSort)
+    }
+
+    @Test
+    fun maybes_onlyMaybesLeftToday_areCountedWithTheNextOne() {
+        val over = session("over", "27T12:00", "27T13:00")
+        val second = session("second", "27T16:00", "27T17:00")
+        val cancelled = session("cancelled", "27T14:10", "27T15:00", cancelled = true)
+        val sessions = listOf(over, second, talk, cancelled, tomorrow)
+        val maybe = planOf(over, second, talk, cancelled, tomorrow, state = PickState.Maybe)
+
+        val content = contentAt("27T14:04", sessions, maybe)
+        assertEquals(MaybesLeft(2, "Session talk", talk.start), content.maybes)
+        assertNull(content.next)
+        // There is something to look at, so sorting through the day is not the next step.
+        assertNull(content.dayToSort)
+
+        assertNull(contentAt("27T18:00", sessions, maybe).maybes)
+        assertNull(contentAt("26T20:00", sessions, maybe).maybes)
+    }
+
+    @Test
+    fun maybes_somethingFirmLeftToday_areNotMentioned() {
+        val second = session("second", "27T16:00", "27T17:00")
+        val plan = planOf(talk).let { it.copy(picks = it.picks + planOf(second, state = PickState.Maybe).picks) }
+
+        assertNull(contentAt("27T14:04", listOf(talk, second), plan).maybes)
     }
 
     @Test
@@ -243,7 +271,7 @@ class NowContentTest {
     fun room_thatLeftTheSchedule_isUnknown() {
         val gone = Room(RoomId("gone"), "Gone", Hall.A1, point = null)
 
-        assertNull(contentAt("27T14:00", listOf(talk), planOf(), room = gone).spontaneous?.room)
+        assertNull(contentAt("27T14:00", listOf(talk), planOf(), room = gone).spontaneous?.place?.room)
     }
 
     private fun contentAt(

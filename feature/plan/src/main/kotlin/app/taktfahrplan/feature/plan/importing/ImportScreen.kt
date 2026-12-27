@@ -26,8 +26,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +55,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.pickIcon
@@ -111,7 +110,10 @@ internal fun ImportScreen(
                     spacing = 16.dp,
                 )
             }
-            ImportUiState.NothingShared -> Message(padding) { NothingShared(onBack) }
+            ImportUiState.NothingShared ->
+                Message(padding) { NothingToImport(stringResource(R.string.import_nothing_shared), onBack) }
+            ImportUiState.TooLong ->
+                Message(padding) { NothingToImport(stringResource(R.string.import_too_long), onBack) }
             is ImportUiState.Content -> SharedList(uiState, padding, onSelect, onSetState)
         }
     }
@@ -129,9 +131,9 @@ private fun Message(padding: PaddingValues, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun NothingShared(onBack: () -> Unit) {
+private fun NothingToImport(reason: String, onBack: () -> Unit) {
     Text(
-        text = stringResource(R.string.import_nothing_shared),
+        text = reason,
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge,
     )
@@ -213,29 +215,21 @@ private fun StateChoice(state: PickState, onSetState: (PickState) -> Unit) {
         )
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PickState.entries.forEach { option ->
-                FilterChip(
+                ChoiceChip(
+                    label = stringResource(pickName(option)),
                     selected = option == state,
                     onClick = { onSetState(option) },
-                    label = { Text(stringResource(pickName(option))) },
                     // One of them is always chosen, unlike other chips, which can be switched off.
                     modifier = Modifier.semantics { role = Role.RadioButton },
-                    leadingIcon = {
-                        Icon(painterResource(pickIcon(option)), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
-                    },
-                    colors = with(MaterialTheme.colorScheme) {
-                        FilterChipDefaults.filterChipColors(
-                            containerColor = surfaceContainer,
-                            labelColor = onSurface,
-                            iconColor = onSurfaceVariant,
-                            selectedContainerColor = primary,
-                            selectedLabelColor = onPrimary,
-                            selectedLeadingIconColor = onPrimary,
-                        )
-                    },
-                    border = null,
+                    icon = pickIcon(option),
                 )
             }
         }
+        Text(
+            text = stringResource(R.string.import_reminders),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

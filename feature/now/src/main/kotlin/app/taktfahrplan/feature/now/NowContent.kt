@@ -23,6 +23,7 @@ import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.reachable
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -41,6 +42,7 @@ internal fun contentOf(
     // The clock of the phone shows full minutes too, and the numbers have to match it.
     val now = moment.now.startOfMinute()
     val today = congressDayOf(now)
+    val maybes = today?.takeIf { moment.next == null }?.maybesLeft(outlook.sessions, outlook.plan, now)
 
     return NowUiState.Content(
         now = now,
@@ -51,11 +53,12 @@ internal fun contentOf(
         },
         next = moment.next?.toNextEvent(now, outlook.rooms, changes),
         later = moment.later?.let { LaterEvent(it.item.title, it.item.start) },
-        dayToSort = today?.takeIf { moment.next == null && it.isToSort(outlook.sessions, outlook.plan, now) },
+        maybes = maybes,
+        dayToSort = today?.takeIf { moment.next == null && maybes == null && it.isToSort(outlook.sessions, outlook.plan, now) },
         spontaneous = today?.let {
             val search = Search(outlook, moment.place, changes, now, input)
             Spontaneous(
-                room = moment.place?.room,
+                place = moment.place,
                 rooms = RoomChoice(recent = recentRooms.mapNotNull(outlook.rooms::get), halls = outlook.rooms.values.byHall()),
                 freeTime = input.freeTime,
                 kinds = input.kinds,
@@ -80,6 +83,14 @@ private fun CongressDay.isToSort(sessions: List<Session>, plan: Plan, now: Insta
     return starts.none { it >= start && it < end } && sessions.any { !it.cancelled && it.start > now && it.start < end }
 }
 
+private fun CongressDay.maybesLeft(sessions: List<Session>, plan: Plan, now: Instant): MaybesLeft? {
+    val left = sessions.filter {
+        !it.cancelled && it.start > now && it.start < end && plan.picks[it.id]?.state == PickState.Maybe
+    }
+    val first = left.minWithOrNull(compareBy({ it.start }, { it.id.value })) ?: return null
+    return MaybesLeft(left.size, first.title, first.start)
+}
+
 private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: Map<SessionId, UnseenChange>): NextEvent {
     val session = (item as? PlanItem.Picked)?.session
     return NextEvent(
@@ -96,12 +107,6 @@ private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: 
         change = changes[session?.id],
     )
 }
-
-private val PlanItem.title: String
-    get() = when (this) {
-        is PlanItem.Picked -> session.title
-        is PlanItem.Own -> title
-    }
 
 private fun Session.speakerNames(): String? = speakers.joinToString().ifEmpty { null }
 

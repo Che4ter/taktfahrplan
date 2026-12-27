@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import android.content.Context
 import android.content.pm.PackageInfo
+import android.net.ConnectivityManager
 import androidx.room3.Room
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
@@ -24,6 +25,7 @@ public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenC
     // The HTTP client is slow to build, and the application starts on the main thread.
     val client by lazy { feedClient(app.packageInfo().versionName.orEmpty()) }
     val feed by lazy { ScheduleFeed(client, scheduleFeedUrl) }
+    val connectivity = app.getSystemService(ConnectivityManager::class.java)
     return StoredDataContainer(
         scheduleDatabase = Room
             .databaseBuilder<ScheduleDatabase>(app, app.getDatabasePath(ScheduleDatabase.FILE_NAME).path)
@@ -45,6 +47,7 @@ public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenC
         },
         fetchSchedule = { etag -> feed.fetch(etag) },
         mediaFeed = HttpMediaFeed({ client }, streamFeedUrl, recordingFeedUrl),
+        isMetered = connectivity::isActiveNetworkMetered,
         scope = scope,
         clock = clock,
         appVersion = app.packageInfo().longVersionCode,

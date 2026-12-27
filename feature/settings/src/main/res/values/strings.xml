@@ -4,7 +4,7 @@
     <string name="settings_back">Back</string>
 
     <string name="settings_language">App language</string>
-    <string name="settings_language_system">Same as the system</string>
+    <string name="settings_language_system">System default</string>
     <!-- Each language is named in itself, so that its speakers find it. -->
     <string name="settings_language_german" translatable="false">Deutsch</string>
     <string name="settings_language_english" translatable="false">English</string>
@@ -40,8 +40,8 @@
     <string name="settings_widget_add_details">Shows where you are going next, and when to leave</string>
 
     <string name="settings_data">Your data</string>
-    <string name="settings_data_private">No account, no tracking. Your plan and settings stay on this phone. The app downloads the schedule, streams and recordings, all of them public, and sends nothing about you.</string>
-    <string name="settings_data_transfer">Android’s device transfer takes your plan and settings along to a new phone. They are not part of cloud backups.</string>
+    <string name="settings_data_private">No account, no tracking. The app downloads the schedule, streams and recordings, all of them public, and sends nothing about you.</string>
+    <string name="settings_data_transfer">Android’s backup saves your plan and settings to the cloud about once a day, encrypted, if it is turned on and the phone has a screen lock. Device transfer takes them straight to a new phone.</string>
 
     <string name="settings_updates">Updates</string>
 
@@ -54,5 +54,4 @@
     <string name="settings_source_media">Streams and recordings from media.ccc.de</string>
     <string name="settings_source_rooms">Walking routes and rooms with data from c3nav</string>
     <string name="settings_licenses">Licences of the libraries</string>
-    <string name="settings_no_browser">No app can open this link</string>
 </resources>

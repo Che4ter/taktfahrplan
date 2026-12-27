@@ -21,6 +21,9 @@ public data class TaktfahrplanColors(
     val categories: Categories,
 )
 
+/** How far the colour of a card goes towards the surface once its event is over. */
+public const val PAST_FADE: Float = 0.6f
+
 private val Yellow = Color(0xFFFFBC40)
 private val Brown = Color(0xFF2A1900)
 

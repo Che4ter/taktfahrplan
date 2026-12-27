@@ -1,27 +1,52 @@
 package app.taktfahrplan.navigation
 
+import android.content.Intent
+import android.window.BackEvent
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.FakeDataContainer
 import app.taktfahrplan.MainActivity
 import app.taktfahrplan.TestApplication
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.eventIntent
 import app.taktfahrplan.isScreen
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +54,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 private const val PHONE = "w411dp-h891dp-port-420dpi"
 private val WIDTH = 411.dp
@@ -91,6 +117,125 @@ class ScreenMotionTest {
         assertGone("Settings")
     }
 
+    @Test
+    fun gestureBack_fromSettings_followsTheFingerAndReturns() {
+        launch()
+        val now = left("Now")
+        openSettings()
+        composeRule.waitForIdle()
+        val rest = left("Settings")
+
+        drag(0f)
+        drag(0.1f)
+        val little = left("Settings") - rest
+        drag(0.5f)
+        val half = left("Settings") - rest
+        assertTrue("$little", abs((little - WIDTH * 0.1f).value) < 5)
+        assertTrue("$half", abs((half - WIDTH * 0.5f).value) < 5)
+        assertTrue(left("Now") < now)
+
+        composeRule.runOnIdle { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        composeRule.waitForIdle()
+        assertEquals(rest, left("Settings"))
+        assertGone("Now")
+    }
+
+    /** What the gesture is for: to see where it leads. */
+    @Test
+    fun gestureBack_fromSettings_showsTheScreenBelowClearly() {
+        launch()
+        // Its content comes from another thread.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Starting soon")).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        val below = pixels()
+        openSettings()
+        composeRule.waitForIdle()
+
+        drag(0f)
+        drag(0.2f)
+
+        // The settings have left a fifth of the width free, and what is there is still as far from its place.
+        val fifth = below.width / 5
+        val points = (0 until fifth - 4 step 3).flatMap { x -> (0 until below.height * 3 / 4 step 3).map { y -> x to y } }
+        val now = pixels()
+        val same = points.count { (x, y) -> now[x, y] == below[x + fifth, y] }
+        assertTrue("only $same of ${points.size}", same > points.size * 0.99)
+    }
+
+    @Test
+    fun gestureBack_fromTheRightEdge_movesToTheLeft() {
+        launch()
+        val now = left("Now")
+        openSettings()
+        composeRule.waitForIdle()
+        val rest = left("Settings")
+
+        drag(0f, BackEvent.EDGE_RIGHT)
+        drag(0.5f, BackEvent.EDGE_RIGHT)
+        assertTrue(left("Settings") < rest - WIDTH * 0.4f)
+        composeRule.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
+
+        composeRule.waitForIdle()
+        assertEquals(now, left("Now"))
+        assertGone("Settings")
+    }
+
+    @Test
+    fun gestureBack_fromATab_followsTheFinger() {
+        launch()
+        tab("My day").performClick()
+        composeRule.waitForIdle()
+        val rest = left("My day")
+
+        drag(0f)
+        drag(0.5f)
+
+        // As far as the tabs move at all, and so half of a twelfth.
+        val half = left("My day") - rest
+        assertTrue("$half", abs((half - WIDTH / 24).value) < 2)
+    }
+
+    @Test
+    fun selectedIcon_popsOnceAndOnlyWhenSelected() {
+        var isSelected by mutableStateOf(true)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            TaktfahrplanTheme { TopLevelIcon(TopLevelDestination.Plan, isSelected, Modifier.size(24.dp).testTag("icon")) }
+        }
+        assertTrue("on the first frame", iconWidths().all { it == 24.dp })
+
+        isSelected = false
+        assertTrue("when another is selected", iconWidths().all { it == 24.dp })
+
+        isSelected = true
+        val widths = iconWidths()
+        assertTrue("$widths", widths.max() in 26.dp..30.dp)
+        val afterPeak = widths.dropWhile { it < widths.max() }
+        assertTrue("$widths", afterPeak.zipWithNext().none { (a, b) -> b > a + 0.5.dp })
+        assertEquals(24.dp, widths.last())
+    }
+
+    private fun iconWidths(): List<Dp> = frames {
+        val bounds = composeRule.onNodeWithTag("icon").fetchSemanticsNode().boundsInRoot
+        with(composeRule.density) { bounds.width.toDp() }
+    }
+
+    private fun pixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
+
+    private var isDragging = false
+
+    /** Real gestures start at 0. */
+    private fun drag(progress: Float, edge: Int = BackEvent.EDGE_LEFT) {
+        val event = backEvent(progress, edge)
+        composeRule.runOnIdle {
+            with(activity.onBackPressedDispatcher) {
+                if (isDragging) dispatchOnBackProgressed(event) else dispatchOnBackStarted(event)
+            }
+        }
+        isDragging = true
+        composeRule.waitForIdle()
+    }
+
     private fun launch() {
         activity = launchApp()
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(isScreen("Now")).fetchSemanticsNodes().isNotEmpty() }
@@ -143,14 +288,78 @@ class ReducedMotionTest {
         assertTrue(composeRule.onNode(isScreen("Settings")).getUnclippedBoundsInRoot().left < WIDTH / 4)
     }
 
+    @Test
+    fun gestureBack_animationsTurnedOff_changesOnlyWhenTheFingerLeaves() {
+        val dispatcher = launchApp().onBackPressedDispatcher
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.waitForIdle()
+        val settings = composeRule.onAllNodes(isScreen("Settings"))
+        val rest = settings[0].getUnclippedBoundsInRoot()
+
+        composeRule.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(0f)) }
+        composeRule.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(0.5f)) }
+        assertEquals(rest, settings[0].getUnclippedBoundsInRoot())
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { dispatcher.onBackPressed() }
+        val path = List(5) {
+            composeRule.mainClock.advanceTimeByFrame()
+            // Also lets the effects of the frame run.
+            if (settings.fetchSemanticsNodes().isEmpty()) null else settings[0].getUnclippedBoundsInRoot()
+        }
+        assertNull("$path", path.last())
+        assertTrue("$path", path.filterNotNull().all { it == rest })
+        composeRule.onNode(isScreen("Now")).assertIsDisplayed()
+    }
+
+    @Test
+    fun gestureBack_animationsTurnedOff_leavesTheSheetWhereItIs() {
+        val event = congressSessions().first()
+        launchApp(eventIntent(ApplicationProvider.getApplicationContext(), event.id))
+        val title = hasText(event.title) and isHeading()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        val rest = composeRule.onNode(title).getUnclippedBoundsInRoot()
+        val dispatcher = (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher
+
+        composeRule.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(0f)) }
+        composeRule.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(0.5f)) }
+        assertEquals(rest, composeRule.onNode(title).getUnclippedBoundsInRoot())
+
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.onNode(title).assertDoesNotExist()
+    }
+
+    @Test
+    fun selectedIcon_animationsTurnedOff_keepsItsSize() {
+        var isSelected by mutableStateOf(false)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            TaktfahrplanTheme { TopLevelIcon(TopLevelDestination.Plan, isSelected, Modifier.size(24.dp).testTag("icon")) }
+        }
+        isSelected = true
+
+        val widths = List(10) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("icon").getUnclippedBoundsInRoot().width
+        }
+
+        assertTrue("$widths", widths.all { it == 24.dp })
+    }
+
     private object NoMotion : MotionDurationScale {
         override val scaleFactor = 0f
         override fun <R> fold(initial: R, operation: (R, CoroutineContext.Element) -> R): R = operation(initial, this)
     }
 }
 
-private fun launchApp(): MainActivity {
+private fun backEvent(progress: Float, edge: Int = BackEvent.EDGE_LEFT) =
+    BackEventCompat(touchX = 0f, touchY = 800f, progress = progress, swipeEdge = edge)
+
+private fun launchApp(intent: Intent = Intent(Intent.ACTION_MAIN)): MainActivity {
     val clock = FakeClock()
-    ApplicationProvider.getApplicationContext<TestApplication>().container = AppContainer(FakeDataContainer(clock = clock), clock)
-    return Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    val data = FakeDataContainer(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock)
+    ApplicationProvider.getApplicationContext<TestApplication>().container = AppContainer(data, clock)
+    return Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
 }

@@ -293,7 +293,7 @@ class StorageFailureTest {
         file.writeText("This is not a database. ".repeat(1000))
         val before = file.readBytes()
 
-        checkScheduleWorksWithoutPlan(file)
+        checkScheduleWorksWithoutPlan(file, PlanState.Unreadable)
 
         assertContentEquals(before, file.readBytes())
     }
@@ -307,7 +307,7 @@ class StorageFailureTest {
             it.execSQL("PRAGMA user_version = 99")
         }
 
-        checkScheduleWorksWithoutPlan(file)
+        checkScheduleWorksWithoutPlan(file, PlanState.FromNewerApp)
 
         BundledSQLiteDriver().open(file.path).use { connection ->
             connection.prepare("SELECT title FROM pick").use {
@@ -317,7 +317,7 @@ class StorageFailureTest {
         }
     }
 
-    private suspend fun TestScope.checkScheduleWorksWithoutPlan(planFile: File) {
+    private suspend fun TestScope.checkScheduleWorksWithoutPlan(planFile: File, expected: PlanState) {
         val planDatabase = with(databases) { planDatabase(planFile) }
         val scheduleDao = with(databases) { scheduleDatabase() }.dao()
         val schedule = repository(scheduleDao, planDatabase)
@@ -327,7 +327,7 @@ class StorageFailureTest {
         assertEquals(listOf(a, b), schedule.sessions.first())
         assertEquals(null, schedule.syncState.first().error)
         assertEquals(Plan(emptyMap(), emptyList(), emptySet()), plan.plan.first())
-        assertEquals(PlanState.Unreadable, plan.planState.first())
+        assertEquals(expected, plan.planState.first())
         assertFailsWith<StorageException> { plan.setPick(a.id, PickState.Going) }
         assertFailsWith<StorageException> { plan.dismiss("lego") }
         assertFailsWith<StorageException> { plan.change { it } }

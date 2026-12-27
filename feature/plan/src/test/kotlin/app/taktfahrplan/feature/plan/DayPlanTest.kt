@@ -3,7 +3,7 @@ package app.taktfahrplan.feature.plan
 import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -21,6 +21,7 @@ import app.taktfahrplan.feature.plan.PlanRow.Entry
 import app.taktfahrplan.feature.plan.PlanRow.Gap
 import app.taktfahrplan.feature.plan.PlanRow.Now
 import app.taktfahrplan.feature.plan.PlanRow.Walk
+import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -69,9 +70,12 @@ class DayPlanTest {
     }
 
     @Test
-    fun rows_gap_offersWhatFitsWithUnrecordedMainStageFirst() {
+    fun rows_gap_offersTheMainStageFirstAndWithoutAPlaceLast() {
         val open = listOf(
+            session("noPlace", "27T15:00", "27T15:30").copy(roomId = null),
+            session("mainStageWithoutPlace", "27T15:00", "27T15:30", SessionKind.MainStage).copy(roomId = null),
             session("workshop", "27T15:00", "27T15:30"),
+            session("assembly", "27T15:05", "27T15:30").copy(roomId = null, locationText = "SoS Prag"),
             session("recorded", "27T15:10", "27T15:40", SessionKind.MainStage).copy(recordingPlanned = true),
             session("unrecorded", "27T15:20", "27T15:50", SessionKind.MainStage),
             session("tooLong", "27T15:20", "27T16:10"),
@@ -89,8 +93,11 @@ class DayPlanTest {
 
         val gap = rows.filterIsInstance<Gap>().single()
         assertEquals(berlin("27T15:00") to berlin("27T16:00"), gap.from to gap.until)
-        assertEquals(listOf("unrecorded", "workshop", "recorded"), gap.events.map { it.session.id.value })
-        assertEquals(listOf(null, null, null), gap.events.map { it.pick })
+        assertEquals(
+            listOf("unrecorded", "recorded", "workshop", "assembly", "mainStageWithoutPlace", "noPlace"),
+            gap.events.map { it.session.id.value },
+        )
+        assertTrue(gap.events.all { it.pick == null })
     }
 
     @Test
@@ -106,7 +113,8 @@ class DayPlanTest {
         assertEquals(berlin("27T12:00"), rows.filterIsInstance<Now>().single().time)
         val entries = rows.filterIsInstance<Entry>().map { it.entry }
         assertEquals(listOf(true, false, false), entries.map { it.isOver })
-        assertEquals(listOf(false, false, true), entries.map { it.isNext })
+        // Two hours without the way from where the running one is.
+        assertEquals(listOf(null, null, Departure.LeaveIn(111.minutes)), entries.map { it.departure })
     }
 
     @Test
@@ -150,6 +158,17 @@ class DayPlanTest {
         val far = picked("far", "27T14:05", "27T15:00", lab.id)
 
         assertEquals(listOf("far"), nextIn(rowsOf(begun, near, far, now = "27T13:20")))
+    }
+
+    /** The start page says the same, because both ask the same moment. */
+    @Test
+    fun rows_placeIsKnown_nextSaysWhenToLeave() {
+        fun next(room: Room) = rowsOf(picked("next", "27T14:00", "27T15:00", room.id), now = "27T13:30", from = fork)
+            .filterIsInstance<Entry>().single().entry
+
+        assertEquals(Departure.LeaveIn(21.minutes) to false, next(lab).let { it.departure to it.isWalkEstimate })
+        assertTrue(next(dome).isWalkEstimate)
+        assertTrue(next(dome).departure is Departure.LeaveIn)
     }
 
     @Test

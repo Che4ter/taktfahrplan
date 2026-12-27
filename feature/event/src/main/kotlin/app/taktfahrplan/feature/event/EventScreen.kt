@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,10 +69,14 @@ import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanChange
-import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.EmptyState
+import app.taktfahrplan.core.model.end
+import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.PickReport
@@ -81,11 +84,11 @@ import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.changeText
-import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.isHubUrl
 import app.taktfahrplan.core.ui.kindName
+import app.taktfahrplan.core.ui.languageNames
 import app.taktfahrplan.core.ui.mediaText
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
@@ -95,8 +98,8 @@ import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayText
+import app.taktfahrplan.core.ui.whenText
 import app.taktfahrplan.core.ui.withStrongPlace
-import java.util.Locale
 import app.taktfahrplan.core.ui.R as UiR
 
 /** Keeps lines at a length that reads well in a wide pane. */
@@ -110,7 +113,7 @@ internal fun EventScreen(
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     onOpenSession: (SessionId) -> Unit,
-    onShare: (title: String, text: String) -> Unit,
+    onShare: (EventUiState.Content) -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     report: PickReport? = null,
@@ -137,7 +140,7 @@ internal fun EventScreen(
                 is EventUiState.NotLoaded -> Centered(below.heightIn(min = SheetNoticeHeight)) {
                     FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
                 }
-                EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), below.height(SheetNoticeHeight))
+                EventUiState.NotFound -> NotFound(below.height(SheetNoticeHeight))
                 is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                     EventContent(uiState, sides, onOpenSession, below.verticalScroll(scrollState), isInSheet = true)
                 }
@@ -156,7 +159,7 @@ internal fun EventScreen(
             is EventUiState.NotLoaded -> Centered(Modifier.fillMaxSize().padding(padding)) {
                 FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
             }
-            EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), Modifier.fillMaxSize().padding(padding))
+            EventUiState.NotFound -> NotFound(Modifier.fillMaxSize().padding(padding))
             is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                 EventContent(uiState, padding, onOpenSession, Modifier.fillMaxSize().padding(VerticalPadding(padding)).verticalScroll(scrollState))
             }
@@ -171,7 +174,7 @@ private val SheetNoticeHeight = 240.dp
 private fun EventSheetHead(
     content: EventUiState.Content?,
     sides: PaddingValues,
-    onShare: (title: String, text: String) -> Unit,
+    onShare: (EventUiState.Content) -> Unit,
     onBack: (() -> Unit)?,
 ) {
     val colors = content?.let { sessionColors(it.session, it.colorMode) }
@@ -203,17 +206,16 @@ private fun BackButton(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ShareButton(content: EventUiState.Content, onShare: (title: String, text: String) -> Unit) {
-    val text = shareText(content.session, content.room)
-    IconButton(onClick = dropUnlessResumed { onShare(content.session.title, text) }, shape = MaterialTheme.shapes.medium) {
-        Icon(painterResource(TaktfahrplanIcons.Share), stringResource(R.string.event_share))
+private fun ShareButton(content: EventUiState.Content, onShare: (EventUiState.Content) -> Unit) {
+    IconButton(onClick = dropUnlessResumed { onShare(content) }, shape = MaterialTheme.shapes.medium) {
+        Icon(painterResource(TaktfahrplanIcons.Share), stringResource(UiR.string.share))
     }
 }
 
 @Composable
 private fun EventTopBar(
     content: EventUiState.Content?,
-    onShare: (title: String, text: String) -> Unit,
+    onShare: (EventUiState.Content) -> Unit,
     onBack: (() -> Unit)?,
 ) {
     val colors = content?.let { sessionColors(it.session, it.colorMode) }
@@ -253,14 +255,11 @@ private fun Centered(modifier: Modifier = Modifier, content: @Composable () -> U
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
 }
 
+/** The schedule can lose a session, for example while a reminder still names it. */
 @Composable
-private fun Notice(text: String, modifier: Modifier = Modifier) {
-    Centered(modifier.padding(24.dp)) {
-        Text(
-            text = text,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+private fun NotFound(modifier: Modifier = Modifier) {
+    Centered(modifier) {
+        EmptyState(TaktfahrplanIcons.Search, stringResource(R.string.event_not_found), Modifier.verticalScroll(rememberScrollState()))
     }
 }
 
@@ -296,7 +295,18 @@ private fun EventContent(
         ) {
             MediaButton(content.media)
             Facts(content, onOpenSession)
-            if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps, onOpenSession)
+            val (certain, possible) = content.overlaps
+            if (certain.isNotEmpty()) {
+                Overlaps(stringResource(R.string.event_overlaps), certain, MaterialTheme.colorScheme.errorContainer, onOpenSession)
+            }
+            if (possible.isNotEmpty()) {
+                Overlaps(
+                    title = stringResource(R.string.event_overlaps_maybe),
+                    items = possible,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    onOpenSession = onOpenSession,
+                )
+            }
             Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
             if (isHubUrl(session.hubUrl)) HubLink(session.hubUrl)
         }
@@ -360,7 +370,7 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val change = content.change?.let { changeText(it) }
         val isOnlyPlace = content.change?.change is PlanChange.RoomChanged
-        Fact(TaktfahrplanIcons.Schedule, whenText(session), detail = change.takeUnless { isOnlyPlace })
+        Fact(TaktfahrplanIcons.Schedule, whenText(session.start, session.end), detail = change.takeUnless { isOnlyPlace })
         val place = placeText(content.room, session.locationText)
         IconLine(TaktfahrplanIcons.Place) {
             Column {
@@ -370,7 +380,7 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
         }
         when {
             session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> Unit
-            session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(R.string.event_recording_planned))
+            session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(UiR.string.session_recorded))
             // Elsewhere nobody expects a recording.
             session.kind == SessionKind.MainStage ->
                 Fact(TaktfahrplanIcons.NotRecorded, stringResource(UiR.string.session_not_recorded))
@@ -430,15 +440,6 @@ private fun Languages(session: Session) {
     }
 }
 
-/** The names of the [languages], without codes that are not well-formed. */
-@Composable
-private fun languageNames(languages: List<String>): String {
-    val locale = LocalLocale.current.platformLocale
-    return remember(languages, locale) {
-        languages.map { Locale.forLanguageTag(it).getDisplayLanguage(locale) }.filter { it.isNotEmpty() }.joinToString()
-    }
-}
-
 @Composable
 private fun Repeats(repeats: List<Session>, onOpenSession: (SessionId) -> Unit) {
     IconLine(TaktfahrplanIcons.Repeat) {
@@ -459,20 +460,20 @@ private fun Repeats(repeats: List<Session>, onOpenSession: (SessionId) -> Unit) 
 }
 
 @Composable
-private fun Overlaps(overlaps: List<Overlap>, onOpenSession: (SessionId) -> Unit) {
+private fun Overlaps(title: String, items: List<PlanItem>, color: Color, onOpenSession: (SessionId) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.errorContainer,
+        color = color,
     ) {
         Column(Modifier.padding(vertical = 12.dp)) {
             Text(
-                text = stringResource(R.string.event_overlaps),
+                text = title,
                 modifier = Modifier.padding(horizontal = 12.dp),
                 style = MaterialTheme.typography.titleSmall,
             )
-            overlaps.forEach { overlap ->
-                val open = overlap.id?.let { id -> dropUnlessResumed { onOpenSession(id) } }
+            items.forEach { item ->
+                val open = (item as? PlanItem.Picked)?.let { dropUnlessResumed { onOpenSession(it.session.id) } }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -488,7 +489,7 @@ private fun Overlaps(overlaps: List<Overlap>, onOpenSession: (SessionId) -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.event_overlap, timeRangeText(overlap.start, overlap.end), overlap.title),
+                        text = stringResource(R.string.event_overlap, timeRangeText(item.start, item.end), item.title),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -517,16 +518,3 @@ private fun HubLink(url: String) {
         Text(stringResource(R.string.event_open_in_hub), Modifier.padding(start = 8.dp))
     }
 }
-
-@Composable
-private fun whenText(session: Session): String =
-    stringResource(R.string.event_when, dayText(session.start), timeRangeText(session.start, session.end))
-
-@Composable
-private fun shareText(session: Session, room: Room?): String = listOfNotNull(
-    session.title,
-    stringResource(R.string.event_cancelled).takeIf { session.cancelled },
-    whenText(session),
-    placeText(room, session.locationText),
-    session.hubUrl.takeIf(::isHubUrl),
-).joinToString("\n")

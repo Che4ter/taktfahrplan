@@ -34,6 +34,8 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlaceChange
 import app.taktfahrplan.core.model.PlanChange
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
@@ -90,7 +92,7 @@ class EventScreenTest {
         media = MediaState.StreamFrom(talk.start),
         change = null,
         colorMode = ColorMode.Kind,
-        overlaps = emptyList(),
+        overlaps = PlanOverlaps.None,
         repeats = emptyList(),
         lastChange = null,
     )
@@ -107,9 +109,12 @@ class EventScreenTest {
         pick = PickState.Maybe,
         media = MediaState.None,
         change = null,
-        overlaps = listOf(
-            Overlap(SessionId("talk"), "Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
-            Overlap(null, "Dinner", berlin("27T14:45"), berlin("27T15:30")),
+        overlaps = PlanOverlaps(
+            certain = listOf(
+                PlanItem.Picked(talk, PickState.Going),
+                PlanItem.Own(1, "Dinner", berlin("27T14:45"), berlin("27T15:30")),
+            ),
+            possible = listOf(PlanItem.Picked(session("quiz", "27T14:30", "27T15:30", title = "Pub quiz"), PickState.Maybe)),
         ),
         repeats = listOf("28T10:00", "29T10:00", "30T10:00").map { session("yoga$it", it, it) },
     )
@@ -245,14 +250,14 @@ class EventScreenTest {
 
         composeRule.onNodeWithText("Watch later").assertDoesNotExist()
         composeRule.onNodeWithText("Not recorded").assertIsDisplayed()
-        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+        composeRule.onNodeWithText("Will be recorded").assertDoesNotExist()
     }
 
     @Test
     fun eventScreen_recordingPlanned_saysSo() {
         show(content)
 
-        composeRule.onNodeWithText("Recording planned").assertIsDisplayed()
+        composeRule.onNodeWithText("Will be recorded").assertIsDisplayed()
     }
 
     @Test
@@ -285,11 +290,11 @@ class EventScreenTest {
         var uiState by mutableStateOf(content)
         composeRule.setContent { Screen(uiState) }
         composeRule.onNodeWithText("Stream from 14:20").assertIsDisplayed()
-        composeRule.onNodeWithText("Recording planned").assertIsDisplayed()
+        composeRule.onNodeWithText("Will be recorded").assertIsDisplayed()
 
         uiState = content.copy(media = MediaState.RecordingPending)
         composeRule.onNodeWithText("Recording to follow").assertIsDisplayed()
-        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+        composeRule.onNodeWithText("Will be recorded").assertDoesNotExist()
 
         uiState = content.copy(media = MediaState.Recorded("https://media.ccc.de/v/40c3-talk"))
         composeRule.onNodeWithText("Watch recording").assertIsDisplayed()
@@ -301,7 +306,7 @@ class EventScreenTest {
         show(workshop)
 
         composeRule.onNodeWithText("Not recorded").assertDoesNotExist()
-        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+        composeRule.onNodeWithText("Will be recorded").assertDoesNotExist()
     }
 
     @Test
@@ -334,8 +339,16 @@ class EventScreenTest {
 
         composeRule.onNodeWithText("Celestial navigation", substring = true).performScrollTo().performClick()
         composeRule.onNodeWithText("Dinner", substring = true).assertHasNoClickAction()
+        composeRule.onNodeWithText("Pub quiz", substring = true).performScrollTo().performClick()
 
-        assertEquals(listOf(SessionId("talk")), opened)
+        assertEquals(listOf(SessionId("talk"), SessionId("quiz")), opened)
+    }
+
+    @Test
+    fun eventScreen_overlaps_setTheMaybeApart() {
+        show(content.copy(overlaps = PlanOverlaps(certain = emptyList(), possible = workshop.overlaps.possible)))
+        composeRule.onNodeWithText("Marked as maybe for the same time").assertExists()
+        composeRule.onNodeWithText("Overlaps with your plan").assertDoesNotExist()
     }
 
     @Test
@@ -356,35 +369,21 @@ class EventScreenTest {
     }
 
     @Test
-    fun eventScreen_share_namesWhatWhenAndWhere() {
-        val shared = mutableListOf<String>()
-        show(content, onShare = { _, text -> shared += text })
+    fun eventScreen_share_isAboutTheEvent() {
+        val shared = mutableListOf<EventUiState.Content>()
+        show(content, onShare = { shared += it })
         composeRule.onNodeWithContentDescription("Share").performClick()
 
-        val expected = """
-            Celestial navigation with lots of math
-            Sunday, December 27, 14:20 to 15:00
-            fork · B7
-            https://events.ccc.de/congress/2026/hub/event/celestial-navigation/
-        """.trimIndent()
-        assertEquals(listOf(expected), shared)
+        assertEquals(listOf(content), shared)
     }
 
     @Test
     fun eventScreen_knownOnlyFromThePlan_hasPlaceButNoLink() {
-        val shared = mutableListOf<String>()
         val planned = talk.copy(roomId = null, locationText = "Hall 3, next to the stairs", hubUrl = "")
-        show(content.copy(session = planned, room = null), onShare = { _, text -> shared += text })
+        show(content.copy(session = planned, room = null))
 
         composeRule.onNodeWithText("Hall 3, next to the stairs").assertIsDisplayed()
         composeRule.onNodeWithText("Open in the Hub").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Share").performClick()
-        val expected = """
-            Celestial navigation with lots of math
-            Sunday, December 27, 14:20 to 15:00
-            Hall 3, next to the stairs
-        """.trimIndent()
-        assertEquals(listOf(expected), shared)
     }
 
     @Test
@@ -431,7 +430,7 @@ class EventScreenTest {
         onPick: (PickState) -> Unit = {},
         onUndo: () -> Unit = {},
         onOpenSession: (SessionId) -> Unit = {},
-        onShare: (String, String) -> Unit = { _, _ -> },
+        onShare: (EventUiState.Content) -> Unit = {},
         onBack: (() -> Unit)? = {},
     ) = composeRule.setContent { Screen(uiState, onPick, onUndo, onOpenSession, onShare, onBack) }
 
@@ -441,7 +440,7 @@ class EventScreenTest {
         onPick: (PickState) -> Unit = {},
         onUndo: () -> Unit = {},
         onOpenSession: (SessionId) -> Unit = {},
-        onShare: (String, String) -> Unit = { _, _ -> },
+        onShare: (EventUiState.Content) -> Unit = {},
         onBack: (() -> Unit)? = {},
         onRetry: () -> Unit = {},
     ) = TaktfahrplanTheme {

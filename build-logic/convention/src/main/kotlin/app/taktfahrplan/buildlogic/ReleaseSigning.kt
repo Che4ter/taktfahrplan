@@ -24,13 +24,13 @@ internal fun Project.configureReleaseSigning(android: ApplicationExtension) {
     if (propertiesFile == null || credentials == null) {
         failReleasePackaging(
             "Set the Gradle property $KEYSTORE_PROPERTY in ~/.gradle/gradle.properties " +
-                "to the path of an existing keystore.properties, see README.md.",
+                "to the path of an existing keystore.properties, see docs/building.md.",
         )
         return
     }
     val missingKeys = REQUIRED_KEYS.filter { credentials.getProperty(it).isNullOrBlank() }
     if (missingKeys.isNotEmpty()) {
-        failReleasePackaging("Missing in $propertiesFile: ${missingKeys.joinToString()}. See README.md.")
+        failReleasePackaging("Missing in $propertiesFile: ${missingKeys.joinToString()}. See docs/building.md.")
         return
     }
 

@@ -22,7 +22,7 @@ certificate=$(keytool -exportcert -keystore "$work/own.p12" -storepass test-only
 printf 'taktfahrplan.releases.repository=example/app\ntaktfahrplan.releases.certificate=%s\n' "$certificate" \
     >"$work/repository/gradle.properties"
 
-# file, key, versionCode, [package], [permission], [attributes of the application]
+# file, key, versionCode, [package], [permission], [attributes of the application], [processors]
 apk() {
     local permission=${5-REQUEST_INSTALL_PACKAGES}
     cat >"$work/AndroidManifest.xml" <<XML
@@ -33,9 +33,15 @@ apk() {
 </manifest>
 XML
     "$tools/aapt2" link -I "$platform/android.jar" --manifest "$work/AndroidManifest.xml" \
-        --version-code "$3" --version-name "0.0.$3" -o "$work/unsigned"
+        --version-code "$3" --version-name "0.0.$3" -o "$work/unsigned.apk"
+    rm -rf "$work/lib"
+    for processor in ${7-arm64-v8a}; do
+        mkdir -p "$work/lib/$processor"
+        : >"$work/lib/$processor/libtest.so"
+        (cd "$work" && zip -q unsigned.apk "lib/$processor/libtest.so")
+    done
     "$tools/apksigner" sign --ks "$work/$2.p12" --ks-pass pass:test-only --v4-signing-enabled false \
-        --out "$work/$1.apk" "$work/unsigned"
+        --out "$work/$1.apk" "$work/unsigned.apk"
 }
 
 # name, expected part of the message, arguments
@@ -70,12 +76,12 @@ apk foreign foreign 6
 apk other-package own 6 org.example.other
 apk store own 6 app.taktfahrplan INTERNET
 apk debug own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES 'android:debuggable="true"'
-cp "$work/unsigned" "$work/unsigned.apk"
-printf 'Neu: «Karte» & "mehr"\n\n' >"$work/de"
-printf 'New map\n' >"$work/en"
-: >"$work/empty"
-head -c 2001 /dev/zero | tr '\0' x >"$work/long"
-notes=("$work/de" "$work/en")
+apk all-processors own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES '' 'arm64-v8a x86_64'
+apk no-processor own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES '' ''
+printf '# Changelog\n\n## 0.0.7 (2026-12-28)\n\n- Later\n\n## 0.0.6 (2026-12-27)\n\n- New «map» & "more"\n- Faster\n\n## 0.0.5\n\n- Old\n' >"$work/changelog"
+printf '## 0.0.60\n\n- Other\n\n## 0.0.6\n\n## 0.0.5\n\n- Old\n' >"$work/empty"
+{ printf '## 0.0.6\n'; head -c 2001 /dev/zero | tr '\0' x; } >"$work/long"
+notes=("$work/changelog")
 
 refuses olderVersion "not higher than 6" --previous "$work/v6.apk" "$work/v5.apk" "${notes[@]}"
 refuses sameVersion "not higher than 6" --previous "$work/v6.apk" "$work/v6.apk" "${notes[@]}"
@@ -86,14 +92,16 @@ refuses otherPackage "org.example.other" --first "$work/other-package.apk" "${no
 refuses unsigned "signature" --first "$work/unsigned.apk" "${notes[@]}"
 refuses storeBuild "cannot update itself" --first "$work/store.apk" "${notes[@]}"
 refuses debugBuild "debug build" --first "$work/debug.apk" "${notes[@]}"
-refuses emptyNotes "is empty" --first "$work/v6.apk" "$work/empty" "$work/en"
-refuses longNotes "2001 characters" --first "$work/v6.apk" "$work/de" "$work/long"
+refuses otherProcessors "x86_64" --first "$work/all-processors.apk" "${notes[@]}"
+refuses noLibraries "has them for none" --first "$work/no-processor.apk" "${notes[@]}"
+refuses noNotes "says nothing about 0.0.6" --first "$work/v6.apk" "$work/empty"
+refuses longNotes "2001 characters" --first "$work/v6.apk" "$work/long"
 
 output=$("$release" --previous "$work/v5.apk" "$work/v6.apk" "${notes[@]}" "$work/out")
 check describesTheApk "$(jq -c '[.versionCode, .versionName, .minSdk]' "$work/out/latest.json")" '[6,"0.0.6",34]'
 check size "$(jq .size "$work/out/latest.json")" "$(wc -c <"$work/v6.apk" | tr -d ' ')"
 check hash "$(jq -r .sha256 "$work/out/latest.json")" "$(sha256sum "$work/v6.apk" | cut -d' ' -f1)"
-check notes "$(jq -c .notes "$work/out/latest.json")" '{"de":"Neu: «Karte» & \"mehr\"","en":"New map"}'
+check notes "$(jq -c .notes "$work/out/latest.json")" '{"en":"- New «map» & \"more\"\n- Faster"}'
 check apk "$(cmp "$work/v6.apk" "$work/out/taktfahrplan.apk" && echo same)" same
 check command "$(grep -c '^gh release create v0.0.6 .*taktfahrplan.apk .*latest.json$' <<<"$output")" 1
 

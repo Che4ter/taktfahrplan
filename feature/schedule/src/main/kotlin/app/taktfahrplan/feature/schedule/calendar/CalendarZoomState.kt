@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -45,7 +46,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     var zoom by mutableFloatStateOf(zoom)
         private set
 
-    /** The minute at the upper edge. `NaN` until the first day is shown. */
+    /** The minute at the upper edge. `NaN` until a day is shown that starts at the current time. */
     private var top by mutableFloatStateOf(top ?: Float.NaN)
 
     /** The column at the left edge. */
@@ -104,9 +105,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         get() = (size.height - headerHeight).coerceAtLeast(0f)
 
     val maxScrollX: Float
-        get() = (totalColumns * scale.columnWidth - bodyWidth).coerceAtLeast(0f)
+        get() = (totalColumns * scale.columnWidth + (metrics?.endPadding ?: 0f) - bodyWidth).coerceAtLeast(0f)
     val maxScrollY: Float
-        get() = ((day?.minutes ?: 0) * scale.minuteHeight + (metrics?.endPadding ?: 0f) - bodyHeight).coerceAtLeast(0f)
+        get() = ((day?.minutes ?: 0) * scale.minuteHeight + (metrics?.bottomPadding ?: 0f) - bodyHeight).coerceAtLeast(0f)
     val scrollX: Float
         get() = (left * scale.columnWidth).coerceIn(0f, maxScrollX)
     val scrollY: Float
@@ -202,17 +203,35 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** What the constructor takes. */
     fun saved(): List<Float> = listOf(zoom, top, left)
 
+    /** Lets the next day that is shown start at the current time, as if it was the first one. */
+    fun startAgain() {
+        stop()
+        top = Float.NaN
+    }
+
     /** Brings [minute] to the upper edge. */
     fun startAt(minute: Float) {
         stop()
         top = minute
     }
 
-    /** Shows [newDay] at the same time of the day. Halls that only fold or unfold are still to be moved with [settleFold]. */
-    fun show(newDay: CalendarDay) {
+    /** The current time, or the closest one that [day] shows. `null` on another day. */
+    private var closestToNow by mutableStateOf<Float?>(null)
+
+    /** The current time, or `null` if [day] does not show it. */
+    val minuteOfNow: Float?
+        get() = day?.let { day -> closestToNow?.takeIf { it > day.first && it < day.last } }
+
+    /**
+     * Shows [newDay] at the same time of the day, with [closestToNow] as the current time in it. Halls that only fold or
+     * unfold are still to be moved with [settleFold].
+     */
+    fun show(newDay: CalendarDay, closestToNow: Float?) {
         val old = day
+        val nowBefore = if (old?.day == newDay.day) minuteOfNow else null
+        this.closestToNow = closestToNow
+        if (top.isNaN()) top = closestToNow?.minus(MINUTES_BEFORE_NOW) ?: newDay.first.toFloat()
         if (newDay == old) return
-        if (top.isNaN()) top = newDay.closestToNow?.minus(MINUTES_BEFORE_NOW) ?: newDay.first.toFloat()
         val layout = newDay.layout
         var columnsBefore: CalendarLayout? = null
         if (old == null) {
@@ -231,9 +250,8 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
                 columnsBefore = old.layout
             }
         }
-        val nowBefore = old?.takeIf { it.day == newDay.day }?.now
-        if (nowBefore == null) now = newDay.now
         day = newDay
+        if (nowBefore == null) now = minuteOfNow
         columnsBefore?.let(::holdSameColumn)
     }
 
@@ -243,7 +261,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** Moves the line to where the clock is. */
     suspend fun glideToNow() {
-        val end = day?.now
+        val end = minuteOfNow
         val start = now
         if (start != null && end != null) animate(start, end, animationSpec = motionSpec) { value, _ -> now = value }
         now = end
@@ -395,8 +413,25 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         if (!snaps) return
         val width = scale.columnWidth
         val end = snappedColumn(target / width, lastLeft) * width
-        animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) }
+        arriveAt(end) { animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) } }
     }
+
+    private var arrival: Float? = null
+
+    /** Runs [block], which moves the column at [end] to the left edge. */
+    suspend fun arriveAt(end: Float, block: suspend () -> Unit) {
+        arrival = end
+        try {
+            block()
+        } finally {
+            // The next movement may already have begun.
+            if (arrival == end) arrival = null
+        }
+    }
+
+    /** Whether the last bit of a column is left, which hardly anybody sees. The calendar looks as if it were at rest. */
+    val isArriving: Boolean
+        get() = arrival?.let { abs(it - scrollX) < scale.columnWidth * ARRIVED } == true
 
     /** Scrolls without a finger. */
     suspend fun animateScrollBy(distance: Offset) = move(Motion.Scroll) {
@@ -438,7 +473,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** The body without what the toolbar covers. */
     private val uncoveredHeight: Float
-        get() = bodyHeight - (metrics?.endPadding ?: 0f)
+        get() = bodyHeight - (metrics?.bottomPadding ?: 0f)
 
     private fun isWideInView(bounds: Rect) = isInView(bounds.left, bounds.right, scrollX, bodyWidth)
 
@@ -456,7 +491,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** Shows the current time, with titles if the whole day was in view or a zoom was on its way. */
     suspend fun goToNow() {
-        val now = day?.closestToNow ?: return
+        val now = closestToNow ?: return
         val isOnItsWay = motion == Motion.Zoom && zoom < ZoomLevel.Titles.zoom()
         if (level == ZoomLevel.Overview || isHalfFaded || isOnItsWay) {
             animateTo(ZoomLevel.Titles, Anchor(now, left, Offset(railWidth, 0f), SHARE_ABOVE_NOW))
@@ -543,7 +578,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** Where the buttons zoom: the left column stays, and so does the current time if it is in view. */
     fun focusOfButtons(): Offset {
-        val now = day?.now?.takeIf { it in minutesInView }
+        val now = minuteOfNow?.takeIf { it in minutesInView }
         return Offset(railWidth, if (now != null) yOf(now) else headerHeight + bodyHeight / 3)
     }
 
@@ -554,6 +589,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         private const val ZOOM_TOLERANCE = 0.05f
         private const val ALMOST_OVERVIEW = 0.12f
         private const val COMPOSED_AHEAD = 0.5f
+
+        /** The part of a column. */
+        private const val ARRIVED = 0.1f
 
         /** Springs end a hundredth before their target, which must not be seen. */
         private const val PROGRESS_STEPS = 1000f

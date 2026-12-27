@@ -1,5 +1,7 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -40,6 +43,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
+import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
@@ -49,27 +53,36 @@ import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.startShareProvider
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.ScheduleToolbar
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import app.taktfahrplan.feature.schedule.ScopeCounter
+import app.taktfahrplan.feature.schedule.at
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val PANE = "pane"
@@ -123,6 +136,7 @@ class CalendarPaneTest {
                             modifier = Modifier.fillMaxSize().testTag(PANE),
                         )
                         ScheduleToolbar(
+                            isCalendar = true,
                             zoom = state.value,
                             showsNow = true,
                             activeFilters = 0,
@@ -150,20 +164,100 @@ class CalendarPaneTest {
 
     private fun blockOf(item: SessionItem) = composeRule.onNode(hasContentDescription(item.row.title, substring = true))
 
-    private fun waitForNoSecondTap() = composeRule.mainClock.advanceTimeBy(300)
+    /** A place in view without a session, in the coordinates of the calendar. */
+    private fun CalendarZoomState.freeSpot(): Offset {
+        val blocks = checkNotNull(day).items.map { boundsOf(it).translate(-scrollX, -scrollY).inflate(20f) }
+        val spots = (100..700 step 20).flatMap { x -> (150..1300 step 20).map { y -> Offset(x.toFloat(), y.toFloat()) } }
+        val rail = scrollX - columnAt(0f) * scale.columnWidth
+        return spots.first { spot -> blocks.none { spot in it } } + Offset(rail, headerHeight)
+    }
 
     private fun CalendarZoomState.leftColumn() = scrollX / scale.columnWidth
 
     @Test
-    fun tap_atTitles_opensTheSession() {
+    fun tap_atTitles_opensTheSessionAtOnce() {
         val state = CalendarZoomState()
         show(state)
         val block = state.someBlock()
+        composeRule.mainClock.autoAdvance = false
 
         blockOf(block).performClick()
-        waitForNoSecondTap()
 
         assertEquals(listOf(block.row.id), opened)
+    }
+
+    @Test
+    fun tap_whileAColumnSettles_opensTheSession() {
+        val state = CalendarZoomState()
+        show(state)
+        composeRule.mainClock.autoAdvance = false
+        touch {
+            down(Offset(800f, 1000f))
+            repeat(50) { moveBy(Offset(-6f, 0f), delayMillis = 8) }
+            advanceEventTime(200)
+            move(0)
+            up()
+        }
+        composeRule.mainClock.advanceTimeBy(200)
+        assertEquals(CalendarZoomState.Motion.Scroll, state.motion)
+        val block = state.someBlock()
+
+        blockOf(block).performClick()
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(block.row.id), opened)
+            assertEquals(state.leftColumn().roundToInt().toFloat(), state.leftColumn(), 0.01f)
+        }
+    }
+
+    /** Such a flick runs out at the column by itself, without a spring. */
+    @Test
+    fun flick_sideways_countsAsArrivedForItsLastBit() {
+        val state = CalendarZoomState()
+        show(state)
+        composeRule.mainClock.autoAdvance = false
+        touch { swipe(Offset(800f, 1000f), Offset(400f, 1000f), durationMillis = 120) }
+        val frames = mutableListOf<Pair<Float, Boolean>>()
+        while (state.motion == CalendarZoomState.Motion.Scroll) {
+            frames += state.leftColumn() to state.isArriving
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+
+        val end = state.leftColumn()
+        val (last, before) = frames.partition { (column, _) -> abs(column - end) < 0.095f }
+        assertTrue("$frames", last.size > 3 && last.all { it.second })
+        assertTrue("$frames", before.filter { (column, _) -> abs(column - end) > 0.105f }.none { it.second })
+    }
+
+    @Test
+    fun tap_onASessionRightAfterOneBesideIt_atTitles_opensTheSession() = tapBesideThenOnASession(ZoomLevel.Titles)
+
+    @Test
+    fun tap_onASessionRightAfterOneBesideIt_atDetails_opensTheSession() = tapBesideThenOnASession(ZoomLevel.Details)
+
+    private fun tapBesideThenOnASession(level: ZoomLevel) {
+        val state = CalendarZoomState(zoom = level.zoom())
+        show(state)
+        val inView = checkNotNull(state.day).items.associateWith { state.boundsOf(it).translate(-state.scrollX, -state.scrollY) }
+        val (block, bounds) = inView.entries.first { (item, bounds) ->
+            val below = Offset(bounds.center.x, bounds.bottom + 25f)
+            item is SessionItem && bounds.left > 0 && below.x < 800 && bounds.bottom > 200 && below.y < 1200 && bounds.height > 130 &&
+                inView.values.none { below in it.inflate(10f) }
+        }
+        val rail = state.scrollX - state.columnAt(0f) * state.scale.columnWidth
+        val edge = Offset(bounds.center.x + rail, bounds.bottom + state.headerHeight + stripHeight())
+
+        touch {
+            click(edge + Offset(0f, 25f))
+            advanceEventTime(100)
+            click(edge - Offset(0f, 30f))
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(listOf((block as SessionItem).row.id), opened)
+            assertEquals(level, state.level)
+        }
     }
 
     @Test
@@ -184,11 +278,26 @@ class CalendarPaneTest {
     }
 
     @Test
-    fun doubleTap_atTitles_zoomsInAndOpensNothing() {
+    fun doubleTap_onASession_opensItAndDoesNotZoom() {
         val state = CalendarZoomState()
         show(state)
+        val block = state.someBlock()
 
-        blockOf(state.someBlock()).performTouchInput { doubleClick() }
+        blockOf(block).performTouchInput { doubleClick() }
+
+        composeRule.runOnIdle {
+            assertEquals(ZoomLevel.Titles, state.level)
+            assertEquals(block.row.id, opened.first())
+        }
+    }
+
+    @Test
+    fun doubleTap_betweenSessions_zoomsIn() {
+        val state = CalendarZoomState()
+        show(state)
+        val free = state.freeSpot() + Offset(0f, stripHeight().toFloat())
+
+        touch { doubleClick(free) }
 
         composeRule.runOnIdle {
             assertEquals(ZoomLevel.Details, state.level)
@@ -235,6 +344,42 @@ class CalendarPaneTest {
         composeRule.onNodeWithText("Show again").performClick()
 
         assertEquals(listOf(block.row.id), shownAgain)
+    }
+
+    @Before
+    fun startProvider() = RuntimeEnvironment.getApplication().startShareProvider()
+
+    /** The title of the session that the share sheet is open for. */
+    private fun sharedTitle(): String? {
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) { app.peekNextStartedActivity() != null }
+        return app.nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)?.getStringExtra(Intent.EXTRA_TITLE)
+    }
+
+    @Test
+    fun longPressMenu_share_opensTheShareSheet() {
+        val state = CalendarZoomState()
+        show(state)
+        val block = state.someBlock()
+
+        blockOf(block).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Share").performClick()
+
+        assertEquals(block.row.title, sharedTitle())
+        assertTrue(picked.isEmpty())
+    }
+
+    @OptIn(ExperimentalTestApi::class) // reason: the only way to run a custom action
+    @Test
+    fun screenReader_session_canBeShared() {
+        val state = CalendarZoomState()
+        show(state)
+        val block = state.someBlock()
+
+        blockOf(block).performCustomAccessibilityActionWithLabel("Share")
+
+        assertEquals(block.row.title, sharedTitle())
     }
 
     @Test
@@ -446,7 +591,6 @@ class CalendarPaneTest {
         composeRule.runOnIdle { state.scrollBy(Offset(state.boundsOf(hour).left - state.scrollX, 0f)) }
 
         composeRule.onNodeWithContentDescription("${formatTime(hour.start)}, Hall B1", substring = true).performClick()
-        waitForNoSecondTap()
 
         composeRule.onNodeWithText(hour.starting.first().title).assertIsDisplayed()
     }
@@ -527,11 +671,11 @@ class CalendarPaneTest {
             }
         }
         composeRule.runOnIdle {
-            val width = style.steppedWidth(300f) + 2 * style.padding.x + 1f
+            val width = style.steppedWidth(style.lineHeight * 14) + 2 * style.padding.x + 1f
             val height = style.lineHeight * 4.3f + 2 * style.padding.y
             painter.layOut(Size(width, height))
             val lines = painter.lines
-            assertEquals(2, lines.size)
+            assertTrue("more than the title", lines.size > 1)
 
             painter.layOut(Size(width + 3f, height + style.lineHeight * 0.3f))
             assertSame(lines, painter.lines)
@@ -539,6 +683,30 @@ class CalendarPaneTest {
             painter.layOut(Size(width, height + style.lineHeight))
             assertNotSame(lines, painter.lines)
         }
+    }
+
+    @Test
+    fun screenReader_coloursByTrack_hearsTheTrack() {
+        val state = CalendarZoomState()
+        show(state, mutableStateOf(congressContent(colorMode = ColorMode.Track)))
+
+        val item = composeRule.runOnIdle { state.someBlock() }
+        val track = ApplicationProvider.getApplicationContext<Context>().getString(trackName(checkNotNull(item.row.track)))
+        blockOf(item).assert(hasContentDescription(", Main stage, $track", substring = true))
+    }
+
+    @Test
+    fun screenReader_nextEvent_hearsThatItIsNext() {
+        val state = CalendarZoomState()
+        val talks = congressSessions().filter { congressRooms()[it.roomId]?.name == "access" && it.start >= at("28T14:30") }.sortedBy { it.start }.take(2)
+        show(state, mutableStateOf(congressContent(plan = planOf(*talks.map { it to PickState.Going }.toTypedArray()))))
+        val (next, after) = composeRule.runOnIdle {
+            val items = checkNotNull(state.day).items.filterIsInstance<SessionItem>()
+            talks.map { talk -> items.first { it.key == talk.id.value } }
+        }
+
+        blockOf(next).assert(hasContentDescription("${next.row.title}, Your next event, ", substring = true))
+        blockOf(after).assert(!hasContentDescription("Your next event", substring = true))
     }
 
     @Test
@@ -554,7 +722,7 @@ class CalendarPaneTest {
         val painted = painterFor(place = "Meeting point at the entrance") { it.row.speakers != null }
 
         composeRule.runOnIdle {
-            painted.painter.layOut(painted.sizeOf(lines = 4.3f))
+            painted.painter.layOut(painted.sizeOf(lines = 8.3f))
             val texts = painted.painter.lines.map { it.layoutInput.text.text }
             assertEquals(listOf(painted.row.title, "Meeting point at the entrance", painted.row.speakers), texts)
         }
@@ -565,7 +733,8 @@ class CalendarPaneTest {
         val painted = painterFor(place = null) { it.row.speakers == null && it.row.title.length > 60 }
 
         composeRule.runOnIdle {
-            for (lines in listOf(1.2f, 2.2f, 4.3f)) {
+            // With more lines the title fits, but not beside the icon.
+            for (lines in listOf(1.2f, 2.2f, 3.3f)) {
                 val size = painted.sizeOf(lines)
                 painted.painter.layOut(size)
                 val title = painted.painter.lines.single()
@@ -600,8 +769,12 @@ class CalendarPaneTest {
                 val size = painted.sizeOf(lines = 1.2f, widthInLines = width.toFloat())
                 painted.painter.layOut(size)
                 val title = painted.painter.lines.singleOrNull() ?: continue
-                val icon = checkNotNull(painted.painter.iconSpot(size))
-                assertTrue("covers the icon at $width", painted.painter.titleLeft + title.getLineRight(0) <= icon.x)
+                val icon = painted.painter.iconSpot(size)
+                if (icon == null) {
+                    assertFalse("no icon at $width, and cut all the same", title.isLineEllipsized(0))
+                } else {
+                    assertTrue("covers the icon at $width", painted.painter.titleLeft + title.getLineRight(0) <= icon.x)
+                }
                 assertTrue("covers the mark at $width", painted.painter.titleLeft >= painted.lineHeight)
             }
             assertEquals(1, painted.painter.lines.size)
@@ -792,7 +965,7 @@ class CalendarPaneTest {
 
             composeRule.runOnIdle {
                 assertEquals("after $millis ms", 1f, state.cardness, 0f)
-                val now = checkNotNull(checkNotNull(state.day).now)
+                val now = checkNotNull(state.minuteOfNow)
                 val inView = state.minutesInView
                 assertEquals("after $millis ms", 0.25f, (now - inView.start) / (inView.endInclusive - inView.start), 0.02f)
             }

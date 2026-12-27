@@ -1,69 +1,42 @@
 # Taktfahrplan
 
-Android-App für den 40C3. Sie zeigt das Programm, hilft beim Planen des Tages und findet spontan den nächsten Vortrag.
+Android app for the 40C3. It shows the schedule, helps you plan your day and tells you when to leave.
 
-Kein offizielles Angebot des CCC. Kein Account, kein Tracking, kein eigener Server.
+<p>
+  <img src="docs/images/now.png" width="32%" alt="Now: countdown to the next event and what fits in before it">
+  <img src="docs/images/calendar.png" width="32%" alt="Calendar with the main stages side by side">
+  <img src="docs/images/my-day.png" width="32%" alt="My day with picked events, gaps and an overlap">
+</p>
 
-## Voraussetzungen
+- Calendar and list with main stages, workshops and self-organized sessions
+- Filters by kind, track, language, time and «not recorded»
+- Mark events as going or maybe, sort out overlaps later
+- «Now» shows what is running, what fits into your gap and how long the walk is
+- Reminders when you have to go, and a message when an event moves or gets cancelled
+- Links to streams and recordings
 
-- JDK 21
-- Android SDK mit `platforms;android-37.1` und `build-tools;37.0.0`, Pfad in `ANDROID_HOME` oder als `sdk.dir` in `local.properties`
-- Android 14 oder neuer auf dem Handy
+Works offline once the schedule is loaded. No account, no tracking, no server of our own.
 
-## Bauen
+This is a private project and not an official app of the CCC.
 
-| Befehl | Zweck |
-|---|---|
-| `./gradlew check` | Tests, Lint und Screenshot-Vergleich. Gate vor jedem Commit. |
-| `./gradlew :app:assembleGithubDebug` | Debug-APK, braucht keinen Keystore |
-| `./gradlew testDebugUnitTest` | Tests aller Android-Module. Nur `:app:testGithubDebugUnitTest` nimmt in der App `--tests` an, `testDebugUnitTest` ist dort ein Alias. |
-| `./gradlew :app:recordRoborazziDebug` | Referenzbilder in `src/test/screenshots` neu aufnehmen |
-| `./gradlew :app:assembleGithubRelease` | signierte APK für GitHub in `app/build/outputs/apk/github/release` |
-| `./gradlew :app:assembleStoreRelease` | signierte APK für F-Droid und Google Play in `app/build/outputs/apk/store/release` |
+## Install
 
-Die APK für GitHub aktualisiert sich selbst. In der APK für Stores fehlen der Code und die Berechtigungen dafür, `check` prüft das.
+Needs Android 14 or newer and an arm64 phone. Take the APK from the [releases](https://github.com/Che4ter/taktfahrplan/releases), after that the app updates itself. F-Droid and Google Play are planned.
 
-Die Version der App steht in `gradle/libs.versions.toml` unter `taktfahrplan`. Der `versionCode` wird daraus berechnet.
+## Build
 
-## Release signieren
-
-Der Keystore liegt ausserhalb des Repos. Der Pfad zu seinen Zugangsdaten steht in `~/.gradle/gradle.properties`:
-
-```properties
-taktfahrplan.keystore.properties=/pfad/zu/keystore.properties
+```sh
+./gradlew :app:assembleGithubDebug
 ```
 
-Inhalt von `keystore.properties`, `storeFile` ist relativ zu dieser Datei:
+Needs JDK 21 and the Android SDK. More in [Building and releasing](docs/building.md). Design and notes for contributors are in German, see [design](docs/superpowers/specs/2026-12-26-taktfahrplan-design.md) and [AGENTS.md](AGENTS.md).
 
-```properties
-storeFile=taktfahrplan-release.p12
-storePassword=…
-keyAlias=taktfahrplan
-keyPassword=…
-```
+## Credits
 
-Ohne diese Datei brechen nur die Release-Builds ab.
+- Schedule, streams and recordings from the [CCC](https://events.ccc.de) and [media.ccc.de](https://media.ccc.de)
+- Rooms and walking times based on [c3nav](https://40c3.c3nav.de)
+- Icon colours from the [40C3 style guide](https://events.ccc.de/congress/2026/infos/styleguide/) (CC0)
 
-Der SHA-256 des öffentlichen Zertifikats steht in `gradle.properties` unter `taktfahrplan.releases.certificate`. `tools/release.sh` nimmt kein anderes an.
+## License
 
-**Keystore sichern.** Android installiert Updates nur mit demselben Schlüssel. Geht er verloren, müssen alle die App neu installieren und verlieren ihren Plan.
-
-## Auf GitHub veröffentlichen
-
-Die App sucht Updates in den Releases des Repositorys, das in `gradle.properties` unter `taktfahrplan.releases.repository` steht.
-
-1. Version in `gradle/libs.versions.toml` erhöhen und `./gradlew :app:assembleGithubRelease` ausführen.
-2. Je eine Textdatei mit den Neuerungen auf Deutsch und Englisch schreiben.
-3. `tools/release.sh APK NEU_DE NEU_EN` prüft Signatur und Version gegen den letzten Release, schreibt `latest.json` und zeigt den Befehl zum Veröffentlichen. Beim ersten Mal vergleicht `--previous ALTE.apk` mit der zuletzt verteilten APK.
-4. Den Befehl ausführen. Tag und Dateinamen müssen so bleiben, und der Release darf kein Pre-Release sein, sonst findet ihn die App nicht.
-
-`tools/release_test.sh` testet das Skript mit eigenen Testschlüsseln.
-
-## Mehr
-
-- [Design](docs/superpowers/specs/2026-12-26-taktfahrplan-design.md)
-- [Hinweise für die Arbeit am Code](AGENTS.md)
-
-## Gestaltung
-
-Das Icon ist eine eigene Zeichnung mit den Farben des [Styleguides zum 40C3](https://events.ccc.de/congress/2026/infos/styleguide/), der unter CC0 steht.
+The code is [GPL-3.0-or-later](LICENSE). That does not cover the schedule and the room data, they are not ours.
