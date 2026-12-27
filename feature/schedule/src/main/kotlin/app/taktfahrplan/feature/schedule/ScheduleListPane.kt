@@ -161,6 +161,9 @@ private fun ScheduleUiState.Content.indexOf(groupIndex: Int): Int =
 internal fun ScheduleUiState.Content.indexOfNow(): Int? =
     listGroups.indexOfFirst { it.id == nowGroupId }.takeIf { it >= 0 }?.let(::indexOf)
 
+/** Where the list starts to show the current time first. What is over stays out of view, or behind its button at the top. */
+internal fun ScheduleUiState.Content.indexToStartAtNow(): Int = indexOfNow()?.takeIf { earlier?.shown == true } ?: 0
+
 /** Where in the results [day] starts, or the next day that has any. */
 internal fun ScheduleUiState.Content.indexOfDay(day: CongressDay): Int =
     listGroups.indexOfFirst { it.day >= day }.takeIf { it >= 0 }?.let(::indexOf) ?: 0

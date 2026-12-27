@@ -54,6 +54,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import android.provider.Settings as SystemSettings
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.hours
 
 /** What a phone composes in one frame when nothing new comes into view. */
 private const val SCOPES_PER_FRAME = 4
@@ -169,11 +170,12 @@ class ScheduleMotionTest {
 
     // The time in view
 
+    private val clock = clockAt("28T14:05")
+
     private fun showRoute(
         view: ScheduleView,
         settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view)),
     ) {
-        val clock = clockAt("28T14:05")
         val schedule = FakeScheduleRepository(congressSessions(), congressRooms(), clock)
         val plan = FakePlanRepository(schedule)
         val viewModel =
@@ -220,6 +222,22 @@ class ScheduleMotionTest {
 
         showView("Calendar")
         assertEquals(time, timeInCalendar())
+    }
+
+    /** What the visitor looks at in the calendar counts more than the new day. */
+    @Test
+    fun view_calendarScrolledOnANewCongressDay_listStartsThere() {
+        showRoute(ScheduleView.Calendar)
+        clock.advanceBy(24.hours)
+        clock.onAppVisible()
+        composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 700f)) }
+        val time = composeRule.runOnIdle { timeInCalendar() }
+        assertTrue(time, time > "16:00")
+
+        showView("List")
+
+        val inList = timeInList()
+        assertTrue("$inList after $time", inList >= time && inList.take(2).toInt() <= time.take(2).toInt() + 1)
     }
 
     /** Shows the list for the first time, in the evening. */
