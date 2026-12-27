@@ -261,6 +261,18 @@ class StoredPlanNewsTest {
     }
 
     @Test
+    fun changes_removalUndone_stay() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+
+        val removal = app.plan.setPick(a.id, null)
+        app.sync(moved, b, other)
+        app.plan.undo(removal)
+
+        assertEquals(listOf(a.movedTo(moved)), app.changes())
+    }
+
+    @Test
     fun changes_otherPickState_stay() = runTest {
         val app = app()
         app.sync(moved, b, other)

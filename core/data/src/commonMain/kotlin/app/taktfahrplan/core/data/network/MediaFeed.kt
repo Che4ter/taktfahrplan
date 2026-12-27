@@ -8,15 +8,19 @@ import app.taktfahrplan.core.data.network.dto.StreamRoomDto
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
-import java.net.SocketTimeoutException
+import java.io.InterruptedIOException
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Call
+import okhttp3.Connection
+import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import okio.IOException
 
 internal val streamFeedUrl: HttpUrl = "https://streaming.media.ccc.de/streams/v2.json".toHttpUrl()
@@ -66,21 +70,36 @@ internal class HttpMediaFeed(
     override suspend fun recordings(etag: String?): MediaResult<Map<SessionId, String>> =
         load(recordingsUrl, etag, ::parseRecordings)
 
-    private suspend fun <T> load(url: HttpUrl, etag: String?, parse: (String) -> T): MediaResult<T> = try {
-        client().newCall(requestFor(url, etag)).await { response ->
-            when {
-                response.code == HTTP_NOT_MODIFIED -> MediaResult.NotModified
-                !response.isSuccessful -> MediaResult.Failed(response.retryAfter(clock.now()))
-                else -> response.textOrNull()?.let { MediaResult.Fresh(parse(it), response.header("ETag")) } ?: MediaResult.Failed()
-            }
+    private suspend fun <T> load(url: HttpUrl, etag: String?, parse: (String) -> T): MediaResult<T> {
+        val call = client().newCall(requestFor(url, etag))
+        val connection = ConnectionListener()
+        call.addEventListener(connection)
+        return try {
+            call.await { it.toResult(parse) }
+        } catch (_: InterruptedIOException) {
+            // Any timeout. Until there is a connection the network is to blame, and after that a server under load.
+            if (connection.isMade) MediaResult.Failed() else MediaResult.Offline
+        } catch (_: IOException) {
+            MediaResult.Offline
+        } catch (_: SerializationException) {
+            MediaResult.Failed()
         }
-    } catch (_: SocketTimeoutException) {
-        // Something was there, but too slow. More requests do not help a server under load.
-        MediaResult.Failed()
-    } catch (_: IOException) {
-        MediaResult.Offline
-    } catch (_: SerializationException) {
-        MediaResult.Failed()
+    }
+
+    private fun <T> Response.toResult(parse: (String) -> T): MediaResult<T> = when {
+        code == HTTP_NOT_MODIFIED -> MediaResult.NotModified
+        !isSuccessful -> MediaResult.Failed(retryAfter(clock.now()))
+        else -> textOrNull()?.let { MediaResult.Fresh(parse(it), header("ETag")) } ?: MediaResult.Failed()
+    }
+}
+
+private class ConnectionListener : EventListener() {
+    @Volatile
+    var isMade = false
+        private set
+
+    override fun connectionAcquired(call: Call, connection: Connection) {
+        isMade = true
     }
 }
 

@@ -67,13 +67,13 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
     }
 
     /** Has to be called once [new] has replaced [old], and drops what the visitor does not have to hear any more. */
-    suspend fun afterReplace(old: ScheduleRows, new: ScheduleRows, picks: List<PickEntity>?) {
+    suspend fun afterReplace(old: ScheduleRows, new: ScheduleRows) {
         val after = new.sessions.associateBy { it.id }
         val roomNames = old.roomNames()
         val newRoomNames = new.roomNames()
-        val picked = picks?.mapTo(HashSet()) { it.id }
         edit { known ->
-            known.filter { picked == null || it.id in picked }.mapNotNull { entry ->
+            // Those that are not in the plan stay too, because an undo can bring them back.
+            known.mapNotNull { entry ->
                 val current = after[entry.id]?.toKnown(newRoomNames) ?: return@mapNotNull entry.takeUnless { isOver(it, it) }
                 // A change that the visitor was told about does not just disappear when it is taken back.
                 val baseline = if (entry.saysTheSameAs(current)) entry.told?.let { it.copy(roomName = roomNames[it.roomId]) } else entry
