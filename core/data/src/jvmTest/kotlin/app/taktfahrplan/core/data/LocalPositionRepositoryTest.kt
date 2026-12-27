@@ -63,6 +63,19 @@ class LocalPositionRepositoryTest {
     }
 
     @Test
+    fun lastSetAt_afterThePositionExpired_isStillKnown() = runTest {
+        val repository = LocalPositionRepository(store(), clock)
+        assertNull(repository.lastSetAt.first())
+        val then = clock.now()
+        repository.setRoom(RoomId("one"))
+
+        clock.advanceBy(24.hours)
+
+        assertNull(repository.position.first())
+        assertEquals(then, repository.lastSetAt.first())
+    }
+
+    @Test
     fun position_nextCongressDay_noLongerCounts() = runTest {
         val clock = FakeClock(Instant.parse("2026-12-28T05:30:00+01:00"))
         val repository = LocalPositionRepository(store(), clock)

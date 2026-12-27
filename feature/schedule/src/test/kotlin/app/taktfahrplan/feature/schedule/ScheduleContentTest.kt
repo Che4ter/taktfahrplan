@@ -15,6 +15,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.feature.schedule.calendar.pickMenuState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -29,7 +30,7 @@ class ScheduleContentTest {
         plan: Plan = Plan(emptyMap(), emptyList(), emptySet()),
         sync: SyncState = synced,
         new: Set<String> = emptySet(),
-    ) = contentOf(Schedule(sessions, rooms, new.mapTo(HashSet(), ::SessionId)), plan, Settings(), sync, at(now), input)
+    ) = contentOf(Schedule(sessions, rooms, added = new.mapTo(HashSet(), ::SessionId)), plan, Settings(), sync, at(now), input)
 
     private fun planOf(vararg picks: Pair<Session, PickState>, dismissed: Set<String> = emptySet()) = Plan(
         picks = picks.associate { (it, state) -> it.id to PlannedSession(it.id, state, it.title, it.start, it.end, null) },
@@ -96,6 +97,18 @@ class ScheduleContentTest {
         val content = content(sessions, plan = planOf(picked to PickState.Maybe))
 
         assertEquals(listOf(listOf("picked", "access", "fork", "workshop", "community")), content.ids)
+    }
+
+    @Test
+    fun row_anyKindWithRecording_canBeWatchedLater() {
+        val sessions = listOf(
+            session("workshop", "27T14:00"),
+            session("unrecorded workshop", "27T15:00").copy(recordingPlanned = false),
+            session("unrecorded talk", "27T16:00", kind = SessionKind.MainStage).copy(recordingPlanned = false),
+        )
+
+        val rows = content(sessions).listGroups.flatMap { it.rows }
+        assertEquals(listOf("workshop"), rows.filter { it.pickMenuState.hasRecording }.map { it.id.value })
     }
 
     @Test
@@ -301,6 +314,16 @@ class ScheduleContentTest {
         assertEquals(listOf("access", "distribute", "fork", "inspect", "modify"), schedule.stages.map { it.name })
         // The stages are all there is in A4 and B7.
         assertEquals(listOf(Hall.A1, Hall.A4Upper, Hall.B1, Hall.B2, Hall.B3, Hall.B4, Hall.Entrance), schedule.halls)
+    }
+
+    @Test
+    fun filter_hallThatIsNotOffered_isDropped() {
+        val filter = ScheduleFilter(halls = setOf(Hall.FoyerEast))
+
+        val content = content(listOf(session("a", "27T14:00")), input = ScheduleInput(filter = filter))
+
+        assertEquals(listOf(listOf("a")), content.ids)
+        assertEquals(ScheduleFilter(), content.filter)
     }
 
     @Test

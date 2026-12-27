@@ -9,6 +9,8 @@ import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class KeysTest {
     private val json = Json { serializersModule = navigationSerializersModule }
@@ -33,12 +35,22 @@ class KeysTest {
             ImportKey(SharedSessions.None),
             ShortlistKey(CongressDay.Day2),
             SettingsKey,
+            LicensesKey,
         )
 
         keys.forEach { key ->
             val serializer = PolymorphicSerializer(NavKey::class)
             assertEquals(key, json.decodeFromString(serializer, json.encodeToString(serializer, key)))
         }
+    }
+
+    @Test
+    fun showsPlanChanges_onlyScreensWithSessions_isTrue() {
+        val event = EventKey(SessionId("6a1f"))
+        val shortlist = ShortlistKey(CongressDay.Day2)
+
+        listOf(NowKey, ScheduleKey, PlanKey, event, shortlist).forEach { assertTrue(it.showsPlanChanges, "$it") }
+        listOf(SettingsKey, ImportKey(SharedSessions.None)).forEach { assertFalse(it.showsPlanChanges, "$it") }
     }
 
     @Test

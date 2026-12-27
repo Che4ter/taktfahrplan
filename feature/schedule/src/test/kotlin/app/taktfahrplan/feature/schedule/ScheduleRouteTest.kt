@@ -1,6 +1,8 @@
 package app.taktfahrplan.feature.schedule
 
+import android.content.Context
 import android.os.Looper
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
@@ -10,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -36,8 +39,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
@@ -48,15 +54,18 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.core.testing.dismiss
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +75,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
+import android.provider.Settings as SystemSettings
+
+private const val CALENDAR_HINT = "Press and hold an event to plan it"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -89,11 +101,11 @@ class ScheduleRouteTest {
         plan: PlanRepository = FakePlanRepository(schedule),
         clock: FakeClock = this.clock,
         view: ScheduleView = ScheduleView.List,
+        settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view, pickHintShown = true)),
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
-        val settings = FakeSettingsRepository(Settings(scheduleView = view))
         val viewModel =
-            ScheduleViewModel(schedule, plan, settings, clock, SavedStateHandle(), Dispatchers.Main)
+            ScheduleViewModel(schedule, plan, settings, FakePlanNewsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed
@@ -103,7 +115,10 @@ class ScheduleRouteTest {
 
     private fun list() = composeRule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
 
-    private fun pickOf(plan: PlanRepository, id: String) = runBlocking { plan.plan.first().picks[SessionId(id)]?.state }
+    private fun pickOf(plan: PlanRepository, id: String): PickState? {
+        composeRule.waitForIdle()
+        return runBlocking { plan.plan.first().picks[SessionId(id)]?.state }
+    }
 
     @Test
     fun list_wholeCongressDay_scrollsToItsLastSession() {
@@ -233,6 +248,7 @@ class ScheduleRouteTest {
         val plan = FakePlanRepository(schedule)
         show(plan = plan)
         composeRule.onNodeWithContentDescription("Plan “Running talk”").performClick()
+        assertEquals(PickState.Going, pickOf(plan, "running"))
 
         plan.failing = true
         composeRule.onNodeWithText("Undo").performClick()
@@ -266,6 +282,167 @@ class ScheduleRouteTest {
         assertEquals(PickState.Maybe, pickOf(plan, "running"))
         composeRule.onNodeWithText("Marked as maybe").assertIsDisplayed()
         assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun swipe_bothWays_keepsTheRowAndCanBeUndone() {
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        assertEquals(PickState.Going, pickOf(plan, "running"))
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals(PickState.Maybe, pickOf(plan, "running"))
+        composeRule.onNodeWithText("Running talk").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Undo").performClick()
+        assertEquals(PickState.Going, pickOf(plan, "running"))
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun longPress_no_takesTheSessionOutOfTheList() {
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Running talk").assertDoesNotExist()
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.onNodeWithText("Running talk").assertIsDisplayed()
+    }
+
+    private fun showDismissed(plan: PlanRepository) {
+        runBlocking { plan.dismiss("running") }
+        show(plan = plan)
+        composeRule.onNodeWithText("Running talk").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithText("Show dismissed (1)").performScrollTo().performClick()
+        composeRule.onNodeWithText("Show 3 events").performClick()
+    }
+
+    private fun dismissed(plan: PlanRepository): Set<String> {
+        composeRule.waitForIdle()
+        return runBlocking { plan.plan.first().dismissed }
+    }
+
+    @Test
+    fun dismissedSession_showAgain_canBeUndone() {
+        val plan = FakePlanRepository(schedule)
+        showDismissed(plan)
+        composeRule.onNodeWithText("Running talk").assert(hasText("Dismissed")).performTouchInput { longClick() }
+
+        composeRule.onNodeWithText("Show again").performClick()
+        assertEquals(emptySet<String>(), dismissed(plan))
+        composeRule.onNodeWithText("Shown again").assertIsDisplayed()
+        composeRule.onNodeWithText("Running talk").assert(!hasText("Dismissed"))
+
+        composeRule.onNodeWithText("Undo").performClick()
+        assertEquals(setOf("running"), dismissed(plan))
+    }
+
+    @Test
+    fun dismissedSession_planned_comesBackWithItsRepeats() {
+        val plan = FakePlanRepository(schedule)
+        showDismissed(plan)
+
+        composeRule.onNodeWithContentDescription("Plan “Running talk”").performClick()
+
+        assertEquals(PickState.Going, pickOf(plan, "running"))
+        assertEquals(emptySet<String>(), dismissed(plan))
+    }
+
+    private fun FakeSettingsRepository.isHintShown() = runBlocking { settings.first().pickHintShown }
+
+    @Test
+    fun firstList_nudgesOnce() {
+        val settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.List))
+        composeRule.mainClock.autoAdvance = false
+        show(settings = settings)
+
+        val seen = mutableSetOf<String>()
+        repeat(400) {
+            composeRule.mainClock.advanceTimeByFrame()
+            listOf("Going", "Maybe").filterTo(seen) { composeRule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        }
+
+        assertEquals(setOf("Going", "Maybe"), seen)
+        assertTrue(settings.isHintShown())
+    }
+
+    @Test
+    fun firstCalendar_saysHowToPlanOnceForAllViews() {
+        val settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.Calendar))
+        composeRule.mainClock.autoAdvance = false
+        show(settings = settings)
+        composeRule.mainClock.advanceTimeBy(1_500)
+        composeRule.onNodeWithText(CALENDAR_HINT).assertIsDisplayed()
+        assertFalse(settings.isHintShown())
+
+        // Counts as read by now, but stays for slower readers.
+        composeRule.mainClock.advanceTimeBy(1_500)
+        assertTrue(settings.isHintShown())
+        composeRule.onNodeWithText(CALENDAR_HINT).assertIsDisplayed()
+
+        composeRule.mainClock.advanceTimeBy(11_000)
+        composeRule.onNodeWithText(CALENDAR_HINT).assertDoesNotExist()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        composeRule.onNodeWithText("Running talk").assertIsDisplayed()
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+    }
+
+    @Test
+    fun firstCalendar_leftBeforeItIsRead_leavesTheHintToTheList() {
+        val settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.Calendar))
+        composeRule.mainClock.autoAdvance = false
+        show(settings = settings)
+        composeRule.mainClock.advanceTimeBy(500)
+
+        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(500)
+
+        composeRule.onNodeWithText(CALENDAR_HINT).assertDoesNotExist()
+        assertFalse(settings.isHintShown())
+        composeRule.mainClock.advanceTimeBy(5_000)
+        assertTrue(settings.isHintShown())
+    }
+
+    @Test
+    fun hint_visitorAlreadySwipes_isNotNeeded() {
+        val settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.List))
+        composeRule.mainClock.autoAdvance = false
+        show(settings = settings)
+        composeRule.mainClock.advanceTimeBy(100)
+
+        composeRule.onNodeWithText("Later tour").performTouchInput { swipeRight() }
+        composeRule.mainClock.advanceTimeBy(100)
+
+        assertTrue(settings.isHintShown())
+    }
+
+    @Test
+    fun hints_screenReaderOn_areLeftOut() {
+        val manager = ApplicationProvider.getApplicationContext<Context>().getSystemService(AccessibilityManager::class.java)
+        shadowOf(manager).setTouchExplorationEnabled(true)
+        show(settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.Calendar)))
+
+        composeRule.onNodeWithText(CALENDAR_HINT).assertDoesNotExist()
+    }
+
+    @Test
+    fun firstList_withoutAnimations_saysHowToSwipe() {
+        val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        SystemSettings.Global.putFloat(resolver, SystemSettings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        show(settings = FakeSettingsRepository(Settings(scheduleView = ScheduleView.List)))
+
+        composeRule.onNodeWithText("Swipe right or left to plan").assertIsDisplayed()
     }
 
     @Test

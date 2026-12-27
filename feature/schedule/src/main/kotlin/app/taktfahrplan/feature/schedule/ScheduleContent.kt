@@ -14,11 +14,13 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.plannedDays
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
@@ -43,7 +45,12 @@ internal data class ScheduleInput(
 )
 
 /** The whole schedule with what the list looks up in it. */
-internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>, private val added: Set<SessionId> = emptySet()) {
+internal class Schedule(
+    val sessions: List<Session>,
+    val rooms: Map<RoomId, Room>,
+    val changes: Map<SessionId, UnseenChange> = emptyMap(),
+    private val added: Set<SessionId> = emptySet(),
+) {
     val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
 
     /** Where the other rooms are. */
@@ -76,7 +83,9 @@ internal fun contentOf(
     val today = congressDayOf(now)
     val day = input.day ?: nearestCongressDay(now)
     val nextTwoHours = if (day == today) nextTwoHours(now, day) else null
-    val filter = if (input.followsNow && nextTwoHours != null) input.filter.with(nextTwoHours) else input.filter
+    // Nobody could take back a hall that is no longer offered.
+    val offered = input.filter.copy(halls = input.filter.halls.intersect(schedule.halls.toSet()))
+    val filter = if (input.followsNow && nextTwoHours != null) offered.with(nextTwoHours) else offered
     val searching = filter.query.isNotBlank()
     // What still runs belongs to today, even if it started before the day did.
     fun List<Session>.listed() = if (searching) {
@@ -101,8 +110,7 @@ internal fun contentOf(
     return ScheduleUiState.Content(
         day = day,
         today = today,
-        plannedDays = (plan.picks.values.filter { it.state in timedPicks }.map { it.start } + plan.own.map { it.start })
-            .mapTo(HashSet()) { nearestCongressDay(it) },
+        plannedDays = plan.plannedDays(),
         listGroups = parts.past.takeIf { input.showEarlier }.orEmpty() + listOfNotNull(parts.running) + parts.upcoming,
         earlier = parts.past.sumOf { it.count }.takeIf { it > 0 }?.let { Earlier(it, input.showEarlier) },
         nowGroupId = (parts.running ?: parts.upcoming.firstOrNull() ?: parts.past.lastOrNull())
@@ -185,10 +193,12 @@ private class Grouping(
         kind = session.kind,
         track = session.track,
         pick = plan.picks[session.id]?.state,
-        notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
+        recordingPlanned = session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
         isNew = session.id in new,
+        turnedDown = session.repeatKey in plan.dismissed && session.id !in plan.picks,
+        change = schedule.changes[session.id],
     )
 
     private companion object {

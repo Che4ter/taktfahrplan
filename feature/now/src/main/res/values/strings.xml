@@ -2,14 +2,7 @@
 <resources>
     <!-- Title of the screen that says what to do right now -->
     <string name="now_title">Now</string>
-    <string name="now_loading">Loading the schedule</string>
     <!-- Shown on the first start when the schedule could not be loaded -->
-    <string name="now_failed_offline">No connection</string>
-    <string name="now_failed_server">The server does not answer</string>
-    <string name="now_failed_format">The schedule could not be read</string>
-    <string name="now_failed_storage">The schedule could not be stored on this device</string>
-    <string name="now_failed_hint">Once loaded, the schedule also works offline.</string>
-    <string name="now_retry">Try again</string>
 
     <!-- Durations, with a space that does not break the line -->
     <string name="now_minutes">%1$d\u00A0min</string>
@@ -49,6 +42,8 @@
         <item quantity="one">Overlaps with “%2$s” and %1$d more</item>
         <item quantity="other">Overlaps with “%2$s” and %1$d more</item>
     </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">On now in your plan</string>
     <string name="nothing_left">Nothing else is planned for today.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Next in your plan is “%1$s” on %2$s at %3$s.</string>

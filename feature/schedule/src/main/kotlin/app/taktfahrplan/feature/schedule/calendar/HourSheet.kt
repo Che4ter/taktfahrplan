@@ -12,11 +12,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -28,35 +25,41 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.core.ui.rememberClosableSheet
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.rowState
-import kotlinx.coroutines.launch
 
-/** What a folded hall offers within one hour. */
+/** What a folded hall offers within one hour. Any choice for a session closes the sheet, which would cover the way to undo it. */
 @OptIn(ExperimentalMaterial3Api::class) // reason: bottom sheets have no stable API yet
 @Composable
 internal fun HourSheet(
     hour: HourItem,
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onGestureKnown: () -> Unit,
     onUnfold: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheet = rememberBottomSheetState(SheetValue.Hidden)
-    val scope = rememberCoroutineScope()
+    val sheet = rememberClosableSheet(stopsHalfway = true)
     val leaveWith = { action: () -> Unit ->
-        scope.launch {
-            sheet.hide()
+        sheet.close {
             onDismiss()
             action()
         }
-        Unit
     }
-    ModalBottomSheet(onDismiss, sheetState = sheet, shape = MaterialTheme.shapes.large) {
-        HourSheetContent(hour, colorMode, { leaveWith { onOpenSession(it) } }, onTogglePick, onSetPick, { leaveWith(onUnfold) })
+    ModalBottomSheet(onDismiss, sheetState = sheet.state, shape = MaterialTheme.shapes.large) {
+        HourSheetContent(
+            hour = hour,
+            colorMode = colorMode,
+            onOpenSession = { leaveWith { onOpenSession(it) } },
+            onSetPick = { id, pick -> leaveWith { onSetPick(id, pick) } },
+            onSetTurnedDown = { id, turnedDown -> leaveWith { onSetTurnedDown(id, turnedDown) } },
+            onGestureKnown = onGestureKnown,
+            onUnfold = { leaveWith(onUnfold) },
+        )
     }
 }
 
@@ -65,8 +68,9 @@ internal fun HourSheetContent(
     hour: HourItem,
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onGestureKnown: () -> Unit,
     onUnfold: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -79,8 +83,10 @@ internal fun HourSheetContent(
             SessionRow(
                 state = rowState(row, colorMode, isRunning = true),
                 onClick = { onOpenSession(row.id) },
-                onPick = { onTogglePick(row.id) },
+                onPick = { onSetPick(row.id, PickState.Going) },
                 onSetPick = { onSetPick(row.id, it) },
+                onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+                onGestureKnown = onGestureKnown,
             )
         }
         item(key = "title") {

@@ -6,16 +6,22 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.setPick
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -34,15 +40,17 @@ class PlanRouteTest {
     private val schedule = FakeScheduleRepository(listOf(talk, film), mapOf(fork.id to fork))
     private val plan = FakePlanRepository(schedule)
 
-    private fun viewModelWithConflict(): PlanViewModel {
+    private fun viewModelWithConflict(clock: FakeClock = FakeClock()): PlanViewModel {
         runBlocking { listOf(talk, film).forEach { plan.setPick(it.id, PickState.Going) } }
         return PlanViewModel(
             savedState = SavedStateHandle(),
             scheduleRepository = schedule,
             planRepository = plan,
             settingsRepository = FakeSettingsRepository(),
+            mediaRepository = FakeMediaRepository(),
+            planNews = FakePlanNewsRepository(),
             measuredWalks = { MeasuredWalks(emptyMap()) },
-            clock = FakeClock(),
+            clock = clock,
         )
     }
 
@@ -87,6 +95,28 @@ class PlanRouteTest {
         composeRule.onNodeWithContentDescription("Settings").performClick()
         assertEquals(1, settingsOpened)
     }
+
+    @Test
+    fun planRoute_clockPassesSixWhileAnOwnEntryIsWritten_savesOnTheDayBefore() {
+        val clock = FakeClock(berlin("28T05:40"))
+        val viewModel = viewModelWithConflict(clock)
+        composeRule.setContent {
+            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
+        }
+        waitForText("Add your own entry", isThere = true)
+        composeRule.onNodeWithText("Add your own entry").performScrollTo().performClick()
+        composeRule.onNodeWithText("Title").performTextInput("Night shift")
+
+        clock.advanceBy(30.minutes)
+        clock.onAppVisible()
+        composeRule.waitUntil { (viewModel.uiState.value as PlanUiState.Content).day == CongressDay.Day2 }
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+
+        composeRule.waitUntil { own().isNotEmpty() }
+        assertEquals("Night shift" to berlin("28T05:30"), own().single().run { title to start })
+    }
+
+    private fun own() = runBlocking { plan.plan.first().own }
 
     /** The screen follows the state a little later. */
     private fun waitForText(text: String, isThere: Boolean) =

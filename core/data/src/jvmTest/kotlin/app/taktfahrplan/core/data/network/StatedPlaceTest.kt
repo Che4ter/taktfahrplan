@@ -123,7 +123,7 @@ class StatedPlaceTest {
 
         assertEquals(Hall.B4 to 1, rooms.getValue("inspect").let { it.hall to it.floor })
         assertEquals(Hall.A4Upper to 3, rooms.getValue("modify").let { it.hall to it.floor })
-        assertEquals(Hall.B2 to null, rooms.getValue("B2/0_escalator").let { it.hall to it.floor })
+        assertEquals(Hall.B2 to 0, rooms.getValue("B2/0_escalator").let { it.hall to it.floor })
     }
 
     /** What the feed says of rooms that the app knows, to see how far it can be trusted for the others. */
@@ -152,6 +152,7 @@ class StatedPlaceTest {
                 "T*FS&HoC Dome" to Hall.B3,
                 "Alles wird gut (Ausstellungsfläche)" to Hall.A1,
                 "Art&Play Stage" to Hall.Unknown,
+                "Call for Art Workshops" to Hall.Unknown,
             ),
             added.mapValues { it.value.hall },
         )

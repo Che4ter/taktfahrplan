@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.testing.congressRooms
 import kotlin.test.Test
@@ -38,6 +39,8 @@ class RoomPlacesTest {
             "SoS Shanghai" to 2,
             "NapLab" to 1,
             "Hexenhaus" to 0,
+            "B2/0_escalator" to 0,
+            "B1/1_escalator" to 1,
         )
 
         assertEquals(expected, expected.mapValues { (name, _) -> congressRooms().values.single { it.name == name }.floor })
@@ -53,6 +56,19 @@ class RoomPlacesTest {
             assertEquals(Hall.B4, places.hallOf(it.id))
             assertEquals(Hall.B4, it.hall)
             assertEquals(1, it.floor)
+        }
+    }
+
+    /** Neither the schedule nor the map says where it is. */
+    @Test
+    fun roomPlaces_callForArtWorkshops_haveNoPlace() {
+        val room = congressRooms().values.single { it.name == "Call for Art Workshops" }
+
+        assertEquals(Room(room.id, room.name, Hall.Unknown, point = null), room)
+        assertEquals(Hall.Unknown, places.hallOf(room.id))
+        (congressRooms().keys - room.id).forEach { other ->
+            assertEquals(null, walking.minutes(room.id, other))
+            assertEquals(null, walking.minutes(other, room.id))
         }
     }
 

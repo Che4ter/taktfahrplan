@@ -7,14 +7,19 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
+import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.endPickHint
+import app.taktfahrplan.core.data.firstLoad
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -24,8 +29,11 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.plannedDays
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -41,9 +49,11 @@ import kotlinx.coroutines.launch
 /** The visitor's plan for one day, with its conflicts, walks and gaps. */
 class PlanViewModel(
     private val savedState: SavedStateHandle,
-    scheduleRepository: ScheduleRepository,
+    private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
+    mediaRepository: MediaRepository,
+    private val planNews: PlanNewsRepository,
     /** Reads a file the first time, so it is only called in the background. */
     private val measuredWalks: () -> MeasuredWalks,
     clock: ScreenClock,
@@ -52,8 +62,14 @@ class PlanViewModel(
     private val editor = PickEditor(planRepository)
 
     val uiState: StateFlow<PlanUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
-        planRepository.plan,
+        combine(
+            scheduleRepository.sessions,
+            scheduleRepository.rooms,
+            mediaRepository.media,
+            scheduleRepository.firstLoad(),
+            ::Schedule,
+        ),
+        combine(planRepository.plan, planNews.changes, ::Pair),
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::Pair),
         savedState.getStateFlow<CongressDay?>(DAY, null),
         clock.everyMinute(),
@@ -63,35 +79,57 @@ class PlanViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUiState.Loading)
 
     private fun contentOf(
-        schedule: Pair<List<Session>, Map<RoomId, Room>>,
-        plan: Plan,
+        schedule: Schedule,
+        planWithChanges: Pair<Plan, List<UnseenChange>>,
         screen: Pair<ColorMode, PickChange?>,
         selectedDay: CongressDay?,
         now: Instant,
     ): PlanUiState {
-        val (sessions, rooms) = schedule
+        val sessions = schedule.sessions
+        val rooms = schedule.rooms
+        val firstLoad = schedule.firstLoad
+        val (plan, changes) = planWithChanges
+        // A success can arrive before the sessions. What the plan remembers is there without them.
+        val isLoading = if (firstLoad == null) sessions.isEmpty() else firstLoad.error == null
+        if (isLoading && plan.picks.isEmpty() && plan.own.isEmpty()) return PlanUiState.Loading
+        val changesById = changes.associateBy { it.id }
         val (colorMode, lastChange) = screen
         val day = selectedDay ?: nearestCongressDay(now)
-        val rows = rowsOf(day, sessions, rooms, plan, measuredWalks(), now)
+        val rows = rowsOf(day, sessions, rooms, plan, measuredWalks(), now, changesById)
         return PlanUiState.Content(
             day = day,
+            plannedDays = plan.plannedDays(),
+            changes = changes.mapNotNull { change ->
+                sessions.find { it.id == change.id }?.let {
+                    PlannedEvent(it, rooms[it.roomId], plan.picks[it.id]?.state, change)
+                }
+            },
             openCount = shortlistOf(day, sessions, plan, now).count { it.isOpen },
             conflictCount = rows.count { it is PlanRow.Conflict && it.resolution != null },
             rows = rows,
-            watchLater = watchLaterOf(sessions, rooms, plan),
+            watchLater = watchLaterOf(sessions, rooms, plan, schedule.media, now, changesById),
             rooms = rooms.values.sortedWith(compareBy({ !it.isMainStage }, { it.name })),
             newEntryStart = newEntryStart(day, now),
             colorMode = colorMode,
             lastChange = lastChange,
+            noSchedule = firstLoad?.error?.let { NoSchedule(it, retrying = firstLoad.running) },
         )
+    }
+
+    /** Loads the schedule after the first attempt failed. */
+    fun retry() {
+        viewModelScope.launch { scheduleRepository.sync() }
     }
 
     fun selectDay(day: CongressDay) {
         savedState[DAY] = day
     }
 
-    /** Plans a session that fits a gap. */
-    fun attend(id: SessionId) = edit { set(id, PickState.Going) }
+    /** Plans [session] as [pick], or removes it from the plan if that is `null`. */
+    fun setPick(session: Session, pick: PickState?) = edit { set(session, pick) }
+
+    /** Turns down [session] and its repeats. */
+    fun turnDown(session: Session) = edit { turnDown(session) }
 
     fun removePick(id: SessionId) = edit { remove(id) }
 
@@ -104,11 +142,28 @@ class PlanViewModel(
 
     fun undo() = edit { undo() }
 
+    /** Lets go of the [changes] that the visitor has read. */
+    fun onChangesSeen(changes: List<UnseenChange>) {
+        viewModelScope.launch { editor.attempt { planNews.markSeen(changes) } }
+    }
+
     private fun edit(change: suspend PickEditor.() -> Unit) {
         viewModelScope.launch { editor.change() }
     }
 
+    fun endPickHint() {
+        viewModelScope.launch { settingsRepository.endPickHint() }
+    }
+
     fun onChangeShown(change: PickChange) = editor.forget(change)
+
+    private class Schedule(
+        val sessions: List<Session>,
+        val rooms: Map<RoomId, Room>,
+        val media: Media,
+        /** `null` once there is a schedule. */
+        val firstLoad: SyncState?,
+    )
 
     companion object {
         private const val DAY = "day"
@@ -117,6 +172,8 @@ class PlanViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
+            mediaRepository: MediaRepository,
+            planNews: PlanNewsRepository,
             measuredWalks: () -> MeasuredWalks,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
@@ -126,6 +183,8 @@ class PlanViewModel(
                     scheduleRepository = scheduleRepository,
                     planRepository = planRepository,
                     settingsRepository = settingsRepository,
+                    mediaRepository = mediaRepository,
+                    planNews = planNews,
                     measuredWalks = measuredWalks,
                     clock = clock,
                 )

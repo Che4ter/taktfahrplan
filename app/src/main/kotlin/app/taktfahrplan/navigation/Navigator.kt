@@ -43,6 +43,10 @@ internal class Navigator(
     val backStack: List<NavKey>
         get() = stackOf(selected)
 
+    /** Whether the visitor sees what the app opens with. */
+    val isAtStart: Boolean
+        get() = selected == TopLevelDestination.Start && backStack.size == 1
+
     /** Shows [destination] as it was left. Selecting the one already shown returns to its root. */
     fun select(destination: TopLevelDestination) {
         if (destination == selected) stackOf(destination).keepFirst(1)
@@ -84,6 +88,21 @@ internal class Navigator(
             removeAll { it is ImportKey }
             add(key)
         }
+        selected = TopLevelDestination.Plan
+    }
+
+    /** Opens [key] on top of the start, in the place of an event that is still open there. */
+    fun openEvent(key: EventKey) {
+        with(stackOf(TopLevelDestination.Start)) {
+            removeAll { it is EventKey }
+            add(key)
+        }
+        selected = TopLevelDestination.Start
+    }
+
+    /** Shows the plan itself, whatever is open there. */
+    fun openPlan() {
+        stackOf(TopLevelDestination.Plan).keepFirst(1)
         selected = TopLevelDestination.Plan
     }
 

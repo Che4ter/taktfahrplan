@@ -24,12 +24,14 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.setPick
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +51,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,7 +59,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control of virtual time has no stable API
 @RunWith(RobolectricTestRunner::class) // For the real Bundle behind the saved state.
@@ -85,8 +87,9 @@ class ScheduleViewModelTest {
         val plan: FakePlanRepository = FakePlanRepository(schedule),
         savedState: SavedStateHandle = SavedStateHandle(),
         val settings: FakeSettingsRepository = FakeSettingsRepository(),
+        val news: FakePlanNewsRepository = FakePlanNewsRepository(),
     ) {
-        val viewModel = ScheduleViewModel(schedule, plan, settings, clock, savedState, dispatcher)
+        val viewModel = ScheduleViewModel(schedule, plan, settings, news, clock, savedState, dispatcher)
         private var collection = scope.backgroundScope.launch { viewModel.uiState.collect {} }
 
         init {
@@ -219,13 +222,14 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun setColorMode_storageFails_keepsTheMode() = runTest(dispatcher) {
+    fun setColorMode_storageFails_keepsTheModeAndSaysSo() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.settings.failing = true
 
         screen.act { setColorMode(ColorMode.Track) }
 
         assertEquals(ColorMode.Kind, screen.content.colorMode)
+        assertTrue(screen.content.lastChange is PickChange.Failed)
     }
 
     @Test
@@ -233,23 +237,11 @@ class ScheduleViewModelTest {
         val screen = Screen(this)
         val id = SessionId("d2")
 
-        screen.act { togglePick(id) }
+        screen.act { setPick(id, PickState.Going) }
 
         assertEquals(PickState.Going, screen.plan.plan.first().picks[id]?.state)
         assertEquals(PickState.Going, screen.content.listGroups.first().rows.single().pick)
         assertEquals(PickState.Going, (screen.content.lastChange as PickChange.Saved).state)
-    }
-
-    @Test
-    fun togglePick_anyPick_isRemoved() = runTest(dispatcher) {
-        val screen = Screen(this)
-        val id = SessionId("d2")
-        screen.act { setPick(id, PickState.WatchLater) }
-
-        screen.act { togglePick(id) }
-
-        assertTrue(screen.plan.plan.first().picks.isEmpty())
-        assertNull((screen.content.lastChange as PickChange.Saved).state)
     }
 
     @Test
@@ -267,9 +259,79 @@ class ScheduleViewModelTest {
     }
 
     @Test
+    fun turnDown_pickedSession_leavesTheListUntilUndone() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setPick(id, PickState.Maybe) }
+
+        screen.act { setTurnedDown(id, true) }
+        assertTrue(screen.plan.plan.first().picks.isEmpty())
+        assertTrue("d2" !in screen.ids)
+
+        screen.act { undo() }
+        assertEquals(PickState.Maybe, screen.content.listGroups.first().rows.first().pick)
+    }
+
+    @Test
+    fun setTurnedDown_false_bringsTheSessionBackUntilUndone() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setTurnedDown(id, true) }
+        screen.act { setFilter(ScheduleFilter(showDismissed = true)) }
+        assertTrue(screen.content.row(id).turnedDown)
+
+        screen.act { setTurnedDown(id, false) }
+        assertFalse(screen.content.row(id).turnedDown)
+        assertTrue(screen.plan.plan.first().dismissed.isEmpty())
+
+        screen.act { undo() }
+        assertTrue(screen.content.row(id).turnedDown)
+    }
+
+    @Test
+    fun setPick_turnedDownSession_bringsItBack() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setTurnedDown(id, true) }
+
+        screen.act { setPick(id, PickState.Maybe) }
+        assertTrue(screen.plan.plan.first().dismissed.isEmpty())
+
+        screen.act { setPick(id, null) }
+        assertFalse(screen.content.row(id).turnedDown)
+    }
+
+    private fun ScheduleUiState.Content.row(id: SessionId) = listGroups.flatMap { it.rows }.single { it.id == id }
+
+    @Test
+    fun hint_seenInOneView_isGoneInBoth() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.act { setView(ScheduleView.List) }
+        assertEquals(PickHint.Swipe, screen.content.hint)
+        screen.act { setView(ScheduleView.Calendar) }
+        assertEquals(PickHint.LongPress, screen.content.hint)
+
+        screen.act { endPickHint() }
+        assertNull(screen.content.hint)
+        screen.act { setView(ScheduleView.List) }
+        assertNull(screen.content.hint)
+        assertTrue(screen.settings.settings.first().pickHintShown)
+    }
+
+    @Test
+    fun hint_storageFails_staysForTheNextTime() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.settings.failing = true
+
+        screen.act { endPickHint() }
+
+        assertNotNull(screen.content.hint)
+    }
+
+    @Test
     fun onChangeShown_lastChange_isGone() = runTest(dispatcher) {
         val screen = Screen(this)
-        screen.act { togglePick(SessionId("d2")) }
+        screen.act { setPick(SessionId("d2"), PickState.Going) }
 
         screen.act { onChangeShown(checkNotNull(screen.content.lastChange)) }
 
@@ -440,6 +502,17 @@ class ScheduleViewModelTest {
         assertEquals(ScheduleFilter(halls = setOf(Hall.A1)), handle.afterProcessDeath().restoreInput().filter)
     }
 
+    /** The halls with nothing but main stages stood for these. */
+    @Test
+    fun savedState_hallsFromBeforeTheStages_becomeStages() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        Screen(this, savedState = handle).act { setFilter(ScheduleFilter(halls = setOf(Hall.A1, Hall.A4, Hall.B7))) }
+        checkNotNull(handle.get<Bundle>("schedule")).remove("stageNames")
+
+        val expected = ScheduleFilter(stages = setOf("access", "distribute", "fork"), halls = setOf(Hall.A1))
+        assertEquals(expected, handle.afterProcessDeath().restoreInput().filter)
+    }
+
     @Test
     fun savedState_fromVersion002_startsWithDefaults() = runTest(dispatcher) {
         val old = SavedInput002(day = CongressDay.Day4, kinds = setOf(SessionKind.Tour), halls = setOf(Hall.B7))
@@ -549,7 +622,7 @@ class ScheduleViewModelTest {
             override val sessions: Flow<List<Session>> = loaded
         }
         val viewModel = ScheduleViewModel(
-            late, FakePlanRepository(fake), FakeSettingsRepository(), clock, SavedStateHandle(), dispatcher,
+            late, FakePlanRepository(fake), FakeSettingsRepository(), FakePlanNewsRepository(), clock, SavedStateHandle(), dispatcher,
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
@@ -584,13 +657,14 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun setView_storageFails_switchesAllTheSame() = runTest(dispatcher) {
+    fun setView_storageFails_switchesAllTheSameAndSaysSo() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.settings.failing = true
 
         screen.act { setView(ScheduleView.List) }
 
         assertNull(screen.content.calendar)
+        assertTrue(screen.content.lastChange is PickChange.Failed)
     }
 
     /** What is left of the saved state after the system wrote it down and read it again. */

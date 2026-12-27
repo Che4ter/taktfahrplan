@@ -47,6 +47,28 @@ public sealed interface PlanChange {
     ) : PlanChange
 }
 
+/** A change that the visitor has not seen yet. */
+public data class UnseenChange(
+    val change: PlanChange,
+    /** The room before, if it changed and is known. */
+    val oldRoom: Room?,
+    /** Where the session is now, by the name of the room or else as the schedule says it, or `null` if it does not. */
+    val place: String? = null,
+    /** Whether the schedule went back to what the visitor knew before they heard of another time or place. */
+    val isTakenBack: Boolean = false,
+) {
+    /** The changed session. */
+    val id: SessionId get() = change.id
+}
+
+/** Where the session was before, or `null` if that did not change. */
+public val PlanChange.oldPlace: SessionPlace?
+    get() = when (this) {
+        is PlanChange.Moved -> place?.old
+        is PlanChange.RoomChanged -> place.old
+        is PlanChange.Cancelled, is PlanChange.Reinstated -> null
+    }
+
 /**
  * What changed for the picked sessions between two states of the schedule, ordered by new start and ID.
  *

@@ -24,4 +24,6 @@ public data class Settings(
     val assistant: Boolean = false,
     /** The view of the schedule that was used last. */
     val scheduleView: ScheduleView = ScheduleView.Calendar,
+    /** Whether the visitor has seen or used the gestures that plan a session. */
+    val pickHintShown: Boolean = false,
 )

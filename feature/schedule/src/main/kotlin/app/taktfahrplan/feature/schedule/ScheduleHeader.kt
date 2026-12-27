@@ -21,8 +21,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -185,7 +186,7 @@ private fun DaysAndViews(
 
 @Composable
 private fun SearchButton(onClick: () -> Unit) {
-    IconButton(onClick, shape = MaterialTheme.shapes.medium) {
+    IconButton(onClick, MorphingShapes.iconButton()) {
         Icon(painterResource(TaktfahrplanIcons.Search), stringResource(R.string.search))
     }
 }
@@ -236,7 +237,7 @@ private fun ViewButton(
                 contentDescription = description
                 role = Role.RadioButton
             },
-        shapes = ToggleButtonShapes(shape, pressedShape = MaterialTheme.shapes.extraSmall, checkedShape = MaterialTheme.shapes.medium),
+        shapes = ToggleButtonShapes(shape, MorphingShapes.pressed, MorphingShapes.selected),
         colors = with(MaterialTheme.colorScheme) {
             ToggleButtonDefaults.colors(
                 containerColor = surfaceContainer,
@@ -272,7 +273,7 @@ private fun SearchBar(query: String, onSearch: (String) -> Unit, onClose: () -> 
         modifier = Modifier.fillMaxWidth().heightIn(min = TopAppBarDefaults.TopAppBarExpandedHeight).padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClose, shape = MaterialTheme.shapes.medium) {
+        IconButton(onClose, MorphingShapes.iconButton()) {
             Icon(painterResource(TaktfahrplanIcons.ArrowBack), stringResource(R.string.search_close))
         }
         TextField(
@@ -281,7 +282,7 @@ private fun SearchBar(query: String, onSearch: (String) -> Unit, onClose: () -> 
             placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1) },
             trailingIcon = {
                 if (field.text.isNotEmpty()) {
-                    IconButton({ field.clearText() }, shape = MaterialTheme.shapes.medium) {
+                    IconButton({ field.clearText() }, MorphingShapes.iconButton()) {
                         Icon(painterResource(TaktfahrplanIcons.Close), stringResource(R.string.search_clear))
                     }
                 }
@@ -351,17 +352,20 @@ private fun NewChip(count: Int, selected: Boolean, onClick: () -> Unit) {
 private fun ColorModeButton(mode: ColorMode, onChange: (ColorMode) -> Unit) {
     val description = stringResource(R.string.color_by)
     val current = stringResource(if (mode == ColorMode.Kind) R.string.color_by_kind else R.string.color_by_track)
-    AssistChip(
+    // An assist chip could not change its shape below the finger.
+    Button(
         onClick = { onChange(if (mode == ColorMode.Kind) ColorMode.Track else ColorMode.Kind) },
-        label = { Text(current, Modifier.clearAndSetSemantics {}) },
-        modifier = Modifier.semantics {
+        shapes = ButtonDefaults.shapes(MorphingShapes.rest, MorphingShapes.pressed),
+        modifier = Modifier.heightIn(min = FilterChipDefaults.Height).semantics {
             contentDescription = description
             stateDescription = current
         },
-        leadingIcon = { ChipIcon(TaktfahrplanIcons.Palette) },
-        colors = AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.surfaceContainer),
-        border = null,
-    )
+        colors = with(MaterialTheme.colorScheme) { ButtonDefaults.buttonColors(surfaceContainer, onSurface) },
+        contentPadding = PaddingValues(start = 8.dp, end = 16.dp),
+    ) {
+        ChipIcon(TaktfahrplanIcons.Palette)
+        Text(current, Modifier.padding(start = 8.dp).clearAndSetSemantics {})
+    }
 }
 
 @Composable
@@ -425,6 +429,7 @@ internal fun ChoiceChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
+        shapes = MorphingShapes.chip(),
         modifier = modifier,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
@@ -464,7 +469,7 @@ internal fun LastUpdateLine(update: LastUpdate, isRefreshing: Boolean, onRefresh
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
-        TextButton(onRefresh, enabled = !isRefreshing, shape = MaterialTheme.shapes.medium) {
+        TextButton(onRefresh, MorphingShapes.button(), enabled = !isRefreshing) {
             Text(stringResource(R.string.refresh))
         }
     }

@@ -81,7 +81,7 @@ class CalendarDayTest {
         val now = at("28T14:05")
         val input = ScheduleInput(unfolded = Hall.entries.map { CalendarGroup.InHall(it) }.toSet() + CalendarGroup.NoRoom)
         fun dayOf(sessions: List<Session>, new: Set<SessionId> = emptySet()) = checkNotNull(
-            contentOf(Schedule(sessions, rooms, new), planOf(), Settings(), SyncState(now, false, null), now, input).calendar,
+            contentOf(Schedule(sessions, rooms, added = new), planOf(), Settings(), SyncState(now, false, null), now, input).calendar,
         )
 
         val before = dayOf(congressSessions())
@@ -153,7 +153,7 @@ class CalendarDayTest {
 
         val picks = day.items.filterIsInstance<SessionItem>()
         assertEquals(listOf(Overlay(0, 2), Overlay(1, 2)), picks.map { it.overlay })
-        assertTrue(day.items.filterIsInstance<HourItem>().single().isCovered)
+        assertEquals(2, day.items.filterIsInstance<HourItem>().single().pickLanes)
     }
 
     @Test

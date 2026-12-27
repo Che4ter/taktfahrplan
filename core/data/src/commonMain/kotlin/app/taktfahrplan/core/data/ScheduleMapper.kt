@@ -1,9 +1,12 @@
 package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.data.db.PickEntity
+import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.SessionCopy
 import app.taktfahrplan.core.data.db.SessionEntity
+import app.taktfahrplan.core.data.network.StatedPlace
 import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
@@ -52,6 +55,11 @@ internal fun SessionEntity.toSession(): Session = Session(
     repeatKey = repeatKey,
     cancelled = cancelled,
 )
+
+internal fun roomsOf(rows: ScheduleRows): Map<RoomId, Room> = rows.rooms.associate { row ->
+    val id = RoomId(row.id)
+    id to RoomPlaces.bundled.room(id, row.name, StatedPlace(row.hall, row.floor))
+}
 
 /** The session as far as the plan remembers it. */
 internal fun PickEntity.toSession(cancelled: Boolean): Session {

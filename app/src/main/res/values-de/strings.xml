@@ -12,4 +12,10 @@
     <string name="my_day">Mein Tag</string>
 
     <string name="no_event_selected">Wähle ein Event aus der Liste.</string>
+
+    <!-- Before the system asks for the permission to send notifications -->
+    <string name="reminder_permission_title">Ans Loslaufen erinnern?</string>
+    <string name="reminder_permission_reason">Taktfahrplan kann dir sagen, wann du zu den Events losmusst, bei denen du dabei bist, und braucht dafür deine Erlaubnis. Du kannst Erinnerungen auch später in den Einstellungen einschalten.</string>
+    <string name="reminder_permission_allow">Erlauben</string>
+    <string name="reminder_permission_decline">Jetzt nicht</string>
 </resources>

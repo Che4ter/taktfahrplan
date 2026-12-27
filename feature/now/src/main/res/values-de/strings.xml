@@ -2,14 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Title of the screen that says what to do right now -->
     <string name="now_title">Jetzt</string>
-    <string name="now_loading">Programm wird geladen</string>
     <!-- Shown on the first start when the schedule could not be loaded -->
-    <string name="now_failed_offline">Keine Verbindung</string>
-    <string name="now_failed_server">Der Server antwortet nicht</string>
-    <string name="now_failed_format">Das Programm ist nicht lesbar</string>
-    <string name="now_failed_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
-    <string name="now_failed_hint">Einmal geladen, ist das Programm auch offline da.</string>
-    <string name="now_retry">Nochmals versuchen</string>
 
     <!-- Durations, with a space that does not break the line -->
     <string name="now_minutes">%1$d\u00A0min</string>
@@ -49,6 +42,8 @@
         <item quantity="one">Überschneidet sich mit «%2$s» und %1$d weiteren</item>
         <item quantity="other">Überschneidet sich mit «%2$s» und %1$d weiteren</item>
     </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">Läuft gerade in deinem Plan</string>
     <string name="nothing_left">Für heute ist nichts mehr geplant.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Als Nächstes geplant ist «%1$s» am %2$s um %3$s.</string>

@@ -39,6 +39,14 @@ public data class Session(
     val cancelled: Boolean,
 )
 
+/** Whether the only way to see it is to go there: a talk of the main stage without a planned recording. */
+public val Session.canOnlyBeSeenLive: Boolean
+    get() = canOnlyBeSeenLive(kind, recordingPlanned)
+
+/** The same as [Session.canOnlyBeSeenLive]. Most other sessions are not recorded either, but nobody expects them to be. */
+public fun canOnlyBeSeenLive(kind: SessionKind, recordingPlanned: Boolean): Boolean =
+    kind == SessionKind.MainStage && !recordingPlanned
+
 /** A text in German, English or both. */
 public data class LocalizedText(val de: String?, val en: String?) {
     /**

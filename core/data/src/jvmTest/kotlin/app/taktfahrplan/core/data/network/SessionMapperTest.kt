@@ -72,6 +72,64 @@ class SessionMapperTest {
     }
 
     @Test
+    fun mapper_oversizedTexts_areCut() {
+        val long = "x".repeat(100_000)
+        val session = map(
+            feedWith(
+                """
+                { "guid": "a", "title": "$long", "start": "2026-12-27T11:00:00+01:00", "end": "2026-12-27T11:30:00+01:00",
+                  "url": "https://example.org/a", "participants": [{ "name": "$long" }], "location": { "name": "$long" },
+                  "abstract": "$long", "description": { "de": "$long", "en": "$long" } }
+                """,
+            ),
+        ).sessions.single()
+
+        listOf(session.title, session.speakers.single(), session.locationText, session.repeatKey)
+            .forEach { assertTrue(checkNotNull(it).length <= 300) }
+        listOf(session.abstract.en, session.description.de, session.description.en)
+            .forEach { assertEquals(50_000, it?.length) }
+    }
+
+    @Test
+    fun mapper_cutBetweenHalvesOfAnEmoji_leavesNoHalf() {
+        val session = sessionWith(""""location": { "name": "${"x".repeat(298)}\uD83D\uDE80 and more" }""")
+
+        assertEquals("x".repeat(298) + "…", session.locationText)
+    }
+
+    @Test
+    fun mapper_invisibleCharacters_areRemoved() {
+        val session = sessionWith(
+            """"participants": [{ "name": "A\u202Eda\u200B" }, { "name": "\u2066\u2069" }]""",
+            """"location": { "name": "Foyer\u2028at\u0000 the\u00AD stairs\uFEFF" }""",
+            """"abstract": "One\u2028Two\n\tThree\u200E \uDB40\uDC41"""",
+        )
+
+        assertEquals(listOf("Ada"), session.speakers)
+        assertEquals("Foyer at the stairs", session.locationText)
+        assertEquals("One\nTwo\n\tThree ", session.abstract.en)
+    }
+
+    @Test
+    fun mapper_joiners_stay() {
+        // They hold together the parts of an emoji and of Persian words.
+        val name = "\uD83D\uDC69\u200D\uD83D\uDCBB \u0645\u06CC\u200C\u0631\u0648\u0645 \u2764\uFE0F"
+
+        assertEquals(name, sessionWith(""""location": { "name": "$name" }""").locationText)
+    }
+
+    @Test
+    fun mapper_roomName_isCleanedToo() {
+        val feed = feedWith(
+            event("a", """"room": { "guid": "named", "name": "${"y".repeat(400)}" }"""),
+            rooms = """[{ "guid": "listed", "name": "Sa\u202Eal" }]""",
+        )
+
+        val names = map(feed).rooms.values.map { it.name }
+        assertEquals(setOf("Saal", "y".repeat(299) + "…"), names.toSet())
+    }
+
+    @Test
     fun parse_unknownTrackAndMissingRoom_keepsSession() {
         val session = sessionWith(
             """"track": { "slug": "underwater-basket-weaving" }""",

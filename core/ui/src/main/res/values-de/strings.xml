@@ -54,6 +54,8 @@
     <!-- Short mark beside the title of an event that joined the schedule lately -->
     <string name="session_new">Neu</string>
     <string name="session_cancelled">Abgesagt</string>
+    <!-- The visitor turned it down, and it is shown all the same -->
+    <string name="session_dismissed">Aussortiert</string>
     <string name="session_not_recorded">Keine Aufzeichnung</string>
     <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
     <string name="session_pick">«%1$s» einplanen</string>
@@ -62,6 +64,37 @@
     <string name="pick_watch_later">Nachschauen</string>
     <string name="pick_none">Nicht geplant</string>
     <string name="pick_remove">Aus dem Plan nehmen</string>
+    <!-- In the menu of a session: turns it down, so that the schedule hides it and its repeats -->
+    <string name="pick_no">Nein</string>
+    <!-- In the menu of a session that was turned down -->
+    <string name="pick_show_again">Wieder anzeigen</string>
+    <!-- In the menu, for sessions that will be recorded -->
+    <string name="pick_menu_watch_later">Später nachschauen</string>
+    <!-- Behind a row that is swiped to the state it already has -->
+    <string name="pick_already_going">Schon dabei</string>
+    <string name="pick_already_maybe">Schon vielleicht</string>
+    <!-- Read out for the star of a session, as what a tap does -->
+    <string name="pick_action_plan">In den Plan aufnehmen</string>
+    <string name="pick_action_choose">Auswahl zeigen</string>
+    <!-- What changed for a planned session. The new time and place stand beside it. The old time is a range such as
+         14:20 to 15:00, the old place is a room or a text. -->
+    <string name="change_moved">Verschoben, vorher %1$s</string>
+    <string name="change_moved_place">Verschoben, vorher %1$s, %2$s</string>
+    <string name="change_place">Anderer Ort</string>
+    <string name="change_place_from">Anderer Ort, vorher %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <string name="change_moved_back">Wieder um %1$s</string>
+    <string name="change_place_back">Wieder am alten Ort</string>
+    <!-- The session was cancelled for a while -->
+    <string name="change_reinstated">Findet doch statt</string>
+    <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
+    <string name="stream_watch">Stream ansehen</string>
+    <string name="stream_from">Stream ab %1$s</string>
+    <string name="recording_watch">Aufzeichnung ansehen</string>
+    <!-- The session is over and will have a recording, but it is not out yet -->
+    <string name="recording_pending">Aufzeichnung folgt</string>
+    <!-- Shown for a few seconds, usually because the device has no browser -->
+    <string name="no_app_for_link">Keine App kann diesen Link öffnen</string>
     <string name="open_settings">Einstellungen</string>
     <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
     <string name="pick_changed_going">Ist im Plan</string>
@@ -71,9 +104,18 @@
     <!-- The same for sessions that overlapped, a session the visitor does not want to see, and an entry of their own -->
     <string name="plan_resolved">Konflikt gelöst</string>
     <string name="plan_dismissed">Aussortiert</string>
+    <string name="plan_shown_again">Wird wieder angezeigt</string>
     <string name="plan_own_saved">Eintrag gespeichert</string>
     <string name="plan_own_deleted">Eintrag gelöscht</string>
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">Konnte nicht gespeichert werden</string>
     <string name="undo">Rückgängig</string>
+    <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
+    <string name="first_start_loading">Programm wird geladen</string>
+    <string name="first_start_offline">Keine Verbindung</string>
+    <string name="first_start_server">Der Server antwortet nicht</string>
+    <string name="first_start_format">Das Programm ist nicht lesbar</string>
+    <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
+    <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
+    <string name="first_start_retry">Nochmals versuchen</string>
 </resources>

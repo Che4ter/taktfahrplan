@@ -1,10 +1,14 @@
 package app.taktfahrplan.feature.event
 
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.UnseenChange
 import kotlin.time.Instant
 
 /** What [EventScreen] shows. */
@@ -15,7 +19,7 @@ sealed interface EventUiState {
     data object NotFound : EventUiState
 
     /** The session is unknown, because no schedule could be loaded yet. */
-    data class NotLoaded(val isOffline: Boolean) : EventUiState
+    data class NotLoaded(val error: SyncError, val retrying: Boolean) : EventUiState
 
     data class Content(
         val session: Session,
@@ -26,6 +30,10 @@ sealed interface EventUiState {
         val englishTexts: EventTexts,
         /** `null` if the session is not in the plan. */
         val pick: PickState?,
+        /** How to watch the session from elsewhere. */
+        val media: MediaState,
+        /** What the visitor does not know yet about this part of their plan. */
+        val change: UnseenChange?,
         val colorMode: ColorMode,
         /** What else the visitor has planned for that time, ordered by start. */
         val overlaps: List<Overlap>,
@@ -35,5 +43,5 @@ sealed interface EventUiState {
     ) : EventUiState
 }
 
-/** A planned session or an own entry at the same time. */
-data class Overlap(val title: String, val start: Instant, val end: Instant)
+/** A planned session with its [id], or an own entry without one, at the same time. */
+data class Overlap(val id: SessionId?, val title: String, val start: Instant, val end: Instant)

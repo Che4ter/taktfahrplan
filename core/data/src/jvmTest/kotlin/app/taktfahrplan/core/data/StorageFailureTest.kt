@@ -79,6 +79,7 @@ class StorageFailureTest {
         seen = SeenSessions(folder.newFolder().let { preferencesStore(scope) { it.resolve("seen.preferences_pb").toOkioPath() } }, clock),
         scope = scope,
         clock = clock,
+        appVersion = 1,
         mapping = StandardTestDispatcher(testScheduler),
     )
 
@@ -226,7 +227,7 @@ class StorageFailureTest {
         val planDatabase = with(databases) { planDatabase() }
         repository(dao, planDatabase).sync()
         val plan = LocalPlanRepository(planDatabase, dao, copying)
-        val both = setOf(a.id, b.id)
+        val both = listOf(a, b)
 
         dao.readsFail = true
         assertFailsWith<StorageException> { plan.change { it.withNewPicks(both, PickState.Maybe) } }
@@ -326,6 +327,7 @@ class StorageFailureTest {
         assertEquals(listOf(a, b), schedule.sessions.first())
         assertEquals(null, schedule.syncState.first().error)
         assertEquals(Plan(emptyMap(), emptyList(), emptySet()), plan.plan.first())
+        assertEquals(PlanState.Unreadable, plan.planState.first())
         assertFailsWith<StorageException> { plan.setPick(a.id, PickState.Going) }
         assertFailsWith<StorageException> { plan.dismiss("lego") }
         assertFailsWith<StorageException> { plan.change { it } }

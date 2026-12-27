@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
@@ -49,6 +50,7 @@ import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.weekdayTimeText
+import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
 
 private enum class ItemType { Earlier, Header, Session, More, Empty }
@@ -60,12 +62,15 @@ internal fun ScheduleListPane(
     onOpenSession: (SessionId) -> Unit,
     onExpandGroup: (String) -> Unit,
     onToggleEarlier: () -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
     onResetFilter: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
+    nudges: Boolean,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val nudged = if (nudges) state.firstToSwipe else null
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -76,7 +81,7 @@ internal fun ScheduleListPane(
             item(key = "earlier", contentType = ItemType.Earlier) { EarlierButton(state.earlier, onToggleEarlier) }
         }
         state.listGroups.forEach { group ->
-            group(group, state, onOpenSession, onExpandGroup, onTogglePick, onSetPick)
+            group(group, state, onOpenSession, onExpandGroup, onSetPick, onSetTurnedDown, nudged, onGestureKnown)
         }
         if (state.counts.hits == 0) {
             item(key = "empty", contentType = ItemType.Empty) {
@@ -91,8 +96,10 @@ private fun LazyListScope.group(
     state: ScheduleUiState.Content,
     onOpenSession: (SessionId) -> Unit,
     onExpandGroup: (String) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    nudged: SessionId?,
+    onGestureKnown: () -> Unit,
 ) {
     stickyHeader(key = "header ${group.id}", contentType = ItemType.Header) {
         GroupHeader(group, showDay = state.searching)
@@ -101,9 +108,12 @@ private fun LazyListScope.group(
         SessionRow(
             state = rowState(row, state.colorMode, isRunning = group.start == null),
             onClick = { onOpenSession(row.id) },
-            onPick = { onTogglePick(row.id) },
+            onPick = { onSetPick(row.id, PickState.Going) },
             modifier = Modifier.animatedIn(this).padding(bottom = 3.dp),
             onSetPick = { onSetPick(row.id, it) },
+            onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+            nudge = row.id == nudged,
+            onGestureKnown = onGestureKnown,
         )
     }
     if (group.hiddenCount > 0) {
@@ -112,6 +122,10 @@ private fun LazyListScope.group(
         }
     }
 }
+
+/** The first session that a swipe can plan. */
+private val ScheduleUiState.Content.firstToSwipe: SessionId?
+    get() = listGroups.firstNotNullOfOrNull { group -> group.rows.firstOrNull { !it.cancelled } }?.id
 
 private val SessionGroup.itemCount: Int
     get() = 1 + rows.size + if (hiddenCount > 0) 1 else 0
@@ -129,6 +143,12 @@ internal fun ScheduleUiState.Content.indexOfNow(): Int? =
 /** Where in the results [day] starts, or the next day that has any. */
 internal fun ScheduleUiState.Content.indexOfDay(day: CongressDay): Int =
     listGroups.indexOfFirst { it.day >= day }.takeIf { it >= 0 }?.let(::indexOf) ?: 0
+
+/** Where the first group is that starts at [time] or later, or the last one. */
+internal fun ScheduleUiState.Content.indexAt(time: Instant): Int {
+    val group = listGroups.indexOfFirst { it.start != null && it.start >= time }
+    return indexOf(if (group >= 0) group else listGroups.lastIndex.coerceAtLeast(0))
+}
 
 internal fun ScheduleUiState.Content.groupAt(itemIndex: Int): SessionGroup? {
     var end = firstGroupIndex
@@ -158,10 +178,12 @@ internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean
     track = row.track,
     colorMode = colorMode,
     pick = row.pick,
-    notRecorded = row.notRecorded,
+    recordingPlanned = row.recordingPlanned,
     repeatHint = row.nextRepeat?.let { stringResource(R.string.repeats_at, weekdayTimeText(it)) },
     cancelled = row.cancelled,
     isNew = row.isNew,
+    turnedDown = row.turnedDown,
+    change = row.change,
 )
 
 @Composable
@@ -236,11 +258,12 @@ internal fun EmptyResult(
     onResetFilter: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
 ) {
     val filtered = state.filter.activeCount > 0
     val otherDays = CongressDay.entries.filter { it != state.day && (state.counts.hitsPerDay[it] ?: 0) > 0 }
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

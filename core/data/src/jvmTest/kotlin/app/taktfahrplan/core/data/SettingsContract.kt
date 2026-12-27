@@ -17,6 +17,7 @@ internal suspend fun checkSettings(repository: SettingsRepository) {
             positioning = false,
             assistant = false,
             scheduleView = ScheduleView.Calendar,
+            pickHintShown = false,
         ),
         repository.settings.first(),
     )
@@ -24,8 +25,10 @@ internal suspend fun checkSettings(repository: SettingsRepository) {
     repository.update { it.copy(colorMode = ColorMode.Track, reminders = false) }
     repository.update { it.copy(appearance = Appearance.Dark) }
     repository.update { it.copy(positioning = true, assistant = true, scheduleView = ScheduleView.List) }
+    repository.update { it.copy(pickHintShown = true) }
 
     assertEquals(changedSettings, repository.settings.first())
+    assertEquals(changedSettings, repository.knownSettings)
 }
 
 /** What [checkSettings] leaves behind. */
@@ -36,4 +39,5 @@ internal val changedSettings = Settings(
     positioning = true,
     assistant = true,
     scheduleView = ScheduleView.List,
+    pickHintShown = true,
 )

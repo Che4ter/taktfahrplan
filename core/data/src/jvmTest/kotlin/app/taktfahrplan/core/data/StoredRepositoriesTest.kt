@@ -27,18 +27,10 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.setPick
-import kotlin.coroutines.CoroutineContext
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,6 +42,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -60,6 +53,15 @@ import okio.IOException
 import okio.Path.Companion.toOkioPath
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import kotlin.coroutines.CoroutineContext
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** The repositories on real databases, with a made-up feed. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
@@ -78,7 +80,8 @@ class StoredRepositoriesTest : RepositoryContract() {
         scheduleDatabase: ScheduleDatabase = with(databases) { scheduleDatabase() },
         planDatabase: PlanDatabase = with(databases) { planDatabase() },
         seenStore: DataStore<Preferences> = seenStore(),
-    ) = Stored(this, scheduleDatabase, planDatabase, seenStore = seenStore)
+        appVersion: Long = 1,
+    ) = Stored(this, scheduleDatabase, planDatabase, seenStore = seenStore, appVersion = appVersion)
 
     /** Each one a file of its own. */
     private fun TestScope.seenStore(): DataStore<Preferences> {
@@ -93,6 +96,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         scheduleDao: ScheduleDao = scheduleDatabase.dao(),
         planDao: PlanDao = planDatabase.dao(),
         seenStore: DataStore<Preferences> = with(scope) { seenStore() },
+        appVersion: Long = 1,
     ) : Subject {
         var answer: FeedResult = FeedResult.Failed(FeedError.Offline)
         var answerAfter = Duration.ZERO
@@ -111,6 +115,7 @@ class StoredRepositoriesTest : RepositoryContract() {
             seen = SeenSessions(seenStore, clock),
             scope = scope.backgroundScope,
             clock = clock,
+            appVersion = appVersion,
             mapping = StandardTestDispatcher(scope.testScheduler),
         )
         override val plan = LocalPlanRepository(planDatabase, scheduleDao, copying)
@@ -157,6 +162,19 @@ class StoredRepositoriesTest : RepositoryContract() {
         runCurrent()
 
         assertEquals(1, planDao.readers)
+        assertEquals(listOf(a, b), stored.schedule.sessions.first())
+    }
+
+    /** Whoever syncs acts on the sessions next, also while a screen already shows the old ones. */
+    @Test
+    fun sync_whileSomeoneReads_returnsOnceTheSessionsAreNew() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a)))
+        backgroundScope.launch { stored.schedule.sessions.collect {} }
+        runCurrent()
+
+        stored.sync(fresh(listOf(a, b)))
+
         assertEquals(listOf(a, b), stored.schedule.sessions.first())
     }
 
@@ -418,13 +436,96 @@ class StoredRepositoriesTest : RepositoryContract() {
         assertEquals(listOf(a, b), stored.schedule.sessions.first())
     }
 
+    @Test
+    fun sync_afterAnAppUpdate_loadsTheUnchangedScheduleOnce() = runTest {
+        val old = stored()
+        old.sync(fresh(listOf(a, b), etag = "one"))
+        val updated = stored(old.scheduleDatabase, old.planDatabase, appVersion = 2)
+        assertEquals(listOf(a, b), updated.schedule.sessions.first())
+
+        updated.sync(FeedResult.Failed(FeedError.Offline))
+        assertEquals(listOf(a, b), updated.schedule.sessions.first())
+        val translatedAnew = b.copy(title = "Better")
+        updated.sync(fresh(listOf(a, translatedAnew), etag = "one"))
+        assertEquals(listOf(a, translatedAnew), updated.schedule.sessions.first())
+        updated.sync(FeedResult.NotModified)
+
+        assertEquals(listOf(null, null, "one"), updated.sentEtags)
+    }
+
+    @Test
+    fun sync_smallScheduleForHours_isAccepted() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a, b, session("c")), etag = "one"))
+
+        val small = fresh(listOf(a), etag = "two")
+        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
+        clock.advanceBy(2.hours)
+        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
+        clock.advanceBy(1.hours)
+
+        val restarted = stored(stored.scheduleDatabase, stored.planDatabase)
+        assertEquals(SyncResult.Updated, restarted.sync(small))
+        assertEquals(listOf(a), restarted.schedule.sessions.first())
+        assertEquals(listOf<String?>("one"), restarted.sentEtags)
+    }
+
+    @Test
+    fun sync_smallScheduleWithBreaks_startsOver() = runTest {
+        val stored = stored()
+        val others = (1..5).map { session("c$it") }
+        val whole = fresh(listOf(a, b) + others, etag = "one")
+        val small = fresh(listOf(a, b), etag = "two")
+        val smaller = fresh(listOf(a), etag = "three")
+        stored.sync(whole)
+
+        for (between in listOf(whole, FeedResult.NotModified, smaller)) {
+            stored.sync(small)
+            clock.advanceBy(2.hours)
+            stored.sync(between)
+            clock.advanceBy(2.hours)
+            assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
+            stored.sync(whole)
+        }
+        assertEquals(7, stored.schedule.sessions.first().size)
+    }
+
+    @Test
+    fun change_cancelledWhileAnotherRuns_isStored() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a, b)))
+        val running = launch(start = CoroutineStart.UNDISPATCHED) { stored.plan.setPick(a.id, PickState.Going) }
+        val waiting = launch(start = CoroutineStart.UNDISPATCHED) { stored.plan.setPick(b.id, PickState.Going) }
+
+        waiting.cancel()
+        joinAll(running, waiting)
+
+        assertEquals(setOf(a.id, b.id), stored.plan.plan.first().picks.keys)
+    }
+
+    @Test
+    fun change_newPick_isReportedOnceStored() = runTest {
+        val planDatabase = with(databases) { planDatabase() }
+        val scheduleDatabase = with(databases) { scheduleDatabase() }
+        stored(scheduleDatabase, planDatabase).sync(fresh(listOf(a, b)))
+        val reports = mutableListOf<Pair<Set<SessionId>, Set<String>>>()
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex()) { new ->
+            reports += new to planDatabase.dao().picks().map { it.id }.toSet()
+        }
+
+        plan.setPick(a.id, PickState.Going)
+        plan.setPick(a.id, PickState.Maybe)
+
+        assertEquals(listOf(setOf(a.id) to setOf("a")), reports.toList())
+    }
+
     /** An app update also places rooms that were cached before it, whatever the feed said. */
     @Test
     fun rooms_cachedBeforeTheirPlaceWasKnown_havePlaceWithoutDownload() = runTest {
         val stored = stored()
         val lounge = RoomId("fd9d8ea5-f5df-466b-aba0-7267aeacdc8b")
         val rows = ScheduleRows(sessions = emptyList(), rooms = listOf(RoomEntity(lounge.value, "c3lounge", Hall.B1, floor = 1)))
-        stored.scheduleDatabase.dao().replace(rows, ScheduleStateEntity(etag = "one", lastSuccess = clock.now()))
+        stored.scheduleDatabase.dao().replace(rows, ScheduleStateEntity(etag = "one", lastSuccess = clock.now(), appVersion = 1))
 
         assertEquals(SyncResult.Unchanged, stored.sync(FeedResult.NotModified))
 

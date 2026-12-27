@@ -53,14 +53,17 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayTimeText
 import app.taktfahrplan.core.ui.withStrongPlace
@@ -199,16 +202,20 @@ private fun EntryCard(
                 if (isCancelled) {
                     Detail(stringResource(UiR.string.session_cancelled), MaterialTheme.colorScheme.error, TaktfahrplanIcons.Cancelled, isBold = true)
                 }
+                entry.change?.let { changeText(it) }?.let {
+                    Detail(AnnotatedString(it), colors.onContainer, TaktfahrplanIcons.Schedule, Modifier.speaksPlace(it), isBold = true)
+                }
                 if (!session?.speakers.isNullOrEmpty()) Detail(session.speakers.joinToString(), colors.onContainer)
                 // Entries that overlap have times of their own.
                 if (isInConflict) Detail(time, colors.onContainerVariant)
                 if (session == null) {
                     val place = entry.room?.let { placeText(it, locationText = null) }
-                    Detail(place ?: stringResource(R.string.plan_own_entry), colors.onContainerVariant, TaktfahrplanIcons.Person)
+                    val text = place ?: stringResource(R.string.plan_own_entry)
+                    Detail(AnnotatedString(text), colors.onContainerVariant, TaktfahrplanIcons.Person, Modifier.speaksPlace(text))
                 } else {
                     val icon = sessionIcon(session.kind, session.track, colorMode)
                     val place = placeText(entry.room, session.locationText)
-                    Detail(withStrongPlace(place, place), colors.onContainerVariant, icon)
+                    Detail(withStrongPlace(place, place), colors.onContainerVariant, icon, Modifier.speaksPlace(place))
                     if (session.canOnlyBeSeenLive) {
                         Detail(stringResource(UiR.string.session_not_recorded), colors.onContainerVariant, TaktfahrplanIcons.NotRecorded)
                     }
@@ -242,11 +249,17 @@ private fun entryColors(entry: PlanEntry, colorMode: ColorMode): CategoryColors 
 
 @Composable
 private fun Detail(text: String, color: Color, @DrawableRes icon: Int? = null, isBold: Boolean = false) =
-    Detail(AnnotatedString(text), color, icon, isBold)
+    Detail(AnnotatedString(text), color, icon, isBold = isBold)
 
 @Composable
-private fun Detail(text: AnnotatedString, color: Color, @DrawableRes icon: Int? = null, isBold: Boolean = false) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Detail(
+    text: AnnotatedString,
+    color: Color,
+    @DrawableRes icon: Int?,
+    modifier: Modifier = Modifier,
+    isBold: Boolean = false,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (icon != null) DetailIcon(icon, color)
         Text(text, color = color, fontWeight = FontWeight.SemiBold.takeIf { isBold }, style = MaterialTheme.typography.bodySmall)
     }
@@ -335,7 +348,7 @@ private fun Walk(walk: PlanRow.Walk, modifier: Modifier = Modifier) {
         target != null -> stringResource(R.string.plan_walk_to, time, target)
         else -> stringResource(R.string.plan_walk, time)
     }
-    Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp)) {
+    Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp).speaksPlace(text)) {
         Detail(text, if (isWarning) scheme.error else scheme.onSurfaceVariant, TaktfahrplanIcons.Walk, isBold = isWarning)
     }
 }

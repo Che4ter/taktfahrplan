@@ -4,6 +4,9 @@ import androidx.compose.ui.util.lerp
 import app.taktfahrplan.core.model.CalendarLayout
 import app.taktfahrplan.core.model.HallGroup
 
+/** The part of its width that a folding hall may lose for a moment. */
+private const val LARGEST_SQUEEZE = 0.2f
+
 /**
  * Where the columns of [to] are while halls fold and unfold, in widths of a column from the left.
  * At progress 0 every group is where it was in [from], at 1 where it belongs.
@@ -15,6 +18,10 @@ internal class ColumnMap(from: CalendarLayout, private val to: CalendarLayout) {
     }
     private val groupOfColumn = to.groups.flatMapIndexed { index, group -> List(group.columnCount) { index } }
     private val totalBefore = from.columns
+
+    /** How far past 1 the progress may spring. Beyond that the columns of a hall that folds would get too narrow. */
+    val farthest: Float = groups.filter { it.countBefore > it.count }
+        .minOfOrNull { 1 + LARGEST_SQUEEZE * it.count / (it.countBefore - it.count) } ?: Float.POSITIVE_INFINITY
 
     /** Blocks and headers of the day before can still ask for their place until the next composition. */
     fun hasColumn(column: Int): Boolean = column in groupOfColumn.indices

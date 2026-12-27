@@ -1,8 +1,11 @@
 package app.taktfahrplan.feature.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,6 +14,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -27,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.notifications.NotificationPage
+import app.taktfahrplan.core.notifications.NotificationState
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
@@ -39,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.net.URI
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -46,7 +54,15 @@ class SettingsScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val content = SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, Appearance.System)
+    private var openedLicenses = 0
+    private val about = About("1.2.3", "https://example.org/releases", onOpenLicenses = { openedLicenses++ })
+    private val content = SettingsUiState.Content(
+        language = AppLanguage.System,
+        colorMode = ColorMode.Kind,
+        appearance = Appearance.System,
+        reminders = true,
+        notifications = NotificationState(allowed = true, liveUpdates = true),
+    )
 
     @Test
     fun settingsScreen_light() = capture()
@@ -56,12 +72,16 @@ class SettingsScreenTest {
     fun settingsScreen_germanDark() = capture()
 
     @Test
-    @Config(qualifiers = "de-w360dp-h1900dp-420dpi", fontScale = 2f)
+    @Config(qualifiers = "de-w360dp-h2400dp-420dpi", fontScale = 2f)
     fun settingsScreen_germanFontScale200() = capture()
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp-240dpi")
     fun settingsScreen_expanded() = capture()
+
+    @Test
+    fun settingsScreen_notificationsForbidden() =
+        capture(content.copy(notifications = NotificationState(allowed = false, liveUpdates = false)))
 
     @Test
     fun settingsScreen_choices_areRadioButtonsOfAtLeast48dp() {
@@ -110,6 +130,79 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_reminders_isASwitchOfAtLeast48dp() {
+        val reminders = mutableListOf<Boolean>()
+        show(content, onSetReminders = reminders::add)
+
+        composeRule.onNodeWithText("Remind me to leave").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsOn()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(listOf(false), reminders)
+    }
+
+    @Test
+    fun settingsScreen_notificationRows_leadToTheSystem() {
+        val pages = mutableListOf<NotificationPage>()
+        show(content, onOpenNotificationPage = pages::add)
+
+        composeRule.onNodeWithText("Sound and display").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText("Live Updates").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+
+        assertEquals(listOf(NotificationPage.Reminders, NotificationPage.LiveUpdates), pages)
+        composeRule.onNodeWithText("Notifications are off").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_notificationsForbidden_saysSoAndLeadsToTheSystem() {
+        val pages = mutableListOf<NotificationPage>()
+        show(
+            content.copy(notifications = NotificationState(allowed = false, liveUpdates = true)),
+            onOpenNotificationPage = pages::add,
+        )
+
+        composeRule.onNodeWithText("Notifications are off").performScrollTo().performClick()
+
+        assertEquals(listOf(NotificationPage.App), pages)
+        composeRule.onNodeWithText("Sound and display").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_androidWithoutLiveUpdates_doesNotMentionThem() {
+        show(content.copy(notifications = NotificationState(allowed = true, liveUpdates = null)))
+
+        composeRule.onNodeWithText("Sound and display").assertExists()
+        composeRule.onNodeWithText("Live Updates").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun settingsScreen_onlyRemindersOff_saysSoAndLeadsToThem() {
+        val pages = mutableListOf<NotificationPage>()
+        show(
+            content.copy(notifications = NotificationState(allowed = false, liveUpdates = true, onlyRemindersOff = true)),
+            onOpenNotificationPage = pages::add,
+        )
+
+        composeRule.onNodeWithText("Erinnerungen sind aus").performScrollTo().performClick()
+
+        assertEquals(listOf(NotificationPage.Reminders), pages)
+        composeRule.onNodeWithText("Benachrichtigungen sind aus").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_remindersOff_hidesTheirSettings() {
+        show(content.copy(reminders = false, notifications = NotificationState(allowed = false, liveUpdates = true)))
+
+        composeRule.onNodeWithText("Remind me to leave").assertIsOff()
+        listOf("Notifications are off", "Sound and display", "Live Updates").forEach {
+            composeRule.onNodeWithText(it).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun settingsScreen_about_namesVersionAndSaysItIsUnofficial() {
         show(content)
 
@@ -118,12 +211,47 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_links_openTheirPages() {
+        val opened = mutableListOf<String>()
+        show(content, uriHandler = opened::add)
+
+        listOf(
+            "Download page and all versions",
+            "Schedule from fahrplan.events.ccc.de",
+            "Streams and recordings from media.ccc.de",
+            "Walking routes and rooms with data from c3nav",
+            "Licences of the libraries",
+        ).forEach { composeRule.onNodeWithText(it).performScrollTo().assertHeightIsAtLeast(48.dp).performClick() }
+
+        assertEquals("https://example.org/releases", opened.first())
+        assertEquals(listOf("fahrplan.events.ccc.de", "media.ccc.de", "40c3.c3nav.de"), opened.drop(1).map { URI(it).host })
+        assertEquals(1, openedLicenses)
+    }
+
+    @Test
+    fun settingsScreen_noBrowser_saysSo() {
+        show(content, uriHandler = { throw IllegalArgumentException("No app for $it") })
+
+        composeRule.onNodeWithText("Schedule from fahrplan.events.ccc.de").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreen_store_namesNoDownloadPageAndNoUpdates() {
+        show(content, about = About("1.2.3", downloadPage = null, onOpenLicenses = {}))
+
+        composeRule.onNodeWithText("Download page and all versions").assertDoesNotExist()
+        composeRule.onNodeWithText("Updates").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsScreen_saveFailed_saysSoAndReportsBack() {
         var shown = 0
         var uiState by mutableStateOf(content)
         composeRule.setContent {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, "1.2.3", {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
+                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
             }
         }
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
@@ -163,8 +291,8 @@ class SettingsScreenTest {
         .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
-    private fun capture() {
-        show(content)
+    private fun capture(uiState: SettingsUiState = content) {
+        show(uiState)
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
         composeRule.onRoot().checkRoboAccessibility(
@@ -177,10 +305,29 @@ class SettingsScreenTest {
         onChooseLanguage: (AppLanguage) -> Unit = {},
         onSetColorMode: (ColorMode) -> Unit = {},
         onSetAppearance: (Appearance) -> Unit = {},
+        onSetReminders: (Boolean) -> Unit = {},
+        onOpenNotificationPage: (NotificationPage) -> Unit = {},
         onBack: () -> Unit = {},
+        about: About = this.about,
+        uriHandler: (String) -> Unit = {},
     ) = composeRule.setContent {
-        TaktfahrplanTheme {
-            SettingsScreen(uiState, "1.2.3", onChooseLanguage, onSetColorMode, onSetAppearance, onSaveFailedShown = {}, onBack)
+        val handler = object : UriHandler {
+            override fun openUri(uri: String) = uriHandler(uri)
+        }
+        CompositionLocalProvider(LocalUriHandler provides handler) {
+            TaktfahrplanTheme {
+                SettingsScreen(
+                    uiState = uiState,
+                    about = about,
+                    onChooseLanguage = onChooseLanguage,
+                    onSetColorMode = onSetColorMode,
+                    onSetAppearance = onSetAppearance,
+                    onSetReminders = onSetReminders,
+                    onOpenNotificationPage = onOpenNotificationPage,
+                    onSaveFailedShown = {},
+                    onBack = onBack,
+                )
+            }
         }
     }
 }

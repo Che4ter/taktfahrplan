@@ -3,23 +3,39 @@ package app.taktfahrplan.core.testing
 import app.taktfahrplan.core.data.PlanChange
 import app.taktfahrplan.core.data.PlanDecisions
 import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.PlanState
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.data.decisions
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Keeps the plan in memory. Sessions to pick come from [schedule]. */
 public class FakePlanRepository(private val schedule: FakeScheduleRepository = FakeScheduleRepository()) : PlanRepository {
     private val state = schedule.plan
+    private val readable = MutableStateFlow(true)
     private var lastOwnId = 0L
 
     /** Lets every [change] fail with a [StorageException]. */
     public var failing: Boolean = false
 
+    /** Lets [planState] say that the plan could not be read yet. */
+    public var unreadable: Boolean
+        get() = !readable.value
+        set(value) {
+            readable.value = !value
+        }
+
     override val plan: Flow<Plan> = state.asStateFlow()
+
+    override val planState: Flow<PlanState> =
+        combine(state, readable) { plan, readable -> if (readable) PlanState.Readable(plan) else PlanState.Unreadable }
+            .distinctUntilChanged()
 
     override suspend fun change(
         known: Collection<PlannedSession>,

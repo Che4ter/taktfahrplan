@@ -2,12 +2,15 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.UnseenChange
 import kotlin.time.Instant
 
 /** What [PlanScreen] shows. */
@@ -16,25 +19,43 @@ sealed interface PlanUiState {
 
     data class Content(
         val day: CongressDay,
+        /** The days with something at a fixed time. */
+        val plannedDays: Set<CongressDay>,
+        /** What changed about the plan since the visitor looked at it, from all days, ordered by start. */
+        val changes: List<PlannedEvent>,
         /** How many sessions of the day the visitor has not decided about, without repetitions. */
         val openCount: Int,
         /** How many overlaps are still ahead. */
         val conflictCount: Int,
         /** The timeline of [day], ordered by time. */
         val rows: List<PlanRow>,
-        /** What to watch later, from all days, ordered by start. */
-        val watchLater: List<PlannedEvent>,
+        /** What to watch later and what has a recording, from all days, ordered by start. */
+        val watchLater: List<WatchLaterEvent>,
         /** The places an own entry can have, the main stages first. */
         val rooms: List<Room>,
         /** When a new own entry starts unless the visitor says otherwise. */
         val newEntryStart: Instant,
         val colorMode: ColorMode,
         val lastChange: PickChange?,
+        /** Why there has never been a schedule on this device, or `null` if there is one or it is still loading. */
+        val noSchedule: NoSchedule? = null,
     ) : PlanUiState
 }
 
+/** Loading the first schedule failed with [error]. */
+data class NoSchedule(val error: SyncError, val retrying: Boolean)
+
 /** [pick] is `null` for a session that could be planned. */
-data class PlannedEvent(val session: Session, val room: Room?, val pick: PickState?)
+data class PlannedEvent(
+    val session: Session,
+    val room: Room?,
+    val pick: PickState?,
+    /** What the visitor does not know yet about it. */
+    val change: UnseenChange? = null,
+)
+
+/** An event of the plan and how it can be watched. */
+data class WatchLaterEvent(val event: PlannedEvent, val media: MediaState)
 
 /** One row of the timeline. */
 sealed interface PlanRow {
@@ -87,6 +108,8 @@ data class PlanEntry(
     val isOver: Boolean,
     /** Whether this is where the visitor has to be next. */
     val isNext: Boolean,
+    /** What the visitor does not know yet about it. */
+    val change: UnseenChange? = null,
 ) {
     val key: String
         get() = when (item) {

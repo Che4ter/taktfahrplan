@@ -4,6 +4,7 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
@@ -11,6 +12,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -35,6 +37,8 @@ internal sealed interface NowUiState {
         /** `null` outside the congress. */
         val spontaneous: Spontaneous?,
         val colorMode: ColorMode,
+        /** What else is on in the plan and can be watched from elsewhere. */
+        val streams: List<LiveStream> = emptyList(),
         val lastChange: PickChange? = null,
         /** Whether the device could not store the room that was chosen last. */
         val roomNotSaved: Boolean = false,
@@ -59,6 +63,10 @@ internal data class NextEvent(
     val isWalkEstimate: Boolean,
     /** Titles of what is planned at the same time. */
     val overlapping: List<String>,
+    /** The stream, once it has started. */
+    val stream: MediaState.Live? = null,
+    /** What the visitor does not know yet about it. */
+    val change: UnseenChange? = null,
 )
 
 internal data class LaterEvent(val title: String, val start: Instant)
@@ -126,5 +134,7 @@ internal data class NowRow(
     val kind: SessionKind,
     val track: Track?,
     val pick: PickState?,
-    val notRecorded: Boolean,
+    val recordingPlanned: Boolean,
+    /** What the visitor does not know yet about it. */
+    val change: UnseenChange? = null,
 )

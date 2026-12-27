@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.plan
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,32 +42,39 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.DayTabs
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.placeText
-import app.taktfahrplan.core.ui.timeRangeText
-import app.taktfahrplan.core.ui.weekdayText
+import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun PlanScreen(
     uiState: PlanUiState,
+    onRetry: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
-    onAttend: (SessionId) -> Unit,
+    onSetPick: (Session, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
     onApply: (PlanSuggestion) -> Unit,
     onSaveOwn: (PlanItem.Own) -> Unit,
     onDeleteOwn: (Long) -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
+    onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
@@ -86,17 +96,28 @@ internal fun PlanScreen(
                     title = stringResource(R.string.plan_title),
                     actions = { SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings)) },
                 )
-                if (content != null) DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp))
+                if (content != null) {
+                    DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp), marked = content.plannedDays)
+                }
             }
         },
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },
     ) { padding ->
-        if (content != null) {
+        if (content == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { ScheduleLoading() }
+            return@Scaffold
+        }
+        CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbarHostState)) {
             Day(
                 content = content,
                 listState = listStates.getValue(content.day),
+                onRetry = onRetry,
+                onSetPick = onSetPick,
+                onTurnDown = onTurnDown,
+                onGestureKnown = onGestureKnown,
                 onRemovePick = onRemovePick,
                 onApply = onApply,
+                onChangesSeen = onChangesSeen,
                 onOpenSession = onOpenSession,
                 onOpenShortlist = { onOpenShortlist(content.day) },
                 onOpenGap = { openGap = it.key },
@@ -115,7 +136,9 @@ internal fun PlanScreen(
         GapSheet(
             gap = gap,
             colorMode = content.colorMode,
-            onAttend = onAttend,
+            onSetPick = onSetPick,
+            onTurnDown = onTurnDown,
+            onGestureKnown = onGestureKnown,
             onOpenSession = onOpenSession,
             onClosed = { openGap = null },
         )
@@ -143,8 +166,13 @@ private fun PlanRow.ownEntry(id: Long): PlanItem.Own? = when (this) {
 private fun Day(
     content: PlanUiState.Content,
     listState: LazyListState,
+    onRetry: () -> Unit,
+    onSetPick: (Session, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
     onApply: (PlanSuggestion) -> Unit,
+    onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: () -> Unit,
     onOpenGap: (PlanRow.Gap) -> Unit,
@@ -152,7 +180,7 @@ private fun Day(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    ShowNowOnce(content.rows, listState)
+    ShowNowOnce(content.rows, listState, isAllowed = content.changes.isEmpty())
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -160,6 +188,9 @@ private fun Day(
         contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp),
     ) {
         item(key = "tiles", contentType = "tiles") {
+            if (content.changes.isNotEmpty()) {
+                PlanChanges(content.changes, onOpenSession, onChangesSeen, Modifier.padding(bottom = 12.dp))
+            }
             PlanTiles(
                 openCount = content.openCount,
                 conflictCount = content.conflictCount,
@@ -174,7 +205,14 @@ private fun Day(
             )
         }
         if (content.rows.isEmpty()) {
-            item(key = "empty", contentType = "empty") { EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist) }
+            item(key = "empty", contentType = "empty") {
+                val noSchedule = content.noSchedule
+                if (noSchedule == null) {
+                    EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist)
+                } else {
+                    FirstStartFailed(noSchedule.error, noSchedule.retrying, onRetry, Modifier.fillMaxWidth())
+                }
+            }
         }
         items(content.rows, key = { it.key }, contentType = { it::class }) { row ->
             TimelineRow(
@@ -203,16 +241,9 @@ private fun Day(
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
-            items(content.watchLater, key = { "watch later ${it.session.id.value}" }, contentType = { "event" }) { event ->
-                val time = timeRangeText(event.session.start, event.session.end)
-                EventRow(
-                    event = event,
-                    colorMode = content.colorMode,
-                    timeText = stringResource(UiR.string.weekday_time, weekdayText(event.session.start), time),
-                    onClick = dropUnlessResumed { onOpenSession(event.session.id) },
-                    onPick = { onRemovePick(event.session.id) },
-                    modifier = Modifier.animateItem().padding(bottom = 3.dp),
-                )
+            items(content.watchLater, { "watch later ${it.event.session.id.value}" }, { "event" }) { item ->
+                val modifier = Modifier.animateItem().padding(bottom = 3.dp)
+                WatchLaterRow(item, content.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown, modifier)
             }
         }
     }
@@ -224,9 +255,12 @@ private const val ITEMS_ABOVE_ROWS = 1
 /** After the timeline, or the text in its place, and the button below it. */
 private fun watchLaterIndex(content: PlanUiState.Content) = ITEMS_ABOVE_ROWS + maxOf(content.rows.size, 1) + 1
 
-/** Makes sure that the current time is in view when it is there for the first time, and never again after that. */
+/**
+ * Makes sure that the current time is in view when it is there for the first time, and never again after that. If it is
+ * not allowed that time, something above it matters more.
+ */
 @Composable
-private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState) {
+private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState, isAllowed: Boolean) {
     var isDone by rememberSaveable { mutableStateOf(false) }
     val now = rows.indexOfFirst { it is PlanRow.Now }
     if (isDone || now < 0) return
@@ -235,7 +269,7 @@ private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState) {
         val layout = snapshotFlow { listState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         val isInView = layout.visibleItemsInfo.any { it.index == index && it.offset + it.size <= layout.viewportEndOffset }
         // With the entry before it still in view.
-        if (!isInView) listState.scrollToItem(maxOf(index - 1, 0))
+        if (!isInView && isAllowed) listState.scrollToItem(maxOf(index - 1, 0))
         isDone = true
     }
 }
@@ -262,15 +296,18 @@ private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit) {
     }
 }
 
-/** A session as in every other list, with its star. */
+/** A session as in every other list. */
 @Composable
 internal fun EventRow(
     event: PlannedEvent,
     colorMode: ColorMode,
     timeText: String,
     onClick: () -> Unit,
-    onPick: () -> Unit,
+    onSetPick: (PickState?) -> Unit,
+    onTurnDown: () -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
+    lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
     SessionRow(
@@ -284,12 +321,18 @@ internal fun EventRow(
             track = session.track,
             colorMode = colorMode,
             pick = event.pick,
-            notRecorded = !session.recordingPlanned,
+            recordingPlanned = session.recordingPlanned,
             repeatHint = null,
             cancelled = session.cancelled,
+            change = event.change,
         ),
         onClick = onClick,
-        onPick = onPick,
+        onPick = { onSetPick(PickState.Going) },
+        onSetPick = onSetPick,
         modifier = modifier,
+        // It is not turned down yet, else it would not be here.
+        onSetTurnedDown = { onTurnDown() },
+        onGestureKnown = onGestureKnown,
+        lead = lead,
     )
 }

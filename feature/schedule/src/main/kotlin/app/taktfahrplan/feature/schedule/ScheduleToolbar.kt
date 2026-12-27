@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -47,6 +46,7 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
 import app.taktfahrplan.feature.schedule.calendar.ZoomLevel
@@ -171,10 +171,10 @@ private fun ZoomButtons(state: CalendarZoomState) {
         contentColor = MaterialTheme.colorScheme.onSurface,
         disabledContainerColor = Color.Transparent,
     )
-    IconButton({ zoomTo(state.previousLevel()) }, enabled = state.canZoomOut, colors = colors, shape = MaterialTheme.shapes.medium) {
+    IconButton({ zoomTo(state.previousLevel()) }, MorphingShapes.iconButton(), enabled = state.canZoomOut, colors = colors) {
         Icon(painterResource(TaktfahrplanIcons.ZoomOut), stringResource(R.string.calendar_zoom_out))
     }
-    IconButton({ zoomTo(state.nextLevel()) }, enabled = state.canZoomIn, colors = colors, shape = MaterialTheme.shapes.medium) {
+    IconButton({ zoomTo(state.nextLevel()) }, MorphingShapes.iconButton(), enabled = state.canZoomIn, colors = colors) {
         Icon(painterResource(TaktfahrplanIcons.ZoomIn), stringResource(R.string.calendar_zoom_in))
     }
 }
@@ -192,27 +192,21 @@ private fun ToolbarButton(
 ) {
     Button(
         onClick = onClick,
+        shapes = MorphingShapes.button(),
         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
-        shape = MaterialTheme.shapes.medium,
         colors = colors,
         elevation = null,
         contentPadding = ButtonPadding,
     ) {
-        val badge = @Composable {
-            if (number > 0) {
-                Badge(
-                    modifier = Modifier.clearAndSetSemantics {},
-                    containerColor = MaterialTheme.colorScheme.onPrimary,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ) { Text(number.toString()) }
-            }
-        }
-        if (hasName) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(IconSize))
-            Text(name, Modifier.padding(horizontal = IconGap), maxLines = 1)
-            badge()
-        } else {
-            BadgedBox({ badge() }) { Icon(painterResource(icon), contentDescription = null, Modifier.size(IconSize)) }
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(IconSize))
+        if (hasName) Text(name, Modifier.padding(horizontal = IconGap), maxLines = 1)
+        // Beside the icon and not on its corner, because a large number would not fit into the button there.
+        if (number > 0) {
+            Badge(
+                modifier = Modifier.padding(start = if (hasName) 0.dp else IconGap).clearAndSetSemantics {},
+                containerColor = MaterialTheme.colorScheme.onPrimary,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) { Text(number.toString()) }
         }
     }
 }

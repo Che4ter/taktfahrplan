@@ -58,13 +58,6 @@
     <string name="schedule_as_of">Stand %1$s</string>
     <string name="old_schedule_offline">Stand %1$s, offline</string>
     <string name="old_schedule_failed">Stand %1$s, Aktualisierung fehlgeschlagen</string>
-    <string name="loading">Programm wird geladen</string>
-    <string name="first_start_offline">Keine Verbindung</string>
-    <string name="first_start_server">Der Server antwortet nicht</string>
-    <string name="first_start_format">Das Programm ist nicht lesbar</string>
-    <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
-    <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
-    <string name="retry">Nochmals versuchen</string>
     <string name="nothing_filtered">Mit diesen Filtern gibt es nichts.</string>
     <string name="nothing_found">Nichts gefunden zu «%1$s».</string>
     <string name="nothing_planned">An diesem Tag läuft nichts.</string>
@@ -139,10 +132,11 @@
     <!-- Title above events that started before the hour and are still on -->
     <string name="calendar_already_running">Läuft schon</string>
     <string name="calendar_all_rooms">Alle Räume im Kalender zeigen</string>
-    <!-- Read out as what a long press on an event does -->
-    <string name="calendar_plan">In den Plan aufnehmen</string>
     <string name="calendar_zoom_in">Hineinzoomen</string>
     <string name="calendar_zoom_out">Herauszoomen</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->
     <string name="calendar_time">Tageszeit</string>
+    <!-- Shown once: how to plan a session from the list and from the calendar. Going and Maybe are the names of the choices. -->
+    <string name="hint_swipe">Nach rechts oder links wischen, um zu planen</string>
+    <string name="hint_long_press">Event gedrückt halten, um es einzuplanen</string>
 </resources>

@@ -1,0 +1,50 @@
+{
+ "acronym": "39c3",
+ "updated_at": "2026-12-27T01:00:14.246+01:00",
+ "title": "39C3: Power Cycles",
+ "slug": "congress/2025",
+ "event_last_released_at": "2026-02-03T00:00:00.000+01:00",
+ "url": "https://media.ccc.de/public/conferences/39c3",
+ "events": [
+  {
+   "guid": "3b75e6d8-df70-4ddf-a7de-589f1b52778d",
+   "slug": "39c3-sos-fafo",
+   "date": "2025-12-29T01:30:00.000+01:00",
+   "release_date": "2026-02-03T00:00:00.000+01:00",
+   "updated_at": "2026-12-22T22:30:14.067+01:00",
+   "view_count": 1544,
+   "frontend_link": "https://media.ccc.de/v/39c3-sos-fafo",
+   "url": "https://media.ccc.de/public/events/3b75e6d8-df70-4ddf-a7de-589f1b52778d"
+  },
+  {
+   "guid": "323248d0-1bcf-5440-a8b3-9d35d40fb06d",
+   "slug": "39c3-infrastructure-review",
+   "date": "2025-12-30T14:45:00.000+01:00",
+   "release_date": "2025-12-30T00:00:00.000+01:00",
+   "updated_at": "2026-12-27T00:30:13.594+01:00",
+   "view_count": 37393,
+   "frontend_link": "https://media.ccc.de/v/39c3-infrastructure-review",
+   "url": "https://media.ccc.de/public/events/323248d0-1bcf-5440-a8b3-9d35d40fb06d"
+  },
+  {
+   "guid": "a481eb2e-8b78-5f97-bfee-a47d1a271010",
+   "slug": "39c3-security-nightmares",
+   "date": "2025-12-30T14:45:00.000+01:00",
+   "release_date": "2025-12-30T00:00:00.000+01:00",
+   "updated_at": "2026-12-27T00:45:19.684+01:00",
+   "view_count": 112885,
+   "frontend_link": "https://media.ccc.de/v/39c3-security-nightmares",
+   "url": "https://media.ccc.de/public/events/a481eb2e-8b78-5f97-bfee-a47d1a271010"
+  },
+  {
+   "guid": "f1f8be7b-2087-5fff-969d-baef470497b1",
+   "slug": "39c3-the-modular-workshop-the-tunegirl-und-rob-strobe",
+   "date": "2025-12-29T18:00:00.000+01:00",
+   "release_date": "2025-12-30T00:00:00.000+01:00",
+   "updated_at": "2026-12-21T16:15:12.184+01:00",
+   "view_count": 6078,
+   "frontend_link": "https://media.ccc.de/v/39c3-the-modular-workshop-the-tunegirl-und-rob-strobe",
+   "url": "https://media.ccc.de/public/events/f1f8be7b-2087-5fff-969d-baef470497b1"
+  }
+ ]
+}

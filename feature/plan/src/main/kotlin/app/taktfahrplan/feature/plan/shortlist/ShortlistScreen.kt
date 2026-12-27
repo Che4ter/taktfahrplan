@@ -51,7 +51,9 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.sessionColors
@@ -64,6 +66,7 @@ import app.taktfahrplan.core.ui.R as UiR
 @Composable
 internal fun ShortlistScreen(
     uiState: ShortlistUiState,
+    onRetry: () -> Unit,
     onSelectTopic: (Topic) -> Unit,
     onVote: (SessionId, Vote) -> Unit,
     onUndo: () -> Unit,
@@ -101,7 +104,16 @@ internal fun ShortlistScreen(
             PickSnackbarHost(content?.failure, onUndo, onShown = { if (it is PickChange.Failed) onFailureShown(it) })
         },
     ) { padding ->
-        if (content == null) return@Scaffold
+        if (content == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                if (uiState is ShortlistUiState.Offline) {
+                    FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
+                } else {
+                    ScheduleLoading()
+                }
+            }
+            return@Scaffold
+        }
         val card = content.card
         if (card == null) {
             Done(content, onSelectTopic, onBack, Modifier.padding(padding))

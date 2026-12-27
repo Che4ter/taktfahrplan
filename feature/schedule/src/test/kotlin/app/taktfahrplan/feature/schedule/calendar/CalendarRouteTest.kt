@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -28,7 +30,9 @@ import androidx.core.view.ViewCompat
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -69,7 +73,7 @@ class CalendarRouteTest {
     @Composable
     private fun Screen() {
         val viewModel = remember {
-            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), clock, savedState, Dispatchers.Main)
+            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), clock, savedState, Dispatchers.Main)
         }
         TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
     }
@@ -78,7 +82,12 @@ class CalendarRouteTest {
         hasContentDescription(title, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick),
     )
 
-    private fun pick() = runBlocking { plan.plan.first().picks[talk.id]?.state }
+    private fun plan(): Plan {
+        composeRule.waitForIdle()
+        return runBlocking { plan.plan.first() }
+    }
+
+    private fun pick() = plan().picks[talk.id]?.state
 
     private fun timeInView() = checkNotNull(
         composeRule.onNodeWithContentDescription("Time of day").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription),
@@ -89,12 +98,56 @@ class CalendarRouteTest {
         composeRule.setContent { Screen() }
 
         block(TALK).performTouchInput { longClick() }
+        assertEquals(null, pick())
+        composeRule.onNodeWithText("Going").performClick()
         assertEquals(PickState.Going, pick())
         composeRule.onNodeWithText("Added to your plan").assertIsDisplayed()
 
         composeRule.onNodeWithText("Undo").performClick()
         assertEquals(null, pick())
         assertTrue(opened.isEmpty())
+    }
+
+    /** A sheet that stayed open would cover the message with the way back. */
+    @Test
+    fun hourSheet_no_canBeUndone() {
+        composeRule.setContent { Screen() }
+        composeRule.onRoot().performTouchInput { swipe(Offset(1000f, 1200f), Offset(100f, 1200f)) }
+
+        composeRule.onAllNodes(hasClickLabel("Show these events")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        // Until then it could be a double tap.
+        composeRule.mainClock.advanceTimeBy(300)
+        val stars = composeRule.onAllNodes(hasContentDescription("Plan “", substring = true))
+        stars.onFirst().performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
+
+        stars.assertCountEquals(0)
+        assertEquals(1, plan().dismissed.size)
+        composeRule.onNodeWithText("Undo").performClick()
+        assertEquals(emptySet<String>(), plan().dismissed)
+    }
+
+    @Test
+    fun hourSheet_draggedWhileItCloses_keepsTheChoice() {
+        composeRule.setContent { Screen() }
+        composeRule.onRoot().performTouchInput { swipe(Offset(1000f, 1200f), Offset(100f, 1200f)) }
+        composeRule.onAllNodes(hasClickLabel("Show these events")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(300)
+        val stars = composeRule.onAllNodes(hasContentDescription("Plan “", substring = true))
+        stars.onFirst().assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        stars.onFirst().performClick()
+        composeRule.mainClock.advanceTimeBy(80)
+        composeRule.onNodeWithContentDescription("Drag handle").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        composeRule.mainClock.autoAdvance = true
+
+        assertEquals(listOf(PickState.Going), plan().picks.values.map { it.state })
+        stars.assertCountEquals(0)
     }
 
     @Test
@@ -161,6 +214,59 @@ class CalendarRouteTest {
         composeRule.mainClock.advanceTimeBy(61_000)
         assertEquals(time, composeRule.runOnIdle { timeInView() })
         composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+    }
+
+    private fun showOnlyNew() = composeRule.onNodeWithContentDescription("New, 1 event").performClick()
+
+    /** 14:05 is in the upper part. */
+    private fun assertShowsNow() {
+        assertTrue(timeInView(), timeInView().take(5) in "12:30".."14:05")
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun filter_calendarLeavesAndComesBack_staysWhereItWas() {
+        grow()
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Screen() }
+        showOnlyNew()
+        repeat(3) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 900f), Offset(600f, 1700f)) } }
+        val time = composeRule.runOnIdle { timeInView() }
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertEquals(time, composeRule.runOnIdle { timeInView() })
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun now_fromAnotherDayWithAFilter_winsOverTheNearestEvent() {
+        grow()
+        composeRule.setContent { Screen() }
+        showOnlyNew()
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+
+        composeRule.onNodeWithText("Now").performClick()
+
+        composeRule.runOnIdle { assertShowsNow() }
+        clock.advanceBy(1.minutes)
+        composeRule.mainClock.advanceTimeBy(61_000)
+        composeRule.runOnIdle { assertShowsNow() }
+    }
+
+    @Test
+    fun now_thenTheFilterAgain_movesToTheNearestEvent() {
+        grow()
+        composeRule.setContent { Screen() }
+        showOnlyNew()
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithText("Now").performClick()
+        composeRule.runOnIdle { assertShowsNow() }
+
+        showOnlyNew()
+        showOnlyNew()
+
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsDisplayed()
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.ConstructedBy
 import androidx.room3.Dao
@@ -61,6 +62,12 @@ internal data class RoomEntity(
 internal data class ScheduleStateEntity(
     val etag: String?,
     val lastSuccess: Instant,
+    /** The version of the app that translated the feed. `null` if that was before it was stored. */
+    val appVersion: Long? = null,
+    /** Since when the server has answered with a schedule that is too small to be true. `null` if its last one was not. */
+    val smallerSince: Instant? = null,
+    /** How many sessions that schedule has. */
+    val smallerSize: Int? = null,
     @PrimaryKey val id: Int = 0,
 )
 
@@ -109,8 +116,12 @@ internal interface ScheduleDao {
     @Query("SELECT repeatKey, title FROM session WHERE repeatKey IN (:repeatKeys) ORDER BY position")
     suspend fun titlesOf(repeatKeys: List<String>): List<DismissedEntity>
 
-    @Query("UPDATE schedule_state SET lastSuccess = :lastSuccess")
+    /** The server confirmed the stored schedule, so it does not answer with a smaller one any more. */
+    @Query("UPDATE schedule_state SET lastSuccess = :lastSuccess, smallerSince = NULL, smallerSize = NULL")
     suspend fun setLastSuccess(lastSuccess: Instant)
+
+    @Query("UPDATE schedule_state SET smallerSince = :since, smallerSize = :size")
+    suspend fun setSmaller(since: Instant, size: Int)
 
     /** Replaces the whole content at once, so that no reader sees half of it. */
     @Transaction
@@ -139,16 +150,28 @@ internal interface ScheduleDao {
 }
 
 /**
- * The last loaded schedule. It can be loaded again at any time, so it needs no migrations.
- *
- * Raise the version also when the translation of the feed changes. The server does not send an unchanged feed again, so
- * the old translation would stay.
+ * The last loaded schedule, streams and recordings. They can be loaded again at any time, but until then the visitor sees
+ * nothing. So a new version should have an automatic migration if that is possible. It needs none for another translation
+ * of the feed, see [ScheduleStateEntity.appVersion].
  */
-@Database(entities = [SessionEntity::class, RoomEntity::class, ScheduleStateEntity::class], version = 2)
+@Database(
+    entities = [
+        SessionEntity::class,
+        RoomEntity::class,
+        ScheduleStateEntity::class,
+        StreamEntity::class,
+        RecordingEntity::class,
+        MediaStateEntity::class,
+    ],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 2, to = 3)],
+)
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(ScheduleDatabaseConstructor::class)
 internal abstract class ScheduleDatabase : RoomDatabase() {
     abstract fun dao(): ScheduleDao
+
+    abstract fun mediaDao(): MediaDao
 
     companion object {
         const val FILE_NAME = "schedule.db"

@@ -32,24 +32,43 @@ internal class LocalPlanRepository(
     private val database: PlanDatabase,
     private val scheduleDao: ScheduleDao,
     private val copying: Mutex,
+    /** Hears of the sessions that are new in the plan, once they are stored. */
+    private val onPicked: suspend (Set<SessionId>) -> Unit = {},
 ) : PlanRepository {
     private val dao = database.dao()
 
     // One read for all tables, because a flow per table would show half of a change that touches several.
-    override val plan: Flow<Plan> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
-        .map { dao.read().toPlan() }
-        .retryStorage(Plan(emptyMap(), emptyList(), emptySet()))
+    override val planState: Flow<PlanState> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
+        .map<_, PlanState> { PlanState.Readable(dao.read().toPlan()) }
+        .retryStorage(PlanState.Unreadable)
+        .distinctUntilChanged()
+
+    override val plan: Flow<Plan> = planState
+        .map { (it as? PlanState.Readable)?.plan ?: Plan(emptyMap(), emptyList(), emptySet()) }
         .distinctUntilChanged()
 
     override suspend fun change(
         known: Collection<PlannedSession>,
         next: (PlanDecisions) -> PlanDecisions,
-    ): PlanChange = copying.withLock {
-        // Room tells the readers of the plan only after the commit. Cancelled in between, they would keep the old plan.
-        withContext(NonCancellable) {
+    ): PlanChange = withContext(NonCancellable) {
+        // Closing a screen must not lose a change that waits. Also, Room tells the readers of the plan only after the
+        // commit. Cancelled in between, they would keep the old plan.
+        copying.withLock {
             storage { database.withWriteTransaction { changeInTransaction(known, next) } }
+                .onSuccess { change -> reportPicks(change, known) }
         }
     }.getOrThrow()
+
+    /** One that the caller remembers was in the plan before and only returns, so it is not new. */
+    private suspend fun reportPicks(change: PlanChange, known: Collection<PlannedSession>) {
+        val new = change.after.picks.keys - change.before.picks.keys - known.mapTo(HashSet()) { it.id }
+        if (new.isEmpty()) return
+        try {
+            onPicked(new)
+        } catch (_: StorageException) {
+            // The pick is worth more than the news about it.
+        }
+    }
 
     /** A failure of [next] is a result, because everything thrown in here counts as a failure of the storage. */
     private suspend fun changeInTransaction(
@@ -109,7 +128,7 @@ private fun PlanRows.toPlan() = Plan(
     dismissed = dismissed.map { it.repeatKey }.toSet(),
 )
 
-private fun PickEntity.toPlannedSession() = PlannedSession(SessionId(id), state, title, startTime, endTime, place)
+internal fun PickEntity.toPlannedSession() = PlannedSession(SessionId(id), state, title, startTime, endTime, place)
 
 private fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place)
 

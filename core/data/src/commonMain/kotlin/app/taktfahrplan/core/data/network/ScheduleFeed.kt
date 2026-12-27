@@ -5,20 +5,14 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.SerializationException
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okio.IOException
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-
-private const val HTTP_NOT_MODIFIED = 304
 
 internal val scheduleFeedUrl: HttpUrl =
     "https://fahrplan.events.ccc.de/congress/2026/schedules/schedule.v2.json".toHttpUrl()
@@ -38,20 +32,10 @@ internal fun feedClient(version: String): OkHttpClient = OkHttpClient.Builder()
 internal class ScheduleFeed(private val client: OkHttpClient, private val url: HttpUrl) {
     /** Loads the schedule unless it is still the one that came with [etag]. */
     suspend fun fetch(etag: String?): FeedResult {
-        val request = Request.Builder().url(url)
-        if (etag != null) request.ifNoneMatch(etag)
         return try {
-            client.newCall(request.build()).await { it.toFeedResult() }
+            client.newCall(requestFor(url, etag)).await { it.toFeedResult() }
         } catch (_: IOException) {
             FeedResult.Failed(FeedError.Offline)
-        }
-    }
-
-    private fun Request.Builder.ifNoneMatch(etag: String) {
-        try {
-            header("If-None-Match", etag)
-        } catch (_: IllegalArgumentException) {
-            // OkHttp reads headers it does not send, such as those with umlauts. Without the ETag the feed comes in full.
         }
     }
 
@@ -59,29 +43,21 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
         code == HTTP_NOT_MODIFIED -> FeedResult.NotModified
         !isSuccessful -> FeedResult.Failed(FeedError.Server)
         else -> try {
-            val programme = parseSchedule(body.string()).toProgramme(RoomPlaces.bundled)
-            FeedResult.Fresh(programme.sessions, programme.rooms, programme.skipped, programme.unlistedRooms, header("ETag"))
+            val programme = textOrNull(MAX_SCHEDULE_BYTES)?.let { parseSchedule(it).toProgramme(RoomPlaces.bundled) }
+            if (programme == null) {
+                FeedResult.Failed(FeedError.Format)
+            } else {
+                FeedResult.Fresh(
+                    programme.sessions, programme.rooms, programme.skipped, programme.unlistedRooms, header("ETag"),
+                )
+            }
         } catch (_: SerializationException) {
+            FeedResult.Failed(FeedError.Format)
+        } catch (_: VirtualMachineError) {
+            // Too deeply nested for the stack, or too large for the memory.
             FeedResult.Failed(FeedError.Format)
         }
     }
-}
-
-/** Runs the call and [read] on a thread of the client, and cancels the call together with the coroutine. */
-private suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { cancel() }
-    enqueue(
-        object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWith(Result.failure(e))
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                // Every failure of read reaches the caller, otherwise it would wait forever.
-                continuation.resumeWith(runCatching { response.use(read) })
-            }
-        },
-    )
 }
 
 /** The outcome of one request for the schedule. */

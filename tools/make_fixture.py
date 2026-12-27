@@ -14,6 +14,7 @@ rules twice. A change of the rules belongs in SessionMapper and here.
 import argparse
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 DESCRIPTION_LENGTH = 200
@@ -30,6 +31,23 @@ TRACKS = {
     "entertainment": "Entertainment",
 }
 PLACEHOLDER = re.compile(r"t\.?b\.?[acd]\.?", re.IGNORECASE)
+
+
+def is_unwanted(char):
+    if unicodedata.category(char) == "Cf":
+        return char not in "\u200c\u200d"
+    if unicodedata.category(char) == "Cc":
+        return char not in "\n\r\t"
+    return 0xE0000 <= ord(char) < 0xF0000 or char in "\u034f\u115f\u1160\u17b4\u17b5\u3164\uffa0"
+
+
+def clean_line(text):
+    """What belongs in one line, without invisible characters. No text of the feed needs to be cut."""
+    return "".join(" " if char in "\n\r\t\u2028\u2029" else char for char in text if not is_unwanted(char))
+
+
+def clean_text(text):
+    return "".join("\n" if char in "\u2028\u2029" else char for char in text if not is_unwanted(char))
 
 
 def without_addresses(value):
@@ -91,21 +109,21 @@ def session_of(event, recorded_rooms):
     location = (event.get("location") or {}).get("name") or ""
     languages = plain_languages(event.get("languages") or [])
     abstract_language = "de" if languages and languages[0] == "de" else "en"
-    abstract = event["abstract"] if event["abstract"].strip() else None
+    abstract = clean_text(event["abstract"]) if event["abstract"].strip() else None
     return {
         "id": event["guid"],
-        "title": event["title"],
-        "speakers": [person["name"] for person in event["participants"]],
+        "title": clean_line(event["title"]),
+        "speakers": [clean_line(person["name"]) for person in event["participants"]],
         "start": event["start"],
         "end": event["end"],
         "roomId": room,
-        "locationText": None if not location.strip() or PLACEHOLDER.fullmatch(location.strip()) else location,
+        "locationText": None if not location.strip() or PLACEHOLDER.fullmatch(location.strip()) else clean_line(location),
         "kind": kind_of(event),
         "track": TRACKS.get((event.get("track") or {}).get("slug")),
         "languages": languages,
         "interpretation": interpretation_of(event),
         "abstract": {abstract_language: abstract} if abstract else {},
-        "description": event.get("description") or {},
+        "description": {language: clean_text(text) for language, text in (event.get("description") or {}).items()},
         "recordingPlanned": room in recorded_rooms and "DO_NOT_RECORD" not in (event.get("flags") or []),
         "hubUrl": event["url"],
     }
@@ -121,7 +139,7 @@ def translated(feed, places):
         "rooms": [
             {
                 "id": room["guid"],
-                "name": room["name"],
+                "name": clean_line(room["name"]),
                 "hall": place_of[room["guid"]]["hall"],
                 "point": place_of[room["guid"]]["point"],
             }

@@ -12,4 +12,10 @@
     <string name="my_day">My day</string>
 
     <string name="no_event_selected">Choose an event from the list.</string>
+
+    <!-- Before the system asks for the permission to send notifications -->
+    <string name="reminder_permission_title">Remind you to leave?</string>
+    <string name="reminder_permission_reason">Taktfahrplan can tell you when it is time to leave for the events you are going to, and needs your permission for that. You can also turn reminders on later in the settings.</string>
+    <string name="reminder_permission_allow">Allow</string>
+    <string name="reminder_permission_decline">Not now</string>
 </resources>

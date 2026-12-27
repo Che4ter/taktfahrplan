@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.runningReduce
@@ -128,7 +129,8 @@ class ImportViewModel(
         progress.value = ImportProgress.Running
         viewModelScope.launch {
             progress.value = try {
-                planImport.add(content.rows.filter { it.isSelected }.mapTo(HashSet()) { it.id }, content.state)
+                val selected = content.rows.filter { it.isSelected }.mapTo(HashSet()) { it.id }
+                planImport.add(scheduleRepository.sessions.first().filter { it.id in selected }, content.state)
                 ImportProgress.Done
             } catch (_: StorageException) {
                 ImportProgress.Failed
@@ -159,7 +161,8 @@ class ImportViewModel(
 
 private fun Session.toRow(rooms: Map<RoomId, Room>, plan: Plan, choice: ImportChoice): ImportRow {
     val planned = plan.picks[id]?.state
-    return ImportRow(id, title, start, end, rooms[roomId], locationText, planned, isSelected = planned == null && id !in choice.deselected)
+    val isSelected = planned == null && id !in choice.deselected
+    return ImportRow(id, title, start, end, rooms[roomId], locationText, recordingPlanned, planned, isSelected)
 }
 
 /** What the visitor changed on the screen. */

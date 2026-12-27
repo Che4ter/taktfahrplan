@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The argument is a version number such as 1.0.0. -->
+    <string name="update_available">New version %1$s available</string>
+    <string name="update_start">Update</string>
+    <!-- Hides the notice until there is another version. -->
+    <string name="update_later">Later</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_close">Close</string>
+
+    <!-- Before the app leads to the system settings, where Android lets the visitor allow this -->
+    <string name="update_needs_permission">Android only lets this app install its update once you allow it in the system settings.</string>
+    <string name="update_open_settings">Open settings</string>
+
+    <!-- The argument is a size such as 12 MB. -->
+    <string name="update_metered">You are on a metered network and the download is %1$s.</string>
+    <string name="update_load_anyway">Download anyway</string>
+
+    <!-- Both arguments are sizes such as 12 MB. -->
+    <string name="update_downloading">Downloaded %1$s of %2$s</string>
+    <string name="update_verifying">Checking the file</string>
+    <string name="update_ready">Ready to install. The app closes for that, then you can open it again.</string>
+    <string name="update_install">Install</string>
+    <string name="update_confirm">Android asks whether you want to update the app.</string>
+    <string name="update_continue">Continue</string>
+    <string name="update_installing">Installing. The app closes in a moment.</string>
+
+    <string name="update_failed_offline">The connection broke. Your app still works as before.</string>
+    <string name="update_failed_intercepted">This network does not let the app through to GitHub. You may have to log in to it in the browser first.</string>
+    <string name="update_failed_server">GitHub does not deliver the file at the moment. Try again later.</string>
+    <string name="update_failed_storage">There is not enough space on the phone. Free some up and try again.</string>
+    <string name="update_failed_damaged">The file arrived damaged and was deleted.</string>
+    <string name="update_failed_untrusted">The file does not fit the installed app and was deleted. Your app stays as it is.</string>
+    <string name="update_failed_declined">Not updated. Your app stays as it is.</string>
+    <string name="update_failed_blocked">This phone does not allow the installation.</string>
+    <string name="update_failed_installation">Android could not install the update. Your app stays as it is.</string>
+
+    <string name="update_search">Look for updates</string>
+    <string name="update_search_hint">When you open the app, it asks github.com for the newest version, usually at most every twelve hours and sooner after an error. GitHub sees your IP address and the version of this app.</string>
+</resources>

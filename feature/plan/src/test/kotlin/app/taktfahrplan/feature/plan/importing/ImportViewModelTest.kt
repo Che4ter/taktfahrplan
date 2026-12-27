@@ -89,6 +89,21 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun import_toWatchLaterWithoutRecording_becomesMaybe() = runTest {
+        schedule = FakeScheduleRepository(listOf(lego, yoga.copy(recordingPlanned = false), talk), mapOf(fork.id to fork))
+        val viewModel = open()
+        viewModel.setState(PickState.WatchLater)
+        runCurrent()
+
+        viewModel.import()
+        runCurrent()
+
+        val expected = mapOf(lego.id to PickState.WatchLater, yoga.id to PickState.Maybe, talk.id to PickState.WatchLater)
+        assertEquals(expected, states())
+        assertEquals(3, planImport.lastImport.first()?.count)
+    }
+
+    @Test
     fun import_alreadyPlannedSession_isLeftAlone() = runTest {
         plan.setPick(lego.id, PickState.Going)
         val viewModel = open()
@@ -188,7 +203,7 @@ class ImportViewModelTest {
     }
 
     private fun onHub(slug: String, start: String, end: String): Session =
-        session(slug, start, end).copy(hubUrl = "https://events.ccc.de/congress/2026/hub/event/$slug/")
+        session(slug, start, end).copy(recordingPlanned = true, hubUrl = "https://events.ccc.de/congress/2026/hub/event/$slug/")
 
     private fun reference(slug: String, title: String? = null) = SharedSession(slug, id = null, title)
 
