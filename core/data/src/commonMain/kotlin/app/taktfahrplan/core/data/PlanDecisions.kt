@@ -1,0 +1,73 @@
+package app.taktfahrplan.core.data
+
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanSuggestion
+import app.taktfahrplan.core.model.SessionId
+
+/** A [Plan] without the copied session data, which an update of the schedule can change at any time. */
+public data class PlanDecisions(
+    val picks: Map<SessionId, PickState>,
+    val own: List<PlanItem.Own>,
+    /** Repeat keys of the sessions the visitor turned down. */
+    val dismissed: Set<String>,
+) {
+    /** With the session with this [id] as [state], or without it if that is `null`. */
+    public fun withPick(id: SessionId, state: PickState?): PlanDecisions =
+        copy(picks = if (state == null) picks - id else picks + (id to state))
+
+    /** With those [ids] as [state] that are not picked yet. */
+    public fun withNewPicks(ids: Set<SessionId>, state: PickState): PlanDecisions =
+        copy(picks = ids.associateWith { state } + picks)
+
+    /** Without all sessions with this [repeatKey], except for the ones already picked. */
+    public fun withDismissed(repeatKey: String): PlanDecisions = copy(dismissed = dismissed + repeatKey)
+
+    /** With [suggestion] applied to the sessions that are still picked. */
+    public fun with(suggestion: PlanSuggestion): PlanDecisions = copy(
+        picks = (picks - suggestion.drop).mapValues { (id, state) ->
+            if (id in suggestion.watchLater) PickState.WatchLater else state
+        },
+    )
+
+    /** With [item] in place of the entry with its ID, or as a new one if its ID is 0. */
+    public fun withOwn(item: PlanItem.Own): PlanDecisions = copy(own = own.filter { it.id != item.id } + item)
+
+    /** Without the own entry with this [id]. */
+    public fun withoutOwn(id: Long): PlanDecisions = copy(own = own.filter { it.id != id })
+}
+
+/** What the visitor decided in this plan. */
+public fun Plan.decisions(): PlanDecisions = PlanDecisions(picks.mapValues { it.value.state }, own, dismissed)
+
+/** The plan right [before] and right [after] one change, with nothing in between. */
+public data class PlanChange(val before: Plan, val after: Plan) {
+    /** Whether all decisions are still the same. */
+    val isEmpty: Boolean
+        get() = before.decisions() == after.decisions()
+
+    /** [current] without this change, except for what has got yet another value since. */
+    public fun undoneIn(current: PlanDecisions): PlanDecisions {
+        val old = before.decisions()
+        val new = after.decisions()
+        return PlanDecisions(
+            picks = current.picks.takingBack(old.picks, new.picks),
+            own = current.own.byId().takingBack(old.own.byId(), new.own.byId()).values.toList(),
+            dismissed = current.dismissed - (new.dismissed - old.dismissed) + (old.dismissed - new.dismissed),
+        )
+    }
+
+    private fun List<PlanItem.Own>.byId() = associateBy { it.id }
+}
+
+/** With the value from [old] for every key that changed from [old] to [new] and still has the new value. */
+private fun <K, V : Any> Map<K, V>.takingBack(old: Map<K, V>, new: Map<K, V>): Map<K, V> {
+    val result = toMutableMap()
+    for (key in old.keys + new.keys) {
+        val before = old[key]
+        if (before == new[key] || this[key] != new[key]) continue
+        if (before == null) result -= key else result[key] = before
+    }
+    return result
+}

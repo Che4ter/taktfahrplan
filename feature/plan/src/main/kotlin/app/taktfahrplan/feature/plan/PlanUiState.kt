@@ -2,7 +2,7 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
@@ -23,8 +23,8 @@ sealed interface PlanUiState {
         val conflictCount: Int,
         /** The timeline of [day], ordered by time. */
         val rows: List<PlanRow>,
-        /** What to watch later, from all days, ordered by start. */
-        val watchLater: List<PlannedEvent>,
+        /** What to watch later and what has a recording, from all days, ordered by start. */
+        val watchLater: List<WatchLaterEvent>,
         /** The places an own entry can have, the main stages first. */
         val rooms: List<Room>,
         /** When a new own entry starts unless the visitor says otherwise. */
@@ -36,6 +36,9 @@ sealed interface PlanUiState {
 
 /** [pick] is `null` for a session that could be planned. */
 data class PlannedEvent(val session: Session, val room: Room?, val pick: PickState?)
+
+/** An event of the plan and how it can be watched. */
+data class WatchLaterEvent(val event: PlannedEvent, val media: MediaState)
 
 /** One row of the timeline. */
 sealed interface PlanRow {
@@ -58,10 +61,12 @@ sealed interface PlanRow {
     /** The way to the next entry. */
     data class Walk(
         val minutes: Int,
+        /** Whether only the halls are known, not the way between the rooms. */
+        val isEstimate: Boolean,
         /** The minutes there are, if they are not enough. */
         val available: Int?,
-        /** Where it goes, if that is another hall. */
-        val hall: Hall?,
+        /** Where it goes, if that is another building. */
+        val to: Room?,
         val isOver: Boolean,
         override val key: String,
     ) : PlanRow

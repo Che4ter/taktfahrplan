@@ -19,7 +19,14 @@ internal data class ScheduleDto(val conference: ConferenceDto? = null, val event
 internal data class ConferenceDto(val rooms: List<JsonElement>? = null)
 
 @Serializable
-internal data class RoomDto(val guid: String, val name: String, val features: RoomFeaturesDto? = null)
+internal data class RoomDto(
+    val guid: String,
+    val name: String,
+    val features: RoomFeaturesDto? = null,
+    // Undecoded, so that a change of their form costs the place and not the room.
+    val description: JsonElement? = null,
+    val meta: JsonElement? = null,
+)
 
 @Serializable
 internal data class RoomFeaturesDto(val recording: String? = null)

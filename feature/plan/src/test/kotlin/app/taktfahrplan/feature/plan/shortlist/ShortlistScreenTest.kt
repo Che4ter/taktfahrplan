@@ -166,7 +166,7 @@ class ShortlistScreenTest {
     fun shortlistScreen_voteNotStored_bringsTheCardBackAndSaysSo() {
         show(content)
         swipeCard(0.3f, 0.75f)
-        composeRule.runOnIdle { state = content.copy(failure = PickChange.Failed(1, canUndo = false)) }
+        composeRule.runOnIdle { state = content.copy(failure = PickChange.Failed(1, canUndo = false), turn = 2) }
 
         composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
         composeRule.onNodeWithText(talk.title).assertIsDisplayed()
@@ -192,6 +192,16 @@ class ShortlistScreenTest {
         composeRule.runOnIdle { state = content }
 
         composeRule.onNode(isCard(talk.title)).assertIsDisplayed()
+        composeRule.onNodeWithText(talk.title).assertIsDisplayed()
+    }
+
+    @Test
+    fun shortlistScreen_undoneBeforeTheNextCard_isBackInPlace() {
+        show(content)
+        swipeCard(0.3f, 0.75f)
+        composeRule.onNodeWithText(talk.title).assertIsNotDisplayed()
+        composeRule.runOnIdle { state = content.copy(turn = 2) }
+
         composeRule.onNodeWithText(talk.title).assertIsDisplayed()
     }
 

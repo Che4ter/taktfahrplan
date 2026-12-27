@@ -32,11 +32,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,7 +40,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -59,12 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.dayText
@@ -72,12 +69,15 @@ import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.isWebUrl
 import app.taktfahrplan.core.ui.kindName
+import app.taktfahrplan.core.ui.mediaText
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayText
+import app.taktfahrplan.core.ui.withStrongPlace
 import java.util.Locale
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -209,6 +209,7 @@ private fun EventContent(
             modifier = Modifier.padding(sides).padding(vertical = 16.dp).widthIn(max = MaxTextWidth),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            MediaButton(content.media)
             Facts(content, onOpenSession)
             if (content.overlaps.isNotEmpty()) Overlaps(content.overlaps)
             Texts(if (LocalLocale.current.language == "de") content.germanTexts else content.englishTexts)
@@ -268,14 +269,16 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
     val session = content.session
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Fact(TaktfahrplanIcons.Schedule, whenText(session))
-        Fact(TaktfahrplanIcons.Place, placeText(content.room, session.locationText))
+        val place = placeText(content.room, session.locationText)
+        IconLine(TaktfahrplanIcons.Place) { Text(withStrongPlace(place, place), style = MaterialTheme.typography.bodyLarge) }
         when {
-            session.cancelled -> Unit
+            session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> Unit
             session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(R.string.event_recording_planned))
             // Elsewhere nobody expects a recording.
             session.kind == SessionKind.MainStage ->
                 Fact(TaktfahrplanIcons.NotRecorded, stringResource(UiR.string.session_not_recorded))
         }
+        mediaText(content.media)?.let { Fact(TaktfahrplanIcons.Play, it) }
         Languages(session)
         if (content.repeats.isNotEmpty()) Repeats(content.repeats, onOpenSession)
     }
@@ -389,29 +392,6 @@ private fun HubLink(url: String) {
     FilledTonalButton(onClick = { uriHandler.openUri(url) }, shape = MaterialTheme.shapes.medium) {
         Icon(painterResource(TaktfahrplanIcons.OpenInNew), contentDescription = null, Modifier.size(iconSize()))
         Text(stringResource(R.string.event_open_in_hub), Modifier.padding(start = 8.dp))
-    }
-}
-
-/** Opens links as usual, and says so in [snackbars] if the device has no app for them. */
-@Composable
-private fun rememberReportingUriHandler(snackbars: SnackbarHostState): UriHandler {
-    val original = LocalUriHandler.current
-    val message = stringResource(R.string.event_no_browser)
-    var isFailed by remember { mutableStateOf(false) }
-    if (isFailed) {
-        LaunchedEffect(snackbars, message) {
-            snackbars.showSnackbar(message)
-            isFailed = false
-        }
-    }
-    return remember(original) {
-        object : UriHandler {
-            override fun openUri(uri: String) = try {
-                original.openUri(uri)
-            } catch (_: IllegalArgumentException) {
-                isFailed = true
-            }
-        }
     }
 }
 

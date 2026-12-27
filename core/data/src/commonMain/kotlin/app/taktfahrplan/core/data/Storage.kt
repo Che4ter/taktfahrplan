@@ -1,12 +1,19 @@
 package app.taktfahrplan.core.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
+import okio.Path
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -22,6 +29,14 @@ internal suspend inline fun <T> storage(block: suspend () -> T): T = try {
 } catch (e: Exception) {
     throw e as? StorageException ?: StorageException(e)
 }
+
+/** The preferences in [file], which must not be open twice. If it cannot be read, it starts again without any. */
+internal fun preferencesStore(scope: CoroutineScope, file: () -> Path): DataStore<Preferences> =
+    PreferenceDataStoreFactory.createWithPath(
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        scope = scope,
+        produceFile = file,
+    )
 
 /**
  * Reads this flow again after a failure, instead of ending its collector. [initial] stands in for the content until

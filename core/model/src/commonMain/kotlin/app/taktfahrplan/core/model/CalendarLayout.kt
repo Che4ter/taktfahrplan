@@ -92,7 +92,7 @@ public data class HourCell(
     val start: Instant,
     /** Ordered by start, then by title. */
     val sessions: List<Session>,
-    /** The kinds of [sessions], the most frequent first. */
+    /** The kinds of those [sessions] that take place, the most frequent first. */
     val kinds: List<KindCount>,
 )
 
@@ -195,7 +195,7 @@ private fun hourCells(uses: List<RoomUse>): List<HourCell> =
     uses.flatMap { it.sessions }
         .sortedWith(cellOrder)
         .groupBy { it.start.startOfHour() }
-        .map { (hour, starting) -> HourCell(hour, starting, countKinds(starting)) }
+        .map { (hour, starting) -> HourCell(hour, starting, countKinds(starting.filter { !it.cancelled })) }
 
 /** Equally frequent kinds are in enum order. */
 private fun countKinds(sessions: List<Session>): List<KindCount> =

@@ -23,6 +23,6 @@ internal enum class TopLevelDestination(
 
     companion object {
         /** Where the app opens, and the last place before back leaves it. */
-        val Start = Schedule
+        val Start = Now
     }
 }

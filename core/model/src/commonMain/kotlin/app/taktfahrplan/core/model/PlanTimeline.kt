@@ -20,6 +20,8 @@ public sealed interface TimelineEntry {
         val minutes: Int,
         /** Whether the time between the two items is shorter than the walk. */
         val tooShort: Boolean,
+        /** Whether [minutes] is an estimate, see [WalkingTime.isEstimate]. */
+        val isEstimate: Boolean = false,
     ) : TimelineEntry
 
     /** At least 40 minutes without a planned item. */
@@ -84,8 +86,8 @@ private fun overlapChains(items: List<PlanItem>): List<List<PlanItem>> {
 
 private fun walkBetween(previous: PlanItem, next: PlanItem, walking: WalkingTimes): TimelineEntry.Walk? {
     if (previous.roomId == next.roomId) return null
-    val minutes = walking.minutes(previous.roomId, next.roomId) ?: return null
-    return TimelineEntry.Walk(minutes, tooShort = next.start - previous.end < minutes.minutes)
+    val walk = walking.between(previous.roomId, next.roomId) ?: return null
+    return TimelineEntry.Walk(walk.minutes, tooShort = next.start - previous.end < walk.minutes.minutes, walk.isEstimate)
 }
 
 /** Finds the candidates for one gap after the other. The gaps must be asked for in order of time. */
@@ -119,7 +121,7 @@ private class GapFiller(candidates: List<Session>, private val walking: WalkingT
 internal val sessionOrder: Comparator<Session> = compareBy({ it.start }, { it.end }, { it.id.value })
 
 /** Order by start and end. At equal times sessions come before own entries, each by ID, whatever the input order. */
-private val itemOrder: Comparator<PlanItem> = compareBy(
+internal val itemOrder: Comparator<PlanItem> = compareBy(
     { it.start },
     { it.end },
     { (it as? PlanItem.Own)?.id },

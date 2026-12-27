@@ -29,8 +29,8 @@ private const val SHARE_ABOVE_NOW = 0.25f
 /** This part of the hour before is also in view when the calendar opens at the current time. */
 private const val MINUTES_BEFORE_NOW = 45f
 
-/** Picks in a folded hall leave this part of the cells below them free. */
-internal const val OVERLAY_START = 0.42f
+/** Picks in a folded hall leave this part of the cells below them free. A bar needs more of it for its number. */
+internal fun overlayStart(cardness: Float): Float = lerp(0.6f, 0.5f, cardness)
 
 /**
  * Which part of the calendar is in view, and how large. The position is kept as a time and a column and not in pixels,
@@ -137,17 +137,17 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     private fun geometry(): Geometry? {
         val metrics = metrics ?: return null
         val gap = metrics.gap * lerp(GAP_OF_BARS, 1f, cardness)
-        return Geometry(columnMap ?: return null, foldProgress, scale, first, gap)
+        return Geometry(columnMap ?: return null, foldProgress, scale, first, gap, overlayStart(cardness))
     }
 
-    private class Geometry(val map: ColumnMap, val fold: Float, val scale: Scale, val first: Int, val gap: Float) {
+    private class Geometry(val map: ColumnMap, val fold: Float, val scale: Scale, val first: Int, val gap: Float, val overlayStart: Float) {
         fun boundsOf(item: CalendarItem): Rect {
             if (!map.hasColumn(item.column)) return Rect.Zero
             var left = map.left(item.column, fold)
             var width = map.width(item.column, fold)
             (item as? SessionItem)?.overlay?.let { overlay ->
-                left += width * OVERLAY_START
-                width *= (1 - OVERLAY_START) / overlay.lanes
+                left += width * overlayStart
+                width *= (1 - overlayStart) / overlay.lanes
                 left += width * overlay.lane
             }
             return Rect(

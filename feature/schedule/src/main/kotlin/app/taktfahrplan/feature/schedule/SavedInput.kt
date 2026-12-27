@@ -10,6 +10,7 @@ import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.mainStageNames
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
@@ -37,6 +38,8 @@ private class SavedInput(
     val trackNames: Set<String>,
     val languages: Set<String>,
     val hallNames: Set<String>,
+    /** The default is for what older versions of the app saved. */
+    val stageNames: Set<String> = emptySet(),
     val startFrom: LocalTime?,
     val startUntil: LocalTime?,
     val onlyWithoutRecording: Boolean,
@@ -46,7 +49,6 @@ private class SavedInput(
     val expandedGroups: Set<String>,
     val showEarlier: Boolean,
     val followsNow: Boolean,
-    val viewName: String,
     val unfoldedHallNames: Set<String>,
     val unfoldedNoRoom: Boolean,
 ) {
@@ -56,6 +58,7 @@ private class SavedInput(
         trackNames = input.filter.tracks.names(),
         languages = input.filter.languages,
         hallNames = input.filter.halls.names(),
+        stageNames = input.filter.stages,
         startFrom = input.filter.startFrom,
         startUntil = input.filter.startUntil,
         onlyWithoutRecording = input.filter.onlyWithoutRecording,
@@ -65,7 +68,6 @@ private class SavedInput(
         expandedGroups = input.expandedGroups,
         showEarlier = input.showEarlier,
         followsNow = input.followsNow,
-        viewName = input.view.name,
         unfoldedHallNames = input.unfolded.filterIsInstance<CalendarGroup.InHall>().map { it.hall }.toSet().names(),
         unfoldedNoRoom = CalendarGroup.NoRoom in input.unfolded,
     )
@@ -76,6 +78,7 @@ private class SavedInput(
             kinds = SessionKind.entries.named(kindNames),
             tracks = Track.entries.named(trackNames),
             languages = languages,
+            stages = stageNames.intersect(mainStageNames.toSet()),
             halls = Hall.entries.named(hallNames),
             startFrom = startFrom,
             startUntil = startUntil,
@@ -87,7 +90,6 @@ private class SavedInput(
         expandedGroups = expandedGroups,
         showEarlier = showEarlier,
         followsNow = followsNow,
-        view = ScheduleView.entries.find { it.name == viewName } ?: ScheduleView.Calendar,
         unfolded = Hall.entries.named(unfoldedHallNames).map { CalendarGroup.InHall(it) }.toSet<CalendarGroup>() +
             setOfNotNull(CalendarGroup.NoRoom.takeIf { unfoldedNoRoom }),
     )

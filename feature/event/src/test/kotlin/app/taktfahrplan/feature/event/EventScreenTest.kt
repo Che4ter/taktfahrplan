@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
@@ -77,6 +78,7 @@ class EventScreenTest {
         germanTexts = talk.textsIn("de"),
         englishTexts = talk.textsIn("en"),
         pick = PickState.Going,
+        media = MediaState.StreamFrom(talk.start),
         colorMode = ColorMode.Kind,
         overlaps = emptyList(),
         repeats = emptyList(),
@@ -93,6 +95,7 @@ class EventScreenTest {
         germanTexts = yoga.textsIn("de"),
         englishTexts = yoga.textsIn("en"),
         pick = PickState.Maybe,
+        media = MediaState.None,
         overlaps = listOf(
             Overlap("Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
             Overlap("Dinner", berlin("27T14:45"), berlin("27T15:30")),
@@ -129,6 +132,9 @@ class EventScreenTest {
     @Test
     @Config(qualifiers = "+night")
     fun eventScreen_cancelled() = capture(content.copy(session = talk.copy(cancelled = true), colorMode = ColorMode.Track))
+
+    @Test
+    fun eventScreen_live() = capture(content.copy(media = MediaState.Live("https://streaming.media.ccc.de/40c3/fork")))
 
     @Test
     fun eventScreen_notFound() = capture(EventUiState.NotFound)
@@ -213,6 +219,40 @@ class EventScreenTest {
     }
 
     @Test
+    fun eventScreen_live_showsStreamButton() {
+        val page = "https://streaming.media.ccc.de/40c3/fork"
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) { Screen(content.copy(media = MediaState.Live(page))) }
+        }
+
+        composeRule.onNodeWithText("Watch stream").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(page), opened)
+        composeRule.onNodeWithText("Stream from", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_beforeAndAfter_saysWhatIsToCome() {
+        var uiState by mutableStateOf(content)
+        composeRule.setContent { Screen(uiState) }
+        composeRule.onNodeWithText("Stream from 14:20").assertIsDisplayed()
+        composeRule.onNodeWithText("Recording planned").assertIsDisplayed()
+
+        uiState = content.copy(media = MediaState.RecordingPending)
+        composeRule.onNodeWithText("Recording to follow").assertIsDisplayed()
+        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+
+        uiState = content.copy(media = MediaState.Recorded("https://media.ccc.de/v/40c3-talk"))
+        composeRule.onNodeWithText("Watch recording").assertIsDisplayed()
+        composeRule.onNodeWithText("Recording", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun eventScreen_workshopWithoutRecording_saysNothing() {
         show(workshop)
 
@@ -269,7 +309,7 @@ class EventScreenTest {
         val expected = """
             Celestial navigation with lots of math
             Sunday, December 27, 14:20 to 15:00
-            fork · Hall B7
+            fork · B7
             https://events.ccc.de/congress/2026/hub/event/celestial-navigation/
         """.trimIndent()
         assertEquals(listOf(expected), shared)

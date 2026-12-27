@@ -10,15 +10,22 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.repeatKeyOf
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.saveOwn
+import app.taktfahrplan.core.testing.setPick
 import app.taktfahrplan.feature.plan.LatePlanRepository
 import app.taktfahrplan.feature.plan.berlin
 import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
 import app.taktfahrplan.feature.plan.settle
+import app.taktfahrplan.feature.plan.untilPlanIsRead
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -37,8 +44,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class ShortlistViewModelTest {
@@ -224,8 +229,7 @@ class ShortlistViewModelTest {
         viewModel.undo()
         settle()
 
-        assertEquals(listOf("exploit", "keynote"), seen.map { it.second }.distinct())
-        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals(listOf("keynote"), seen.map { it.second }.distinct())
     }
 
     @Test
@@ -277,7 +281,9 @@ class ShortlistViewModelTest {
         val viewModel = open()
         viewModel.vote(keynote.id, Vote.Going)
         runCurrent()
-        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals("exploit", viewModel.content.cardId)
+        assertEquals(1, viewModel.content.openCount)
+        assertTrue(viewModel.content.canUndo)
         viewModel.vote(keynote.id, Vote.No)
         settle()
 
@@ -285,6 +291,185 @@ class ShortlistViewModelTest {
         assertEquals("exploit", seen.last().second)
         assertEquals(mapOf(keynote.id to PickState.Going), states())
         assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_fromAnotherTopicBeforeThePlanArrives_returnsToTheCardForGood() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        untilPlanIsRead()
+        viewModel.selectTopic(workshops)
+        runCurrent()
+        viewModel.undo()
+        settle()
+
+        assertEquals(Topic.Start to "keynote", viewModel.content.topic to viewModel.content.cardId)
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun vote_topicLeftAndBackBeforeThePlanArrives_isNotAskedAgain() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.Going)
+        runCurrent()
+        viewModel.selectTopic(workshops)
+        runCurrent()
+        viewModel.selectTopic(Topic.Start)
+        runCurrent()
+
+        assertEquals("exploit", viewModel.content.cardId)
+        assertEquals(1, viewModel.content.openCount)
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        assertEquals(mapOf(keynote.id to PickState.Going), states())
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun vote_sessionRenamedBeforeThePlanArrives_canBeUndone() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.selectTopic(workshops)
+        settle()
+        viewModel.vote(yoga1.id, Vote.No)
+        runCurrent()
+        val title = "Morning yoga"
+        val renamed = yoga1.copy(title = title, repeatKey = repeatKeyOf(yoga1.id, yoga1.kind, title))
+        sync(renamed, keynote, exploit, lego)
+
+        viewModel.undo()
+        settle()
+        assertEquals("yoga1", viewModel.content.cardId)
+        assertFalse(viewModel.content.canUndo)
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun vote_pickRemovedElsewhereBeforeThePlanIsRead_doesNotBlock() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.Going)
+        runCurrent()
+        plan.setPick(keynote.id, null)
+        settle()
+        assertEquals("exploit" to 2, viewModel.content.cardId to viewModel.content.openCount)
+
+        viewModel.vote(exploit.id, Vote.No)
+        settle()
+        assertEquals("keynote", viewModel.content.cardId)
+        viewModel.undo()
+        settle()
+        assertEquals("exploit", viewModel.content.cardId)
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_thenPickedElsewhere_showsTheNextCard() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        viewModel.undo()
+        settle()
+        assertEquals("keynote", viewModel.content.cardId)
+
+        plan.setPick(keynote.id, PickState.Maybe)
+        settle()
+        assertEquals("exploit", viewModel.content.cardId)
+    }
+
+    @Test
+    fun undo_theVoteWasNotStored_leavesTheOneBefore() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.Going)
+        settle()
+        plan.failing = true
+        viewModel.vote(keynote.id, Vote.No)
+        viewModel.undo()
+        settle()
+        plan.failing = false
+
+        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals(mapOf(opening.id to PickState.Going), states())
+        viewModel.undo()
+        settle()
+        assertEquals("opening", viewModel.content.cardId)
+        assertEquals(emptyMap<SessionId, PickState>(), states())
+    }
+
+    @Test
+    fun undo_twiceWhileStorageFails_canBothBeTriedAgain() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.No)
+        settle()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        plan.failing = true
+        viewModel.undo()
+        viewModel.undo()
+        settle()
+        assertEquals("exploit", viewModel.content.cardId)
+        assertTrue(failureOf(viewModel).canUndo)
+
+        plan.failing = false
+        viewModel.undo()
+        settle()
+        assertEquals("keynote", viewModel.content.cardId)
+        viewModel.undo()
+        settle()
+        assertEquals("opening", viewModel.content.cardId)
+        assertFalse(viewModel.content.canUndo)
+    }
+
+    @Test
+    fun undo_pickedDifferentlyMeanwhile_leavesThatAndTheCardAway() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.Going)
+        settle()
+        plan.setPick(keynote.id, PickState.Maybe)
+        settle()
+
+        viewModel.undo()
+        settle()
+        assertEquals(mapOf(keynote.id to PickState.Maybe), states())
+        assertEquals("exploit", viewModel.content.cardId)
+    }
+
+    @Test
+    fun undo_storageFailsFromAnotherTopic_staysInThatTopic() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        viewModel.selectTopic(workshops)
+        settle()
+        plan.failing = true
+        viewModel.undo()
+        settle()
+
+        assertEquals(workshops to "yoga1", viewModel.content.topic to viewModel.content.cardId)
+        assertTrue(viewModel.content.canUndo)
+    }
+
+    @Test
+    fun undo_processDeathBeforeThePlanArrives_returnsToTheCard() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        viewModel.selectTopic(workshops)
+        settle()
+        viewModel.undo()
+        runCurrent()
+        val saved = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) })
+
+        val restored = open(saved)
+        settle()
+        assertEquals(Topic.Start to "keynote", restored.content.topic to restored.content.cardId)
     }
 
     @Test

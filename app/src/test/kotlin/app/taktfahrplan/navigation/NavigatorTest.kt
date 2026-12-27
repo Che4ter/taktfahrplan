@@ -22,7 +22,7 @@ class NavigatorTest {
     private val import = ImportKey(SharedSessions.None)
 
     private val navigator = Navigator(
-        selected = mutableStateOf(TopLevelDestination.Start),
+        selected = mutableStateOf(TopLevelDestination.Schedule),
         backStacks = TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
     )
 
@@ -162,6 +162,6 @@ class NavigatorTest {
         navigator.select(TopLevelDestination.Plan)
         navigator.goBack()
 
-        assertEquals(TopLevelDestination.Schedule, navigator.selected)
+        assertEquals(TopLevelDestination.Now, navigator.selected)
     }
 }

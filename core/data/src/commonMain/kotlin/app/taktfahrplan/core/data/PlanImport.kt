@@ -1,8 +1,6 @@
 package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.Plan
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +23,7 @@ public class PlanImport(private val repository: PlanRepository) {
 
     /** The last import, until it is undone or forgotten, or until the visitor changes the plan in any other way. */
     public val lastImport: Flow<ImportedPicks?> = combine(last, repository.plan) { last, plan ->
-        last?.takeIf { it.after == plan.decisions() }?.result
+        last?.takeIf { it.isStillIn(plan.decisions()) }?.result
     }.distinctUntilChanged()
 
     /**
@@ -39,28 +37,19 @@ public class PlanImport(private val repository: PlanRepository) {
     }
 
     private suspend fun store(ids: Set<SessionId>, state: PickState) {
-        val added = repository.addPicks(ids, state)
-        last.value = null
-        if (added.isEmpty()) return
-        val after = try {
-            repository.snapshot().plan.decisions()
-        } catch (_: StorageException) {
-            // The import is stored, but without knowing the plan there is no safe way to undo it.
-            return
-        }
-        last.value = Attempt(ImportedPicks(++attempts, added.size, undoFailed = false), added, after)
+        val stored = repository.change { it.withNewPicks(ids, state) }
+        val count = stored.after.picks.size - stored.before.picks.size
+        last.value = if (count == 0) null else Attempt(ImportedPicks(++attempts, count, undoFailed = false), stored)
     }
 
     /** Takes back [lastImport] and nothing else. If that fails, it can be tried again. */
     public suspend fun undo(): Unit = oneAtATime.withLock {
         val attempt = last.value ?: return
         last.value = try {
-            if (repository.snapshot().plan.decisions() == attempt.after) {
-                repository.apply(PlanSuggestion(keep = emptySet(), watchLater = emptySet(), drop = attempt.added))
-            }
+            repository.change { if (attempt.isStillIn(it)) attempt.stored.undoneIn(it) else it }
             null
         } catch (_: StorageException) {
-            Attempt(attempt.result.copy(number = ++attempts, undoFailed = true), attempt.added, attempt.after)
+            Attempt(attempt.result.copy(number = ++attempts, undoFailed = true), attempt.stored)
         }
     }
 
@@ -69,12 +58,12 @@ public class PlanImport(private val repository: PlanRepository) {
         last.update { attempt -> attempt?.takeIf { it.result != import } }
     }
 
-    private class Attempt(val result: ImportedPicks, val added: Set<SessionId>, val after: Decisions)
+    private class Attempt(val result: ImportedPicks, val stored: PlanChange) {
+        private val after = stored.after.decisions()
 
-    /** The plan without the copied session data, which an update of the schedule can change at any time. */
-    private data class Decisions(val picks: Map<SessionId, PickState>, val rest: Plan)
-
-    private fun Plan.decisions() = Decisions(picks.mapValues { it.value.state }, copy(picks = emptyMap()))
+        /** Whether the plan is what the import left. */
+        fun isStillIn(plan: PlanDecisions): Boolean = plan == after
+    }
 }
 
 /** Sessions that were planned together. */
