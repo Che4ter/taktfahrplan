@@ -20,6 +20,7 @@ public interface DataContainer {
     public val planNews: PlanNewsRepository
     public val scheduleSync: ScheduleSync
     public val mediaSync: MediaSync
+    public val backgroundSync: BackgroundSync
 
     /** The first access reads a file. */
     public val walkingTimes: WalkingTimes
@@ -72,6 +73,9 @@ internal class StoredDataContainer(
     override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 
     override val mediaSync: MediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
+
+    override val backgroundSync: BackgroundSync =
+        BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
 
     override val walkingTimes: WalkingTimes
         get() = RoomPlaces.bundled.walkingTimes
