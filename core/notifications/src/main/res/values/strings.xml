@@ -11,6 +11,8 @@
     <string name="reminder_starts_at">Starts at %1$s</string>
     <string name="reminder_walk">%1$d min walk</string>
     <string name="reminder_walk_about">about %1$d min walk</string>
+    <!-- When the schedule was loaded, if that is long ago: a time such as 09:40, or a day and a time. -->
+    <string name="reminder_schedule_from">as of %1$s</string>
     <string name="reminder_skip">Skip</string>
     <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
     <string name="reminder_skip_failed">Skip not saved</string>

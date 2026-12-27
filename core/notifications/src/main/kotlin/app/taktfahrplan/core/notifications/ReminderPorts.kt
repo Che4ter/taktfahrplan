@@ -25,9 +25,10 @@ internal interface ReminderNotifications {
      *
      * @param alert whether it may make a sound
      * @param skipFailed whether to say that the session is still in the plan although the visitor wanted to skip it
+     * @param scheduleFrom when the schedule was loaded, if that is so long ago that the visitor should know
      * @return `false` if the visitor does not allow notifications
      */
-    fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean = false): Boolean
+    fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean = false, scheduleFrom: Instant? = null): Boolean
 
     fun cancel(id: SessionId)
 }

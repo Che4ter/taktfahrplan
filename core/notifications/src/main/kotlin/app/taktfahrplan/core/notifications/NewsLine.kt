@@ -66,10 +66,10 @@ private fun joined(vararg parts: String?): String = parts.filterNotNull().joinTo
 
 private fun timeText(instant: Instant): String = clockTime.format(instant.toJavaInstant())
 
-private fun Context.weekday(instant: Instant): String =
+internal fun Context.weekday(instant: Instant): String =
     DateTimeFormatter.ofPattern("ccc", resources.configuration.locales[0]).withZone(berlin).format(instant.toJavaInstant())
 
-private fun Instant.berlinDate() = toJavaInstant().atZone(berlin).toLocalDate()
+internal fun Instant.berlinDate() = toJavaInstant().atZone(berlin).toLocalDate()
 
 /** For the extras of a notification, so that it can change also after a restart of the app. */
 internal fun List<NewsLine>.toBundle(): Bundle = Bundle().also { bundle ->

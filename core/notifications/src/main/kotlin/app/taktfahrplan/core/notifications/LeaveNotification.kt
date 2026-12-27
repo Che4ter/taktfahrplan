@@ -39,22 +39,29 @@ internal class SystemReminderNotifications(
     override fun shown(): List<Reminder> =
         manager.activeNotifications.mapNotNull { it.notification.extras.getBundle(REMINDER)?.toReminder() }
 
-    override fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean): Boolean {
+    override fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean, scheduleFrom: Instant?): Boolean {
         if (!manager.areNotificationsEnabled() || !manager.isReminderChannelOn) return false
-        manager.notify(reminder.code, build(reminder, now, alert, skipFailed))
+        manager.notify(reminder.code, build(reminder, now, alert, skipFailed, scheduleFrom))
         return true
     }
 
     override fun cancel(id: SessionId) = manager.cancel(id.code)
 
-    private fun build(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean): Notification {
+    private fun build(
+        reminder: Reminder,
+        now: Instant,
+        alert: Boolean,
+        skipFailed: Boolean,
+        scheduleFrom: Instant?,
+    ): Notification {
         val phase = reminder.phaseAt(now)
         val target = reminder.leaveAt.takeIf { phase == Phase.LeaveLater } ?: reminder.start
         val note = if (skipFailed) context.getString(R.string.reminder_skip_failed) else null
+        val age = scheduleFrom?.let { ageText(it, now) }
         val builder = NotificationCompat.Builder(context, REMINDER_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_walk)
             .setContentTitle(reminder.title)
-            .setContentText(joined(note, reminder.text(phase)))
+            .setContentText(joined(note, reminder.text(phase), age))
             .setWhen(target.toEpochMilliseconds())
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -67,7 +74,7 @@ internal class SystemReminderNotifications(
             .setDeleteIntent(context.reminderIntent(ReminderAction.Dismissed, reminder.code, reminder))
             .addAction(skip(reminder))
         builder.extras.putBundle(REMINDER, reminder.toBundle())
-        if (Build.VERSION.SDK_INT >= 36 && canPromote()) builder.promote(reminder, phase, target, note)
+        if (Build.VERSION.SDK_INT >= 36 && canPromote()) builder.promote(reminder, phase, target, note, age)
         return builder.build()
     }
 
@@ -86,14 +93,20 @@ internal class SystemReminderNotifications(
             .build()
     }
 
-    private fun NotificationCompat.Builder.promote(reminder: Reminder, phase: Phase, target: Instant, note: String?) {
+    private fun NotificationCompat.Builder.promote(
+        reminder: Reminder,
+        phase: Phase,
+        target: Instant,
+        note: String?,
+        age: String?,
+    ) {
         setRequestPromotedOngoing(true)
         setOngoing(true)
         if (phase == Phase.LeaveNow) setShortCriticalText(context.getString(R.string.reminder_chip_leave_now))
         if (Build.VERSION.SDK_INT >= 37) {
             // This style has no room for the text.
             val leaveNow = if (phase == Phase.LeaveNow) context.getString(R.string.reminder_leave_now) else null
-            joined(note, leaveNow).takeIf { it.isNotEmpty() }?.let(::setSubText)
+            joined(note, leaveNow, age).takeIf { it.isNotEmpty() }?.let(::setSubText)
             setStyle(metrics(reminder, phase, target))
         } else {
             setUsesChronometer(true)
@@ -119,6 +132,12 @@ internal class SystemReminderNotifications(
             style.addMetric(Metric(minutes, context.getString(R.string.reminder_metric_walk)))
         }
         return style
+    }
+
+    private fun ageText(scheduleFrom: Instant, now: Instant): String {
+        val time = clockTime.format(scheduleFrom.toJavaInstant())
+        val isToday = scheduleFrom.berlinDate() == now.berlinDate()
+        return context.getString(R.string.reminder_schedule_from, if (isToday) time else "${context.weekday(scheduleFrom)} $time")
     }
 
     private fun Reminder.text(phase: Phase): String {

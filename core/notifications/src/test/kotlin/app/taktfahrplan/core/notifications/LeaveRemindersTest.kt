@@ -32,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -45,6 +46,9 @@ class LeaveRemindersTest {
     private val alarms = FakeReminderAlarms()
     private val notifications = FakeReminderNotifications()
     private val memory = FakeReminderMemory()
+
+    /** How old the schedule may be for each load that was handed to the system. */
+    private val requestedSyncs = mutableListOf<Duration>()
     private val settings = FakeSettingsRepository()
     private val position = FakePositionRepository(clock)
     private val talk = session("talk", "14:20")
@@ -479,6 +483,51 @@ class LeaveRemindersTest {
         }
     }
 
+    /** The process can end after the receiver has, and with it a download on a slow network. */
+    @Test
+    fun reminder_oldSchedule_isAlsoLoadedByTheSystem() = runTest {
+        val reminders = planned(talk)
+        reminders.reschedule()
+        assertEquals(emptyList<Duration>(), requestedSyncs)
+
+        moveTo("13:50")
+        reminders.onAlarm(null)
+        assertEquals(listOf(5.minutes), requestedSyncs)
+
+        moveTo("13:55")
+        reminders.onAlarm(alarms.reminders.single())
+        assertEquals(1, requestedSyncs.size)
+    }
+
+    @Test
+    fun reminder_scheduleOlderThanTwoHours_saysFromWhen() = runTest {
+        schedule.syncError = SyncError.Offline
+        val reminders = planned(talk)
+        moveTo("13:55")
+        reminders.onAlarm(null)
+        assertNull(notifications.schedulesFrom["talk"])
+
+        moveTo("14:10")
+        reminders.onAlarm(null)
+        assertEquals(at("12:00"), notifications.schedulesFrom["talk"])
+        assertEquals(listOf("talk"), notifications.alerts)
+    }
+
+    @Test
+    fun start_unchangedScheduleIsLoaded_noLongerSaysFromWhen() = runTest {
+        val reminders = planned(talk)
+        moveTo("14:05")
+        reminders.start()
+        runCurrent()
+        assertEquals(at("12:00"), notifications.schedulesFrom["talk"])
+
+        schedule.sync()
+        runCurrent()
+
+        assertEquals(listOf("talk"), notifications.ids)
+        assertNull(notifications.schedulesFrom["talk"])
+    }
+
     @Test
     fun reminder_refreshIsSlow_updatesTheNotificationAfterwards() = runTest {
         val reminders = planned(talk)
@@ -845,6 +894,7 @@ class LeaveRemindersTest {
         memory = memory,
         clock = clock,
         scope = backgroundScope,
+        requestSync = requestedSyncs::add,
     )
 
     private fun moveTo(time: String) = clock.advanceBy(at(time) - clock.now())

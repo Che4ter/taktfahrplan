@@ -48,6 +48,9 @@ private val refreshBefore = 5.minutes
 /** Longer than [refreshBefore] with any offset, so that the reminder itself needs no second look at the server. */
 private val scheduleCurrentFor = 10.minutes
 
+/** From this age on a reminder says from when the schedule is, because time and room may have changed since. */
+private val scheduleOldAfter = 2.hours
+
 /** An alarm can come a moment before its time, because the system counts from the start of the device. */
 private val tolerance = 1.seconds
 
@@ -85,6 +88,11 @@ internal class LeaveReminders(
     private val scope: CoroutineScope,
     /** Hears which sessions have a reminder on screen, each time that they were worked out. */
     private val onShown: (Set<SessionId>) -> Unit = {},
+    /**
+     * Has the system load a schedule that is older than this, also if the process ends before that or the network only comes
+     * back later. Afterwards somebody has to call [reschedule].
+     */
+    private val requestSync: (currentFor: Duration) -> Unit = {},
 ) : ReminderScheduler {
     private val oneAtATime = Mutex()
 
@@ -103,17 +111,20 @@ internal class LeaveReminders(
     private val readings = AtomicLong()
     private var appliedReading = 0L
 
+    private val scheduleLoadedAt: Flow<Instant?>
+        get() = scheduleRepository.syncState.map { it.lastSuccess }.distinctUntilChanged()
+
     /** What the reminders follow from, as soon as all of it could be read. */
     private val sources: Flow<Sources> = combine(
         planRepository.planState,
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleLoadedAt, ::Triple),
         combine(positionRepository.position, positionRepository.lastSetAt, ::Pair),
         settingsRepository.settings.map { it.reminders }.distinctUntilChanged(),
-    ) { state, (sessions, rooms), (position, positionSetAt), enabled ->
+    ) { state, (sessions, rooms, loadedAt), (position, positionSetAt), enabled ->
         when {
             !enabled -> Sources.Off
             state !is PlanState.Readable || !sessions.haveAllPicksOf(state.plan) -> null
-            else -> Sources.On(state.plan, sessions, rooms, position, positionSetAt)
+            else -> Sources.On(state.plan, sessions, rooms, loadedAt, position, positionSetAt)
         }
     }.filterNotNull()
 
@@ -149,7 +160,12 @@ internal class LeaveReminders(
         // An older one would be out of date at the moment itself, and then all phones would ask the server at once.
         val untilNeeded = refreshedFor?.takeIf { updated }?.let { it - clock.now() } ?: Duration.ZERO
         // It goes on after the limit, as long as the system keeps the process.
-        val refresh = scope.launch { scheduleSync.syncIfOutdated(scheduleCurrentFor - untilNeeded) }
+        val refresh = scope.launch {
+            val currentFor = scheduleCurrentFor - untilNeeded
+            val age = scheduleLoadedAt.first()?.let { clock.now() - it }
+            if (age == null || age !in Duration.ZERO..currentFor) requestSync(currentFor)
+            scheduleSync.syncIfOutdated(currentFor)
+        }
         withTimeoutOrNull(refreshLimit) { refresh.join() }
         update(alarmReadingLimit)
     }
@@ -234,7 +250,8 @@ internal class LeaveReminders(
         cancelledOnScreen.keys.retainAll(cancelled)
 
         (shown.keys - wanted.mapTo(HashSet()) { it.sessionId }).forEach(notifications::cancel)
-        remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
+        val scheduleFrom = (sources as? Sources.On)?.loadedAt?.takeIf { now - it > scheduleOldAfter }
+        remember(wanted.filter { show(it, now, before = shown[it.sessionId], scheduleFrom) }.mapTo(HashSet()) { it.sessionId })
         // One that comes back later, for example because the clock was wrong, is news again.
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
         val leaving = wanted.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
@@ -247,9 +264,9 @@ internal class LeaveReminders(
     }
 
     /** Says `false` if the visitor does not allow it. */
-    private fun show(reminder: Reminder, now: Instant, before: Reminder?): Boolean {
+    private fun show(reminder: Reminder, now: Instant, before: Reminder?, scheduleFrom: Instant? = null): Boolean {
         val isNews = reminder.appointment != before?.appointment && reminder.appointment !in alerted
-        val isShown = notifications.show(reminder, now, alert = isNews)
+        val isShown = notifications.show(reminder, now, alert = isNews, scheduleFrom = scheduleFrom)
         if (isShown) alerted += reminder.appointment
         return isShown
     }
@@ -318,6 +335,7 @@ private sealed interface Sources {
         val plan: Plan,
         val sessions: List<Session>,
         val rooms: Map<RoomId, Room>,
+        val loadedAt: Instant?,
         /** `null` if there is none that still counts. */
         val position: Position?,
         val positionSetAt: Instant?,
