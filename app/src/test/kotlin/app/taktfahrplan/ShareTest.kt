@@ -2,6 +2,7 @@ package app.taktfahrplan
 
 import android.content.ClipData
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.Parcel
@@ -26,6 +27,9 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.setPick
+import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -334,6 +338,99 @@ class ShareTest {
         launch(share("lego"))
 
         waitFor("1 event found")
+    }
+
+    @Test
+    fun shareFile_json_opensTheImport() {
+        serve { export("lego", "yoga").byteInputStream() }
+
+        launch(shareFile())
+
+        waitFor("2 events found")
+    }
+
+    @Test
+    fun shareFile_appOpen_opensTheImportInIt() {
+        serve { export("lego").byteInputStream() }
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        waitForScreen("Now")
+
+        activity.newIntent(shareFile())
+
+        waitFor("1 event found")
+    }
+
+    @Test
+    fun shareFile_providerThrows_saysThatNothingWasFound() {
+        serve { throw SecurityException() }
+
+        launch(shareFile())
+
+        waitFor(hasText("contains no events", substring = true))
+    }
+
+    @Test
+    fun shareFile_endless_saysThatItIsTooLong() {
+        serve {
+            object : InputStream() {
+                override fun read(): Int = ' '.code
+            }
+        }
+
+        launch(shareFile())
+
+        waitFor(hasText("too long", substring = true))
+    }
+
+    @Test
+    fun shareFile_rotatedWhileBeingRead_opensTheImportOnce() {
+        val answer = CountDownLatch(1)
+        var reads = 0
+        serve {
+            reads++
+            answer.await(10, TimeUnit.SECONDS)
+            export("lego").byteInputStream()
+        }
+        val activity = launch(shareFile())
+        waitForScreen("Now")
+
+        activity.recreate()
+        answer.countDown()
+
+        waitFor("1 event found")
+        assertEquals(1, reads)
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForScreen("My day")
+    }
+
+    /** The Fahrplan app can hand over its JSON as a text too. */
+    @Test
+    fun share_jsonAsText_opensTheImport() {
+        launch(Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, export("lego")))
+
+        waitFor("1 event found")
+    }
+
+    @Test
+    fun manifest_sharedJsonAndText_reachTheApp() {
+        val application = ApplicationProvider.getApplicationContext<TestApplication>()
+
+        listOf("text/plain", "application/json").forEach { type ->
+            val share = Intent(Intent.ACTION_SEND).setType(type).setPackage(application.packageName)
+            assertEquals(type, MainActivity::class.java.name, share.resolveActivity(application.packageManager)?.className)
+        }
+    }
+
+    private val file = Uri.parse("content://org.example.files/favourites.json")
+
+    private fun serve(content: () -> InputStream) = shadowOf(
+        ApplicationProvider.getApplicationContext<TestApplication>().contentResolver,
+    ).registerInputStreamSupplier(file, content)
+
+    private fun shareFile() = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, file)
+
+    private fun export(vararg slugs: String) = slugs.joinToString(",", prefix = """{"lectures":[""", postfix = "]}") {
+        """{"lecture_id":"id-$it","title":"Title of $it","url":"https://events.ccc.de/congress/2026/hub/event/$it/"}"""
     }
 
     /** Names that the ViewModels save under, with values of other types or meanings. */
