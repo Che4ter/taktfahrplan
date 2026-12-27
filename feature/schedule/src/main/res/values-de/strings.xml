@@ -76,7 +76,7 @@
     <string name="evening">Abend</string>
     <string name="night">Nacht</string>
     <string name="fits_plan">Passt in meinen Plan</string>
-    <string name="fits_plan_hint">Blendet aus, was mit fixen Einträgen kollidiert</string>
+    <string name="fits_plan_hint">Blendet aus, was sich mit fixen Terminen überschneidet</string>
     <string name="not_recorded">Nur ohne Aufzeichnung</string>
     <string name="not_recorded_hint">Was du im Hauptprogramm später nicht nachschauen kannst</string>
     <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->

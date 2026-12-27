@@ -250,14 +250,14 @@ class EventScreenTest {
 
         composeRule.onNodeWithText("Watch later").assertDoesNotExist()
         composeRule.onNodeWithText("Not recorded").assertIsDisplayed()
-        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+        composeRule.onNodeWithText("Will be recorded").assertDoesNotExist()
     }
 
     @Test
     fun eventScreen_recordingPlanned_saysSo() {
         show(content)
 
-        composeRule.onNodeWithText("Recording planned").assertIsDisplayed()
+        composeRule.onNodeWithText("Will be recorded").assertIsDisplayed()
     }
 
     @Test
@@ -290,11 +290,11 @@ class EventScreenTest {
         var uiState by mutableStateOf(content)
         composeRule.setContent { Screen(uiState) }
         composeRule.onNodeWithText("Stream from 14:20").assertIsDisplayed()
-        composeRule.onNodeWithText("Recording planned").assertIsDisplayed()
+        composeRule.onNodeWithText("Will be recorded").assertIsDisplayed()
 
         uiState = content.copy(media = MediaState.RecordingPending)
         composeRule.onNodeWithText("Recording to follow").assertIsDisplayed()
-        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+        composeRule.onNodeWithText("Will be recorded").assertDoesNotExist()
 
         uiState = content.copy(media = MediaState.Recorded("https://media.ccc.de/v/40c3-talk"))
         composeRule.onNodeWithText("Watch recording").assertIsDisplayed()
@@ -306,7 +306,7 @@ class EventScreenTest {
         show(workshop)
 
         composeRule.onNodeWithText("Not recorded").assertDoesNotExist()
-        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+        composeRule.onNodeWithText("Will be recorded").assertDoesNotExist()
     }
 
     @Test

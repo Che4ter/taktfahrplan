@@ -4,7 +4,7 @@
     <string name="settings_back">Back</string>
 
     <string name="settings_language">App language</string>
-    <string name="settings_language_system">Same as the system</string>
+    <string name="settings_language_system">System default</string>
     <!-- Each language is named in itself, so that its speakers find it. -->
     <string name="settings_language_german" translatable="false">Deutsch</string>
     <string name="settings_language_english" translatable="false">English</string>

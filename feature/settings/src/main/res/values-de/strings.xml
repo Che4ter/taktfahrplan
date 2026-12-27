@@ -44,7 +44,7 @@
     <string name="settings_download">Downloadseite und alle Versionen</string>
     <string name="settings_source_schedule">Programm von fahrplan.events.ccc.de</string>
     <string name="settings_source_media">Streams und Aufzeichnungen von media.ccc.de</string>
-    <string name="settings_source_rooms">Laufwege und Räume mit Daten von c3nav</string>
+    <string name="settings_source_rooms">Wege und Räume mit Daten von c3nav</string>
     <string name="settings_licenses">Lizenzen der Bibliotheken</string>
     <string name="settings_no_browser">Keine App kann diesen Link öffnen</string>
 </resources>

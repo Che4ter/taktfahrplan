@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Title of the screen that says what to do right now -->
     <string name="now_title">Jetzt</string>
 
@@ -33,7 +33,7 @@
     <!-- Stands where other events have a place -->
     <string name="next_own_entry">Eigener Eintrag</string>
     <!-- The argument is a duration such as 10 min. -->
-    <string name="next_walk" tools:ignore="Typos">%1$s zu Fuss</string>
+    <string name="next_walk">%1$s Weg</string>
     <string name="next_here">Du bist schon dort</string>
     <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
     <string name="next_overlap">Überschneidet sich mit «%1$s»</string>
@@ -63,8 +63,8 @@
     <string name="room_search_clear">Suche leeren</string>
     <string name="rooms_recent">Zuletzt gewählt</string>
     <!-- Heading above rooms whose hall is not known -->
-    <string name="rooms_other">Andere Orte</string>
-    <string name="room_no_walks">Laufzeiten unbekannt</string>
+    <string name="rooms_other">Weitere Räume</string>
+    <string name="room_no_walks">Wege unbekannt</string>
     <!-- The argument is what was searched for. -->
     <string name="rooms_none">Kein Raum passt zu «%1$s».</string>
 
@@ -75,7 +75,7 @@
     <string name="free_two_hours">2 h</string>
     <string name="free_until_next">Bis zum nächsten Termin</string>
 
-    <string name="starting_soon">Startet bald</string>
+    <string name="starting_soon">Beginnt bald</string>
     <string name="running">Läuft gerade</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
     <string name="row_leave_in">In %1$s los</string>
@@ -93,10 +93,10 @@
     <string name="empty_kinds_reset">Alle Arten zeigen</string>
     <string name="empty_free_time">In dieser Zeit passt nichts. Wähle oben mehr Zeit.</string>
     <string name="empty_plan">Bis zu deinem nächsten Termin passt nichts mehr dazwischen.</string>
-    <string name="empty_too_far">Was bald startet, erreichst du nicht mehr rechtzeitig. Stimmt dein Raum noch?</string>
+    <string name="empty_too_far">Was bald beginnt, erreichst du nicht mehr rechtzeitig. Stimmt dein Raum noch?</string>
     <!-- Times such as 10:30, in the second one after a weekday such as Mon -->
-    <string name="empty_next_at">Das nächste Event startet um %1$s.</string>
-    <string name="empty_next_on">Das nächste Event startet am %1$s um %2$s.</string>
+    <string name="empty_next_at">Das nächste Event beginnt um %1$s.</string>
+    <string name="empty_next_on">Das nächste Event beginnt am %1$s um %2$s.</string>
     <string name="empty_over">Es kommt kein Event mehr.</string>
     <string name="empty_running">Gerade läuft nichts, was sich noch lohnt.</string>
 </resources>

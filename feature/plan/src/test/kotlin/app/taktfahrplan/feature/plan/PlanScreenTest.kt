@@ -137,7 +137,7 @@ class PlanScreenTest {
         composeRule.onNodeWithText("Nothing planned for this day.").assertDoesNotExist()
         composeRule.onNodeWithText("Try again").performClick()
         assertEquals(listOf<Any?>("retry"), events)
-        composeRule.onNodeWithText("Add your own entry").assertIsDisplayed()
+        composeRule.onNodeWithText("Add own entry").assertIsDisplayed()
     }
 
     @Test
@@ -154,7 +154,7 @@ class PlanScreenTest {
 
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").assertIsDisplayed()
     }
 
@@ -355,7 +355,7 @@ class PlanScreenTest {
     fun planScreen_estimatedWalkInGerman_saysThatItIsOne() {
         show(content.copy(rows = listOf(estimatedWalk.copy(to = null, available = null))))
 
-        composeRule.onNodeWithText("etwa 9 min laufen").assertIsDisplayed()
+        composeRule.onNodeWithText("etwa 9 min Weg").assertIsDisplayed()
     }
 
     @Test
@@ -466,7 +466,7 @@ class PlanScreenTest {
     fun planScreen_ownEntry_isAddedAfterFixingWhatIsWrong() {
         show(content)
 
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Save").performScrollTo().performClick()
         composeRule.onNodeWithText("Enter a title.").assertExists()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
@@ -548,7 +548,7 @@ class PlanScreenTest {
     fun planScreen_ownEntrySheet_survivesProcessDeath() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { Screen(content) }
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
         restoration.emulateSavedInstanceStateRestore()
 

@@ -18,6 +18,16 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 - Jeder sichtbare Text steht in `values` (Englisch) und `values-de` (Hochdeutsch mit ss und «»).
 - Tests heissen `unit_state_result` und nutzen Fakes aus `:core:testing`.
 
+## Wörter
+
+- Der Weg zu Fuss heisst «Weg», das Verb dazu ist «laufen». Nach einer Dauer steht «Weg», also «9 min Weg».
+- Was zur gleichen Zeit ist, «überschneidet sich». Ist es als «Vielleicht» gemerkt, «überschneidet es sich vielleicht». «Konflikt» steht nur, wo allein ein Hauptwort passt, etwa als Zähler.
+- Events «beginnen», sie starten nicht.
+- «Event» gilt für alles im Programm, «Talk» nur für das Hauptprogramm. Was jemand selbst einträgt, ist ein «Eintrag». «Termin» meint beides, sobald es im Plan steht.
+- Räume ohne bekannte Halle sind «Weitere Räume», auf Englisch "Other rooms".
+- Auf Englisch heisst es "Running now", "Own entry", "Will be recorded" und "System default".
+- Kein Satz wird mit Doppelpunkt oder Gedankenstrich geteilt, und keiner wirbt.
+
 ## Neues Modul
 
 1. In `settings.gradle.kts` mit `include(":core:name")` oder `include(":feature:name")` eintragen.

@@ -31,10 +31,10 @@
     <string name="plan_empty_day">Nothing planned for this day yet. Shortlisting is the quickest way to start.</string>
     <string name="plan_empty_past">Nothing planned for this day.</string>
     <!-- Actions on entries of the timeline -->
-    <string name="plan_add_own">Add your own entry</string>
+    <string name="plan_add_own">Add own entry</string>
     <string name="plan_edit_own">Edit entry</string>
     <!-- Stands where other entries have a place -->
-    <string name="plan_own_entry">Your own entry</string>
+    <string name="plan_own_entry">Own entry</string>
     <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
     <string name="plan_walk">%1$s walk</string>
     <string name="plan_walk_to">%1$s walk to %2$s</string>
@@ -74,7 +74,7 @@
     <!-- What the screen reader says for the button, with the whole suggestion -->
     <string name="plan_apply_this">Apply. %1$s</string>
     <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
-    <string name="own_new">Your own entry</string>
+    <string name="own_new">Own entry</string>
     <string name="own_edit">Edit entry</string>
     <string name="own_title">Title</string>
     <string name="own_title_missing">Enter a title.</string>

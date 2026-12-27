@@ -42,7 +42,7 @@
         <item quantity="other">Overlaps with “%2$s” and %1$d more</item>
     </plurals>
     <!-- Stands above the title of a planned event that is on now and has a stream -->
-    <string name="live_in_plan">On now in your plan</string>
+    <string name="live_in_plan">Running now in your plan</string>
     <string name="nothing_left">Nothing else is planned for today.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Next in your plan is “%1$s” on %2$s at %3$s.</string>
@@ -63,7 +63,7 @@
     <string name="room_search_clear">Clear search</string>
     <string name="rooms_recent">Recently chosen</string>
     <!-- Heading above rooms whose hall is not known -->
-    <string name="rooms_other">Other places</string>
+    <string name="rooms_other">Other rooms</string>
     <string name="room_no_walks">Walking times unknown</string>
     <!-- The argument is what was searched for. -->
     <string name="rooms_none">No room matches “%1$s”.</string>
@@ -76,7 +76,7 @@
     <string name="free_until_next">Until my next event</string>
 
     <string name="starting_soon">Starting soon</string>
-    <string name="running">On now</string>
+    <string name="running">Running now</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
     <string name="row_leave_in">Leave in %1$s</string>
     <string name="row_leave_now">Leave now</string>
@@ -98,5 +98,5 @@
     <string name="empty_next_at">The next event starts at %1$s.</string>
     <string name="empty_next_on">The next event starts on %1$s at %2$s.</string>
     <string name="empty_over">There are no more events.</string>
-    <string name="empty_running">Nothing on now is still worth joining.</string>
+    <string name="empty_running">Nothing running now is still worth joining.</string>
 </resources>
