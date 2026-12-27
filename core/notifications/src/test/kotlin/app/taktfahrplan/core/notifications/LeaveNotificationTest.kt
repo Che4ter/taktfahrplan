@@ -31,6 +31,7 @@ class LeaveNotificationTest {
     private val unknownWay = talk.copy(leaveAt = null)
 
     @Test
+    @Config(sdk = [37])
     fun notification_api37_usesMetricStyle() {
         val shown = show(talk, "13:55")
 
@@ -50,6 +51,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_api37AtLeavingTime_countsToTheStartAndSaysGo() {
         val shown = show(talk, "14:10")
 
@@ -62,6 +64,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_api37WithoutWayAndRoom_hasOnlyWhatIsKnown() {
         val shown = show(unknownWay.copy(place = null), "14:10")
 
@@ -122,6 +125,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_estimatedWay_saysAbout() {
         val estimated = talk.copy(isEstimate = true)
 
@@ -153,6 +157,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_skipFailed_saysSo() {
         val standard = show(talk, "13:55", canPromote = false, skipFailed = true)
         assertEquals("Skip not saved · Leave at 14:10 · fork · 10 min walk", standard.text)
@@ -163,6 +168,7 @@ class LeaveNotificationTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun notification_oldSchedule_saysFromWhen() {
         val standard = { from: Instant -> show(talk, "13:55", canPromote = false, scheduleFrom = from).text }
         assertEquals("Leave at 14:10 · fork · 10 min walk · as of 09:40", standard(at("09:40")))
