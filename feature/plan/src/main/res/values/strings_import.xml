@@ -35,8 +35,8 @@
         <item quantity="other">%d more events were left out, because one import takes 500 at most.</item>
     </plurals>
     <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
-    <string name="import_nothing_shared">The shared text contains no events of 40C3. In the Fahrplan app, open your favourites, tap the share icon and choose “Share as text”.</string>
-    <string name="import_too_long">The shared text is too long. One import takes 500 events at most.</string>
+    <string name="import_nothing_shared">This contains no events of 40C3. In the Fahrplan app, open your favourites, tap the share icon and choose “Share as text” or JSON. A saved JSON file of your favourites works too.</string>
+    <string name="import_too_long">This is too long to import. One import takes 500 events at most.</string>
     <string name="import_understood">Got it</string>
     <string name="import_needs_schedule">The events are looked up in the schedule, which is not on this device yet.</string>
     <!-- Shown for a few seconds after the import, with a button to undo it -->
@@ -44,4 +44,10 @@
         <item quantity="one">%d event imported</item>
         <item quantity="other">%d events imported</item>
     </plurals>
+    <string name="import_source_how">In the Fahrplan app, open your favourites and tap share. Choose “Import into Taktfahrplan” there, or bring the saved file or the copied text here.</string>
+    <string name="import_source_file">Choose file</string>
+    <string name="import_source_paste">Paste</string>
+    <string name="import_source_too_large">This file is too large.</string>
+    <string name="import_source_unreadable">This file could not be read.</string>
+    <string name="import_source_no_text">The clipboard holds no text.</string>
 </resources>

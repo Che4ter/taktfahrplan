@@ -68,7 +68,7 @@ class PlanRouteTest {
     fun planRoute_undoFails_canBeTriedAgain() {
         val viewModel = viewModelWithConflict()
         composeRule.setContent {
-            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
+            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}, onImport = {}) }
         }
         waitForText("Apply", isThere = true)
         composeRule.onNodeWithText("Apply").performScrollTo().performClick()
@@ -89,7 +89,7 @@ class PlanRouteTest {
         var settingsOpened = 0
         composeRule.setContent {
             TaktfahrplanTheme {
-                PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = { settingsOpened++ })
+                PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = { settingsOpened++ }, onImport = {})
             }
         }
         waitForText("Apply", isThere = true)
@@ -111,7 +111,7 @@ class PlanRouteTest {
         val clock = FakeClock(berlin("28T05:40"))
         val viewModel = viewModelWithConflict(clock)
         composeRule.setContent {
-            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
+            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}, onImport = {}) }
         }
         waitForText("Add own entry", isThere = true)
         composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()
@@ -137,7 +137,7 @@ class PlanRouteTest {
         val viewModel = viewModel(late, FakePlanRepository(fake))
         fun missing() = (viewModel.uiState.value as? PlanUiState.Content)?.noSchedule
         composeRule.setContent {
-            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
+            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}, onImport = {}) }
         }
         waitForText("Add own entry", isThere = true)
         composeRule.onNodeWithText("Add own entry").performScrollTo().performClick()

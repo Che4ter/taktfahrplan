@@ -88,14 +88,20 @@ class ImportScreenTest {
 
     @Test
     @Config(qualifiers = "+de")
-    fun importScreen_nothingShared() = capture(ImportUiState.NothingShared)
+    fun importScreen_nothingShared_namesWhatWorks() {
+        capture(ImportUiState.NothingShared)
+
+        listOf("«Als Text teilen»", "JSON").forEach {
+            composeRule.onNodeWithText(it, substring = true).assertIsDisplayed()
+        }
+    }
 
     @Test
     @Config(qualifiers = "+de")
     fun importScreen_textTooLong_namesTheLimit() {
         capture(ImportUiState.TooLong)
 
-        composeRule.onNodeWithText("Der geteilte Text ist zu lang. Auf einmal gehen höchstens 500 Events.").assertIsDisplayed()
+        composeRule.onNodeWithText("Das ist zu lang zum Übernehmen. Auf einmal gehen höchstens 500 Events.").assertIsDisplayed()
         composeRule.onNodeWithText("Verstanden").assertIsDisplayed()
     }
 

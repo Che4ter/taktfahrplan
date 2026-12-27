@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.NavKey
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.designsystem.showsTwoPanes
 import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.ImportSourceKey
 import app.taktfahrplan.core.navigation.LicensesKey
 import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
@@ -96,6 +97,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             onOpenSession = { onNavigate(key, EventKey(it)) },
             onOpenShortlist = { onNavigate(key, ShortlistKey(it)) },
             onOpenSettings = { onNavigate(key, SettingsKey) },
+            onImport = { onNavigate(key, ImportSourceKey) },
             otherMessages = { hostState, isCovered -> ImportedPicksMessage(container, hostState, isCovered) },
         )
     }
@@ -145,6 +147,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             ),
             onBack = onBack,
             onOpenLicenses = { onNavigate(key, LicensesKey) },
+            onImport = { onNavigate(key, ImportSourceKey) },
             updates = container.updates.settings,
             downloadPage = container.updates.downloadPage,
             onAddWidget = remember(container) { container.widgets.pinRequest() },

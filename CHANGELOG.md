@@ -1,17 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.0.7 (2026-12-27)
 
-- Next up as a widget on the home screen, also from the settings
-- The first start shows the schedule at once and updates it in the background, however slow the server is
-- Reminders only vibrate, a sound can be turned on in the system settings
-- Takes your position and pace from Congress Navi, if you have it, for walking times and reminders
-- Shows the way to an event in Congress Navi, or its place on c3nav in the browser, also from a reminder
-- Other apps can open an event or what takes place in a room
-- Easier with a screen reader, a keyboard and large text: whole events at once, the calendar in the order of time
-- Kinds and tracks differ more for people who do not see red or green
-- Shows and filters events that promise an interpretation into German Sign Language
-- “Plan” is the new name of Shortlist, a swipe up or “Skip” leaves an event for later, and undo is below the answers
+- Widget with your next event, add it from the settings
+- First start shows the schedule at once, however slow the server is
+- “Plan” is the new name of Shortlist. Skip leaves an event for later, or swipe up
+- Import favourites from the settings, as a file or pasted text
+- Reminders only vibrate now, turn on a sound in the system settings if you want one
+- Works with Congress Navi: takes your position and shows the way to an event
+- Without Congress Navi the way opens c3nav in the browser
+- Better with screen readers, keyboards and large text
+- Kinds and tracks are easier to tell apart without red or green
+- Filter for events with German Sign Language
 
 ## 0.0.6 (2026-12-27)
 

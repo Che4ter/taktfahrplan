@@ -40,6 +40,7 @@
     <string name="settings_widget_add_details">Shows where you are going next, and when to leave</string>
 
     <string name="settings_data">Your data</string>
+    <string name="settings_import_details">Favourites from the Fahrplan app</string>
     <string name="settings_data_private">No account, no tracking. The app downloads the schedule, streams and recordings, all of them public, and sends nothing about you.</string>
     <string name="settings_data_transfer">Android’s backup saves your plan and settings to the cloud about once a day, encrypted, if it is turned on and the phone has a screen lock. Device transfer takes them straight to a new phone.</string>
     <!-- Congress Navi is another app. A tap opens it. -->

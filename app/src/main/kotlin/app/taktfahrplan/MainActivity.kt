@@ -2,6 +2,7 @@ package app.taktfahrplan
 
 import android.app.UiModeManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,6 +17,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.searchForPlace
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
+import app.taktfahrplan.feature.plan.importing.readImportFile
 import app.taktfahrplan.navigation.AppNavigation
 import app.taktfahrplan.navigation.rememberNavigator
 import kotlinx.coroutines.flow.first
@@ -33,7 +35,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val isNew = intent.isNewFor(savedInstanceState)
-        val sharedText = if (isNew) intent.sharedText() else null
+        val sharedFile = if (isNew) intent.sharedFile() else null
+        val sharedText = if (isNew && sharedFile == null) intent.sharedText() else null
         val event = if (isNew) intent.eventToOpen() else null
         val destination = if (isNew) intent.destinationToOpen() else null
         val place = if (isNew) intent.placeToOpen() else null
@@ -42,6 +45,7 @@ class MainActivity : ComponentActivity() {
         intent = intent.withoutContent()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (sharedFile != null) receiveFile(sharedFile)
         if (sharedText != null) shareInbox.receive(sharedText)
         if (event != null) eventInbox.receive(event)
         if (destination != null) eventInbox.receive(destination)
@@ -115,9 +119,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // The activity keeps its first intent, so nothing else sees the extras of this one.
-        intent.sharedText()?.let(shareInbox::receive)
+        val sharedFile = intent.sharedFile()
+        if (sharedFile != null) receiveFile(sharedFile) else intent.sharedText()?.let(shareInbox::receive)
         intent.eventToOpen()?.let(eventInbox::receive)
         intent.destinationToOpen()?.let(eventInbox::receive)
         intent.placeToOpen()?.let(eventInbox::receivePlace)
+    }
+
+    private fun receiveFile(uri: Uri) {
+        // The inbox outlives this activity, so it must not hold on to it.
+        val context = applicationContext
+        shareInbox.receive { context.readImportFile(uri) }
     }
 }

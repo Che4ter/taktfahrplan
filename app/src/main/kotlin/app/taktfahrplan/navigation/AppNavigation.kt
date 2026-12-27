@@ -51,6 +51,7 @@ import app.taktfahrplan.core.designsystem.rememberSheetStrategy
 import app.taktfahrplan.core.designsystem.sheet
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
+import app.taktfahrplan.core.navigation.ImportSourceKey
 import app.taktfahrplan.core.navigation.LicensesKey
 import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
@@ -178,7 +179,7 @@ private fun Modifier.itemBackground(shape: Shape, color: Color) = drawBehind {
 private fun Screens(container: AppContainer, navigator: Navigator) {
     val screens = entryProvider<NavKey> {
         featureEntries(container, navigator)
-        importEntries(container, navigator::goBack, navigator::finishImport)
+        importEntries(container, navigator)
     }
     val motion = rememberScreenMotion()
     val sceneState = rememberSceneState(
@@ -228,7 +229,7 @@ private fun paneOf(key: NavKey, destination: TopLevelDestination): Map<String, A
     NowKey, ScheduleKey, PlanKey, is ShortlistKey -> listPane(destination) { NoEventSelected() }
     is EventKey -> detailPane(destination) + sheet()
     is ImportKey -> emptyMap()
-    SettingsKey, LicensesKey -> emptyMap()
+    ImportSourceKey, SettingsKey, LicensesKey -> emptyMap()
 }
 
 internal val Scene<NavKey>.destination: TopLevelDestination

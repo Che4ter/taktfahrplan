@@ -86,6 +86,7 @@ internal fun PlanScreen(
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: (CongressDay) -> Unit,
     onOpenSettings: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
     otherMessages: @Composable (hostState: SnackbarHostState, isCovered: Boolean) -> Unit = { _, _ -> },
 ) {
@@ -140,6 +141,7 @@ internal fun PlanScreen(
                 onChangesSeen = onChangesSeen,
                 onOpenSession = onOpenSession,
                 onOpenShortlist = { onOpenShortlist(content.day) },
+                onImport = onImport,
                 onOpenGap = { openGap = it.key },
                 onOpenOwn = { openOwnEntry = it },
                 modifier = Modifier.padding(padding),
@@ -207,6 +209,7 @@ private fun Day(
     onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: () -> Unit,
+    onImport: () -> Unit,
     onOpenGap: (PlanRow.Gap) -> Unit,
     onOpenOwn: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -245,7 +248,7 @@ private fun Day(
                     }
                 }
                 DayItem.Empty -> when (val noSchedule = content.noSchedule) {
-                    null -> EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist)
+                    null -> EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist, onImport)
                     NoSchedule.Loading ->
                         Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), Alignment.Center) { ScheduleLoading() }
                     is NoSchedule.Failed ->
@@ -324,17 +327,12 @@ private fun ShowNowOnce(items: List<DayItem>, listState: LazyListState, isAllowe
 }
 
 @Composable
-private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit) {
+private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit, onImport: () -> Unit) {
     EmptyState(TaktfahrplanIcons.Star, stringResource(if (hasOpen) R.string.plan_empty_day else R.string.plan_empty_past)) {
         if (hasOpen) {
             EmptyStateButton(stringResource(R.string.plan_shortlist), dropUnlessResumed(block = onOpenShortlist), isMain = true)
-            Text(
-                text = stringResource(UiR.string.import_how),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
-            )
         }
+        EmptyStateButton(stringResource(UiR.string.import_events), dropUnlessResumed(block = onImport))
     }
 }
 

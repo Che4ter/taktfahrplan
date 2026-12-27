@@ -72,6 +72,7 @@ internal fun SettingsScreen(
     onOpenNotificationPage: (NotificationPage) -> Unit,
     onSaveFailedShown: () -> Unit,
     onBack: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
     updates: (@Composable () -> Unit)? = null,
     onAddWidget: (() -> Unit)? = null,
@@ -115,7 +116,7 @@ internal fun SettingsScreen(
                 if (onAddWidget != null) WidgetSection(onAddWidget)
                 if (updates != null) Section(R.string.settings_updates, updates)
                 // What can be set comes first, what is only there to read comes last.
-                DataSection(onOpenNavi = { if (!context.openNavi()) scope.launch { snackbars.showSnackbar(naviMissing) } })
+                DataSection(onImport = dropUnlessResumed(block = onImport), onOpenNavi = { if (!context.openNavi()) scope.launch { snackbars.showSnackbar(naviMissing) } })
                 Section(R.string.settings_about) {
                     CompositionLocalProvider(LocalUriHandler provides uriHandler) { AboutSection(about) }
                 }
@@ -268,10 +269,16 @@ private fun TwoLines(
 }
 
 @Composable
-private fun DataSection(onOpenNavi: () -> Unit) {
+private fun DataSection(onImport: () -> Unit, onOpenNavi: () -> Unit) {
     Section(R.string.settings_data) {
+        TwoLines(
+            title = stringResource(UiR.string.import_events),
+            details = stringResource(R.string.settings_import_details),
+            modifier = Modifier.clickable(role = Role.Button, onClick = onImport),
+        ) {
+            Icon(painterResource(TaktfahrplanIcons.AddCircle), contentDescription = null)
+        }
         Paragraphs(
-            stringResource(UiR.string.import_how),
             stringResource(R.string.settings_data_private),
             stringResource(R.string.settings_data_transfer),
         )

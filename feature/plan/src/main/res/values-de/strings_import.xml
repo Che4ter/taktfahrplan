@@ -35,8 +35,8 @@
         <item quantity="other">%d weitere Events fehlen hier, weil höchstens 500 auf einmal gehen.</item>
     </plurals>
     <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
-    <string name="import_nothing_shared">Der geteilte Text enthält keine Events des 40C3. Öffne in der Fahrplan-App deine Favoriten, tippe auf das Teilen-Symbol und wähle «Als Text teilen».</string>
-    <string name="import_too_long">Der geteilte Text ist zu lang. Auf einmal gehen höchstens 500 Events.</string>
+    <string name="import_nothing_shared">Darin stehen keine Events des 40C3. Öffne in der Fahrplan-App deine Favoriten, tippe auf das Teilen-Symbol und wähle «Als Text teilen» oder JSON. Eine gespeicherte JSON-Datei deiner Favoriten geht auch.</string>
+    <string name="import_too_long">Das ist zu lang zum Übernehmen. Auf einmal gehen höchstens 500 Events.</string>
     <string name="import_understood">Verstanden</string>
     <string name="import_needs_schedule">Die Events werden im Programm gesucht, und das ist noch nicht auf dem Gerät.</string>
     <!-- Shown for a few seconds after the import, with a button to undo it -->
@@ -44,4 +44,10 @@
         <item quantity="one">%d Event übernommen</item>
         <item quantity="other">%d Events übernommen</item>
     </plurals>
+    <string name="import_source_how">Öffne in der Fahrplan-App deine Favoriten und tippe auf Teilen. Wähle dort «In Taktfahrplan übernehmen» oder bring die gespeicherte Datei oder den kopierten Text hierher.</string>
+    <string name="import_source_file">Datei wählen</string>
+    <string name="import_source_paste">Einfügen</string>
+    <string name="import_source_too_large">Diese Datei ist zu gross.</string>
+    <string name="import_source_unreadable">Diese Datei konnte nicht gelesen werden.</string>
+    <string name="import_source_no_text">In der Zwischenablage ist kein Text.</string>
 </resources>

@@ -151,6 +151,15 @@ class ScreenReaderWalkTest {
     }
 
     @Test
+    fun importSource_isAccessible() {
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        waitFor(hasText("Import events"))
+        composeRule.onNodeWithText("Import events").performScrollTo().performClick()
+        waitFor(hasText("Choose file"))
+        walk()
+    }
+
+    @Test
     fun licenses_isAccessible() {
         composeRule.onNodeWithContentDescription("Settings").performClick()
         waitFor(hasText("Licences of the libraries"))

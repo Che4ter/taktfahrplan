@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Looper
 import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.PickState
@@ -17,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -258,8 +260,12 @@ class NextUpWidgetsTest {
         assertNotNull(app.widgets.pinRequest())
     }
 
+    private fun assumePreviews() =
+        assumeTrue("The picker shows previews since Android 15", Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
+
     @Test
     fun preview_nextStart_isNotPublishedAgain() {
+        assumePreviews()
         publishPreview()
         val before = published.setBack()
 
@@ -272,6 +278,7 @@ class NextUpWidgetsTest {
 
     @Test
     fun preview_newVersion_isPublishedAgain() {
+        assumePreviews()
         publishPreview()
         val before = published.setBack()
 
@@ -284,6 +291,7 @@ class NextUpWidgetsTest {
 
     @Test
     fun preview_otherLanguage_isPublishedInIt() {
+        assumePreviews()
         publishPreview()
         assertTrue("${previewTexts()}", "Opening ceremony" in previewTexts())
 

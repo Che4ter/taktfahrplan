@@ -281,7 +281,7 @@ class SettingsScreenTest {
         var uiState by mutableStateOf(content)
         composeRule.setContent {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
+                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {}, onImport = {})
             }
         }
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
@@ -294,11 +294,13 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun settingsScreen_data_tellsOfTheImport() {
-        show(content)
+    fun settingsScreen_data_leadsToTheImport() {
+        var imports = 0
+        show(content, onImport = { imports++ })
 
-        composeRule.onNodeWithText("To import favourites from the Fahrplan app, share them there as text with Taktfahrplan.")
-            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Import events").performScrollTo().performClick()
+
+        assertEquals(1, imports)
     }
 
     @Test
@@ -378,6 +380,7 @@ class SettingsScreenTest {
         onAddWidget: (() -> Unit)? = {},
         about: About = this.about,
         uriHandler: (String) -> Unit = {},
+        onImport: () -> Unit = {},
     ) = composeRule.setContent {
         val handler = object : UriHandler {
             override fun openUri(uri: String) = uriHandler(uri)
@@ -394,6 +397,7 @@ class SettingsScreenTest {
                     onOpenNotificationPage = onOpenNotificationPage,
                     onSaveFailedShown = {},
                     onBack = onBack,
+                    onImport = onImport,
                     onAddWidget = onAddWidget,
                 )
             }

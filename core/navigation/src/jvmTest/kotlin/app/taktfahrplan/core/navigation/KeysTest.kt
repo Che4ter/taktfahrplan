@@ -36,6 +36,7 @@ class KeysTest {
             ShortlistKey(CongressDay.Day2),
             SettingsKey,
             LicensesKey,
+            ImportSourceKey,
         )
 
         keys.forEach { key ->
@@ -50,7 +51,7 @@ class KeysTest {
         val shortlist = ShortlistKey(CongressDay.Day2)
 
         listOf(NowKey, ScheduleKey, PlanKey, event, shortlist).forEach { assertTrue(it.showsPlanChanges, "$it") }
-        listOf(SettingsKey, ImportKey(SharedSessions.None)).forEach { assertFalse(it.showsPlanChanges, "$it") }
+        listOf(SettingsKey, ImportSourceKey, ImportKey(SharedSessions.None)).forEach { assertFalse(it.showsPlanChanges, "$it") }
     }
 
     @Test
