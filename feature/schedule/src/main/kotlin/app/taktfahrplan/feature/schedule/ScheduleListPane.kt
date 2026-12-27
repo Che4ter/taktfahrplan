@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +49,9 @@ import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.weekdayTimeText
+import app.taktfahrplan.core.ui.R as UiR
 
-private enum class ItemType { Top, Header, Session, More, Empty }
+private enum class ItemType { Earlier, Header, Session, More, Empty }
 
 @Composable
 internal fun ScheduleListPane(
@@ -60,7 +63,7 @@ internal fun ScheduleListPane(
     onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
     onResetFilter: () -> Unit,
-    onSetOnlyNew: (Boolean) -> Unit,
+    onSelectDay: (CongressDay) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -69,24 +72,15 @@ internal fun ScheduleListPane(
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = ToolbarClearance),
     ) {
         // Changes here have to match itemCount and firstGroupIndex below.
-        if (state.hasTopRow) {
-            item(key = "top", contentType = ItemType.Top) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (state.counts.new > 0) NewChip(state, onSetOnlyNew)
-                    if (state.earlier != null) EarlierButton(state.earlier, onToggleEarlier)
-                }
-            }
+        if (state.earlier != null) {
+            item(key = "earlier", contentType = ItemType.Earlier) { EarlierButton(state.earlier, onToggleEarlier) }
         }
         state.listGroups.forEach { group ->
             group(group, state, onOpenSession, onExpandGroup, onTogglePick, onSetPick)
         }
         if (state.counts.hits == 0) {
             item(key = "empty", contentType = ItemType.Empty) {
-                EmptyResult(state, onResetFilter, Modifier.fillParentMaxSize())
+                EmptyResult(state, onResetFilter, onSelectDay, Modifier.fillParentMaxSize())
             }
         }
     }
@@ -123,10 +117,7 @@ private val SessionGroup.itemCount: Int
     get() = 1 + rows.size + if (hiddenCount > 0) 1 else 0
 
 private val ScheduleUiState.Content.firstGroupIndex: Int
-    get() = if (hasTopRow) 1 else 0
-
-private val ScheduleUiState.Content.hasTopRow: Boolean
-    get() = earlier != null || counts.new > 0
+    get() = if (earlier == null) 0 else 1
 
 private fun ScheduleUiState.Content.indexOf(groupIndex: Int): Int =
     firstGroupIndex + listGroups.take(groupIndex).sumOf { it.itemCount }
@@ -210,27 +201,18 @@ private fun GroupHeader(group: SessionGroup, showDay: Boolean) {
 
 @Composable
 private fun EarlierButton(earlier: Earlier, onClick: () -> Unit) {
-    FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-        Text(
-            text = if (earlier.shown) {
-                stringResource(R.string.earlier_hide)
-            } else {
-                pluralStringResource(R.plurals.earlier_show, earlier.count, earlier.count)
-            },
-            textAlign = TextAlign.Center,
-        )
+    Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+        FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+            Text(
+                text = if (earlier.shown) {
+                    stringResource(R.string.earlier_hide)
+                } else {
+                    pluralStringResource(R.plurals.earlier_show, earlier.count, earlier.count)
+                },
+                textAlign = TextAlign.Center,
+            )
+        }
     }
-}
-
-/** How many sessions are new. It leaves only those, or shows the others again. */
-@Composable
-internal fun NewChip(state: ScheduleUiState.Content, onSetOnlyNew: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    ChoiceChip(
-        label = pluralStringResource(R.plurals.new_sessions, state.counts.new, state.counts.new),
-        selected = state.filter.onlyNew,
-        onClick = { onSetOnlyNew(!state.filter.onlyNew) },
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -249,10 +231,16 @@ private fun MoreButton(group: SessionGroup, onClick: () -> Unit, modifier: Modif
 }
 
 @Composable
-internal fun EmptyResult(state: ScheduleUiState.Content, onResetFilter: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EmptyResult(
+    state: ScheduleUiState.Content,
+    onResetFilter: () -> Unit,
+    onSelectDay: (CongressDay) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val filtered = state.filter.activeCount > 0
+    val otherDays = CongressDay.entries.filter { it != state.day && (state.counts.hitsPerDay[it] ?: 0) > 0 }
     Column(
-        modifier = modifier.padding(24.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -265,6 +253,25 @@ internal fun EmptyResult(state: ScheduleUiState.Content, onResetFilter: () -> Un
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (filtered && otherDays.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.something_on_days),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                otherDays.forEach { day ->
+                    val count = state.counts.hitsPerDay.getValue(day)
+                    val hits = pluralStringResource(UiR.plurals.day_hits, count, count)
+                    FilledTonalButton({ onSelectDay(day) }, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                        Text(stringResource(UiR.string.day_with_hits, "${weekdayText(day.start)} ${dayOfMonth(day.start)}", hits))
+                    }
+                }
+            }
+        }
         if (filtered) {
             FilledTonalButton(onResetFilter, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
                 Text(stringResource(R.string.reset_filters))

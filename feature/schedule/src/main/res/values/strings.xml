@@ -35,11 +35,6 @@
         <item quantity="one">%1$d event</item>
         <item quantity="other">%1$d events</item>
     </plurals>
-    <!-- Chip above the schedule, for the events that joined it lately. It leaves only those. -->
-    <plurals name="new_sessions">
-        <item quantity="one">%1$d new</item>
-        <item quantity="other">%1$d new</item>
-    </plurals>
     <!-- Button above the list, for the sessions that are over -->
     <plurals name="earlier_show">
         <item quantity="one">Show %1$d earlier event</item>
@@ -73,6 +68,8 @@
     <string name="nothing_filtered">Nothing matches these filters.</string>
     <string name="nothing_found">Nothing found for “%1$s”.</string>
     <string name="nothing_planned">Nothing is on this day.</string>
+    <!-- Above buttons for the other days, if the filters leave nothing on the shown one -->
+    <string name="something_on_days">There is something on these days.</string>
     <string name="reset_filters">Reset filters</string>
 
     <!-- Two times such as 12:00 and 18:00 -->

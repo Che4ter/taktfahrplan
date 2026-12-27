@@ -116,6 +116,12 @@ internal fun ScheduleScreen(
             var searchOpen by rememberSaveable { mutableStateOf(uiState.searching) }
             var filterOpen by rememberSaveable { mutableStateOf(false) }
             var nowRequested by remember { mutableStateOf(false) }
+            val selectDay = { day: CongressDay ->
+                onSelectDay(day)
+                dayInView.onTap(day)
+                showBars()
+                if (uiState.searching) scope.launch { listState.scrollToItem(uiState.indexOfDay(day)) }
+            }
             val closeSearch = {
                 searchOpen = false
                 onSearch("")
@@ -158,12 +164,8 @@ internal fun ScheduleScreen(
                             onSetView(view)
                         },
                         onRefresh = onRefresh,
-                        onSelectDay = { day ->
-                            onSelectDay(day)
-                            dayInView.onTap(day)
-                            showBars()
-                            if (uiState.searching) scope.launch { listState.scrollToItem(uiState.indexOfDay(day)) }
-                        },
+                        onSelectDay = selectDay,
+                        onToggleNew = { onSetFilter(uiState.filter.copy(onlyNew = !uiState.filter.onlyNew), uiState.followsNow) },
                         onToggleKind = onToggleKind,
                         onToggleTrack = onToggleTrack,
                         onSetColorMode = onSetColorMode,
@@ -178,24 +180,20 @@ internal fun ScheduleScreen(
                     )
                 },
             ) { padding ->
-                val setOnlyNew = { onlyNew: Boolean -> onSetFilter(uiState.filter.copy(onlyNew = onlyNew), uiState.followsNow) }
                 // A group, so that a screen reader reads the toolbar before the content, but not before the header.
                 Box(Modifier.fillMaxSize().padding(padding).semantics { isTraversalGroup = true }) {
                     if (uiState.calendar != null) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (uiState.counts.new > 0) NewChip(uiState, setOnlyNew)
-                            CalendarPane(
-                                state = uiState,
-                                day = uiState.calendar,
-                                zoomState = calendarState,
-                                onOpenSession = onOpenSession,
-                                onTogglePick = onTogglePick,
-                                onSetPick = onSetPick,
-                                onToggleHall = onToggleHall,
-                                onResetFilter = onResetFilter,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        CalendarPane(
+                            state = uiState,
+                            day = uiState.calendar,
+                            zoomState = calendarState,
+                            onOpenSession = onOpenSession,
+                            onTogglePick = onTogglePick,
+                            onSetPick = onSetPick,
+                            onToggleHall = onToggleHall,
+                            onResetFilter = onResetFilter,
+                            onSelectDay = selectDay,
+                        )
                     } else {
                         PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize()) {
                             ScheduleListPane(
@@ -207,7 +205,7 @@ internal fun ScheduleScreen(
                                 onTogglePick = onTogglePick,
                                 onSetPick = onSetPick,
                                 onResetFilter = onResetFilter,
-                                onSetOnlyNew = setOnlyNew,
+                                onSelectDay = selectDay,
                                 modifier = Modifier.nestedScroll(dayInView),
                             )
                         }
@@ -254,11 +252,11 @@ private fun rememberListState(state: ScheduleUiState.Content): LazyListState {
 }
 
 /** What the visitor chose, so without the start window that moves with the time. */
-private data class FilterChoice(val filter: ScheduleFilter, val followsNow: Boolean) {
+internal data class FilterChoice(val filter: ScheduleFilter, val followsNow: Boolean) {
     fun withoutQuery() = copy(filter = filter.copy(query = ""))
 }
 
-private val ScheduleUiState.Content.choice: FilterChoice
+internal val ScheduleUiState.Content.choice: FilterChoice
     get() = FilterChoice(if (followsNow) filter.with(StartWindow.Any) else filter, followsNow)
 
 private class Shown(var choice: FilterChoice)

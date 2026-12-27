@@ -112,6 +112,7 @@ class CalendarPaneTest {
                             onSetPick = { _, pick -> picked += pick },
                             onToggleHall = { content.value = congressContent(ScheduleInput(unfolded = setOf(it))) },
                             onResetFilter = {},
+                            onSelectDay = {},
                             modifier = Modifier.fillMaxSize().testTag(PANE),
                         )
                         ScheduleToolbar(

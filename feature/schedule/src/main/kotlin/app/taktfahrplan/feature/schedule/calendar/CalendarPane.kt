@@ -46,11 +46,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.feature.schedule.EmptyResult
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleUiState
+import app.taktfahrplan.feature.schedule.choice
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -70,6 +73,7 @@ internal fun CalendarPane(
     onSetPick: (SessionId, PickState?) -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     onResetFilter: () -> Unit,
+    onSelectDay: (CongressDay) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val style = rememberCalendarStyle()
@@ -81,12 +85,14 @@ internal fun CalendarPane(
     }
     LaunchedEffect(zoomState, day.layout) { zoomState.settleFold() }
     LaunchedEffect(zoomState) { zoomState.keepReadable() }
+    val isFiltered = state.filter.activeCount > 0
+    LaunchedEffect(zoomState, day.day, state.choice) { if (isFiltered) zoomState.showNearestIfEmpty() }
 
     Column(modifier.fillMaxSize()) {
         if (day.items.isNotEmpty()) TimeScrubber(day, state.colorMode, zoomState, style)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (day.items.isEmpty()) {
-                EmptyResult(state, onResetFilter, Modifier.fillMaxSize())
+                EmptyResult(state, onResetFilter, onSelectDay, Modifier.fillMaxSize())
             } else {
                 CalendarGrid(
                     day = day,

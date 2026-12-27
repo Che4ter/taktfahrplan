@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.PickEntity
 import app.taktfahrplan.core.data.db.PlanDao
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -563,6 +565,29 @@ class StoredRepositoriesTest : RepositoryContract() {
 
         assertEquals(listOf(a), stored.schedule.sessions.first())
         assertEquals(emptySet(), stored.schedule.newSessions.first())
+    }
+
+    @Test
+    fun sync_seenSessionsTakeLongToStore_showsTheScheduleBefore() = runTest {
+        val stored = stored(seenStore = SlowStore)
+        val shown = mutableListOf<List<Session>>()
+        backgroundScope.launch { stored.schedule.sessions.toList(shown) }
+        runCurrent()
+        stored.serve(listOf(a), listOf(fork), Duration.ZERO)
+        val sync = backgroundScope.launch { stored.schedule.sync() }
+        delay(1.minutes)
+
+        assertEquals(listOf(a), shown.last())
+        assertTrue(sync.isActive)
+    }
+
+    private object SlowStore : DataStore<Preferences> {
+        override val data: Flow<Preferences> = flowOf(emptyPreferences())
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            delay(1.hours)
+            return transform(emptyPreferences())
+        }
     }
 
     private object BrokenStore : DataStore<Preferences> {

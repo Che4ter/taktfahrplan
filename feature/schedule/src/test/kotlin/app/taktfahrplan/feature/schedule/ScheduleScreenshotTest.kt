@@ -14,6 +14,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlannedSession
@@ -143,12 +144,23 @@ class ScheduleScreenshotTest {
 
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-night-420dpi", fontScale = 2f)
-    fun scheduleScreen_new_fontScale200_dark() = capture { TestScreen(content(new = someNew)) }
+    fun scheduleScreen_new_fontScale200_dark() = capture {
+        TestScreen(content(ScheduleInput(filter = ScheduleFilter(onlyNew = true)), new = longTitle))
+    }
 
+    /** Nothing of it is around now, so the calendar moved. */
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-420dpi")
     fun calendar_new() = capture {
-        TestScreen(content(ScheduleInput(filter = ScheduleFilter(onlyNew = true)), new = someNew, view = ScheduleView.Calendar))
+        TestScreen(content(ScheduleInput(filter = ScheduleFilter(onlyNew = true)), new = someNew - longTitle, view = ScheduleView.Calendar))
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_nothingNewThatDay_fontScale200() = capture {
+        val input = ScheduleInput(day = CongressDay.Day4, filter = ScheduleFilter(onlyNew = true))
+        val new = congressSessions().filter { it.start < CongressDay.Day4.start }.map { it.id }.toSet()
+        TestScreen(content(input, new = new, view = ScheduleView.Calendar))
     }
 
     @Test
@@ -192,7 +204,10 @@ class ScheduleScreenshotTest {
         Schedule(congressSessions(), congressRooms(), new), plan, Settings(colorMode, scheduleView = view), sync, at("27T14:05"), input,
     )
 
-    private val someNew: Set<SessionId> = congressSessions().filterIndexed { index, _ -> index % 9 == 0 }.map { it.id }.toSet()
+    /** The second row of the list, and its title takes two lines. */
+    private val longTitle = congressSessions().filter { it.title.startsWith("Digitale Brieftaschen") }.map { it.id }.toSet()
+
+    private val someNew = congressSessions().filterIndexed { index, _ -> index % 9 == 0 }.map { it.id }.toSet() + longTitle
 
     @Composable
     private fun ListBesideDetail(state: ScheduleUiState) {

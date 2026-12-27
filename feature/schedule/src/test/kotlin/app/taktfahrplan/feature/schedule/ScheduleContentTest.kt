@@ -240,6 +240,21 @@ class ScheduleContentTest {
         assertEquals(0, content(sessions).counts.new)
     }
 
+    /** Nobody can go there any more. */
+    @Test
+    fun new_onceItIsOver_isNotNew() {
+        val sessions = listOf(session("over", "27T12:00"), session("runs", "27T13:30"), session("next", "27T15:00"))
+        val new = setOf("over", "runs", "next")
+        fun at(now: String, onlyNew: Boolean = false) =
+            content(sessions, now, ScheduleInput(filter = ScheduleFilter(onlyNew = onlyNew), showEarlier = true), new = new)
+
+        assertEquals(3, at("27T11:00").counts.new)
+        assertEquals(2, at("27T14:05").counts.new)
+        assertEquals(listOf("runs", "next"), at("27T14:05", onlyNew = true).ids.flatten())
+        val marked = at("27T14:05").listGroups.flatMap { it.rows }.filter { it.isNew }
+        assertEquals(listOf("runs", "next"), marked.map { it.id.value })
+    }
+
     @Test
     fun onlyNew_leavesTheNewOnesAndTheirCounts() {
         val sessions = listOf(

@@ -150,9 +150,9 @@ internal class OfflineFirstScheduleRepository(
             FeedResult.NotModified if state == null -> SyncResult.Failed(SyncError.Server)
             FeedResult.NotModified -> {
                 storage { scheduleDao.setLastSuccess(clock.now()) }
+                updatePlan()
                 // The last update can have stored its schedule and then been cut off.
                 seen.record(storage { scheduleDao.listedIds() }.map(::SessionId))
-                updatePlan()
                 SyncResult.Unchanged
             }
             is FeedResult.Fresh -> if (store(answer)) SyncResult.Updated else SyncResult.Failed(SyncError.Format)
@@ -170,9 +170,9 @@ internal class OfflineFirstScheduleRepository(
         // one again.
         withContext(NonCancellable) {
             storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, lastSuccess = clock.now())) }
-            seen.record(fresh.sessions.map { it.id })
             revision.update { it + 1 }
             updatePlan()
+            seen.record(fresh.sessions.map { it.id })
         }
         return true
     }

@@ -35,11 +35,6 @@
         <item quantity="one">%1$d Event</item>
         <item quantity="other">%1$d Events</item>
     </plurals>
-    <!-- Chip above the schedule, for the events that joined it lately. It leaves only those. -->
-    <plurals name="new_sessions">
-        <item quantity="one">%1$d neues</item>
-        <item quantity="other">%1$d neue</item>
-    </plurals>
     <!-- Button above the list, for the sessions that are over -->
     <plurals name="earlier_show">
         <item quantity="one">%1$d früheres anzeigen</item>
@@ -73,6 +68,8 @@
     <string name="nothing_filtered">Mit diesen Filtern gibt es nichts.</string>
     <string name="nothing_found">Nichts gefunden zu «%1$s».</string>
     <string name="nothing_planned">An diesem Tag läuft nichts.</string>
+    <!-- Above buttons for the other days, if the filters leave nothing on the shown one -->
+    <string name="something_on_days">An diesen Tagen gibt es etwas.</string>
     <string name="reset_filters">Filter zurücksetzen</string>
 
     <!-- Two times such as 12:00 and 18:00 -->
