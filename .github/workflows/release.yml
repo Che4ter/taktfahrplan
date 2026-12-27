@@ -4,7 +4,7 @@ name: Release
 on:
   workflow_dispatch:
   push:
-    tags: ["v*"]
+    branches: [release]
 
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
           retention-days: 7
 
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
     needs: check
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -61,10 +61,14 @@ jobs:
         with:
           cache-disabled: true
 
-      - name: Tag matches the version
+      - name: This version is new
         run: |
           version=$(sed -n 's/^taktfahrplan = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-          [[ $GITHUB_REF_NAME == "v$version" ]] || { echo "::error::The tag is $GITHUB_REF_NAME, the version $version"; exit 1; }
+          [[ -n $version ]] || { echo "::error::gradle/libs.versions.toml has no version"; exit 1; }
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+          # The list also has the drafts.
+          known=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<<"$known"; then echo "::error::There already is a release $version"; exit 1; fi
 
       - name: Unpack the key
         env:
@@ -107,9 +111,9 @@ jobs:
           fi
           tools/release.sh "${compare[@]}" app/build/outputs/apk/github/release/app-github-release.apk CHANGELOG.md
 
-      # A draft, so that somebody looks at it before the phones find it.
+      # A draft, so that somebody looks at it before the phones find it. GitHub creates the tag when it gets published.
       - run: >-
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}"
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION"
           --notes-file build/release/notes.md build/release/taktfahrplan.apk build/release/latest.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

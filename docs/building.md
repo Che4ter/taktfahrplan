@@ -41,9 +41,9 @@ To change the key you need the old one too. `apksigner rotate` makes a lineage t
 
 1. Raise the version in `gradle/libs.versions.toml`.
 2. Add a section for it to `CHANGELOG.md`. The app shows it with the update.
-3. Push the tag, `v` plus the version.
+3. Push `main` to the branch `release`, `git push origin main:release`.
 
-The workflow runs `check`, builds and signs the APK, checks its certificate, compares it with the last release and creates a draft. Publish the draft and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
+The workflow runs `check`, builds and signs the APK, checks its certificate, compares it with the last release and creates a draft. Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
 
 The workflow needs two secrets:
 
