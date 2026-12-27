@@ -185,6 +185,7 @@ class EventScreenTest {
         assertEquals(1, retries)
 
         uiState = EventUiState.Loading
+        composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
     }
 

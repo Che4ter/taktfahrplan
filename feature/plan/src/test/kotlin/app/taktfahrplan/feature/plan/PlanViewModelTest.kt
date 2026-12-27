@@ -187,19 +187,19 @@ class PlanViewModelTest {
     fun uiState_firstStartFailed_saysWhyAndCanBeRetried() = runTest {
         given()
         val viewModel = open()
-        assertEquals(PlanUiState.Loading, viewModel.uiState.value)
+        assertEquals(NoSchedule.Loading, viewModel.content.noSchedule)
 
         schedule.syncError = SyncError.Offline
         schedule.sync()
         settle()
-        assertEquals(NoSchedule(SyncError.Offline, retrying = false), viewModel.content.noSchedule)
+        assertEquals(NoSchedule.Failed(SyncError.Offline, retrying = false), viewModel.content.noSchedule)
 
         schedule.syncError = null
         schedule.syncDuration = 1.seconds
         schedule.serve(listOf(session("a")))
         viewModel.retry()
         settle()
-        assertEquals(NoSchedule(SyncError.Offline, retrying = true), viewModel.content.noSchedule)
+        assertEquals(NoSchedule.Failed(SyncError.Offline, retrying = true), viewModel.content.noSchedule)
 
         advanceTimeBy(1.seconds)
         settle()
@@ -214,7 +214,7 @@ class PlanViewModelTest {
 
         val content = open().content
         assertEquals(1, content.rows.filterIsInstance<PlanRow.Entry>().size)
-        assertNull(content.noSchedule)
+        assertEquals(NoSchedule.Loading, content.noSchedule)
     }
 
     @Test

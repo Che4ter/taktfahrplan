@@ -54,9 +54,12 @@ class FirstStartTest {
     }
 
     @Test
-    fun scheduleLoading_isReadOut() {
+    fun scheduleLoading_afterAMoment_isShownAndReadOut() {
         composeRule.setContent { TaktfahrplanTheme { ScheduleLoading() } }
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithContentDescription("Loading the schedule").assertDoesNotExist()
 
+        composeRule.mainClock.advanceTimeBy(200)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
     }
 }

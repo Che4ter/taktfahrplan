@@ -37,13 +37,17 @@ sealed interface PlanUiState {
         val newEntryStart: Instant,
         val colorMode: ColorMode,
         val lastChange: PickChange?,
-        /** Why there has never been a schedule on this device, or `null` if there is one or it is still loading. */
+        /** Set as long as there has never been a schedule on this device. */
         val noSchedule: NoSchedule? = null,
     ) : PlanUiState
 }
 
-/** Loading the first schedule failed with [error]. */
-data class NoSchedule(val error: SyncError, val retrying: Boolean)
+/** How far the first schedule is. */
+sealed interface NoSchedule {
+    data object Loading : NoSchedule
+
+    data class Failed(val error: SyncError, val retrying: Boolean) : NoSchedule
+}
 
 /** [pick] is `null` for a session that could be planned. */
 data class PlannedEvent(
