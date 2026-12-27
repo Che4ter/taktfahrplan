@@ -32,6 +32,7 @@ public data class Session(
     val interpretation: List<String>,
     val abstract: LocalizedText,
     val description: LocalizedText,
+    /** Whether the schedule announces a recording, or one is out without that. */
     val recordingPlanned: Boolean,
     val hubUrl: String,
     /** Equal for sessions that repeat each other, see [repeatKeyOf]. */
