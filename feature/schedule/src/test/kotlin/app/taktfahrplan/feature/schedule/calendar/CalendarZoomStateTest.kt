@@ -2,15 +2,21 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.HallGroup
+import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.at
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -174,6 +180,53 @@ class CalendarZoomStateTest {
 
         assertEquals(ZoomLevel.Titles, state.level)
         assertTrue(checkNotNull(congressDay().now) in state.minutesInView)
+    }
+
+    /** Zooms from the whole day to titles and calls [interrupt] once the zoom is at [zoom]. */
+    private fun interruptZoomIn(state: CalendarZoomState, zoom: Float, interrupt: suspend () -> Unit) {
+        state.motionSpec = tween(1_000)
+        val clock = BroadcastFrameClock()
+        runBlocking(clock) {
+            var time = 0L
+            suspend fun nextFrame() {
+                yield()
+                time += 16_000_000
+                clock.sendFrame(time)
+                yield()
+            }
+            val zoomIn = launch { state.animateTo(ZoomLevel.Titles, Offset(200f, 300f)) }
+            while (state.zoom < zoom) nextFrame()
+            val interruption = launch { interrupt() }
+            while (zoomIn.isActive || interruption.isActive) nextFrame()
+        }
+    }
+
+    @Test
+    fun goToNow_whileZoomingIn_reachesTitles() {
+        for (zoom in listOf(0.2f, 0.55f, 0.7f, 0.95f)) {
+            val state = stateFor(zoom = 0f)
+
+            interruptZoomIn(state, zoom) { state.goToNow() }
+
+            assertEquals("from $zoom", 1f, state.zoom, 0.001f)
+            assertTrue("from $zoom", checkNotNull(congressDay().now) in state.minutesInView)
+        }
+    }
+
+    @Test
+    fun filter_whileZoomingIn_keepsTheHallAtTheLeftEdge() {
+        val all = congressDay()
+        val withoutStages = checkNotNull(
+            congressContent(ScheduleInput(filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop)))).calendar,
+        )
+        val quiet = stateFor(all, zoom = 0f).also { interruptZoomIn(it, zoom = 0.5f) {} }
+        val hall = checkNotNull(all.layout.groupAt(quiet.scrollX / quiet.scale.columnWidth + 0.01f)).group
+        assertTrue("$hall", hall is CalendarGroup.InHall)
+
+        val state = stateFor(all, zoom = 0f)
+        interruptZoomIn(state, zoom = 0.5f) { state.show(withoutStages) }
+
+        assertEquals(hall, checkNotNull(withoutStages.layout.groupAt(state.scrollX / state.scale.columnWidth + 0.01f)).group)
     }
 
     @Test

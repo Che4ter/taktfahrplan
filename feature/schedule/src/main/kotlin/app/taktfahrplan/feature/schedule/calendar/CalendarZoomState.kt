@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.util.lerp
+import app.taktfahrplan.core.model.CalendarLayout
 import app.taktfahrplan.core.model.HallGroup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** How much of the pane lies above the current time after a jump to it. */
@@ -208,6 +210,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         if (newDay == old) return
         if (top.isNaN()) top = newDay.closestToNow?.minus(MINUTES_BEFORE_NOW) ?: newDay.first.toFloat()
         val layout = newDay.layout
+        var columnsBefore: CalendarLayout? = null
         if (old == null) {
             columnMap = ColumnMap(layout, layout)
         } else if (old.layout != layout) {
@@ -221,11 +224,13 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
                 foldProgress = 1f
                 pendingFold = null
                 left = target
+                columnsBefore = old.layout
             }
         }
         val nowBefore = old?.takeIf { it.day == newDay.day }?.now
         if (nowBefore == null) now = newDay.now
         day = newDay
+        columnsBefore?.let(::holdSameColumn)
     }
 
     /** Where the line for the current time is. */
@@ -402,7 +407,8 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** Shows the current time, with titles if the whole day was in view or a zoom was on its way. */
     suspend fun goToNow() {
         val now = day?.closestToNow ?: return
-        if (level == ZoomLevel.Overview || isHalfFaded) {
+        val isOnItsWay = motion == Motion.Zoom && zoom < ZoomLevel.Titles.zoom()
+        if (level == ZoomLevel.Overview || isHalfFaded || isOnItsWay) {
             animateTo(ZoomLevel.Titles, Anchor(now, left, Offset(railWidth, 0f), SHARE_ABOVE_NOW))
         } else {
             move(Motion.Scroll) { goTo(now - bodyHeight * SHARE_ABOVE_NOW / scale.minuteHeight) }
@@ -433,8 +439,28 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** A point of the calendar and where in the pane it is. With a [share] this part of the height is above it. */
     private data class Anchor(val minute: Float, val column: Float, val focus: Offset, val share: Float? = null)
 
-    /** What the running zoom holds on to. */
+    /** What the running zoom holds on to, and how far its column still moves to the left so that the columns end at a whole one. */
     private var zoomAnchor: Anchor? = null
+    private var zoomShift = 0f
+    private var zoomTarget = ZoomLevel.Titles
+
+    /** Lets the running zoom go on around the same hall as [before], although a filter gave it another column. */
+    private fun holdSameColumn(before: CalendarLayout) {
+        val anchor = zoomAnchor?.takeIf { motion == Motion.Zoom } ?: return
+        val layout = day?.layout ?: return
+        val within = anchor.column - floor(anchor.column)
+        val moved = anchor.copy(column = layout.sameColumn(floor(anchor.column), before) + within)
+        zoomAnchor = moved
+        zoomShift = shiftFor(moved, zoomTarget)
+    }
+
+    private fun shiftFor(anchor: Anchor, level: ZoomLevel): Float {
+        val end = path?.at(level.zoom()) ?: return 0f
+        if (level == ZoomLevel.Overview) return 0f
+        val freeLeft = anchor.column - (anchor.focus.x - railWidth) / end.columnWidth
+        val endOfColumns = (totalColumns - bodyWidth / end.columnWidth).coerceAtLeast(0f)
+        return snappedColumn(freeLeft.coerceIn(0f, endOfColumns), endOfColumns) - freeLeft
+    }
 
     private fun anchorAt(focus: Offset) = Anchor(minuteAt(focus.y), columnAt(focus.x), focus)
 
@@ -446,18 +472,16 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     }
 
     private suspend fun animateTo(level: ZoomLevel, anchor: Anchor) {
-        val path = path ?: return
+        if (path == null) return
         val start = zoom
         val target = level.zoom()
-        val end = path.at(target)
-        val freeLeft = (anchor.column - (anchor.focus.x - railWidth) / end.columnWidth)
-        val endOfColumns = (totalColumns - bodyWidth / end.columnWidth).coerceAtLeast(0f)
-        val shift = if (level == ZoomLevel.Overview) 0f else snappedColumn(freeLeft.coerceIn(0f, endOfColumns), endOfColumns) - freeLeft
         move(Motion.Zoom) {
             zoomAnchor = anchor
+            zoomTarget = level
+            zoomShift = shiftFor(anchor, level)
             animateProgress { progress ->
                 zoom = lerp(start, target, progress).coerceIn(0f, MAX_ZOOM)
-                hold(zoomAnchor ?: anchor, shift * progress)
+                hold(zoomAnchor ?: anchor, zoomShift * progress)
             }
         }
     }
