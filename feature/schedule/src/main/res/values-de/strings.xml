@@ -55,6 +55,7 @@
     <string name="repeats_at">Nochmals %1$s</string>
 
     <!-- How old the schedule is, with a time such as 14:05 or Mon 14:05 -->
+    <string name="schedule_as_of">Stand %1$s</string>
     <string name="old_schedule_offline">Stand %1$s, offline</string>
     <string name="old_schedule_failed">Stand %1$s, Aktualisierung fehlgeschlagen</string>
     <string name="loading">Programm wird geladen</string>

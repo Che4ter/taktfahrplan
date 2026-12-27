@@ -4,6 +4,7 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.Session
@@ -46,7 +47,7 @@ class ScheduleContentTest {
     }
 
     @Test
-    fun daysWithPicks_onlyWhatTakesTime_counts() {
+    fun plannedDays_onlyWhatTakesTime_counts() {
         val sessions = listOf(
             session("going", "27T14:00"),
             session("night", "29T01:30"),
@@ -59,7 +60,9 @@ class ScheduleContentTest {
             sessions[2] to PickState.WatchLater,
         )
 
-        assertEquals(setOf(CongressDay.Day1, CongressDay.Day2), content(sessions, plan = plan).daysWithPicks)
+        assertEquals(setOf(CongressDay.Day1, CongressDay.Day2), content(sessions, plan = plan).plannedDays)
+        val own = PlanItem.Own(1, "Dinner", at("30T18:00"), at("30T19:00"))
+        assertEquals(setOf(CongressDay.Day4), content(sessions, plan = Plan(emptyMap(), listOf(own), emptySet())).plannedDays)
     }
 
     @Test
@@ -254,12 +257,12 @@ class ScheduleContentTest {
     }
 
     @Test
-    fun sync_lastUpdateFailed_tellsTheAgeOfTheSchedule() {
+    fun lastUpdate_failedOrNot_tellsTheAgeOfTheSchedule() {
         val sessions = listOf(session("a", "27T14:00"))
         val failed = synced.copy(error = SyncError.Offline)
 
-        assertNull(content(sessions).sync)
-        assertEquals(OldSchedule(at("27T12:00"), isToday = true, SyncError.Offline), content(sessions, "27T14:00", sync = failed).sync)
-        assertEquals(false, content(sessions, "28T14:00", sync = failed).sync?.isToday)
+        assertEquals(LastUpdate(at("27T12:00"), isToday = true, error = null), content(sessions, "27T14:00").lastUpdate)
+        assertEquals(LastUpdate(at("27T12:00"), isToday = true, SyncError.Offline), content(sessions, "27T14:00", sync = failed).lastUpdate)
+        assertEquals(false, content(sessions, "28T14:00", sync = failed).lastUpdate?.isToday)
     }
 }

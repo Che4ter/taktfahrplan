@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.ui.R as CoreUiR
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.pickActions
@@ -42,7 +45,6 @@ import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
-import app.taktfahrplan.core.ui.R as CoreUiR
 import kotlin.math.max
 
 /** One session in the calendar. A tap opens it, a long press puts it into the plan or takes it out. */
@@ -105,6 +107,13 @@ private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
 /** How far the colours of what is over fade into the background. */
 internal const val PAST = 0.6f
 
+/** Paler than [accent], so that yellow stands out. The light surface leaves less room for that. */
+internal fun barColor(accent: Color, scheme: ColorScheme): Color =
+    lerp(scheme.surface, accent, if (scheme.surface.luminance() > 0.5f) BAR_STRENGTH_LIGHT else BAR_STRENGTH_DARK)
+
+private const val BAR_STRENGTH_LIGHT = 0.9f
+private const val BAR_STRENGTH_DARK = 0.7f
+
 /** Draws a session and keeps its texts until they need another layout. */
 internal class SessionPainter(
     private val row: ScheduleRow,
@@ -146,7 +155,7 @@ internal class SessionPainter(
         isGoing -> style.colors.onPlanVariant
         else -> colors.onContainerVariant
     }
-    private val bar = dimmed(if (isGoing) style.colors.plan else lerp(style.scheme.surface, colors.accent, BAR_STRENGTH), isPast)
+    private val bar = dimmed(if (isGoing) style.colors.plan else barColor(colors.accent, style.scheme), isPast)
     private val card = dimmed(if (isGoing) style.colors.plan else colors.container, isPast)
 
     /** What is over steps back, but its texts stay legible. */
@@ -325,9 +334,6 @@ internal class SessionPainter(
         /** Short parts as in "E-Mail" stay together. */
         val LongAfterHyphen = Regex("-(?=\\p{L}{5})")
         val NarrowestPick = 7.dp
-
-        /** How much of its colour a bar has. Below 1, so that yellow stands out. */
-        const val BAR_STRENGTH = 0.7f
 
         /** In lines, because that grows with the font. */
         const val NARROWEST_TEXT_IN_LINES = 2.4f

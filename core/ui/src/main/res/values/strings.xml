@@ -47,10 +47,6 @@
     <string name="floor_ground">ground floor</string>
     <string name="floor_upper">upper floor</string>
     <string name="floor_number">level %1$d</string>
-    <!-- The same in the narrow columns of the calendar, at most six characters -->
-    <string name="floor_ground_short">L0</string>
-    <string name="floor_upper_short">L1</string>
-    <string name="floor_number_short">L%1$d</string>
     <string name="place_not_set">Location not set</string>
     <string name="language_not_set">Language not set</string>
     <!-- Read out by the screen reader as the action of a row -->

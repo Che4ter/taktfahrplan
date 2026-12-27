@@ -327,11 +327,11 @@ class ScheduleViewModelTest {
             refresh()
         }
         assertTrue(screen.content.refreshing)
-        assertNull(screen.content.sync)
+        assertNull(screen.content.lastUpdate?.error)
 
         advanceTimeBy(4.seconds)
         assertEquals(false, screen.content.refreshing)
-        assertEquals(OldSchedule(at("28T12:00"), isToday = true, SyncError.Offline), screen.content.sync)
+        assertEquals(LastUpdate(at("28T12:00"), isToday = true, SyncError.Offline), screen.content.lastUpdate)
         assertEquals(listOf("d2", "d2night"), screen.ids)
         assertEquals(1, screen.schedule.syncCount)
     }

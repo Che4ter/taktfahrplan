@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.taktfahrplan.core.designsystem.TaktfahrplanColors
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -55,8 +56,11 @@ internal class CalendarStyle(
     val lineHeight: Float = measure("0", title).size.height.toFloat()
 
     /** For what has to fit into a narrow column, the largest first. Large fonts have more steps. */
-    val narrow: List<TextStyle> = listOf(1f, 0.8f, 0.65f, 0.55f).map { title.copy(fontSize = title.fontSize * it, lineHeight = title.lineHeight * it) }
-        .filter { with(density) { it.fontSize.toDp() } >= SmallestText }
+    val narrow: List<TextStyle> = run {
+        val smallest = with(density) { SmallestText / title.fontSize.toDp() }.coerceAtMost(1f)
+        (listOf(1f, 0.8f, 0.65f, 0.5f).filter { it > smallest } + smallest)
+            .map { title.copy(fontSize = title.fontSize * it, lineHeight = title.lineHeight * it, letterSpacing = 0.sp) }
+    }
     val metrics = CalendarMetrics(density, railWidth = measure("00:00", title).size.width + with(density) { 12.dp.toPx() }, lineHeight)
 
     /** Icons beside text grow with it. */
