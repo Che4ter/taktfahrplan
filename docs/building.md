@@ -48,7 +48,7 @@ The workflow runs `check`, builds and signs the APK, compares it with the last r
 The workflow needs two secrets:
 
 ```sh
-base64 -w0 taktfahrplan-release.p12 | gh secret set SIGNING_KEYSTORE
+base64 <taktfahrplan-release.p12 | tr -d '\n' | gh secret set SIGNING_KEYSTORE
 gh secret set SIGNING_PROPERTIES <keystore.properties
 ```
 
