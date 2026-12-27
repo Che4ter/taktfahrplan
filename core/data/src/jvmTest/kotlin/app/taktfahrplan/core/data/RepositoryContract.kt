@@ -41,6 +41,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 /** What the interfaces promise. The real repositories and the fakes both have to keep it. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
@@ -121,7 +122,10 @@ abstract class RepositoryContract {
 
     @Test
     fun knownSession_nobodyReads_isUnknown() = runTest {
-        assertNull(loaded(a).schedule.knownSession(a.id))
+        val schedule = loaded(a).schedule
+
+        // The sync itself has just read, and what it read is dropped on another thread. Fails with the limit of runTest.
+        while (schedule.knownSession(a.id) != null) yield()
     }
 
     @Test
