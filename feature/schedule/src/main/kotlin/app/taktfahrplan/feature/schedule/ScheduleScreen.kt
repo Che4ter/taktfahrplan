@@ -106,7 +106,7 @@ internal fun ScheduleScreen(
             val listState = lists.of(uiState)
             val dayInView = rememberDayInView(uiState, listState)
             val calendars = rememberCalendarZoomStates()
-            val calendarState = calendars.show(uiState.day)
+            val calendarState = calendars.show(uiState.day, uiState.today)
             val timeInView = remember(lists, calendars) { TimeInView(lists, calendars) }
             SideEffect { timeInView.arrive(uiState, onShowEarlier = onToggleEarlier) }
             val scope = rememberCoroutineScope()
@@ -267,7 +267,8 @@ internal fun ScheduleScreen(
 
 /**
  * Each day keeps its scroll position, also during a search. When the filter changes, all lists start from the top, else
- * they would stay at the session they showed before. The results of a search start at the selected day.
+ * they would stay at the session they showed before. The results of a search start at the selected day. The list of a new
+ * congress day starts at the current time, wherever the visitor had scrolled it before.
  */
 @Composable
 private fun rememberListStates(state: ScheduleUiState.Content): ListStates {
@@ -275,13 +276,27 @@ private fun rememberListStates(state: ScheduleUiState.Content): ListStates {
     val search = rememberLazyListState()
     val lists = remember { ListStates(days, search) }
     val shown = remember { Shown(state.choice) }
+    val started = rememberSaveable(saver = StartedDay.Saver) { StartedDay(state.today) }
     SideEffect {
         val choice = state.choice
         if (shown.choice.withoutQuery() != choice.withoutQuery()) days.forEach { it.requestScrollToItem(0) }
         if (shown.choice != choice && state.searching) search.requestScrollToItem(state.indexOfDay(state.day))
         shown.choice = choice
+        val isListOfToday = state.day == state.today && !state.searching && state.calendar == null
+        if (isListOfToday && started.day != state.today) {
+            lists.of(state).requestScrollToItem(state.indexToStartAtNow())
+            started.day = state.today
+        }
     }
     return lists
+}
+
+/** The last congress day whose list has started at the current time. */
+private class StartedDay(var day: CongressDay?) {
+    companion object {
+        val Saver: Saver<StartedDay, String> =
+            Saver(save = { it.day?.name.orEmpty() }, restore = { name -> StartedDay(CongressDay.entries.find { it.name == name }) })
+    }
 }
 
 internal class ListStates(private val days: List<LazyListState>, private val search: LazyListState) {

@@ -5,6 +5,7 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import app.taktfahrplan.core.model.CalendarGroup
+import app.taktfahrplan.core.model.ChosenDay
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.ScheduleFilter
@@ -13,6 +14,7 @@ import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.mainStageNames
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 
 private const val KEY = "schedule"
 
@@ -34,6 +36,8 @@ internal fun SavedStateHandle.restoreInput(): ScheduleInput {
 @Serializable
 private class SavedInput(
     val dayName: String?,
+    /** In milliseconds. `null` without a chosen day, and in what older versions of the app saved, which nobody can date. */
+    val dayUntil: Long? = null,
     val kindNames: Set<String>,
     val trackNames: Set<String>,
     val languages: Set<String>,
@@ -42,6 +46,8 @@ private class SavedInput(
     val stageNames: Set<String>? = null,
     val startFrom: LocalTime?,
     val startUntil: LocalTime?,
+    /** In milliseconds, `null` for the same reasons as [dayUntil]. */
+    val startWindowUntil: Long? = null,
     val onlyWithoutRecording: Boolean,
     val onlyFittingPlan: Boolean,
     val showDismissed: Boolean,
@@ -55,7 +61,8 @@ private class SavedInput(
     val unfoldedNoRoom: Boolean,
 ) {
     constructor(input: ScheduleInput) : this(
-        dayName = input.day?.name,
+        dayName = input.day?.day?.name,
+        dayUntil = input.day?.until?.toEpochMilliseconds(),
         kindNames = input.filter.kinds.names(),
         trackNames = input.filter.tracks.names(),
         languages = input.filter.languages,
@@ -63,6 +70,7 @@ private class SavedInput(
         stageNames = input.filter.stages,
         startFrom = input.filter.startFrom,
         startUntil = input.filter.startUntil,
+        startWindowUntil = input.startWindowUntil?.toEpochMilliseconds(),
         onlyWithoutRecording = input.filter.onlyWithoutRecording,
         onlyFittingPlan = input.filter.onlyFittingPlan,
         showDismissed = input.filter.showDismissed,
@@ -75,8 +83,13 @@ private class SavedInput(
         unfoldedNoRoom = CalendarGroup.NoRoom in input.unfolded,
     )
 
+    private fun chosenDay(): ChosenDay? {
+        val day = CongressDay.entries.find { it.name == dayName } ?: return null
+        return dayUntil?.let { ChosenDay(day, Instant.fromEpochMilliseconds(it)) }
+    }
+
     fun toInput() = ScheduleInput(
-        day = CongressDay.entries.find { it.name == dayName },
+        day = chosenDay(),
         filter = ScheduleFilter(
             kinds = SessionKind.entries.named(kindNames),
             tracks = Track.entries.named(trackNames),
@@ -94,9 +107,10 @@ private class SavedInput(
         expandedGroups = expandedGroups,
         showEarlier = showEarlier,
         followsNow = followsNow,
+        startWindowUntil = startWindowUntil?.let(Instant::fromEpochMilliseconds),
         unfolded = Hall.entries.named(unfoldedHallNames).map { CalendarGroup.InHall(it) }.toSet<CalendarGroup>() +
             setOfNotNull(CalendarGroup.NoRoom.takeIf { unfoldedNoRoom }),
-    )
+    ).let { if (startWindowUntil == null) it.withoutStartWindow() else it }
 }
 
 /** The halls that had nothing but main stages to choose, before these could be chosen themselves. */

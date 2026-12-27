@@ -5,6 +5,8 @@ import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.WhatsNext
+import app.taktfahrplan.core.model.ChosenDay
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.MeasuredWalks
@@ -31,6 +33,9 @@ internal val rooms = listOf(fork, access).associateBy { it.id }
 
 /** [time] is in Berlin, such as `27T14:00` in December 2026. */
 internal fun at(time: String) = Instant.parse("2026-12-$time:00+01:00")
+
+/** What the visitor looks at, however late it gets. */
+internal fun chosen(day: CongressDay) = ChosenDay(day, until = Instant.DISTANT_FUTURE)
 
 internal fun clockAt(time: String) = FakeClock(at(time))
 

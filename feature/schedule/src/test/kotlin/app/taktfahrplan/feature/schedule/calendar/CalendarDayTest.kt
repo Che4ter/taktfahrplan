@@ -17,6 +17,7 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.feature.schedule.chosen
 import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.at
@@ -164,7 +165,7 @@ class CalendarDayTest {
         )
         val plan = planOf(*sessions.map { it to if (it.id.value == "maybe") PickState.Maybe else PickState.Going }.toTypedArray())
         fun next(sessions: List<Session>, day: CongressDay? = null) =
-            dayOf(sessions, plan, ScheduleInput(day = day)).items.filterIsInstance<SessionItem>().filter { it.isNext }.map { it.key }
+            dayOf(sessions, plan, ScheduleInput(day = day?.let(::chosen))).items.filterIsInstance<SessionItem>().filter { it.isNext }.map { it.key }
 
         assertEquals(listOf("next"), next(sessions))
         assertEquals("tomorrow is not next", emptyList<String>(), next(sessions.map { it.copy(start = it.start + 1.days, end = it.end + 1.days) }, CongressDay.Day2))
@@ -190,7 +191,7 @@ class CalendarDayTest {
         val sessions = crowd + session("other", "28T14:00")
 
         assertEquals(dayOf(sessions).minuteAt(now), contentOf(sessions).closestToNow)
-        assertNull(contentOf(sessions, input = ScheduleInput(day = CongressDay.Day2)).closestToNow)
+        assertNull(contentOf(sessions, input = ScheduleInput(day = chosen(CongressDay.Day2))).closestToNow)
     }
 
     @Test

@@ -86,6 +86,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     mediaRepository = data.mediaRepository,
                     planNews = data.planNews,
                     whatsNext = data.whatsNext,
+                    clock = container.clock,
                 ),
             ),
             onOpenSession = { onNavigate(key, EventKey(it)) },

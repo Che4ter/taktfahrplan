@@ -44,6 +44,7 @@ class ChangeTextTest {
             UnseenChange(moved("28T13:00", "28T13:40"), oldRoom = null),
             UnseenChange(moved("27T23:30", "28T00:10", fromDive), dive),
             UnseenChange(PlanChange.RoomChanged(id, "Talk", fromDive), dive),
+            UnseenChange(PlanChange.Renamed(id, "Talk"), oldRoom = null, oldTitle = "Lecture"),
             UnseenChange(PlanChange.Cancelled(id, "Talk"), oldRoom = null),
         )
 
@@ -51,6 +52,7 @@ class ChangeTextTest {
             "Moved, was 13:00 to 13:40",
             "Moved, was Sun 23:30 to 00:10, dive · B1",
             "Other place, was dive · B1",
+            "Was called “Lecture”",
             null,
         )
         assertEquals(expected, texts)

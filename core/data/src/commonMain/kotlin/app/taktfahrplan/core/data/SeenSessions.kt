@@ -35,14 +35,21 @@ internal class SeenSessions(private val store: DataStore<Preferences>, private v
         clock.everyMinute(),
     ) { addedAt, _ -> addedAt.current().keys }.distinctUntilChanged()
 
-    /** Compares the whole schedule with what there was. Without any memory of that, nothing is new. */
-    suspend fun record(listed: Collection<SessionId>): Unit = edit { preferences ->
+    /**
+     * Compares the whole schedule with what there was. Without any memory of that, nothing is new. Those that took
+     * the place of others are only as new as these were, by [successors] from the old to the new ID.
+     */
+    suspend fun record(listed: Collection<SessionId>, successors: Map<String, String> = emptyMap()): Unit = edit { preferences ->
         val before = preferences[known]
         val ids = listed.map { it.value }
         preferences[known] = before.orEmpty() + ids
         if (before != null) {
             val now = clock.now()
-            preferences.setAddedAt(preferences.addedAt().current() + (ids - before).associate { SessionId(it) to now })
+            val added = preferences.addedAt().current()
+            val taken = successors.filterValues { it !in before || SessionId(it) in added }
+                .mapNotNull { (old, new) -> added[SessionId(old)]?.let { SessionId(new) to it } }
+            val others = added - successors.values.mapTo(HashSet(), ::SessionId)
+            preferences.setAddedAt(others + (ids - before - successors.values).associate { SessionId(it) to now } + taken)
         }
     }
 

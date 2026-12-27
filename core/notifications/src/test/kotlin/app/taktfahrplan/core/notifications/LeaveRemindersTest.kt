@@ -10,6 +10,7 @@ import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.departureAt
 import app.taktfahrplan.core.model.nextUp
@@ -647,6 +648,86 @@ class LeaveRemindersTest {
 
         assertEquals("modify", notifications["talk"]?.place)
         assertEquals(listOf("talk", "talk"), notifications.alerts)
+    }
+
+    private val talkAgain = talk.copy(id = SessionId("talk again"))
+
+    /** The host deletes the talk and enters it again, possibly in another place. */
+    private suspend fun enterAgain(session: Session = talkAgain) {
+        schedule.serve(listOf(session, late))
+        schedule.sync()
+    }
+
+    @Test
+    fun enteredAgain_reminderOnScreen_staysWithoutASound() = runTest {
+        val reminders = shown(talk)
+
+        enterAgain()
+        reminders.reschedule()
+
+        assertEquals(listOf("talk again"), notifications.ids)
+        assertEquals(listOf("talk"), notifications.alerts)
+
+        // After a restart only what is on screen tells that it is known.
+        reminders().reschedule()
+        assertEquals(listOf("talk"), notifications.alerts)
+    }
+
+    @Test
+    fun enteredAgain_reminderOnScreenAfterARestart_staysWithoutASound() = runTest {
+        shown(talk)
+
+        enterAgain()
+        reminders().reschedule()
+
+        assertEquals(listOf("talk again"), notifications.ids)
+        assertEquals(listOf("talk"), notifications.alerts)
+    }
+
+    @Test
+    fun enteredAgain_reminderInAnotherRoom_isNews() = runTest {
+        val reminders = shown(talk)
+
+        enterAgain(talkAgain.copy(roomId = modify.id))
+        reminders.reschedule()
+
+        assertEquals("modify", notifications["talk again"]?.place)
+        assertEquals(listOf("talk", "talk again"), notifications.alerts)
+    }
+
+    @Test
+    fun twinPicked_reminderOnScreen_staysWithoutASound() = runTest {
+        schedule(talk, talkAgain, late)
+        val reminders = shown(talk)
+        plan.setPick(talkAgain.id, PickState.Maybe)
+
+        enterAgain()
+        reminders.reschedule()
+
+        assertEquals(listOf("talk again"), notifications.ids)
+        assertEquals(listOf("talk"), notifications.alerts)
+    }
+
+    @Test
+    fun enteredAgain_reminderSwipedAway_staysAway() = runTest {
+        val reminders = shown(talk)
+        reminders.onDismissed(notifications.swipeAway("talk"))
+
+        enterAgain()
+        reminders.reschedule()
+
+        assertEquals(emptyList<String>(), notifications.ids)
+    }
+
+    @Test
+    fun enteredAgain_positionExpired_keepsItsLeavingTime() = runTest {
+        val reminders = shown(talk)
+        position.expire()
+
+        enterAgain()
+        reminders.reschedule()
+
+        assertEquals(at("14:10"), notifications["talk again"]?.leaveAt)
     }
 
     @Test

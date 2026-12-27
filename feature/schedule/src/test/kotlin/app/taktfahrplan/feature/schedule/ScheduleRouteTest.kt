@@ -484,6 +484,67 @@ class ScheduleRouteTest {
         composeRule.onNodeWithText("Running now").assertIsDisplayed()
     }
 
+    /** The list of Monday is scrolled on Sunday already, and then it is Monday. */
+    private fun scrollTomorrow() {
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        list().performScrollToIndex(200)
+        composeRule.onNodeWithContentDescription("Sunday, December 27").performClick()
+        composeRule.waitForIdle()
+        clock.advanceBy(at("28T14:05") - clock.now())
+    }
+
+    private fun assertStartsAtNow() {
+        composeRule.onNodeWithContentDescription("Monday, December 28").assertIsSelected()
+        composeRule.onNodeWithText("Running now").assertIsDisplayed()
+    }
+
+    @Test
+    fun nextCongressDay_listLookedAtTheEveningBefore_startsAtNow() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        scrollTomorrow()
+
+        clock.onAppVisible()
+
+        assertStartsAtNow()
+    }
+
+    @Test
+    fun nextCongressDay_earlierEventsShown_startsAtNow() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        composeRule.onNodeWithText("Show 42 earlier events").performClick()
+        composeRule.waitForIdle()
+        clock.advanceBy(at("28T14:05") - clock.now())
+
+        clock.onAppVisible()
+
+        assertStartsAtNow()
+    }
+
+    @Test
+    fun nextCongressDay_listAfterProcessDeath_startsAtNow() {
+        val restoration = StateRestorationTester(composeRule)
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock), setContent = restoration::setContent)
+        scrollTomorrow()
+
+        restoration.emulateSavedInstanceStateRestore()
+        clock.onAppVisible()
+
+        assertStartsAtNow()
+    }
+
+    @Test
+    fun nextCongressDay_whileSearching_listStartsAtNowAfterwards() {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock))
+        scrollTomorrow()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("a")
+
+        clock.onAppVisible()
+        composeRule.runOnIdle { pressBack() }
+
+        assertStartsAtNow()
+    }
+
     @Test
     fun search_otherDay_isFoundAndCounted() {
         show()

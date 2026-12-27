@@ -242,6 +242,36 @@ class PlanScreenTest {
     fun planScreen_changes() = capture(changed)
 
     @Test
+    fun planScreen_newTitle_isToldWithTheOldOne() {
+        val news = changed.changes.first().change?.copy(oldTitle = "Old one")
+        val renamed = UnseenChange(PlanChange.Renamed(gone.id, gone.title), null, oldTitle = "Old two")
+        show(
+            changed.copy(
+                changes = listOf(changed.changes.first().copy(change = news), PlannedEvent(gone, fork, PickState.Going, renamed)),
+                rows = emptyList(),
+            ),
+        )
+
+        composeRule.onNodeWithText("Old one").assertExists()
+        composeRule.onNodeWithText("Now called “${next.title}”").assertExists()
+        composeRule.onNodeWithText("Old two").assertExists()
+        composeRule.onNodeWithText("Now called “${gone.title}”").assertExists()
+        composeRule.onNodeWithText("Cancelled").assertDoesNotExist()
+    }
+
+    @Test
+    fun planScreen_enteredAgain_isALineAndNoCancellation() {
+        val news = listOf(
+            changed.changes.first().run { copy(change = change?.copy(isEnteredAgain = true)) },
+            PlannedEvent(gone, fork, PickState.Maybe, UnseenChange(PlanChange.EnteredAgain(gone.id, gone.title), null, isEnteredAgain = true)),
+        )
+        show(changed.copy(changes = news, rows = emptyList()))
+
+        composeRule.onAllNodesWithText("Entered again by the host").assertCountEquals(2)
+        composeRule.onNodeWithText("Cancelled").assertDoesNotExist()
+    }
+
+    @Test
     fun planScreen_changes_areReadAndOpened() {
         show(changed)
         composeRule.onNodeWithText("2 changes in your plan").assertIsDisplayed()

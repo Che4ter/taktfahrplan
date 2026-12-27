@@ -80,7 +80,7 @@ class ScheduleContentTest {
         val sessions = listOf(session("setup", "26T20:00"), session("teardown", "31T10:00"))
 
         assertEquals(listOf(listOf("setup")), content(sessions).ids)
-        assertEquals(listOf(listOf("teardown")), content(sessions, input = ScheduleInput(CongressDay.Day4)).ids)
+        assertEquals(listOf(listOf("teardown")), content(sessions, input = ScheduleInput(chosen(CongressDay.Day4))).ids)
     }
 
     @Test
@@ -162,7 +162,7 @@ class ScheduleContentTest {
         assertEquals(2, today.counts.hits)
         assertNull(today.earlier)
 
-        val dayBefore = content(sessions, now = "28T07:00", input = ScheduleInput(CongressDay.Day1))
+        val dayBefore = content(sessions, now = "28T07:00", input = ScheduleInput(chosen(CongressDay.Day1)))
         assertEquals(listOf(listOf("night", "over")), dayBefore.ids)
     }
 
@@ -185,7 +185,7 @@ class ScheduleContentTest {
 
     @Test
     fun otherDay_pastSessions_areListedByStart() {
-        val content = content(listOf(session("a", "27T14:00")), now = "28T12:00", input = ScheduleInput(CongressDay.Day1))
+        val content = content(listOf(session("a", "27T14:00")), now = "28T12:00", input = ScheduleInput(chosen(CongressDay.Day1)))
 
         assertEquals(listOf(listOf("a")), content.ids)
         assertNull(content.earlier)
@@ -334,7 +334,7 @@ class ScheduleContentTest {
             session("3", "29T10:00", repeatKey = "yoga"),
         )
         fun nextRepeat(now: String, day: CongressDay) =
-            content(sessions, now, ScheduleInput(day)).listGroups.single().rows.single().nextRepeat
+            content(sessions, now, ScheduleInput(chosen(day))).listGroups.single().rows.single().nextRepeat
 
         assertEquals(at("28T10:00"), nextRepeat("26T12:00", CongressDay.Day1))
         assertEquals(at("29T10:00"), nextRepeat("28T12:00", CongressDay.Day1))

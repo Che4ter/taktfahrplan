@@ -58,8 +58,8 @@ public class PlanNewsNotifications internal constructor(
      * Shows what the visitor was not told about yet. When it returns, all of it is shown.
      *
      * What they do not allow does not count as told, and is shown once they do. A session with a reminder is left out
-     * unless it is cancelled, because the reminder already says when and where it starts now. So the reminders have to be
-     * up to date before.
+     * unless it is cancelled or has a new title, because the reminder already says when and where it starts now. So the
+     * reminders have to be up to date before.
      */
     public suspend fun announce(): Unit = oneAtATime.withLock {
         tell {
@@ -90,7 +90,7 @@ public class PlanNewsNotifications internal constructor(
         if (!manager.canShow(News.Changes.channel)) return urgent
 
         reminders.withShown { onScreen ->
-            show(News.Changes, quiet.filter { it.id !in onTheirOwn && (it.isCancelled || it.id !in onScreen) })
+            show(News.Changes, quiet.filter { it.id !in onTheirOwn && (it.isMoreThanAReminder || it.id !in onScreen) })
         }
         return lines.mapTo(HashSet()) { it.id }
     }
@@ -103,7 +103,7 @@ public class PlanNewsNotifications internal constructor(
 
     /** Takes the sessions that now have a reminder out of the changes on screen. */
     internal fun onReminded(ids: Set<SessionId>) {
-        val isNews = { line: NewsLine -> line.isCancelled || line.id !in ids }
+        val isNews = { line: NewsLine -> line.isMoreThanAReminder || line.id !in ids }
         keepChanges(isNews)
         keepUrgent(isNews)
     }
