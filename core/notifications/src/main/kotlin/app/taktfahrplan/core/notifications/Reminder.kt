@@ -24,7 +24,7 @@ internal data class Reminder(
     val leaveAt: Instant?,
     /** Whether [leaveAt] is an estimate, because nobody has measured the way. */
     val isEstimate: Boolean = false,
-    /** See [Way.target]. `null` if there is no way to go or nobody knows where to. */
+    /** See [Way.target]. `null` if nobody knows where to. */
     val wayTarget: String? = null,
 ) {
     val way: Way?
@@ -63,6 +63,7 @@ internal fun NextUp.toReminder(rooms: Map<RoomId, Room>): Reminder? {
         start = session.start,
         leaveAt = leaveAt.takeIf { walk != null },
         isEstimate = isWalkEstimate,
-        wayTarget = wayTo(rooms[session.roomId])?.target,
+        // Also for those who seem to be there already, because a chosen room can be long out of date.
+        wayTarget = session.wayTo(rooms[session.roomId])?.target,
     )
 }

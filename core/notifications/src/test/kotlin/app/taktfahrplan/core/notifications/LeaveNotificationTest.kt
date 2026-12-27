@@ -5,8 +5,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.core.app.NotificationCompat
 import app.taktfahrplan.core.model.SessionId
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -208,6 +210,19 @@ class LeaveNotificationTest {
         assertEquals("talk", shadowOf(shown.contentIntent).savedIntent.getStringExtra("id"))
         assertEquals("other", shadowOf(other.contentIntent).savedIntent.getStringExtra("id"))
         assertEquals(ReminderReceiver::class.java.name, shadowOf(skip.actionIntent).savedIntent.component?.className)
+    }
+
+    /** The system cuts off what is longer. */
+    @Test
+    fun shortTexts_everyLanguage_fitWhereTheyStand() {
+        listOf("en", "de", "es", "fr", "it", "nl", "pl").forEach { language ->
+            val configuration = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+            val texts = app.createConfigurationContext(configuration)
+            assertTrue(language, texts.getString(R.string.reminder_chip_leave_now).length <= 6)
+            listOf(R.string.reminder_metric_leave_in, R.string.reminder_metric_starts_in, R.string.reminder_metric_room).forEach {
+                assertTrue(language, texts.getString(it).length <= 10)
+            }
+        }
     }
 
     @Test
