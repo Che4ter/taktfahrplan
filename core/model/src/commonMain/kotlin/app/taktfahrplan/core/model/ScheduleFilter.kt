@@ -27,6 +27,8 @@ public data class ScheduleFilter(
     val showDismissed: Boolean = false,
     /** Keeps only what joined the schedule lately. */
     val onlyNew: Boolean = false,
+    /** Keeps only what is interpreted into German Sign Language, see [isSigned]. */
+    val onlySigned: Boolean = false,
     /** Words that all have to occur, ignoring case and diacritics. */
     val query: String = "",
 )
@@ -42,6 +44,7 @@ public val ScheduleFilter.activeCount: Int
         onlyFittingPlan,
         showDismissed,
         onlyNew,
+        onlySigned,
     ).count { it }
 
 /**
@@ -68,6 +71,7 @@ public fun List<Session>.filteredBy(
         val picked = session.id in plan.picks
         (showDismissed || picked || session.repeatKey !in plan.dismissed) &&
             (!filter.onlyNew || session.id in new) &&
+            (!filter.onlySigned || session.isSigned) &&
             filter.matchesTopic(session) &&
             (filter.languages.isEmpty() || session.languages.isEmpty() ||
                 session.languages.any { it in filter.languages }) &&

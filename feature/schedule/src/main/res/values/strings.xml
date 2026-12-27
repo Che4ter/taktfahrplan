@@ -80,6 +80,8 @@
     <string name="not_recorded">Only without recording</string>
     <string name="not_recorded_hint">Main stage talks you cannot watch later</string>
     <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
+    <string name="only_signed">With German Sign Language</string>
+    <string name="only_signed_hint">Only what the description promises</string>
     <string name="only_new">Only new (%1$d)</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Show dismissed (%1$d)</string>
@@ -145,8 +147,6 @@
     <string name="calendar_all_rooms">Show all rooms in the calendar</string>
     <!-- Read out after the title of the event that the visitor has to leave for next -->
     <string name="calendar_next">Your next event</string>
-    <string name="calendar_zoom_in">Zoom in</string>
-    <string name="calendar_zoom_out">Zoom out</string>
     <string name="calendar_over">Over</string>
     <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
     <string name="calendar_level_overview">the whole day</string>
@@ -154,6 +154,8 @@
     <string name="calendar_level_details">details</string>
     <string name="calendar_rooms_left">Rooms to the left</string>
     <string name="calendar_rooms_right">Rooms to the right</string>
+    <string name="calendar_zoom_in">Zoom in</string>
+    <string name="calendar_zoom_out">Zoom out</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->
     <string name="calendar_time">Time of day</string>
     <!-- Shown once: how to plan a session from the list and from the calendar. Going and Maybe are the names of the choices. -->

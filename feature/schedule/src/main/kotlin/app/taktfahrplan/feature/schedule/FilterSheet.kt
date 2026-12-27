@@ -123,6 +123,14 @@ internal fun FilterSheetContent(
                 checked = filter.onlyWithoutRecording,
                 onChange = { change(filter.copy(onlyWithoutRecording = it)) },
             )
+            if (state.counts.anySigned || filter.onlySigned) {
+                SwitchRow(
+                    title = stringResource(R.string.only_signed),
+                    hint = stringResource(R.string.only_signed_hint),
+                    checked = filter.onlySigned,
+                    onChange = { change(filter.copy(onlySigned = it)) },
+                )
+            }
             if (state.counts.new > 0 || filter.onlyNew) {
                 SwitchRow(
                     title = stringResource(R.string.only_new, state.counts.new),

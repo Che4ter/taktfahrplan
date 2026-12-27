@@ -73,6 +73,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.isSigned
 import app.taktfahrplan.core.ui.EmptyState
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.start
@@ -427,7 +428,8 @@ private fun iconSize(): Dp = with(LocalDensity.current) { 21.sp.toDp() }
 private fun Languages(session: Session) {
     val languages = languageNames(session.languages)
     val interpretation = languageNames(session.interpretation)
-    if (languages.isEmpty() && interpretation.isEmpty()) return
+    val isSigned = remember(session) { session.isSigned }
+    if (languages.isEmpty() && interpretation.isEmpty() && !isSigned) return
     IconLine(TaktfahrplanIcons.Translate) {
         Column {
             if (languages.isNotEmpty()) {
@@ -436,6 +438,7 @@ private fun Languages(session: Session) {
             if (interpretation.isNotEmpty()) {
                 Detail(stringResource(R.string.event_interpretation, interpretation))
             }
+            if (isSigned) Detail(stringResource(R.string.event_signed))
         }
     }
 }

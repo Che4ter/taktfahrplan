@@ -51,8 +51,9 @@ private class SavedInput(
     val onlyWithoutRecording: Boolean,
     val onlyFittingPlan: Boolean,
     val showDismissed: Boolean,
-    /** The default is for what older versions of the app saved. */
+    /** The defaults are for what older versions of the app saved. */
     val onlyNew: Boolean = false,
+    val onlySigned: Boolean = false,
     val query: String,
     val expandedGroups: Set<String>,
     val showEarlier: Boolean,
@@ -75,6 +76,7 @@ private class SavedInput(
         onlyFittingPlan = input.filter.onlyFittingPlan,
         showDismissed = input.filter.showDismissed,
         onlyNew = input.filter.onlyNew,
+        onlySigned = input.filter.onlySigned,
         query = input.filter.query,
         expandedGroups = input.expandedGroups,
         showEarlier = input.showEarlier,
@@ -102,6 +104,7 @@ private class SavedInput(
             onlyFittingPlan = onlyFittingPlan,
             showDismissed = showDismissed,
             onlyNew = onlyNew,
+            onlySigned = onlySigned,
             query = query,
         ),
         expandedGroups = expandedGroups,
