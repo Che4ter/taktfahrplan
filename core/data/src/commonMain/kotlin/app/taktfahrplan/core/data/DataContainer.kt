@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.network.FeedResult
+import app.taktfahrplan.core.data.network.MediaFeed
 import app.taktfahrplan.core.model.WalkingTimes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
@@ -15,6 +16,7 @@ public interface DataContainer {
     public val planRepository: PlanRepository
     public val settingsRepository: SettingsRepository
     public val positionRepository: PositionRepository
+    public val mediaRepository: MediaRepository
     public val scheduleSync: ScheduleSync
 
     /** The first access reads a file. */
@@ -28,6 +30,7 @@ internal class StoredDataContainer(
     settingsStore: DataStore<Preferences>,
     positionStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
+    mediaFeed: MediaFeed,
     scope: CoroutineScope,
     clock: ScreenClock,
 ) : DataContainer {
@@ -48,6 +51,8 @@ internal class StoredDataContainer(
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
 
     override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
+
+    override val mediaRepository: MediaRepository = CachedMediaRepository(mediaFeed, scheduleDatabase.mediaDao(), clock)
 
     override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 

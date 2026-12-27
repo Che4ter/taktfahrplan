@@ -128,16 +128,28 @@ internal interface ScheduleDao {
 }
 
 /**
- * The last loaded schedule. It can be loaded again at any time, so it needs no migrations.
+ * The last loaded schedule, streams and recordings. They can be loaded again at any time, so this needs no migrations.
  *
  * Raise the version also when the translation of the feed changes. The server does not send an unchanged feed again, so
  * the old translation would stay.
  */
-@Database(entities = [SessionEntity::class, RoomEntity::class, ScheduleStateEntity::class], version = 1)
+@Database(
+    entities = [
+        SessionEntity::class,
+        RoomEntity::class,
+        ScheduleStateEntity::class,
+        StreamEntity::class,
+        RecordingEntity::class,
+        MediaStateEntity::class,
+    ],
+    version = 2,
+)
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(ScheduleDatabaseConstructor::class)
 internal abstract class ScheduleDatabase : RoomDatabase() {
     abstract fun dao(): ScheduleDao
+
+    abstract fun mediaDao(): MediaDao
 
     companion object {
         const val FILE_NAME = "schedule.db"
