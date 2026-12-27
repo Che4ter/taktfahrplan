@@ -99,6 +99,13 @@ class ScheduleFeedTest {
     }
 
     @Test
+    fun fetch_hugeAnswer_isFailed() = runTest {
+        server.enqueue(MockResponse(body = feedWith(event("a")) + " ".repeat(8 * 1024 * 1024)))
+
+        assertEquals(FeedResult.Failed(FeedError.Format), fetch())
+    }
+
+    @Test
     fun fetch_noConnection_isOffline() = runTest {
         val url = server.url("/")
         server.close()

@@ -211,10 +211,10 @@ class MediaFeedTest {
     }
 
     @Test
-    fun load_noConnection_isFailed() = runTest {
+    fun load_noConnection_isOffline() = runTest {
         val offline = feed
         server.close()
 
-        assertEquals(MediaResult.Failed(), offline.streams())
+        assertEquals(MediaResult.Offline, offline.streams())
     }
 }

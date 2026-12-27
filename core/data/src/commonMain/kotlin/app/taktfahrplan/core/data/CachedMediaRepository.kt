@@ -39,15 +39,18 @@ internal class CachedMediaRepository(
 
     override suspend fun refreshStreams(maxAge: Duration): Boolean = streams.loading.withLock {
         refresh(MediaSource.Streams, streams.attempts, maxAge) {
+            // What the server says was true at the latest now, not when the answer had arrived.
+            val asked = clock.now()
             when (val answer = feed.streams()) {
                 is MediaResult.Fresh -> {
                     val rows = answer.content.map { (room, stream) ->
                         StreamEntity(room.value, stream.url, stream.isStreaming, stream.onAir?.value)
                     }
-                    dao.replaceStreams(rows, MediaStateEntity(MediaSource.Streams, clock.now(), answer.etag))
+                    dao.replaceStreams(rows, MediaStateEntity(MediaSource.Streams, asked, answer.etag))
                     Outcome.Loaded
                 }
                 MediaResult.NotModified -> Outcome.Failed()
+                MediaResult.Offline -> Outcome.Offline
                 is MediaResult.Failed -> Outcome.Failed(answer.retryAfter)
             }
         }
@@ -55,18 +58,25 @@ internal class CachedMediaRepository(
 
     override suspend fun refreshRecordings(maxAge: Duration): Boolean = recordings.loading.withLock {
         refresh(MediaSource.Recordings, recordings.attempts, maxAge) { state ->
+            val asked = clock.now()
             when (val answer = feed.recordings(state?.etag)) {
-                is MediaResult.Fresh -> storeRecordings(answer)
+                is MediaResult.Fresh -> storeRecordings(answer, asked)
                 // Without any recordings there was no ETag to compare with, so this answer makes no sense.
                 MediaResult.NotModified -> if (state == null) {
                     Outcome.Failed()
                 } else {
-                    dao.upsertState(state.copy(lastSuccess = clock.now()))
+                    dao.upsertState(state.copy(lastSuccess = asked))
                     Outcome.Loaded
                 }
+                MediaResult.Offline -> Outcome.Offline
                 is MediaResult.Failed -> Outcome.Failed(answer.retryAfter)
             }
         }
+    }
+
+    override fun onAppOpened() {
+        streams.attempts.forgetConnection()
+        recordings.attempts.forgetConnection()
     }
 
     /**
@@ -94,12 +104,12 @@ internal class CachedMediaRepository(
         return outcome == Outcome.Loaded
     }
 
-    private suspend fun storeRecordings(answer: MediaResult.Fresh<Map<SessionId, String>>): Outcome {
+    private suspend fun storeRecordings(answer: MediaResult.Fresh<Map<SessionId, String>>, asked: Instant): Outcome {
         // Recordings can be taken back one by one. All of them at once rather is a mistake of the server, which will take
         // it a while to notice.
         if (answer.content.isEmpty() && dao.recordings().isNotEmpty()) return Outcome.Failed(pauses.last())
         val rows = answer.content.map { (id, url) -> RecordingEntity(id.value, url) }
-        dao.replaceRecordings(rows, MediaStateEntity(MediaSource.Recordings, clock.now(), answer.etag))
+        dao.replaceRecordings(rows, MediaStateEntity(MediaSource.Recordings, asked, answer.etag))
         return Outcome.Loaded
     }
 }
@@ -107,7 +117,10 @@ internal class CachedMediaRepository(
 private sealed interface Outcome {
     data object Loaded : Outcome
 
-    /** It may be tried again after [pause], or as soon as failures in a row allow. */
+    /** The network can be back at any moment. */
+    data object Offline : Outcome
+
+    /** The server is in trouble. It may be tried again after [pause], or as soon as failures in a row allow. */
     data class Failed(val pause: Duration? = null) : Outcome
 }
 
@@ -117,33 +130,45 @@ private class Source {
     val attempts = Attempts()
 }
 
+/** After failures in a row. */
 private val pauses = listOf(1.minutes, 2.minutes, 5.minutes, 15.minutes, 30.minutes)
+
+/** Asking without a network costs no server anything. */
+private val longestPauseOffline = 5.minutes
 
 /** A longer wish of a server is a mistake, because it would last for the rest of the congress. */
 private val longestPause = 6.hours
 
 /** Remembers failures, so that a server in trouble is asked less and less. */
 private class Attempts {
-    private var failures = 0
-    private var lastFailure: Instant? = null
-    private var pause = Duration.ZERO
+    /** Changes as a whole, because the app can be opened while a request runs. */
+    @Volatile
+    private var last: Failure? = null
 
-    fun isPause(now: Instant): Boolean = lastFailure?.let { now - it in Duration.ZERO..<pause } ?: false
+    fun isPause(now: Instant): Boolean = last?.let { now - it.at in Duration.ZERO..<it.pause } ?: false
 
     fun record(outcome: Outcome, now: Instant) {
-        when (outcome) {
-            Outcome.Loaded -> {
-                failures = 0
-                lastFailure = null
-            }
+        val before = last
+        val isOffline = outcome == Outcome.Offline
+        // A server that is out of reach says nothing about how it is, and the other way round.
+        val count = if (before?.isOffline == isOffline) before.count + 1 else 1
+        val ownPause = pauses[(count - 1).coerceAtMost(pauses.lastIndex)]
+        last = when (outcome) {
+            Outcome.Loaded -> null
+            Outcome.Offline -> Failure(count, now, minOf(ownPause, longestPauseOffline), isOffline)
             is Outcome.Failed -> {
-                val ownPause = pauses[failures.coerceAtMost(pauses.lastIndex)]
-                pause = maxOf(ownPause, outcome.pause ?: Duration.ZERO).coerceAtMost(longestPause)
-                lastFailure = now
-                failures++
+                val pause = maxOf(ownPause, outcome.pause ?: Duration.ZERO)
+                Failure(count, now, pause.coerceAtMost(longestPause), isOffline)
             }
         }
     }
+
+    fun forgetConnection() {
+        if (last?.isOffline == true) last = null
+    }
+
+    /** The last of [count] failures of the same kind. */
+    private class Failure(val count: Int, val at: Instant, val pause: Duration, val isOffline: Boolean)
 }
 
 private fun MediaRows.toMedia() = Media(

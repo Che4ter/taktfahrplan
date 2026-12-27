@@ -45,6 +45,9 @@ public class FakeMediaRepository(
         served = media
     }
 
+    /** It never waits after a failure, so there is nothing to forget. */
+    override fun onAppOpened(): Unit = Unit
+
     override suspend fun refreshStreams(maxAge: Duration): Boolean = oneAtATime.withLock {
         if (isCurrent(streamsLoaded, maxAge)) return true
         streamsRequests++

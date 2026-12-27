@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -17,8 +18,14 @@ import app.taktfahrplan.navigation.AppNavigation
 import app.taktfahrplan.navigation.rememberNavigator
 import kotlinx.coroutines.launch
 
+/** Outlives the activity in a rotation, so that this does not look like a return to the app. */
+internal class Visit : ViewModel() {
+    var isRotating = false
+}
+
 class MainActivity : ComponentActivity() {
     private val shareInbox: ShareInbox by viewModels()
+    private val visit: Visit by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val sharedText = if (intent.isNewFor(savedInstanceState)) intent.sharedText() else null
@@ -49,8 +56,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         // The lifecycle of the process is no help here, because it also waits with a timer before it stops.
-        (application as AppContainerOwner).container.clock.onAppVisible()
+        val container = (application as AppContainerOwner).container
+        container.clock.onAppVisible()
+        if (!visit.isRotating) {
+            container.data.mediaRepository.onAppOpened()
+            container.data.scheduleSync.start()
+        }
         super.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        visit.isRotating = isChangingConfigurations
     }
 
     override fun onNewIntent(intent: Intent) {

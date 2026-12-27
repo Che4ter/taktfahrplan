@@ -24,9 +24,6 @@ internal val recordingFeedUrl: HttpUrl = "https://api.media.ccc.de/public/confer
 
 private const val MEDIA_HOST = "media.ccc.de"
 
-/** Several times what a whole congress has. */
-private const val MAX_BYTES = 8L * 1024 * 1024
-
 /** Loads what can be watched, live or recorded. */
 internal interface MediaFeed {
     suspend fun streams(): MediaResult<Map<RoomId, StreamRoom>>
@@ -45,6 +42,10 @@ internal sealed interface MediaResult<out T> {
 
     data object NotModified : MediaResult<Nothing>
 
+    /** No answer, or the connection broke. */
+    data object Offline : MediaResult<Nothing>
+
+    /** The server answered with an error or with something else. */
     data class Failed(
         /** How long the server wants to be left alone, if it says so. */
         val retryAfter: Duration? = null,
@@ -69,11 +70,11 @@ internal class HttpMediaFeed(
             when {
                 response.code == HTTP_NOT_MODIFIED -> MediaResult.NotModified
                 !response.isSuccessful -> MediaResult.Failed(response.retryAfter(clock.now()))
-                else -> MediaResult.Fresh(parse(response.text(MAX_BYTES)), response.header("ETag"))
+                else -> response.textOrNull()?.let { MediaResult.Fresh(parse(it), response.header("ETag")) } ?: MediaResult.Failed()
             }
         }
     } catch (_: IOException) {
-        MediaResult.Failed()
+        MediaResult.Offline
     } catch (_: SerializationException) {
         MediaResult.Failed()
     }
