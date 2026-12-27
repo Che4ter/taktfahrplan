@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.data
 
 import app.cash.turbine.test
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -77,6 +78,17 @@ abstract class RepositoryContract {
     private fun Session.planned(state: PickState) = PlannedSession(id, state, title, start, end, "fork")
 
     @Test
+    fun planState_emptyPlanAndAfterAChange_isReadable() = runTest {
+        val subject = loaded(a)
+        assertEquals(PlanState.Readable(Plan(emptyMap(), emptyList(), emptySet())), subject.plan.planState.first())
+
+        subject.plan.setPick(a.id, PickState.Going)
+
+        assertEquals(PlanState.Readable(subject.plan.plan.first()), subject.plan.planState.first())
+        assertEquals(setOf(a.id), subject.plan.plan.first().picks.keys)
+    }
+
+    @Test
     fun repositories_newInstallation_areEmpty() = runTest {
         val subject = newInstallation()
 
@@ -95,6 +107,21 @@ abstract class RepositoryContract {
         assertEquals(a, subject.schedule.session(a.id).first())
         assertNull(subject.schedule.session(SessionId("unknown")).first())
         assertEquals(SyncState(clock.now(), running = false, error = null), subject.schedule.syncState.first())
+    }
+
+    @Test
+    fun knownSession_whileSomebodyReads_isThereWithoutWaiting() = runTest {
+        val subject = loaded(a, b)
+        backgroundScope.launch { subject.schedule.sessions.collect {} }
+        subject.schedule.sessions.first()
+
+        assertEquals(SessionWithRoom(b, fork), subject.schedule.knownSession(b.id))
+        assertNull(subject.schedule.knownSession(SessionId("unknown")))
+    }
+
+    @Test
+    fun knownSession_nobodyReads_isUnknown() = runTest {
+        assertNull(loaded(a).schedule.knownSession(a.id))
     }
 
     @Test
@@ -194,6 +221,39 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun sync_roomLeavesWithOwnEntry_staysWithItsPlace() = runTest {
+        val subject = newInstallation()
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        subject.serve(listOf(a, b), rooms = listOf(fork, dome))
+        subject.schedule.sync()
+        subject.plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours, dome.id))
+
+        subject.load(a, b)
+        assertEquals(mapOf(fork.id to fork, dome.id to dome), subject.schedule.rooms.first())
+
+        subject.plan.deleteOwn(subject.plan.plan.first().own.single().id)
+        subject.load(a, b)
+        assertEquals(mapOf(fork.id to fork), subject.schedule.rooms.first())
+    }
+
+    @Test
+    fun sync_roomGetsNewNameAndPlace_replacesTheOld() = runTest {
+        val subject = newInstallation()
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        val inDome = b.copy(roomId = dome.id)
+        subject.serve(listOf(a, inDome), rooms = listOf(fork, dome))
+        subject.schedule.sync()
+        subject.plan.setPick(b.id, PickState.Going)
+        val moved = dome.copy(name = "Big Dome", hall = Hall.A1, floor = null)
+
+        subject.serve(listOf(a, inDome), rooms = listOf(fork, moved))
+        subject.schedule.sync()
+
+        assertEquals(mapOf(fork.id to fork, dome.id to moved), subject.schedule.rooms.first())
+        assertEquals("Big Dome", subject.plan.plan.first().picks[b.id]?.place)
+    }
+
+    @Test
     fun sync_secondCallWhileRunning_getsSameResult() = runTest {
         val subject = newInstallation()
         subject.serve(listOf(a), duration = 5.seconds)
@@ -264,16 +324,16 @@ abstract class RepositoryContract {
         val subject = loaded(a, b, c)
         subject.plan.setPick(a.id, PickState.Going)
 
-        val ids = setOf(a.id, b.id, c.id, SessionId("unknown"))
-        val change = subject.plan.change { it.withNewPicks(ids, PickState.Maybe) }
+        val sessions = listOf(a, b, c, session("unknown"))
+        val change = subject.plan.change { it.withNewPicks(sessions, PickState.Maybe) }
 
         assertEquals(setOf(b.id, c.id), change.after.picks.keys - change.before.picks.keys)
         assertEquals(
             mapOf(a.id to a.planned(PickState.Going), b.id to b.planned(PickState.Maybe), c.id to c.planned(PickState.Maybe)),
             subject.plan.plan.first().picks,
         )
-        assertTrue(subject.plan.change { it.withNewPicks(setOf(b.id), PickState.Going) }.isEmpty)
-        assertTrue(subject.plan.change { it.withNewPicks(emptySet(), PickState.Going) }.isEmpty)
+        assertTrue(subject.plan.change { it.withNewPicks(listOf(b), PickState.Going) }.isEmpty)
+        assertTrue(subject.plan.change { it.withNewPicks(emptyList(), PickState.Going) }.isEmpty)
     }
 
     @Test
@@ -385,11 +445,11 @@ abstract class RepositoryContract {
         val subject = loaded(a, b, c)
         val editor = PickEditor(subject.plan)
         val planImport = PlanImport(subject.plan)
-        editor.set(a.id, PickState.Going)
-        editor.set(b.id, PickState.Going)
+        editor.set(a, PickState.Going)
+        editor.set(b, PickState.Going)
         editor.remove(b.id)
 
-        planImport.add(setOf(a.id, b.id, c.id), PickState.Maybe)
+        planImport.add(listOf(a, b, c), PickState.Maybe)
         // The import has brought back what the last change had removed.
         repeat(3) { editor.undo() }
 
@@ -407,9 +467,9 @@ abstract class RepositoryContract {
         val planImport = PlanImport(subject.plan)
         editor.saveOwn(PlanItem.Own(0, "Dinner", a.start, a.end, fork.id))
 
-        planImport.add(setOf(a.id, b.id), PickState.Maybe)
-        editor.set(a.id, PickState.Going)
-        editor.set(c.id, PickState.Going)
+        planImport.add(listOf(a, b), PickState.Maybe)
+        editor.set(a, PickState.Going)
+        editor.set(c, PickState.Going)
         planImport.undo()
 
         assertEquals(
@@ -428,8 +488,8 @@ abstract class RepositoryContract {
         subject.plan.setPick(c.id, PickState.Going)
         val before = subject.plan.plan.first()
 
-        planImport.add(setOf(a.id, b.id), PickState.Maybe)
-        editor.set(a.id, PickState.Going)
+        planImport.add(listOf(a, b), PickState.Maybe)
+        editor.set(a, PickState.Going)
         editor.remove(c.id)
         repeat(2) { editor.undo() }
         planImport.undo()
@@ -441,7 +501,7 @@ abstract class RepositoryContract {
     fun undo_anotherWriterAtTheSameTime_losesNothing() = runTest {
         val subject = loaded(a, b, c)
         val editor = PickEditor(subject.plan)
-        editor.set(a.id, PickState.Going)
+        editor.set(a, PickState.Going)
 
         launch { editor.undo() }
         launch { subject.plan.setPick(b.id, PickState.Going) }
@@ -456,7 +516,7 @@ abstract class RepositoryContract {
     fun undo_sameSessionChangedAtTheSameTime_keepsThatChange() = runTest {
         val subject = loaded(a, b)
         val editor = PickEditor(subject.plan)
-        editor.set(a.id, PickState.Going)
+        editor.set(a, PickState.Going)
 
         launch { editor.undo() }
         launch { subject.plan.setPick(a.id, PickState.Maybe) }
@@ -469,7 +529,7 @@ abstract class RepositoryContract {
     fun toggle_twoScreensAtTheSameTime_seeEachOther() = runTest {
         val subject = loaded(a, b)
 
-        repeat(2) { launch { PickEditor(subject.plan).toggle(a.id) } }
+        repeat(2) { launch { PickEditor(subject.plan).toggle(a, PickState.Going) } }
         advanceUntilIdle()
 
         assertEquals(emptyMap(), subject.states())
@@ -482,8 +542,8 @@ abstract class RepositoryContract {
             val editor = PickEditor(subject.plan)
             val planImport = PlanImport(subject.plan)
             val writers = listOf<suspend () -> Unit>(
-                { editor.set(a.id, PickState.Going) },
-                { planImport.add(setOf(b.id, c.id), PickState.Maybe) },
+                { editor.set(a, PickState.Going) },
+                { planImport.add(listOf(b, c), PickState.Maybe) },
             )
             (if (isVoteFirst) writers else writers.reversed()).forEach { launch { it() } }
             advanceUntilIdle()
@@ -498,7 +558,7 @@ abstract class RepositoryContract {
         for (isVoteFirst in listOf(true, false)) {
             val subject = loaded(a, b, c)
             val planImport = PlanImport(subject.plan)
-            planImport.add(setOf(b.id, c.id), PickState.Maybe)
+            planImport.add(listOf(b, c), PickState.Maybe)
             val writers = listOf<suspend () -> Unit>(
                 { subject.plan.setPick(b.id, PickState.Going) },
                 { planImport.undo() },

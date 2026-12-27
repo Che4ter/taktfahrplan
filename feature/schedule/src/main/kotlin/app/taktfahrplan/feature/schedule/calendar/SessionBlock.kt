@@ -43,7 +43,8 @@ import androidx.compose.ui.unit.lerp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.ui.R as CoreUiR
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.PickMenuState
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.pickActions
@@ -51,15 +52,16 @@ import app.taktfahrplan.core.ui.pickName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.spokenPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
-import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import app.taktfahrplan.core.ui.R as CoreUiR
 
-/** One session in the calendar. A tap opens it, a long press puts it into the plan or takes it out. */
+/** One session in the calendar. A tap opens it, a long press offers what the visitor can decide about it. */
 @Composable
 internal fun SessionBlock(
     item: SessionItem,
@@ -67,8 +69,9 @@ internal fun SessionBlock(
     state: CalendarZoomState,
     style: CalendarStyle,
     onClick: () -> Unit,
-    onTogglePick: () -> Unit,
+    onOpenMenu: () -> Unit,
     onSetPick: (PickState?) -> Unit,
+    onSetTurnedDown: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val row = item.row
@@ -85,16 +88,14 @@ internal fun SessionBlock(
     val fade = remember(state) { CardFade(state.fades) }
     val description = spokenText(row, time)
     val pick = stringResource(pickName(row.pick))
-    val actions = pickActions(row.pick, onSetPick)
+    val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown)
     Spacer(
         modifier
             .combinedClickable(
                 onClickLabel = stringResource(CoreUiR.string.session_open),
                 role = Role.Button,
-                onLongClickLabel = stringResource(
-                    if (row.pick == null) R.string.calendar_plan else CoreUiR.string.pick_remove,
-                ),
-                onLongClick = onTogglePick,
+                onLongClickLabel = stringResource(CoreUiR.string.pick_action_choose),
+                onLongClick = onOpenMenu,
                 onClick = onClick,
             )
             .semantics {
@@ -106,14 +107,18 @@ internal fun SessionBlock(
     )
 }
 
+internal val ScheduleRow.pickMenuState: PickMenuState
+    get() = PickMenuState(pick, cancelled, hasRecording = kind == SessionKind.MainStage && !notRecorded, turnedDown)
+
 @Composable
 @ReadOnlyComposable
 private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
     row.title,
     stringResource(CoreUiR.string.session_cancelled).takeIf { row.cancelled },
+    stringResource(CoreUiR.string.session_dismissed).takeIf { row.turnedDown },
     row.speakers,
     time,
-    placeText(row.room, row.locationText),
+    spokenPlace(placeText(row.room, row.locationText)),
     stringResource(kindName(row.kind)),
     stringResource(CoreUiR.string.session_not_recorded).takeIf { row.notRecorded },
 ).joinToString()
@@ -212,6 +217,7 @@ internal class SessionPainter(
 
     /** The symbol before the title. */
     private val mark: Int? = when {
+        row.turnedDown -> TaktfahrplanIcons.Close
         row.pick == PickState.WatchLater -> TaktfahrplanIcons.Play
         row.notRecorded -> TaktfahrplanIcons.NotRecorded
         else -> null

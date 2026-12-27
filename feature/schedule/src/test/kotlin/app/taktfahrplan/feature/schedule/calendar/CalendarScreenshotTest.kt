@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -34,6 +35,7 @@ import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.feature.schedule.PickHint
 import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.ScheduleUiState
@@ -49,6 +51,7 @@ import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesCheck
@@ -147,6 +150,24 @@ class CalendarScreenshotTest {
     fun calendar_fontScale200_dark() = capture { TestScreen(content()) }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h780dp-420dpi")
+    fun calendar_menu() = captureMenu()
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h780dp-night-420dpi", fontScale = 2f)
+    fun calendar_menu_fontScale200Dark() = captureMenu()
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only way to capture a popup with what is below it
+    private fun captureMenu() {
+        composeRule.setContent { TaktfahrplanTheme { TestScreen(content().copy(hint = PickHint.LongPress)) } }
+        // Without a touch, whose ripple would look different every time.
+        composeRule.onNodeWithContentDescription(plan.picks.values.first().title, substring = true)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        composeRule.waitForIdle()
+        captureScreenRoboImage()
+    }
+
+    @Test
     fun calendar_unfoldedHall() = capture {
         // Starts folded, then the screen follows the hall that unfolds.
         var unfolded by remember { mutableStateOf(emptySet<CalendarGroup>()) }
@@ -208,7 +229,7 @@ class CalendarScreenshotTest {
     fun hourSheet_light() = capture {
         val hour = checkNotNull(content().calendar).items.filterIsInstance<HourItem>()
             .first { it.group == hallB1 && it.start >= at("28T14:00") }
-        Surface { HourSheetContent(hour, ColorMode.Kind, {}, {}, { _, _ -> }, {}) }
+        Surface { HourSheetContent(hour, ColorMode.Kind, {}, { _, _ -> }, { _, _ -> }, {}, {}) }
     }
 
     // A finger that taps one of them zooms in. Only screen readers use them as buttons.

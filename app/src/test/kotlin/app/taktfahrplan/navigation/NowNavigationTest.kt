@@ -1,6 +1,7 @@
 package app.taktfahrplan.navigation
 
 import android.os.Bundle
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
@@ -43,6 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import java.util.TimeZone
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -80,7 +82,7 @@ class NowNavigationTest {
 
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
         waitFor(isScreen(title))
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
         waitFor(hasText("On now"))
         assertTrue(position > 0)
         assertEquals(position, scrollPosition())

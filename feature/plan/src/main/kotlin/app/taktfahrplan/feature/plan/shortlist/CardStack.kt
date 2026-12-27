@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -75,9 +76,11 @@ import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
+import app.taktfahrplan.core.ui.withStrongPlace
 import app.taktfahrplan.feature.plan.R
 import app.taktfahrplan.feature.plan.canOnlyBeSeenLive
 import app.taktfahrplan.feature.plan.quotedTitles
@@ -331,7 +334,8 @@ private fun CardContent(card: ShortlistCard, colorMode: ColorMode, onOpen: () ->
             )
             if (session.speakers.isNotEmpty()) Text(session.speakers.joinToString(), style = MaterialTheme.typography.titleSmall)
             Fact(timeRangeText(session.start, session.end), TaktfahrplanIcons.Schedule, colors.onContainerVariant)
-            Fact(placeText(card.room, session.locationText), TaktfahrplanIcons.Place, colors.onContainerVariant)
+            val place = placeText(card.room, session.locationText)
+            Fact(withStrongPlace(place, place), TaktfahrplanIcons.Place, colors.onContainerVariant, Modifier.speaksPlace(place))
             if (session.recordingPlanned) {
                 Fact(stringResource(R.string.shortlist_recorded), TaktfahrplanIcons.Recording, colors.onContainerVariant)
             } else if (session.canOnlyBeSeenLive) {
@@ -360,8 +364,18 @@ private const val SEPARATOR = " · "
 private const val MAX_REPEATS = 4
 
 @Composable
-private fun Fact(text: String, @DrawableRes icon: Int, color: Color, weight: FontWeight? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Fact(text: String, @DrawableRes icon: Int, color: Color, weight: FontWeight? = null) =
+    Fact(AnnotatedString(text), icon, color, weight = weight)
+
+@Composable
+private fun Fact(
+    text: AnnotatedString,
+    @DrawableRes icon: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+    weight: FontWeight? = null,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Grows with the text and sits on its first line.
         val size = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
         Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = color)

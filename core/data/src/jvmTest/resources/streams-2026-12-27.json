@@ -1,0 +1,263 @@
+[
+ {
+  "mandator": "40c3",
+  "conference": "40C3: Model Citizens",
+  "slug": "40c3",
+  "schedule": "https://api.events.ccc.de/congress/2026/schedule.xml?room.tags=voc",
+  "startsAt": "2026-12-24T10:00:00+0100",
+  "endsAt": "2026-12-30T18:30:00+0100",
+  "isCurrentlyStreaming": false,
+  "groups": [
+   {
+    "group": "Main Halls",
+    "rooms": [
+     {
+      "guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2",
+      "slug": "access",
+      "schedulename": "access",
+      "link": "https://streaming.media.ccc.de/40c3/access",
+      "display": "access",
+      "stream": "s1",
+      "talks": {
+       "current": null,
+       "next": {
+        "fstart": "2026-12-27T11:00:00+01:00",
+        "fend": "2026-12-27T11:30:00+01:00",
+        "guid": "67fc59ed-a487-5e7c-97bf-1a508a460e10",
+        "optout": false,
+        "room_known": true
+       }
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "access ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     },
+     {
+      "guid": "b36c394a-f75a-5c20-9f04-790d25d8144e",
+      "slug": "distribute",
+      "schedulename": "distribute",
+      "link": "https://streaming.media.ccc.de/40c3/distribute",
+      "display": "distribute",
+      "stream": "s2",
+      "talks": {
+       "current": null,
+       "next": {
+        "fstart": "2026-12-27T11:35:00+01:00",
+        "fend": "2026-12-27T12:15:00+01:00",
+        "guid": "a5fd5f0b-45bc-5766-b07f-5affa570190f",
+        "optout": false,
+        "room_known": true
+       }
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "distribute ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     },
+     {
+      "guid": "fa2ed1b0-f982-59b5-88c5-34f18bfca97d",
+      "slug": "fork",
+      "schedulename": "fork",
+      "link": "https://streaming.media.ccc.de/40c3/fork",
+      "display": "fork",
+      "stream": "s3",
+      "talks": {
+       "current": null,
+       "next": {
+        "fstart": "2026-12-27T12:10:00+01:00",
+        "fend": "2026-12-27T13:10:00+01:00",
+        "guid": "5090089c-3499-5ff7-89cf-159714237f46",
+        "optout": false,
+        "room_known": true
+       }
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "fork ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     },
+     {
+      "guid": "ccbea4db-856e-5f8f-9b2a-3876a6614009",
+      "slug": "inspect",
+      "schedulename": "inspect",
+      "link": "https://streaming.media.ccc.de/40c3/inspect",
+      "display": "inspect",
+      "stream": "s4",
+      "talks": {
+       "current": null,
+       "next": {
+        "fstart": "2026-12-27T11:35:00+01:00",
+        "fend": "2026-12-27T12:15:00+01:00",
+        "guid": "1fc52f9a-4231-534f-aa03-700ac69e6661",
+        "optout": false,
+        "room_known": true
+       }
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "inspect ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     },
+     {
+      "guid": "ce637ba3-bf74-5fab-b95f-b92a8b0c4903",
+      "slug": "modify",
+      "schedulename": "modify",
+      "link": "https://streaming.media.ccc.de/40c3/modify",
+      "display": "modify",
+      "stream": "s5",
+      "talks": {
+       "current": null,
+       "next": {
+        "fstart": "2026-12-27T11:35:00+01:00",
+        "fend": "2026-12-27T12:15:00+01:00",
+        "guid": "bd1c9f9e-7124-504f-a237-7fe5ed8822de",
+        "optout": true,
+        "room_known": true
+       }
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "modify ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "group": "Other",
+    "rooms": [
+     {
+      "guid": "5c5eabea-d2b4-515a-8df6-d10b05f70b88",
+      "slug": "sendezentrum",
+      "schedulename": "Sendezentrum",
+      "link": "https://streaming.media.ccc.de/40c3/sendezentrum",
+      "display": "Sendezentrum Stage",
+      "stream": "s6",
+      "talks": {
+       "current": null,
+       "next": {
+        "fstart": "2026-12-27T12:00:00+01:00",
+        "fend": "2026-12-27T12:45:00+01:00",
+        "guid": "a044c83c-8f9f-5146-9aa9-eaf16dc7a2dc",
+        "optout": false,
+        "room_known": false
+       }
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "Sendezentrum Stage ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     },
+     {
+      "guid": null,
+      "slug": "chaos-mauldasch",
+      "schedulename": "Chaos Mauldasch",
+      "link": "https://streaming.media.ccc.de/40c3/chaos-mauldasch",
+      "display": "Chaos Mauldasch",
+      "stream": "chaosmauldasch",
+      "talks": {
+       "current": null,
+       "next": null
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "Chaos Mauldasch ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     },
+     {
+      "guid": "67b6a9a1-a01f-4a97-b7e0-c4add8083ef7",
+      "slug": "critical-decentralisation-cluster",
+      "schedulename": "Critical Decentralisation Cluster",
+      "link": "https://streaming.media.ccc.de/40c3/critical-decentralisation-cluster",
+      "display": "Critical Decentralisation Cluster",
+      "stream": "cdc",
+      "talks": {
+       "current": null,
+       "next": {
+        "fstart": "2026-12-27T14:00:00+01:00",
+        "fend": "2026-12-27T14:15:00+01:00",
+        "guid": "60ddfc3e-6018-5750-99f2-a7fb30e974d4",
+        "optout": false,
+        "room_known": false
+       }
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "Critical Decentralisation Cluster ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     },
+     {
+      "guid": "ff13477b-07c6-4df9-aee7-4a2aadc59102",
+      "slug": "infobeamer",
+      "schedulename": "info-beamer",
+      "link": "https://streaming.media.ccc.de/40c3/infobeamer",
+      "display": "info-beamer",
+      "stream": "infobeamer",
+      "talks": {
+       "current": null,
+       "next": null
+      },
+      "streams": [
+       {
+        "slug": "hls-native",
+        "display": "info-beamer ",
+        "type": "hls",
+        "isTranslated": false,
+        "videoSize": null,
+        "urls": {}
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

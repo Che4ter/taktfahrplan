@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Read out by the screen reader for a sheet over the lower part of the screen: its handle and what it can do -->
+    <string name="sheet_handle">Drag handle</string>
+    <string name="sheet_expand">Expand</string>
+    <string name="sheet_collapse">Collapse</string>
+    <string name="sheet_close">Close</string>
+</resources>

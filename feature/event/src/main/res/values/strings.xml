@@ -2,6 +2,7 @@
 <resources>
     <string name="event_back">Back</string>
     <string name="event_share">Share</string>
+    <string name="event_loading">Loading the schedule</string>
     <!-- Shown when a link leads to an event that is not in the schedule -->
     <string name="event_not_found">This event is not in the schedule.</string>
     <!-- Shown instead of the event as long as there is no schedule on the device -->
@@ -21,6 +22,4 @@
     <string name="event_overlap">%1$s %2$s</string>
     <!-- The Hub is the website of the congress. -->
     <string name="event_open_in_hub">Open in the Hub</string>
-    <!-- Shown for a few seconds, usually because the device has no browser -->
-    <string name="event_no_browser">No app can open this link</string>
 </resources>

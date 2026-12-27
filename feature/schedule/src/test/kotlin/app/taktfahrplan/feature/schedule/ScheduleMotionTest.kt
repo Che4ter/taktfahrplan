@@ -28,6 +28,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Settings
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -162,7 +163,9 @@ class ScheduleMotionTest {
         val clock = clockAt("28T14:05")
         val schedule = FakeScheduleRepository(congressSessions(), congressRooms(), clock)
         val settings = FakeSettingsRepository(Settings(scheduleView = view))
-        val viewModel = ScheduleViewModel(schedule, FakePlanRepository(schedule), settings, clock, SavedStateHandle(), Dispatchers.Main)
+        val plan = FakePlanRepository(schedule)
+        val viewModel =
+            ScheduleViewModel(schedule, plan, settings, FakePlanNewsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
         composeRule.setContent { TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = {}, onOpenSettings = {}) } }
     }
 

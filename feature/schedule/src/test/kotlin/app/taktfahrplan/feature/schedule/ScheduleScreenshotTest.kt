@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.navigation3.runtime.NavEntry
@@ -31,6 +34,7 @@ import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesCheck
@@ -121,7 +125,7 @@ class ScheduleScreenshotTest {
     @Test
     fun scheduleScreen_scrolled_leavesTheSpaceToTheList() = capture(
         except = TouchTargetSizeCheck::class.java,
-        before = { composeRule.onRoot().performTouchInput { swipeUp(startY = 1800f, endY = 600f) } },
+        before = { composeRule.onRoot().performTouchInput { swipeUp(startY = 1800f, endY = 640f) } },
     ) { TestScreen(content()) }
 
     @Test
@@ -134,6 +138,23 @@ class ScheduleScreenshotTest {
     fun scheduleScreen_nothingLeft_offersReset() = capture {
         val filter = ScheduleFilter(kinds = setOf(SessionKind.Tour), onlyWithoutRecording = true)
         TestScreen(content(ScheduleInput(filter = filter)))
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h780dp-420dpi")
+    fun scheduleScreen_menuOverTheList() = captureMenu()
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h780dp-night-420dpi", fontScale = 2f)
+    fun scheduleScreen_menuOverTheList_fontScale200Dark() = captureMenu()
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only way to capture a popup with what is below it
+    private fun captureMenu() {
+        composeRule.setContent { TaktfahrplanTheme { TestScreen(content()) } }
+        // Without a touch, whose ripple would look different every time.
+        composeRule.onNodeWithContentDescription("«Glory Nails» einplanen").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        captureScreenRoboImage()
     }
 
     @Test

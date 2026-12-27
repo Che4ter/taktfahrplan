@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -26,12 +27,20 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlaceChange
+import app.taktfahrplan.core.model.PlanChange
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
@@ -77,6 +86,8 @@ class EventScreenTest {
         germanTexts = talk.textsIn("de"),
         englishTexts = talk.textsIn("en"),
         pick = PickState.Going,
+        media = MediaState.StreamFrom(talk.start),
+        change = null,
         colorMode = ColorMode.Kind,
         overlaps = emptyList(),
         repeats = emptyList(),
@@ -93,9 +104,11 @@ class EventScreenTest {
         germanTexts = yoga.textsIn("de"),
         englishTexts = yoga.textsIn("en"),
         pick = PickState.Maybe,
+        media = MediaState.None,
+        change = null,
         overlaps = listOf(
-            Overlap("Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
-            Overlap("Dinner", berlin("27T14:45"), berlin("27T15:30")),
+            Overlap(SessionId("talk"), "Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
+            Overlap(null, "Dinner", berlin("27T14:45"), berlin("27T15:30")),
         ),
         repeats = listOf("28T10:00", "29T10:00", "30T10:00").map { session("yoga$it", it, it) },
     )
@@ -126,9 +139,31 @@ class EventScreenTest {
     @Config(qualifiers = "w800dp-h900dp-320dpi")
     fun eventScreen_widePane() = capture(workshop, onBack = null)
 
+    private val moved = PlanChange.Moved(talk.id, talk.title, berlin("27T13:00"), berlin("27T13:40"), talk.start, talk.end, place = null)
+
+    @Test
+    fun eventScreen_moved() = capture(content.copy(change = UnseenChange(moved, oldRoom = null)))
+
+    @Test
+    fun eventScreen_changed_showsOldAndNew() {
+        var uiState by mutableStateOf(content.copy(change = UnseenChange(moved, oldRoom = null)))
+        composeRule.setContent { Screen(uiState) }
+        composeRule.onNodeWithText("Sunday, December 27, 14:20 to 15:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Moved, was 13:00 to 13:40").assertIsDisplayed()
+
+        val place = PlaceChange(SessionPlace(RoomId("dive"), null), SessionPlace(fork.id, null))
+        val dive = Room(RoomId("dive"), "dive", Hall.B1, point = null)
+        uiState = content.copy(change = UnseenChange(PlanChange.RoomChanged(talk.id, talk.title, place), dive))
+        composeRule.onNodeWithText("fork · B7").assertIsDisplayed()
+        composeRule.onNodeWithText("Other place, was dive · B1").assertIsDisplayed()
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun eventScreen_cancelled() = capture(content.copy(session = talk.copy(cancelled = true), colorMode = ColorMode.Track))
+
+    @Test
+    fun eventScreen_live() = capture(content.copy(media = MediaState.Live("https://streaming.media.ccc.de/40c3/fork")))
 
     @Test
     fun eventScreen_notFound() = capture(EventUiState.NotFound)
@@ -213,6 +248,47 @@ class EventScreenTest {
     }
 
     @Test
+    fun eventScreen_place_isSpokenWithAComma() {
+        show(content)
+
+        composeRule.onNodeWithContentDescription("fork, B7").assertIsDisplayed()
+    }
+
+    @Test
+    fun eventScreen_live_showsStreamButton() {
+        val page = "https://streaming.media.ccc.de/40c3/fork"
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) { Screen(content.copy(media = MediaState.Live(page))) }
+        }
+
+        composeRule.onNodeWithText("Watch stream").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(page), opened)
+        composeRule.onNodeWithText("Stream from", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_beforeAndAfter_saysWhatIsToCome() {
+        var uiState by mutableStateOf(content)
+        composeRule.setContent { Screen(uiState) }
+        composeRule.onNodeWithText("Stream from 14:20").assertIsDisplayed()
+        composeRule.onNodeWithText("Recording planned").assertIsDisplayed()
+
+        uiState = content.copy(media = MediaState.RecordingPending)
+        composeRule.onNodeWithText("Recording to follow").assertIsDisplayed()
+        composeRule.onNodeWithText("Recording planned").assertDoesNotExist()
+
+        uiState = content.copy(media = MediaState.Recorded("https://media.ccc.de/v/40c3-talk"))
+        composeRule.onNodeWithText("Watch recording").assertIsDisplayed()
+        composeRule.onNodeWithText("Recording", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun eventScreen_workshopWithoutRecording_saysNothing() {
         show(workshop)
 
@@ -241,6 +317,17 @@ class EventScreenTest {
         show(content.copy(session = talk.copy(cancelled = true), pick = null))
 
         composeRule.onNodeWithText("Going").assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_overlap_opensTheOtherSession() {
+        val opened = mutableListOf<SessionId>()
+        show(workshop, onOpenSession = opened::add)
+
+        composeRule.onNodeWithText("Celestial navigation", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithText("Dinner", substring = true).assertHasNoClickAction()
+
+        assertEquals(listOf(SessionId("talk")), opened)
     }
 
     @Test

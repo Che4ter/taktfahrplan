@@ -5,7 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.network.FeedResult
-import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.data.network.MediaFeed
+import app.taktfahrplan.core.model.MeasuredWalks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 
@@ -15,10 +16,15 @@ public interface DataContainer {
     public val planRepository: PlanRepository
     public val settingsRepository: SettingsRepository
     public val positionRepository: PositionRepository
+    public val mediaRepository: MediaRepository
+    public val planNews: PlanNewsRepository
+    public val recordingNews: RecordingNews
     public val scheduleSync: ScheduleSync
+    public val mediaSync: MediaSync
+    public val backgroundSync: BackgroundSync
 
     /** The first access reads a file. */
-    public val walkingTimes: WalkingTimes
+    public val measuredWalks: MeasuredWalks
 }
 
 /** Builds the data layer on databases and files. */
@@ -27,12 +33,16 @@ internal class StoredDataContainer(
     planDatabase: PlanDatabase,
     settingsStore: DataStore<Preferences>,
     positionStore: DataStore<Preferences>,
+    newsStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
+    mediaFeed: MediaFeed,
     scope: CoroutineScope,
     clock: ScreenClock,
 ) : DataContainer {
     /** Held while session data is copied from the schedule to the plan. */
     private val copying = Mutex()
+
+    private val newsMemory = PlanNewsStore(newsStore, clock)
 
     override val scheduleRepository: ScheduleRepository = OfflineFirstScheduleRepository(
         fetch = fetchSchedule,
@@ -41,16 +51,38 @@ internal class StoredDataContainer(
         copying = copying,
         scope = scope,
         clock = clock,
+        news = newsMemory,
     )
 
-    override val planRepository: PlanRepository = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
+    override val planRepository: PlanRepository =
+        LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, newsMemory::forget)
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
 
     override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
 
+    private val newRecordings = StoredRecordingNews(newsStore, planDatabase.dao(), clock)
+    override val recordingNews: RecordingNews = newRecordings
+
+    override val mediaRepository: MediaRepository =
+        CachedMediaRepository(mediaFeed, scheduleDatabase.mediaDao(), clock, newRecordings::add)
+
+    override val planNews: PlanNewsRepository = StoredPlanNewsRepository(
+        store = newsMemory,
+        scheduleDao = scheduleDatabase.dao(),
+        planDao = planDatabase.dao(),
+        schedule = scheduleRepository,
+        plan = planRepository,
+        clock = clock,
+    )
+
     override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 
-    override val walkingTimes: WalkingTimes
-        get() = RoomPlaces.bundled.walkingTimes
+    override val mediaSync: MediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
+
+    override val backgroundSync: BackgroundSync =
+        BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
+
+    override val measuredWalks: MeasuredWalks
+        get() = RoomPlaces.bundled.measuredWalks
 }

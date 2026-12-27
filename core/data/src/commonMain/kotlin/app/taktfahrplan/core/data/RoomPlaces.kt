@@ -1,20 +1,36 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.data.network.StatedPlace
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.MapPoint
+import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
-import app.taktfahrplan.core.model.WalkingTimes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Where the rooms are and how long it takes to walk between them. The feed knows neither. */
+/**
+ * Where the rooms are that were known when the app was built, and how long it takes to walk between them. The feed tells
+ * the hall of only a few, and not always the right one.
+ */
 internal class RoomPlaces private constructor(
     private val places: Map<RoomId, Place>,
-    val walkingTimes: WalkingTimes,
+    val measuredWalks: MeasuredWalks,
 ) {
     fun hallOf(id: RoomId): Hall = places[id]?.hall ?: Hall.Unknown
 
     fun pointOf(id: RoomId): MapPoint? = places[id]?.point
+
+    /** The room with its place from here, else with the [stated] one. */
+    fun room(id: RoomId, name: String, stated: StatedPlace?): Room {
+        val hall = hallOf(id)
+        return if (hall == Hall.Unknown && stated != null) {
+            val room = Room(id, name, stated.hall, pointOf(id))
+            if (stated.floor == null) room else room.copy(floor = stated.floor)
+        } else {
+            Room(id, name, hall, pointOf(id))
+        }
+    }
 
     private class Place(val hall: Hall, val point: MapPoint?)
 
@@ -29,7 +45,10 @@ internal class RoomPlaces private constructor(
             val ids = rooms.map { RoomId(it.id) }
             return RoomPlaces(
                 places = ids.zip(rooms) { id, room -> id to Place(room.hall, room.mapPoint()) }.toMap(),
-                walkingTimes = WalkingTimes(ids.zip(rooms) { id, room -> id to room.minutesTo(ids) }.toMap()),
+                measuredWalks = MeasuredWalks(
+                    minutes = ids.zip(rooms) { id, room -> id to room.minutesTo(ids) }.toMap(),
+                    halls = ids.zip(rooms) { id, room -> id to room.hall }.filter { (_, hall) -> hall != Hall.Unknown }.toMap(),
+                ),
             )
         }
     }

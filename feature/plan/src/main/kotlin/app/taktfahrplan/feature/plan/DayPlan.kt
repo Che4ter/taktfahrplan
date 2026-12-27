@@ -2,6 +2,9 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MediaState
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -11,13 +14,14 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.TimelineEntry
-import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.buildTimeline
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.model.suggest
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -31,16 +35,17 @@ internal fun rowsOf(
     sessions: List<Session>,
     rooms: Map<RoomId, Room>,
     plan: Plan,
-    walking: WalkingTimes,
+    measured: MeasuredWalks,
     now: Instant,
+    changes: Map<SessionId, UnseenChange> = emptyMap(),
 ): List<PlanRow> {
     val ofDay = sessions.filter { nearestCongressDay(it.start) == day }
     val picked = ofDay.mapNotNull { session -> plan.picks[session.id]?.let { PlanItem.Picked(session, it.state) } }
         .filter { it.state != PickState.WatchLater }
     val items = picked + plan.own.filter { nearestCongressDay(it.start) == day }
     val candidates = ofDay.filter { it.id !in plan.picks && it.repeatKey !in plan.dismissed && !it.cancelled }
-    return RowBuilder(sessions, rooms, isToday = congressDayOf(now) == day, now, items)
-        .rowsOf(buildTimeline(items, candidates, walking, now))
+    return RowBuilder(sessions, rooms, isToday = congressDayOf(now) == day, now, items, changes)
+        .rowsOf(buildTimeline(items, candidates, measured.among(rooms.values), now))
 }
 
 private class RowBuilder(
@@ -49,6 +54,7 @@ private class RowBuilder(
     private val isToday: Boolean,
     private val now: Instant,
     items: List<PlanItem>,
+    private val changes: Map<SessionId, UnseenChange>,
 ) {
     private val byId: Map<SessionId, Session> by lazy { sessions.associateBy { it.id } }
 
@@ -79,7 +85,13 @@ private class RowBuilder(
     }
 
     private fun entryOf(item: PlanItem) =
-        PlanEntry(item, rooms[item.roomId], isOver = item.end <= now, isNext = item == next)
+        PlanEntry(
+            item = item,
+            room = rooms[item.roomId],
+            isOver = item.end <= now,
+            isNext = item == next,
+            change = (item as? PlanItem.Picked)?.let { changes[it.session.id] },
+        )
 
     private fun walkOf(walk: TimelineEntry.Walk, timeline: List<TimelineEntry>, index: Int): PlanRow.Walk {
         val from = timeline.take(index).flatMap { it.items }.filter { !it.isCancelled }.maxBy { it.end }
@@ -87,6 +99,7 @@ private class RowBuilder(
         val room = rooms[to.roomId]?.takeIf { it.hall != Hall.Unknown && it.hall != rooms[from.roomId]?.hall }
         return PlanRow.Walk(
             minutes = walk.minutes,
+            isEstimate = walk.isEstimate,
             available = if (walk.tooShort) (to.start - from.end).inWholeMinutes.toInt() else null,
             to = room,
             isOver = to.start <= now,
@@ -175,11 +188,22 @@ internal fun shortlistOf(
         .map { ShortlistItem(it, isOpen = it.repeatKey !in plan.dismissed && it.repeatKey !in picked) }
 }
 
-/** What to watch later, from all days. */
-internal fun watchLaterOf(sessions: List<Session>, rooms: Map<RoomId, Room>, plan: Plan): List<PlannedEvent> = sessions
-    .filter { plan.picks[it.id]?.state == PickState.WatchLater }
+/** What the visitor wants to watch later, and everything else they planned that has a recording by now, from all days. */
+internal fun watchLaterOf(
+    sessions: List<Session>,
+    rooms: Map<RoomId, Room>,
+    plan: Plan,
+    media: Media,
+    now: Instant,
+    changes: Map<SessionId, UnseenChange> = emptyMap(),
+): List<WatchLaterEvent> = sessions
+    .filter { it.id in plan.picks }
     .sortedWith(bySchedule)
-    .map { PlannedEvent(it, rooms[it.roomId], PickState.WatchLater) }
+    .map {
+        val event = PlannedEvent(it, rooms[it.roomId], plan.picks[it.id]?.state, changes[it.id])
+        WatchLaterEvent(event, media.stateOf(it, now))
+    }
+    .filter { it.event.pick == PickState.WatchLater || it.media is MediaState.Recorded }
 
 private val HALF_HOUR = 30.minutes
 private val EVENING = 12.hours

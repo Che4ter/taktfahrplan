@@ -2,8 +2,12 @@ package app.taktfahrplan.feature.plan
 
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MediaState
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
@@ -11,14 +15,18 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -35,14 +43,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PlanViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = FakeClock()
     private val savedState = SavedStateHandle()
+
+    private val media = FakeMediaRepository(clock = clock)
+    private val news = FakePlanNewsRepository()
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
@@ -125,8 +134,50 @@ class PlanViewModelTest {
         pick(PickState.Going, "going")
 
         val content = open().content
-        assertEquals(listOf("sunday", "tuesday"), content.watchLater.map { it.session.id.value })
+        assertEquals(listOf("sunday", "tuesday"), content.watchLater.map { it.event.session.id.value })
         assertEquals(listOf("going"), content.rows.filterIsInstance<PlanRow.Entry>().map { it.key })
+    }
+
+    @Test
+    fun watchLater_plannedWithRecording_isIncluded() = runTest {
+        given(session("attended"), session("unrecorded"), session("open"), session("later", "29T10:00", "29T11:00"))
+        pick(PickState.Going, "attended", "unrecorded")
+        pick(PickState.WatchLater, "later")
+        val page = "https://media.ccc.de/v/40c3-attended"
+        media.serve(Media(emptyMap(), null, mapOf(SessionId("attended") to page, SessionId("open") to page)))
+        val viewModel = open()
+        assertEquals(listOf("later"), viewModel.content.watchLater.map { it.event.session.id.value })
+
+        media.refreshRecordings()
+        settle()
+
+        val watchLater = viewModel.content.watchLater
+        assertEquals(listOf("attended", "later"), watchLater.map { it.event.session.id.value })
+        assertEquals(listOf(MediaState.Recorded(page), MediaState.None), watchLater.map { it.media })
+        assertEquals(PickState.Going, watchLater.first().event.pick)
+    }
+
+    @Test
+    fun changes_seen_goAway() = runTest {
+        given(session("moved"), session("later", "29T10:00", "29T11:00"))
+        pick(PickState.Going, "moved")
+        pick(PickState.WatchLater, "later")
+        val changes = listOf("moved", "later").map { UnseenChange(PlanChange.Cancelled(SessionId(it), it), oldRoom = null) }
+        news.report(changes)
+        val viewModel = open()
+        assertEquals(changes, viewModel.content.changes.map { it.change })
+        assertEquals(changes[0], viewModel.content.rows.firstNotNullOf { (it as? PlanRow.Entry)?.entry?.change })
+        assertEquals(changes[1], viewModel.content.watchLater.single().event.change)
+
+        news.failing = true
+        viewModel.onChangesSeen(changes)
+        settle()
+        assertEquals(2, viewModel.content.changes.size)
+
+        news.failing = false
+        viewModel.onChangesSeen(changes)
+        settle()
+        assertTrue(viewModel.content.changes.isEmpty())
     }
 
     @Test
@@ -150,7 +201,7 @@ class PlanViewModelTest {
 
         assertEquals(0, viewModel.content.conflictCount)
         assertEquals(mapOf("live" to PickState.Going, "recorded" to PickState.WatchLater), states())
-        assertEquals(listOf("recorded"), viewModel.content.watchLater.map { it.session.id.value })
+        assertEquals(listOf("recorded"), viewModel.content.watchLater.map { it.event.session.id.value })
         assertEquals(PlanEdit.Resolved, (viewModel.content.lastChange as PickChange.Edited).edit)
     }
 
@@ -199,22 +250,33 @@ class PlanViewModelTest {
     }
 
     @Test
-    fun attend_sessionOfAGap_fillsItAndCanBeUndone() = runTest {
-        given(
-            session("before", "27T13:00", "27T14:00"),
-            session("fits", "27T14:10", "27T14:50"),
-            session("after", "27T15:00", "27T16:00"),
-        )
+    fun setPick_sessionOfAGap_fillsItAndCanBeUndone() = runTest {
+        val fits = session("fits", "27T14:10", "27T14:50")
+        given(session("before", "27T13:00", "27T14:00"), fits, session("after", "27T15:00", "27T16:00"))
         pick(PickState.Going, "before", "after")
         val viewModel = open()
         assertEquals(listOf("fits"), viewModel.content.rows.filterIsInstance<PlanRow.Gap>().single().events.map { it.session.id.value })
 
-        viewModel.attend(SessionId("fits"))
+        viewModel.setPick(fits, PickState.Going)
         settle()
         assertEquals(PickState.Going, states()["fits"])
 
         viewModel.undo()
         settle()
+        assertNull(states()["fits"])
+    }
+
+    @Test
+    fun turnDown_sessionOfAGap_leavesItEmpty() = runTest {
+        val fits = session("fits", "27T14:10", "27T14:50")
+        given(session("before", "27T13:00", "27T14:00"), fits, session("after", "27T15:00", "27T16:00"))
+        pick(PickState.Going, "before", "after")
+        val viewModel = open()
+
+        viewModel.turnDown(fits)
+        settle()
+
+        assertTrue(viewModel.content.rows.filterIsInstance<PlanRow.Gap>().single().events.isEmpty())
         assertNull(states()["fits"])
     }
 
@@ -242,7 +304,8 @@ class PlanViewModelTest {
         val before = plan.plan.first()
         val changes = listOf<PlanViewModel.() -> Unit>(
             { removePick(SessionId("live")) },
-            { attend(SessionId("other")) },
+            { setPick(session("other"), PickState.Going) },
+            { turnDown(session("other")) },
             { applySuggestion(suggestion()) },
             { saveOwn(PlanItem.Own(0, "Dinner", berlin("27T18:00"), berlin("27T19:00"))) },
             { deleteOwn(1) },
@@ -282,7 +345,17 @@ class PlanViewModelTest {
     private suspend fun states() = plan.plan.first().picks.entries.associate { (id, pick) -> id.value to pick.state }
 
     private fun viewModel() =
-        PlanViewModel(savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), { WalkingTimes(emptyMap()) }, clock, dispatcher)
+        PlanViewModel(
+            savedState,
+            schedule,
+            LatePlanRepository(plan),
+            FakeSettingsRepository(),
+            media,
+            news,
+            { MeasuredWalks(emptyMap()) },
+            clock,
+            dispatcher,
+        )
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()

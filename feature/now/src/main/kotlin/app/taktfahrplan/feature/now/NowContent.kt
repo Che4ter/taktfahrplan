@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.now
 
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.NextUp
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -11,7 +12,9 @@ import app.taktfahrplan.core.model.ReachableSessions
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.departureAt
@@ -28,7 +31,11 @@ import kotlin.time.Instant
 /** What the visitor entered on this screen. */
 internal data class NowInput(val freeTime: FreeTime = FreeTime.UntilNext, val kinds: Set<SessionKind> = emptySet())
 
-internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
+internal class Schedule(
+    val sessions: List<Session>,
+    val rooms: Map<RoomId, Room>,
+    val changes: Map<SessionId, UnseenChange> = emptyMap(),
+) {
     val halls: List<RoomsInHall> = rooms.values
         .sortedWith(compareBy<Room> { it.hall }.thenByDescending { it.isMainStage }.thenBy { it.name.lowercase() })
         .groupBy { it.hall }
@@ -43,7 +50,7 @@ internal fun contentOf(
     schedule: Schedule,
     plan: Plan,
     whereabouts: Whereabouts,
-    walking: WalkingTimes,
+    measured: MeasuredWalks,
     colorMode: ColorMode,
     time: Instant,
     input: NowInput,
@@ -53,6 +60,7 @@ internal fun contentOf(
     val today = congressDayOf(now)
     val endOfDay = endOfDay(now)
     val room = schedule.rooms[whereabouts.room]
+    val walking = measured.among(schedule.rooms.values)
     val planned = nextUp(schedule.sessions, now, room?.id, plan, walking)
     // Early in the morning it can be time to leave for the next day while this one is not over yet.
     val next = planned?.takeIf { it.leaveAt < endOfDay }
@@ -64,7 +72,7 @@ internal fun contentOf(
             now < CongressDay.Day1.start -> Phase.Before
             else -> Phase.After
         },
-        next = next?.toNextEvent(now, schedule.rooms),
+        next = next?.toNextEvent(now, schedule),
         later = planned?.takeIf { next == null }?.let { LaterEvent(it.item.title, it.item.start) },
         dayToSort = today?.takeIf { next == null && it.isToSort(schedule.sessions, plan, now) },
         spontaneous = today?.let {
@@ -94,18 +102,20 @@ private fun CongressDay.isToSort(sessions: List<Session>, plan: Plan, now: Insta
     return starts.none { it >= start && it < end } && sessions.any { !it.cancelled && it.start > now && it.start < end }
 }
 
-private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>): NextEvent {
+private fun NextUp.toNextEvent(now: Instant, schedule: Schedule): NextEvent {
     val session = (item as? PlanItem.Picked)?.session
     return NextEvent(
         id = session?.id,
         title = item.title,
         speakers = session?.speakerNames(),
         start = item.start,
-        room = rooms[item.roomId],
+        room = schedule.rooms[item.roomId],
         locationText = session?.locationText,
         departure = departureAt(now),
         walk = walk,
+        isWalkEstimate = isWalkEstimate,
         overlapping = overlapping.map { it.title },
+        change = schedule.changes[session?.id],
     )
 }
 
@@ -172,11 +182,13 @@ private class Search(
             room = schedule.rooms[session.roomId],
             locationText = session.locationText,
             walk = found.walk,
+            isWalkEstimate = found.isWalkEstimate,
             languages = session.languages,
             kind = session.kind,
             track = session.track,
             pick = plan.picks[session.id]?.state,
             notRecorded = !session.recordingPlanned,
+            change = schedule.changes[session.id],
         )
     }
 }

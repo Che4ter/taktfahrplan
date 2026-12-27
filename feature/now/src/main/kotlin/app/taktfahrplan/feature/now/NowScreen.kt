@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,13 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -45,6 +46,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.R as UiR
 import app.taktfahrplan.core.ui.SettingsButton
+import app.taktfahrplan.core.ui.rememberReportingUriHandler
 
 @Composable
 internal fun NowScreen(
@@ -62,8 +64,9 @@ internal fun NowScreen(
     onSetFreeTime: (FreeTime) -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onResetKinds: () -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
+    onGestureKnown: () -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
@@ -84,7 +87,7 @@ internal fun NowScreen(
 
             is NowUiState.Offline -> Centered(Modifier.padding(padding)) { FirstStartFailed(uiState, onRetry) }
 
-            is NowUiState.Content -> {
+            is NowUiState.Content -> CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbars)) {
                 var choosesRoom by rememberSaveable { mutableStateOf(false) }
                 NowPane(
                     state = uiState,
@@ -96,8 +99,9 @@ internal fun NowScreen(
                     onSetFreeTime = onSetFreeTime,
                     onToggleKind = onToggleKind,
                     onResetKinds = onResetKinds,
-                    onTogglePick = onTogglePick,
                     onSetPick = onSetPick,
+                    onTurnDown = onTurnDown,
+                    onGestureKnown = onGestureKnown,
                     modifier = Modifier.padding(padding).drawWithContent { if (showsContent()) drawContent() },
                 )
                 if (choosesRoom && uiState.spontaneous != null) {
@@ -119,7 +123,7 @@ private fun RoomNotSaved(snackbars: SnackbarHostState, onShown: () -> Unit) {
     }
 }
 
-private enum class ItemType { Next, Where, Choices, Header, Session, More, Empty }
+private enum class ItemType { Next, Stream, Where, Choices, Header, Session, More, Empty }
 
 @Composable
 private fun NowPane(
@@ -132,8 +136,9 @@ private fun NowPane(
     onSetFreeTime: (FreeTime) -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onResetKinds: () -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Every minute brings a new state. Only what says how much time is left reads the new time, and the rows stay.
@@ -151,6 +156,9 @@ private fun NowPane(
         val margin = Modifier.padding(horizontal = ScreenMargin)
         item(key = "next", contentType = ItemType.Next) {
             NextUpSection(state, onOpenSession, onOpenSchedule, onOpenPlan, onOpenShortlist, margin)
+        }
+        items(state.streams, key = { "stream ${it.id.value}" }, contentType = { ItemType.Stream }) {
+            LiveStreamCard(it, onOpenSession, Modifier.animatedIn(this).then(margin).padding(top = 8.dp))
         }
         val spontaneous = state.spontaneous ?: return@LazyColumn
         item(key = "where", contentType = ItemType.Where) {
@@ -177,8 +185,10 @@ private fun NowPane(
             }
             val rows = if (showsAll) list.rows else list.rows.take(SHOWN_AT_FIRST)
             items(rows, key = { "$name ${it.id.value}" }, contentType = { ItemType.Session }) { row ->
-                val modifier = Modifier.animatedIn(this).then(margin)
-                NowSessionRow(row, now, isRunning, state.colorMode, onOpenSession, onTogglePick, onSetPick, modifier)
+                NowSessionRow(
+                    row, now, isRunning, state.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown,
+                    modifier = Modifier.animatedIn(this).then(margin),
+                )
             }
             if (rows.size < list.rows.size) {
                 item(key = "$name more", contentType = ItemType.More) {

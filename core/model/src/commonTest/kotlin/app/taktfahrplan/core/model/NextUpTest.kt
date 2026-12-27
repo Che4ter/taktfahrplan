@@ -13,7 +13,7 @@ import kotlin.time.Instant
 class NextUpTest {
     private val now = at("14:04")
 
-    private val walking = WalkingTimes(mapOf(RoomId("here") to mapOf(RoomId("near") to 2, RoomId("far") to 10)))
+    private val walking = MeasuredWalks(mapOf(RoomId("here") to mapOf(RoomId("near") to 2, RoomId("far") to 10))).among(emptyList())
 
     @Test
     fun nextUp_goingPick_isLeftForInTimeToWalk() {
@@ -129,9 +129,61 @@ class NextUpTest {
     }
 
     @Test
+    fun nextUp_newRoomInKnownHall_isLeftForByAnEstimate() {
+        val times = MeasuredWalks(
+            minutes = mapOf(RoomId("here") to mapOf(RoomId("far") to 10)),
+            halls = mapOf(RoomId("here") to Hall.A1, RoomId("far") to Hall.B1),
+        ).among(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
+        val talk = session("talk", "14:20", "15:00", room = "new")
+        val plan = Plan(mapOf(talk.id to PlanFixtures.planned(talk)), emptyList(), emptySet())
+
+        val next = nextUp(listOf(talk), now, RoomId("here"), plan, times)
+
+        assertEquals(NextUp(going(talk), 12.minutes, emptyList(), isWalkEstimate = true), next)
+        assertEquals(Departure.LeaveIn(4.minutes), next?.departureAt(now))
+    }
+
+    @Test
     fun nextUp_nothingLeft_isNull() {
         assertNull(next())
         assertNull(next(session("over", "13:00", "14:00"), session("running", "13:30", "15:00")))
+    }
+
+    @Test
+    fun plannedAhead_severalItems_hasTheWayToEachInOrder() {
+        val far = session("far", "18:00", "19:00", room = "far")
+        val near = session("near", "14:20", "15:00", room = "near")
+        val cancelled = session("cancelled", "16:00", "17:00", cancelled = true)
+        val over = session("over", "13:00", "14:00")
+        val dinner = own(1, "14:50", "16:00")
+        val sessions = listOf(far, near, cancelled, over)
+        val plan = Plan(sessions.associate { it.id to PlanFixtures.planned(it) }, listOf(dinner), emptySet())
+
+        val ahead = plannedAhead(sessions, now, RoomId("here"), plan, walking)
+
+        val expected = listOf(
+            NextUp(going(near), 2.minutes, listOf(dinner)),
+            NextUp(dinner, null, listOf(going(near))),
+            NextUp(going(far), 10.minutes, emptyList()),
+        )
+        assertEquals(expected, ahead)
+        assertEquals(expected.first(), nextUp(sessions, now, RoomId("here"), plan, walking))
+    }
+
+    @Test
+    fun plannedAhead_walkByTheHalls_isAnEstimate() {
+        val times = MeasuredWalks(
+            minutes = mapOf(RoomId("here") to mapOf(RoomId("near") to 6)),
+            halls = mapOf(RoomId("here") to Hall.B1, RoomId("near") to Hall.B7),
+        ).among(listOf(Room(RoomId("new"), "new", Hall.B7, point = null)))
+        val sessions = listOf(session("known", "15:00", "16:00", room = "near"), session("added", "16:00", "17:00", room = "new"))
+        val plan = Plan(sessions.associate { it.id to PlanFixtures.planned(it) }, emptyList(), emptySet())
+
+        val (known, added) = plannedAhead(sessions, now, RoomId("here"), plan, times)
+
+        assertEquals(false, known.isWalkEstimate)
+        assertEquals(true, added.isWalkEstimate)
+        assertEquals(times.minutes(RoomId("here"), RoomId("new"))?.minutes, added.walk)
     }
 
     private fun next(

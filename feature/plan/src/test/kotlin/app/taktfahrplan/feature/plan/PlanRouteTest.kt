@@ -8,10 +8,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -41,7 +43,9 @@ class PlanRouteTest {
             scheduleRepository = schedule,
             planRepository = plan,
             settingsRepository = FakeSettingsRepository(),
-            walkingTimes = { WalkingTimes(emptyMap()) },
+            mediaRepository = FakeMediaRepository(),
+            planNews = FakePlanNewsRepository(),
+            measuredWalks = { MeasuredWalks(emptyMap()) },
             clock = FakeClock(),
         )
     }

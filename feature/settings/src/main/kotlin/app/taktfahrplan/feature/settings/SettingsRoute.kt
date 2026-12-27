@@ -16,7 +16,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Mo
     val context = LocalContext.current
     val version = remember(context) { context.versionName() }
     LifecycleResumeEffect(viewModel) {
-        viewModel.refreshLanguage()
+        viewModel.refresh()
         onPauseOrDispose {}
     }
     SettingsScreen(
@@ -25,6 +25,8 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Mo
         onChooseLanguage = viewModel::chooseLanguage,
         onSetColorMode = viewModel::setColorMode,
         onSetAppearance = viewModel::setAppearance,
+        onSetReminders = viewModel::setReminders,
+        onOpenNotificationPage = viewModel::openNotificationPage,
         onSaveFailedShown = viewModel::onSaveFailedShown,
         onBack = onBack,
         modifier = modifier,

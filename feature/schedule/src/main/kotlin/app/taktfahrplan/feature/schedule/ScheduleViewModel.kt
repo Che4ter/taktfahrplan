@@ -8,11 +8,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.PickEditor
+import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -21,6 +23,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
@@ -38,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -51,6 +55,7 @@ class ScheduleViewModel(
     private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     private val settingsRepository: SettingsRepository,
+    planNews: PlanNewsRepository,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -66,7 +71,9 @@ class ScheduleViewModel(
     }.distinctUntilChanged()
 
     private val shown: Flow<ScheduleUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Schedule),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, planNews.changes) { sessions, rooms, changes ->
+            Schedule(sessions, rooms, changes.associateBy { it.id })
+        },
         planRepository.plan,
         shownSettings,
         scheduleRepository.syncState,
@@ -78,9 +85,10 @@ class ScheduleViewModel(
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<ScheduleUiState> =
-        combine(shown, refreshing, picks.lastChange) { state, refreshing, lastChange ->
+        combine(shown, refreshing, picks.lastChange, settingsRepository.settings) { state, refreshing, lastChange, settings ->
             when (state) {
-                is ScheduleUiState.Content -> state.copy(refreshing = refreshing, lastChange = lastChange)
+                is ScheduleUiState.Content ->
+                    state.copy(refreshing = refreshing, lastChange = lastChange, hint = settings.hintFor(state))
                 is ScheduleUiState.Offline -> state.copy(retrying = refreshing || state.retrying)
                 ScheduleUiState.Loading -> state
             }
@@ -153,14 +161,18 @@ class ScheduleViewModel(
         }
     }
 
-    /** Plans the session, or removes it from the plan whatever its pick was. */
-    internal fun togglePick(id: SessionId) {
-        viewModelScope.launch { picks.toggle(id) }
+    /** Plans the session as [pick], or removes it from the plan if that is `null`. */
+    internal fun setPick(id: SessionId, pick: PickState?) = edit(id) { set(it, pick) }
+
+    /** Turns down the session and its repeats, which also takes it out of the plan, or shows them again. */
+    internal fun setTurnedDown(id: SessionId, turnedDown: Boolean) = edit(id) { if (turnedDown) turnDown(it) else showAgain(it) }
+
+    private fun edit(id: SessionId, change: suspend PickEditor.(Session) -> Unit) {
+        viewModelScope.launch { scheduleRepository.session(id).first()?.let { picks.change(it) } }
     }
 
-    /** Plans the session as [pick], or removes it from the plan if that is `null`. */
-    internal fun setPick(id: SessionId, pick: PickState?) {
-        viewModelScope.launch { picks.set(id, pick) }
+    internal fun endPickHint() {
+        viewModelScope.launch { settingsRepository.endPickHint() }
     }
 
     internal fun undo() {
@@ -177,6 +189,7 @@ class ScheduleViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
+            planNews: PlanNewsRepository,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -184,12 +197,19 @@ class ScheduleViewModel(
                     scheduleRepository,
                     planRepository,
                     settingsRepository,
+                    planNews,
                     clock,
                     createSavedStateHandle(),
                 )
             }
         }
     }
+}
+
+private fun Settings.hintFor(state: ScheduleUiState.Content): PickHint? = when {
+    pickHintShown -> null
+    state.calendar == null -> PickHint.Swipe
+    else -> PickHint.LongPress
 }
 
 private class Sources(

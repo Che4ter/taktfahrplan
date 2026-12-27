@@ -2,6 +2,7 @@ package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.data.db.PickEntity
 import app.taktfahrplan.core.data.db.PlanDao
+import app.taktfahrplan.core.data.db.PlanRows
 import app.taktfahrplan.core.data.db.RoomEntity
 import app.taktfahrplan.core.data.db.ScheduleDao
 import app.taktfahrplan.core.data.db.ScheduleRows
@@ -24,6 +25,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -59,6 +61,8 @@ internal class OfflineFirstScheduleRepository(
     scope: CoroutineScope,
     private val clock: Clock,
     private val mapping: CoroutineDispatcher = Dispatchers.Default,
+    /** Sees what every new schedule changes. */
+    private val news: PlanNewsStore? = null,
 ) : ScheduleRepository {
     /** Goes up with every stored schedule, and to read again. */
     private val revision = MutableStateFlow(0)
@@ -75,7 +79,7 @@ internal class OfflineFirstScheduleRepository(
     private var finished: Finished? = null
 
     /** Also translated once for all readers. Without any it is dropped, so that the next one does not see an old plan. */
-    private val shown: Flow<Shown> =
+    private val shown: SharedFlow<Shown> =
         combine(stored.filterNotNull(), planDao.observePicks().retryStorage(emptyList())) { stored, picks ->
             Shown(stored.schedule.sessionsWith(picks), hasSchedule = !stored.schedule.isEmpty)
         }.distinctUntilChanged()
@@ -101,6 +105,11 @@ internal class OfflineFirstScheduleRepository(
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
+
+    override fun knownSession(id: SessionId): SessionWithRoom? {
+        val session = shown.replayCache.lastOrNull()?.sessions?.find { it.id == id } ?: return null
+        return SessionWithRoom(session, stored.value?.schedule?.rooms?.get(session.roomId))
+    }
 
     override suspend fun sync(): SyncResult {
         val before = finished
@@ -155,16 +164,27 @@ internal class OfflineFirstScheduleRepository(
         val old = storage { scheduleDao.read() }
         if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled }) return false
 
-        val picks = picks()
-        val rows = withContext(mapping) { fresh.toRows(old, picks) }
+        val plan = plan()
+        val rows = withContext(mapping) { fresh.toRows(old, plan) }
         // Cancelled in between, the readers and the plan would keep the old schedule, and the server does not send this
         // one again.
         withContext(NonCancellable) {
+            remember { beforeReplace(old, rows, plan?.picks) }
             storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, lastSuccess = clock.now())) }
+            remember { afterReplace(old, rows) }
             revision.update { it + 1 }
             updatePlan()
         }
         return true
+    }
+
+    /** The schedule is worth more than the news about it, so a failure of [step] is none of the sync. */
+    private suspend fun remember(step: suspend PlanNewsStore.() -> Unit) {
+        try {
+            news?.step()
+        } catch (_: StorageException) {
+            // At worst the changes of this schedule go unnoticed.
+        }
     }
 
     private suspend fun awaitReaders() {
@@ -194,11 +214,11 @@ internal class OfflineFirstScheduleRepository(
         emitAll(readings)
     }
 
-    /** The picks, or none if the plan cannot be read. The schedule has to work without it. */
-    private suspend fun picks(): List<PickEntity> = try {
-        storage { planDao.picks() }
+    /** The plan, or `null` if it cannot be read. The schedule has to work without it. */
+    private suspend fun plan(): PlanRows? = try {
+        storage { planDao.read() }
     } catch (_: StorageException) {
-        emptyList()
+        null
     }
 
     /**
@@ -206,7 +226,8 @@ internal class OfflineFirstScheduleRepository(
      * because the two databases share no transaction and the plan can have missed one.
      */
     private suspend fun updatePlan(): Unit = copying.withLock {
-        val remembered = picks().map { it.copy }
+        // The next update tries again.
+        val remembered = plan()?.picks?.map { it.copy } ?: return
         val outdated = storage { scheduleDao.copiesOf(remembered.map { it.id }) } - remembered.toSet()
         if (outdated.isEmpty()) return
         try {
@@ -233,19 +254,27 @@ internal class OfflineFirstScheduleRepository(
     private class Finished(val result: SyncResult)
 }
 
-/** The rows for this schedule. Sessions that are not in it any more stay, see [SessionEntity.cancelled]. */
-private fun FeedResult.Fresh.toRows(old: ScheduleRows, picks: List<PickEntity>): ScheduleRows {
+/**
+ * The rows for this schedule. Sessions that are not in it any more stay, see [SessionEntity.cancelled], and so do the rooms
+ * that they or the own entries of the [plan] need. If that cannot be read, thus is `null`, they can need any room. A room
+ * that left the list of rooms before its events keeps its place.
+ */
+private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows?): ScheduleRows {
     val listed = sessions.mapTo(HashSet()) { it.id.value }
     val unreadable = skipped.mapTo(HashSet()) { it.value }
 
     val missing = old.sessions.filter { it.id !in listed }.map { it.copy(cancelled = it.id !in unreadable) }
     // The plan is the last source for a session that cannot be read and was not stored either.
     val known = old.sessions.mapTo(HashSet()) { it.id }
-    val fromPlan = picks.filter { it.id in unreadable && it.id !in known }.map { it.toSession(cancelled = false) }
+    val fromPlan = plan?.picks.orEmpty().filter { it.id in unreadable && it.id !in known }.map { it.toSession(cancelled = false) }
 
-    val roomsOfMissing = missing.mapNotNullTo(HashSet()) { it.roomId }
-    val currentRooms = rooms.values.map { RoomEntity(it.id.value, it.name) }
-    val oldRooms = old.rooms.filter { it.id in roomsOfMissing && RoomId(it.id) !in rooms }
+    val stillNeeded = (missing.map { it.roomId } + plan?.own.orEmpty().map { it.roomId }).toSet()
+    val placesOfUnlisted = old.rooms.filter { RoomId(it.id) in unlistedRooms }.associateBy { it.id }
+    val currentRooms = rooms.values.map { room ->
+        val place = placesOfUnlisted[room.id.value]
+        if (place == null) RoomEntity(room.id.value, room.name, room.hall, room.floor) else place.copy(name = room.name)
+    }
+    val oldRooms = old.rooms.filter { (plan == null || it.id in stillNeeded) && RoomId(it.id) !in rooms }
 
     val current = (sessions + fromPlan).mapIndexed { index, session -> session.toEntity(position = index) }
     return ScheduleRows(
@@ -269,10 +298,7 @@ private class StoredSchedule(rows: ScheduleRows) {
     /** Nothing was loaded yet, because a feed without sessions is never stored. */
     val isEmpty: Boolean = rows.sessions.isEmpty()
 
-    val rooms: Map<RoomId, Room> = rows.rooms.associate { row ->
-        val id = RoomId(row.id)
-        id to Room(id, row.name, RoomPlaces.bundled.hallOf(id), RoomPlaces.bundled.pointOf(id))
-    }
+    val rooms: Map<RoomId, Room> = roomsOf(rows)
 
     init {
         val (cancelledRows, listedRows) = rows.sessions.partition { it.cancelled }

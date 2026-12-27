@@ -11,6 +11,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 
@@ -48,11 +49,16 @@ internal sealed interface ScheduleUiState {
         val calendar: CalendarDay?,
         val refreshing: Boolean = false,
         val lastChange: PickChange? = null,
+        /** What the visitor has not been shown yet, or `null` if there is nothing. */
+        val hint: PickHint? = null,
     ) : ScheduleUiState {
         val searching: Boolean
             get() = filter.query.isNotBlank()
     }
 }
+
+/** What one cannot see: how to pick a session by swiping it in the list, or by a long press in the calendar. */
+internal enum class PickHint { Swipe, LongPress }
 
 /** Sessions with the same start, or all that are running. */
 internal data class SessionGroup(
@@ -85,6 +91,9 @@ internal data class ScheduleRow(
     /** The next start of a repetition. */
     val nextRepeat: Instant?,
     val cancelled: Boolean,
+    /** Whether the visitor turned it down and did not pick it. The filter and the search can show it all the same. */
+    val turnedDown: Boolean,
+    val change: UnseenChange?,
 )
 
 internal data class Earlier(val count: Int, val shown: Boolean)

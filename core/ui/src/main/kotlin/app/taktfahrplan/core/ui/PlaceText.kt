@@ -3,13 +3,15 @@ package app.taktfahrplan.core.ui
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.Room
-import app.taktfahrplan.core.model.floor
 
 internal const val SEPARATOR = " · "
 
@@ -69,6 +71,12 @@ public fun withStrongPlace(text: String, place: String): AnnotatedString {
     val name = SpanStyle(fontWeight = FontWeight.SemiBold)
     return AnnotatedString(text, listOf(AnnotatedString.Range(name, start, start + place.substringBefore(SEPARATOR).length)))
 }
+
+/** A [text] with a place from [placeText] for screen readers, which would read out the dot in between. */
+public fun spokenPlace(text: String): String = text.replace(SEPARATOR, ", ")
+
+/** For a [text] on the screen that is to be read out as [spokenPlace]. */
+public fun Modifier.speaksPlace(text: String): Modifier = semantics { contentDescription = spokenPlace(text) }
 
 /** The name of a [hall] that stands alone, or `null` if it is unknown. */
 @StringRes

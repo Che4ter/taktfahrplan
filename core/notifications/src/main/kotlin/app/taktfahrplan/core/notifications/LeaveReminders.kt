@@ -1,0 +1,230 @@
+package app.taktfahrplan.core.notifications
+
+import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.PlanState
+import app.taktfahrplan.core.data.PositionRepository
+import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.removePick
+import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.plannedAhead
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+/** How long before a reminder the schedule is loaded again, so that time and room are right from the start. */
+private val refreshBefore = 5.minutes
+
+/** An alarm can come a moment before its time, because the system counts from the start of the device. */
+private val tolerance = 1.seconds
+
+// Together these stay below the ten seconds after which the system may end a receiver.
+private val alarmReadingLimit = 1.seconds
+private val refreshLimit = 5.seconds
+private val readingLimit = 3.seconds
+
+/**
+ * Reminds the visitor to leave for the Going picks. What is due follows from the plan and the time alone, so it does not
+ * matter which alarm or change of data was the reason to look, or whether one was missed.
+ *
+ * [scope] has to live as long as the process.
+ */
+internal class LeaveReminders(
+    private val planRepository: PlanRepository,
+    private val scheduleRepository: ScheduleRepository,
+    positionRepository: PositionRepository,
+    settingsRepository: SettingsRepository,
+    private val measuredWalks: () -> MeasuredWalks,
+    private val alarms: ReminderAlarms,
+    private val notifications: ReminderNotifications,
+    private val memory: ReminderMemory,
+    private val clock: Clock,
+    private val scope: CoroutineScope,
+    /** Hears which sessions have a reminder on screen, each time that they were worked out. */
+    private val onShown: (Set<SessionId>) -> Unit = {},
+) : ReminderScheduler {
+    private val oneAtATime = Mutex()
+
+    /** The [Reminder.appointment] of each reminder that has made its sound. The system lists a new one only later. */
+    private val alerted = mutableSetOf<String>()
+
+    /** The sessions with a reminder on screen, which the system lists only later, or `null` before the first look. */
+    private var onScreen: Set<SessionId>? = null
+
+    private val readings = AtomicLong()
+    private var appliedReading = 0L
+
+    /** What the reminders follow from, as soon as all of it could be read. */
+    private val sources: Flow<Sources> = combine(
+        planRepository.planState,
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
+        positionRepository.position,
+        settingsRepository.settings.map { it.reminders }.distinctUntilChanged(),
+    ) { state, (sessions, rooms), position, enabled ->
+        when {
+            !enabled -> Sources.Off
+            state !is PlanState.Readable || !sessions.haveAllPicksOf(state.plan) -> null
+            else -> Sources.On(state.plan, sessions, rooms, position?.roomId)
+        }
+    }.filterNotNull()
+
+    /** Follows every change of the data as long as the process lives. */
+    fun start() {
+        scope.launch { sources.conflate().collect { reschedule() } }
+    }
+
+    override suspend fun reschedule() {
+        update(readingLimit)
+    }
+
+    /**
+     * Shows what is due, then loads the schedule and corrects what has changed. The network never delays a reminder.
+     *
+     * @param reminder what the alarm was set for, in case the plan cannot be read now
+     */
+    suspend fun onAlarm(reminder: Reminder?) {
+        val updated = update(alarmReadingLimit)
+        if (!updated && reminder != null) showUnchecked(reminder)
+
+        // It goes on after the limit, as long as the system keeps the process.
+        val refresh = scope.launch { scheduleRepository.sync() }
+        withTimeoutOrNull(refreshLimit) { refresh.join() }
+        update(alarmReadingLimit)
+    }
+
+    /** Calls [block] with the sessions that have a reminder on screen. None comes or goes in the meantime. */
+    suspend fun withShown(block: (Set<SessionId>) -> Unit) = oneAtATime.withLock {
+        block(onScreen ?: notifications.shown().mapTo(HashSet()) { it.sessionId })
+    }
+
+    private fun remember(shown: Set<SessionId>) {
+        onScreen = shown
+        onShown(shown)
+    }
+
+    /** Removes the session with this [id] from the plan, and its reminder. If that cannot be stored, both stay. */
+    suspend fun skip(id: SessionId) {
+        try {
+            planRepository.removePick(id)
+        } catch (_: StorageException) {
+            return
+        }
+        oneAtATime.withLock { notifications.cancel(id) }
+        reschedule()
+    }
+
+    /** Remembers that the visitor does not want to see [reminder] any more. */
+    suspend fun onDismissed(reminder: Reminder) {
+        oneAtATime.withLock { memory.dismiss(reminder, clock.now()) }
+        reschedule()
+    }
+
+    /** Says `false` if the data could not be read within [limit], and leaves everything as it was. */
+    private suspend fun update(limit: Duration): Boolean {
+        // Read before it is this one's turn, because an alarm must not wait for others that cannot read the data.
+        val reading = readings.incrementAndGet()
+        val sources = withTimeoutOrNull(limit) { sources.first() } ?: return false
+        oneAtATime.withLock {
+            // An earlier reading can be done later, and then it knows less.
+            if (reading > appliedReading) {
+                appliedReading = reading
+                apply(sources, clock.now() + tolerance)
+            }
+        }
+        return true
+    }
+
+    private suspend fun apply(sources: Sources, now: Instant) {
+        val shown = notifications.shown().associateBy { it.sessionId }
+        val reminders = when (sources) {
+            Sources.Off -> emptyList()
+            is Sources.On -> sources.reminders(now).map { it.withKnownWay(shown[it.sessionId]) }
+        }
+        // What is shown stays until the start, also if the visitor has come nearer since.
+        val (due, later) = reminders.partition { it.showFrom <= now || shown[it.sessionId]?.start == it.start }
+        val dismissed = memory.dismissed()
+        val wanted = due.filter { it.appointment !in dismissed }
+
+        (shown.keys - wanted.mapTo(HashSet()) { it.sessionId }).forEach(notifications::cancel)
+        remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
+        alarms.set(later.sortedBy { it.showFrom }, nextUpdate(wanted, later, now))
+    }
+
+    /** Says `false` if the visitor does not allow it. */
+    private fun show(reminder: Reminder, now: Instant, before: Reminder?): Boolean {
+        val isNews = reminder.appointment != before?.appointment && reminder.appointment !in alerted
+        val isShown = notifications.show(reminder, now, alert = isNews)
+        if (isShown) alerted += reminder.appointment
+        return isShown
+    }
+
+    /** Shows what an alarm was set for without the plan. Too much is better here than too late. */
+    private suspend fun showUnchecked(reminder: Reminder) = oneAtATime.withLock {
+        val now = clock.now() + tolerance
+        if (reminder.start > now && reminder.appointment !in memory.dismissed()) {
+            val shown = notifications.shown()
+            if (show(reminder, now, before = shown.find { it.sessionId == reminder.sessionId })) {
+                remember(shown.mapTo(HashSet()) { it.sessionId } + reminder.sessionId)
+            }
+        }
+    }
+
+    /** When it is time to leave for one of the [shown], or to load the schedule for one that comes [later]. */
+    private fun nextUpdate(shown: List<Reminder>, later: List<Reminder>, now: Instant): Instant? {
+        val leaving = shown.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
+        val refreshing = later.map { it.showFrom - refreshBefore }
+        return (leaving + refreshing).filter { it > now }.minOrNull()
+    }
+
+    private fun Sources.On.reminders(now: Instant): List<Reminder> =
+        // The rooms come along, because some were added after the walking times were measured.
+        plannedAhead(sessions, now, rooms[from]?.id, plan, measuredWalks().among(rooms.values))
+            .mapNotNull { it.toReminder(rooms) }
+            .filter { it.start > now }
+}
+
+/** The position counts only for some time. A reminder that is already [shown] does not lose its way with it. */
+private fun Reminder.withKnownWay(shown: Reminder?): Reminder =
+    if (leaveAt == null && shown?.appointment == appointment) copy(leaveAt = shown.leaveAt, isEstimate = shown.isEstimate) else this
+
+/** A schedule without a pick could not be read, or not yet: it lists every pick, also those that were cancelled. */
+private fun List<Session>.haveAllPicksOf(plan: Plan): Boolean {
+    val going = plan.picks.values.filter { it.state == PickState.Going }
+    if (going.isEmpty()) return true
+    val listed = mapTo(HashSet()) { it.id }
+    return going.all { it.id in listed }
+}
+
+private sealed interface Sources {
+    /** The visitor wants no reminders. */
+    data object Off : Sources
+
+    class On(
+        val plan: Plan,
+        val sessions: List<Session>,
+        val rooms: Map<RoomId, Room>,
+        val from: RoomId?,
+    ) : Sources
+}

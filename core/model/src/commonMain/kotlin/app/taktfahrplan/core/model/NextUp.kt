@@ -14,6 +14,8 @@ public data class NextUp(
     val walk: Duration?,
     /** What else is planned at the same time and not over yet, ordered by start. */
     val overlapping: List<PlanItem>,
+    /** Whether [walk] is an estimate, see [WalkingTime.isEstimate]. Then [leaveAt] is one too. */
+    val isWalkEstimate: Boolean = false,
 ) {
     /** When to leave to arrive at the start. Without a known walk this is the start itself. */
     val leaveAt: Instant
@@ -44,7 +46,36 @@ public fun NextUp.departureAt(now: Instant): Departure = when {
 }
 
 /**
- * The own entry or Going pick to leave for next, or `null` if none is left. Cancelled sessions do not count.
+ * Every own entry and Going pick that is not over yet, with the way to it, ordered by start. Cancelled sessions do not
+ * count.
+ *
+ * @param sessions the whole schedule, which has the current times and rooms of the picks
+ * @param from where the visitor is, or `null` if unknown
+ */
+public fun plannedAhead(
+    sessions: List<Session>,
+    now: Instant,
+    from: RoomId?,
+    plan: Plan,
+    walking: WalkingTimes,
+): List<NextUp> {
+    val going = sessions
+        .filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }
+        .map { PlanItem.Picked(it, PickState.Going) }
+    val planned = (going + plan.own).filter { it.end > now }.sortedWith(itemOrder)
+    return planned.map { item ->
+        val walk = walking.between(from, item.roomId)
+        NextUp(
+            item = item,
+            walk = walk?.minutes?.minutes,
+            overlapping = planned.filter { it != item && it.start < item.end && it.end > item.start },
+            isWalkEstimate = walk?.isEstimate == true,
+        )
+    }
+}
+
+/**
+ * The one of [plannedAhead] to leave for next, or `null` if none is left.
  *
  * Of items at the same time it is the one to leave for first. An item stays the next one for a few minutes after its
  * start, unless it is time to leave for another one.
@@ -53,19 +84,7 @@ public fun NextUp.departureAt(now: Instant): Departure = when {
  * @param from where the visitor is, or `null` if unknown
  */
 public fun nextUp(sessions: List<Session>, now: Instant, from: RoomId?, plan: Plan, walking: WalkingTimes): NextUp? {
-    val going = sessions
-        .filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }
-        .map { PlanItem.Picked(it, PickState.Going) }
-    val planned = (going + plan.own).filter { it.end > now }.sortedWith(itemOrder)
-    val options = planned
-        .filter { it.start + justStarted > now }
-        .map { item ->
-            NextUp(
-                item = item,
-                walk = walking.minutes(from, item.roomId)?.minutes,
-                overlapping = planned.filter { it != item && it.start < item.end && it.end > item.start },
-            )
-        }
+    val options = plannedAhead(sessions, now, from, plan, walking).filter { it.item.start + justStarted > now }
 
     val (started, upcoming) = options.partition { it.item.start <= now }
     val first = upcoming.firstOrNull() ?: return started.lastOrNull()

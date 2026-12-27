@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionId
@@ -48,6 +49,7 @@ import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayText
 import kotlin.time.Instant
@@ -76,8 +78,9 @@ internal fun WhereAmI(room: Room?, onClick: () -> Unit, modifier: Modifier = Mod
                     Text(stringResource(R.string.room_unknown_hint), color = variant, style = MaterialTheme.typography.bodySmall)
                 } else {
                     Text(stringResource(R.string.room_current), color = variant, style = MaterialTheme.typography.bodySmall)
-                    Text(placeText(room, locationText = null), style = MaterialTheme.typography.titleSmall)
-                    if (room.point == null) {
+                    val place = placeText(room, locationText = null)
+                    Text(place, Modifier.speaksPlace(place), style = MaterialTheme.typography.titleSmall)
+                    if (room.hall == Hall.Unknown) {
                         Text(stringResource(R.string.room_no_walks), color = variant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -168,8 +171,9 @@ internal fun NowSessionRow(
     isRunning: Boolean,
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SessionRow(
@@ -186,11 +190,14 @@ internal fun NowSessionRow(
             notRecorded = row.notRecorded,
             repeatHint = null,
             cancelled = false,
+            change = row.change,
         ),
         onClick = { onOpenSession(row.id) },
-        onPick = { onTogglePick(row.id) },
+        onPick = { onSetPick(row.id, PickState.Going) },
         modifier = modifier.padding(bottom = 3.dp),
         onSetPick = { onSetPick(row.id, it) },
+        onSetTurnedDown = { onTurnDown(row.id) },
+        onGestureKnown = onGestureKnown,
         lead = { if (isRunning) LeftLine(row, now) else LeaveLine(row, now) },
     )
 }

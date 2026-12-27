@@ -3,6 +3,7 @@ package app.taktfahrplan.feature.schedule.calendar
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
@@ -35,6 +37,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.scrollBy
@@ -44,15 +47,17 @@ import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.ui.PickMenu
 import app.taktfahrplan.feature.schedule.EmptyResult
 import app.taktfahrplan.feature.schedule.Loading
 import app.taktfahrplan.feature.schedule.ScheduleUiState
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** The [day] as a calendar with rooms side by side, and the whole day in small above it. */
 @Composable
@@ -61,14 +66,17 @@ internal fun CalendarPane(
     day: CalendarDay,
     zoomState: CalendarZoomState,
     onOpenSession: (SessionId) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    onGestureKnown: () -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     onResetFilter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val style = rememberCalendarStyle()
     var openHour by rememberSaveable { mutableStateOf<String?>(null) }
+    var menuKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var isMenuOpen by rememberSaveable { mutableStateOf(false) }
     val motionSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     SideEffect {
         zoomState.motionSpec = motionSpec
@@ -97,10 +105,31 @@ internal fun CalendarPane(
                     style = style,
                     onOpenSession = onOpenSession,
                     onOpenHour = { openHour = it.key },
-                    onTogglePick = onTogglePick,
+                    onOpenMenu = {
+                        menuKey = it.key
+                        isMenuOpen = true
+                        onGestureKnown()
+                    },
                     onSetPick = onSetPick,
+                    onSetTurnedDown = onSetTurnedDown,
                     onToggleHall = onToggleHall,
                 )
+            }
+            val touched = day.items.firstOrNull { it.key == menuKey } as? SessionItem
+            LaunchedEffect(touched == null) {
+                // Else the menu would open by itself when the session is back.
+                if (touched == null) isMenuOpen = false
+            }
+            if (touched != null) {
+                AtBlock(touched, zoomState, style) {
+                    PickMenu(
+                        expanded = isMenuOpen,
+                        state = touched.row.pickMenuState,
+                        onSetPick = { onSetPick(touched.row.id, it) },
+                        onSetTurnedDown = { onSetTurnedDown(touched.row.id, it) },
+                        onDismiss = { isMenuOpen = false },
+                    )
+                }
             }
             if (state.refreshing) Loading(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         }
@@ -112,12 +141,41 @@ internal fun CalendarPane(
             hour = hour,
             colorMode = state.colorMode,
             onOpenSession = onOpenSession,
-            onTogglePick = onTogglePick,
             onSetPick = onSetPick,
+            onSetTurnedDown = onSetTurnedDown,
+            onGestureKnown = onGestureKnown,
             onUnfold = { onToggleHall(hour.group) },
             onDismiss = { openHour = null },
         )
     }
+}
+
+/** Lays [content] over the part of the block of [item] that is in view. */
+@Composable
+private fun AtBlock(
+    item: SessionItem,
+    state: CalendarZoomState,
+    style: CalendarStyle,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier.layout { measurable, constraints ->
+            val grid = Rect(
+                left = style.metrics.railWidth,
+                top = state.headerHeight,
+                right = constraints.maxWidth.toFloat(),
+                bottom = constraints.maxHeight.toFloat(),
+            )
+            val block = state.boundsOf(item).translate(grid.left - state.scrollX, grid.top - state.scrollY)
+            val inView = block.intersect(grid).roundToIntRect()
+            val placeable = measurable.measure(
+                Constraints.fixed(inView.width.coerceAtLeast(0), inView.height.coerceAtLeast(0)),
+            )
+            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(inView.topLeft) }
+        },
+        content = content,
+    )
 }
 
 @Composable
@@ -128,8 +186,9 @@ private fun CalendarGrid(
     style: CalendarStyle,
     onOpenSession: (SessionId) -> Unit,
     onOpenHour: (HourItem) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
+    onOpenMenu: (SessionItem) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -145,8 +204,9 @@ private fun CalendarGrid(
 
     val currentOnOpenSession by rememberUpdatedState(onOpenSession)
     val currentOnOpenHour by rememberUpdatedState(onOpenHour)
-    val currentOnTogglePick by rememberUpdatedState(onTogglePick)
+    val currentOnOpenMenu by rememberUpdatedState(onOpenMenu)
     val currentOnSetPick by rememberUpdatedState(onSetPick)
+    val currentOnSetTurnedDown by rememberUpdatedState(onSetTurnedDown)
     val items = remember(day, colorMode, state, style, gestures) {
         CalendarItems(day) { index, item ->
             val order = Modifier.semantics { traversalIndex = index.toFloat() }
@@ -157,8 +217,9 @@ private fun CalendarGrid(
                     state = state,
                     style = style,
                     onClick = { gestures.click { currentOnOpenSession(item.row.id) } },
-                    onTogglePick = { currentOnTogglePick(item.row.id) },
+                    onOpenMenu = { currentOnOpenMenu(item) },
                     onSetPick = { currentOnSetPick(item.row.id, it) },
+                    onSetTurnedDown = { currentOnSetTurnedDown(item.row.id, it) },
                     modifier = order,
                 )
                 is HourItem -> HourBlock(

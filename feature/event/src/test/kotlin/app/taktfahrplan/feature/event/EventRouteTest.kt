@@ -13,6 +13,8 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -66,6 +68,8 @@ class EventRouteTest {
             scheduleRepository = schedule,
             planRepository = FakePlanRepository(schedule),
             settingsRepository = FakeSettingsRepository(),
+            mediaRepository = FakeMediaRepository(),
+            planNews = FakePlanNewsRepository(),
             clock = FakeClock(),
         )
         viewModel = ViewModelProvider.create(ViewModelStore(), factory)[EventViewModel::class]

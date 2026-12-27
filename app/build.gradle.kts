@@ -18,6 +18,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:navigation"))
+    implementation(project(":core:notifications"))
     implementation(project(":core:ui"))
     implementation(project(":feature:event"))
     implementation(project(":feature:now"))
@@ -32,5 +33,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.work.runtime)
     testImplementation(project(":core:testing"))
+    testImplementation(libs.androidx.work.testing)
 }

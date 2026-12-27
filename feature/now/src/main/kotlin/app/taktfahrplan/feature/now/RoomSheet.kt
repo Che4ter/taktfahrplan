@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.ui.hallName
@@ -148,7 +149,7 @@ private fun RoomRow(room: Room, isSelected: Boolean, onClick: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(room.name, color = if (isSelected) scheme.onPrimary else scheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-        if (room.point == null) {
+        if (room.hall == Hall.Unknown) {
             Text(
                 text = stringResource(R.string.room_no_walks),
                 color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,

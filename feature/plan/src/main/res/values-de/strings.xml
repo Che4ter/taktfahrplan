@@ -2,6 +2,12 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The plan of the visitor -->
     <string name="plan_title">Mein Tag</string>
+    <!-- Above a list of planned events that were moved or cancelled, and the button that takes the list away -->
+    <plurals name="plan_changes">
+        <item quantity="one">%d Änderung in deinem Plan</item>
+        <item quantity="other">%d Änderungen in deinem Plan</item>
+    </plurals>
+    <string name="plan_changes_seen">Verstanden</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
     <string name="plan_shortlist">Vorsortieren</string>
     <plurals name="plan_conflicts">
@@ -29,10 +35,10 @@
     <string name="plan_edit_own">Eintrag bearbeiten</string>
     <!-- Stands where other entries have a place -->
     <string name="plan_own_entry">Eigener Eintrag</string>
-    <!-- The way between two entries. The first number is what it takes, the second one what there is. The text is a stage or a hall. -->
-    <string name="plan_walk">%1$d min laufen</string>
-    <string name="plan_walk_to">%1$d min laufen bis %2$s</string>
-    <string name="plan_walk_short">%1$d min laufen, du hast nur %2$d min</string>
+    <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
+    <string name="plan_walk">%1$s laufen</string>
+    <string name="plan_walk_to">%1$s laufen bis %2$s</string>
+    <string name="plan_walk_short">%1$s laufen, du hast nur %2$d min</string>
     <!-- Free time between two entries. The argument is one of the three durations. -->
     <string name="plan_free">%1$s frei</string>
     <string name="plan_minutes">%1$d min</string>

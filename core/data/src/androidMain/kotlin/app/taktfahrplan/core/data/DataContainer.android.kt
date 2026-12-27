@@ -6,9 +6,12 @@ import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.db.buildPlanDatabase
 import app.taktfahrplan.core.data.db.buildScheduleDatabase
+import app.taktfahrplan.core.data.network.HttpMediaFeed
 import app.taktfahrplan.core.data.network.ScheduleFeed
 import app.taktfahrplan.core.data.network.feedClient
+import app.taktfahrplan.core.data.network.recordingFeedUrl
 import app.taktfahrplan.core.data.network.scheduleFeedUrl
+import app.taktfahrplan.core.data.network.streamFeedUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
@@ -18,7 +21,8 @@ import okio.Path.Companion.toOkioPath
 public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenClock): DataContainer {
     val app = context.applicationContext
     // The HTTP client is slow to build, and the application starts on the main thread.
-    val feed by lazy { ScheduleFeed(feedClient(app.versionName()), scheduleFeedUrl) }
+    val client by lazy { feedClient(app.versionName()) }
+    val feed by lazy { ScheduleFeed(client, scheduleFeedUrl) }
     return StoredDataContainer(
         scheduleDatabase = Room
             .databaseBuilder<ScheduleDatabase>(app, app.getDatabasePath(ScheduleDatabase.FILE_NAME).path)
@@ -32,7 +36,11 @@ public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenC
         positionStore = preferencesStore(scope + Dispatchers.IO) {
             app.filesDir.resolve("position.preferences_pb").toOkioPath()
         },
+        newsStore = preferencesStore(scope + Dispatchers.IO) {
+            app.filesDir.resolve("news.preferences_pb").toOkioPath()
+        },
         fetchSchedule = { etag -> feed.fetch(etag) },
+        mediaFeed = HttpMediaFeed({ client }, streamFeedUrl, recordingFeedUrl),
         scope = scope,
         clock = clock,
     )
