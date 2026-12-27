@@ -490,7 +490,7 @@ class ScheduleRouteTest {
         composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).performClick()
 
         composeRule.onNode(hasContentDescription("Tuesday, December 29", substring = true)).assertIsSelected()
-        composeRule.onAllNodesWithText("Tue 29")[0].assertIsDisplayed()
+        composeRule.onNode(hasText("Tue 29") and hasText("10:00")).assertIsDisplayed()
     }
 
     @Test

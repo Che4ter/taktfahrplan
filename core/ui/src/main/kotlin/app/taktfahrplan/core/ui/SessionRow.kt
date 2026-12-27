@@ -209,7 +209,7 @@ private fun CategoryTile(state: SessionRowState) {
     ) {
         Icon(
             painter = painterResource(sessionIcon(state.kind, state.track, state.colorMode)),
-            // The kind and the track are written out in the row.
+            // The row reads out the kind and writes out the track.
             contentDescription = null,
             tint = colors.onContainer,
         )
@@ -252,8 +252,7 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
             Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
         }
         lead?.invoke()
-        val timeAndPlace = state.timeText + SEPARATOR + state.placeText
-        Detail(withStrongPlace(timeAndPlace, state.placeText), Modifier.speaksPlace(timeAndPlace))
+        TimeAndPlace(state)
         state.change?.let { changeText(it) }?.let {
             Detail(
                 text = AnnotatedString(it),
@@ -263,7 +262,7 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
                 weight = FontWeight.SemiBold,
             )
         }
-        CategoryDetail(state)
+        state.track?.takeIf { state.colorMode == ColorMode.Track }?.let { Detail(stringResource(trackName(it))) }
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }
 }
@@ -280,16 +279,14 @@ private fun NewMark() {
     )
 }
 
+/** Also with the languages. The kind is only read out, because the tile shows it. */
 @Composable
-private fun CategoryDetail(state: SessionRowState) {
-    val track = state.track?.takeIf { state.colorMode == ColorMode.Track }
-    val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
+private fun TimeAndPlace(state: SessionRowState) {
+    val timeAndPlace = state.timeText + SEPARATOR + state.placeText
+    val languages = SEPARATOR + state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
     Detail(
-        text = listOfNotNull(
-            stringResource(kindName(state.kind)),
-            track?.let { stringResource(trackName(it)) },
-            languages,
-        ).joinToString(SEPARATOR),
+        text = withStrongPlace(timeAndPlace, state.placeText) + AnnotatedString(languages),
+        modifier = Modifier.speaksPlace(timeAndPlace + languages + SEPARATOR + stringResource(kindName(state.kind))),
         icon = TaktfahrplanIcons.NotRecorded.takeIf { canOnlyBeSeenLive(state.kind, state.recordingPlanned) },
         iconDescription = stringResource(R.string.session_not_recorded),
     )
