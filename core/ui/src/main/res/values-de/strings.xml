@@ -113,6 +113,7 @@
     <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
     <string name="first_start_loading">Programm wird geladen</string>
     <string name="first_start_offline">Keine Verbindung</string>
+    <string name="first_start_slow">Die Verbindung ist zu langsam</string>
     <string name="first_start_server">Der Server antwortet nicht</string>
     <string name="first_start_format">Das Programm ist nicht lesbar</string>
     <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
