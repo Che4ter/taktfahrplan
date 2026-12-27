@@ -14,6 +14,8 @@ internal sealed interface SettingsUiState {
         /** Whether the visitor wants reminders. They also need what [notifications] says about the system. */
         val reminders: Boolean,
         val notifications: NotificationState,
+        /** What opens the links to events. */
+        val linkOpener: LinkOpener,
         /** Set after a change could not be stored, until the screen has said so. */
         val saveFailed: Boolean = false,
     ) : SettingsUiState

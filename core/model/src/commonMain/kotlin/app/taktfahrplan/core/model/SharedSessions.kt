@@ -68,6 +68,9 @@ private fun SharedSession.cleaned(): SharedSession? {
 /** The part that names the event if [url] is the address of one in the hub of this congress, else `null`. */
 public fun hubEventSlug(url: String): String? = hubEvent.matchEntire(url)?.groupValues?.get(1)
 
+/** The address of the event that [hubEventSlug] gives [slug] for. */
+public fun hubEventUrl(slug: String): String = "https://events.ccc.de/congress/2026/hub/event/$slug/"
+
 /**
  * Reads the text that the Fahrplan app shares: a block for each session with the title in the first line and the address
  * in a line of its own, and `---` between the blocks. A block without an address is known by its title only. A text

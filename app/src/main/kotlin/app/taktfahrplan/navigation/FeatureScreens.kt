@@ -30,6 +30,7 @@ import app.taktfahrplan.feature.settings.LicensesRoute
 import app.taktfahrplan.feature.settings.LicensesViewModel
 import app.taktfahrplan.feature.settings.SettingsRoute
 import app.taktfahrplan.feature.settings.SettingsViewModel
+import app.taktfahrplan.feature.settings.SystemEventLinks
 import app.taktfahrplan.feature.settings.SystemLanguageSettings
 import app.taktfahrplan.feature.settings.licenses
 
@@ -142,6 +143,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     settingsRepository = data.settingsRepository,
                     languageSettings = SystemLanguageSettings(context),
                     notificationAccess = container.notifications.access,
+                    eventLinks = SystemEventLinks(context),
                 ),
             ),
             onBack = onBack,

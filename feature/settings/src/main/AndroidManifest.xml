@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <!-- Without this the system does not say that the Fahrplan app opens the links to events. -->
+        <package android:name="info.metadude.android.congress.schedule" />
+    </queries>
+
+</manifest>

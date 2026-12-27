@@ -14,12 +14,14 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The links that other apps and websites can open. */
@@ -31,8 +33,10 @@ class LinkTest {
 
     private val application = ApplicationProvider.getApplicationContext<TestApplication>()
     private val clock = FakeClock()
+    private val talk = session("talk", title = "Hacking trains")
+        .copy(hubUrl = "https://events.ccc.de/congress/2026/hub/event/hacking-trains/")
     private val rooms = mapOf(fork.id to fork.copy(slug = "hall-seven"))
-    private val data = FakeDataContainer(FakeScheduleRepository(listOf(session("talk", title = "Hacking trains")), rooms, clock), clock)
+    private val data = FakeDataContainer(FakeScheduleRepository(listOf(talk), rooms, clock), clock)
 
     init {
         application.container = AppContainer(data, clock)
@@ -43,6 +47,33 @@ class LinkTest {
         launch("taktfahrplan://event/talk")
 
         waitFor(hasText("Hacking trains") and isHeading())
+    }
+
+    @Test
+    fun link_hub_opensTheEvent() {
+        launch("https://events.ccc.de/congress/2026/hub/event/hacking-trains/")
+
+        waitFor(hasText("Hacking trains") and isHeading())
+    }
+
+    @Test
+    fun link_hubWhileTheAppIsOpen_opensTheEvent() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN)).setup()
+        waitFor(hasText("Now") and isHeading())
+
+        activity.newIntent(link("https://events.ccc.de/congress/2026/hub/en/event/hacking-trains"))
+
+        waitFor(hasText("Hacking trains") and isHeading())
+    }
+
+    @Test
+    fun link_hubWithUnknownEvent_opensTheBrowser() {
+        launch("https://events.ccc.de/congress/2026/hub/event/brand-new/")
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { shadowOf(application).peekNextStartedActivity() != null }
+        val browser = shadowOf(application).nextStartedActivity
+        assertEquals("https://events.ccc.de/congress/2026/hub/event/brand-new/", browser.dataString)
+        assertNotNull("Else it comes back to this app", browser.selector)
     }
 
     @Test
@@ -88,10 +119,15 @@ class LinkTest {
             "taktfahrplan://event/${"x".repeat(100_000)}",
             "taktfahrplan://plan/talk",
             "https://event/talk",
+            "http://events.ccc.de.example.org/congress/2026/hub/event/talk/",
+            "https://events.ccc.de/congress/2025/hub/event/talk/",
+            "https://events.ccc.de/congress/2026/hub/event/a%2Fb/",
+            "https://events.ccc.de/congress/2026/hub/event/${"x".repeat(201)}/",
         )
         for (uri in nonsense) {
             assertNull(uri.take(60), link(uri).placeToOpen())
             assertNull(uri.take(60), link(uri).eventToOpen())
+            assertNull(uri.take(60), link(uri).hubEventToOpen())
         }
         assertNull(link("taktfahrplan://room/fork").setAction(Intent.ACTION_SEND).placeToOpen())
 
@@ -108,6 +144,12 @@ class LinkTest {
         assertEquals(MainActivity::class.java.name, opener("taktfahrplan://room/fork"))
         assertEquals(MainActivity::class.java.name, opener("taktfahrplan://event/talk"))
         assertNull(opener("taktfahrplan://plan/talk"))
+        for (path in listOf("event/talk", "event/talk/", "en/event/talk/", "de/event/talk")) {
+            assertEquals(path, MainActivity::class.java.name, opener("https://events.ccc.de/congress/2026/hub/$path"))
+        }
+        for (path in listOf("2026/hub/event/talk/edit", "2026/hub/", "2026/hub/assembly/talk/", "2025/hub/event/talk/")) {
+            assertNull(path, opener("https://events.ccc.de/congress/$path"))
+        }
     }
 
     private fun link(uri: String) = Intent(Intent.ACTION_VIEW, Uri.parse(uri))

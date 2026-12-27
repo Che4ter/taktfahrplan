@@ -52,10 +52,13 @@ import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLeve
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -197,7 +200,19 @@ class EventScreenTest {
     }
 
     @Test
+    fun eventScreen_hub_opensInTheBrowserAndNotInThisApp() {
+        show(content)
+
+        composeRule.onNodeWithText("Open in the Hub").performScrollTo().performClick()
+
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(talk.hubUrl, intent.dataString)
+        assertNotNull(intent.selector)
+    }
+
+    @Test
     fun eventScreen_noBrowser_saysSo() {
+        shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
         val noBrowser = object : UriHandler {
             override fun openUri(uri: String) = throw IllegalArgumentException("No app for $uri")
         }

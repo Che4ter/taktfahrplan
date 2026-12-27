@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.hubEventSlug
 import app.taktfahrplan.navigation.TopLevelDestination
 
 private const val ACTION_OPEN_EVENT = "app.taktfahrplan.OPEN_EVENT"
@@ -26,6 +27,7 @@ internal fun eventIntent(context: Context, id: SessionId): Intent =
 
 private const val LINK_SCHEME = "taktfahrplan"
 private val linkedEvent = Regex("[a-zA-Z0-9-]{1,100}")
+private val linkedHubEvent = Regex("[a-zA-Z0-9_-]{1,200}")
 
 /** Longer than any name of a room or on the map. */
 private const val MAX_PLACE_LENGTH = 100
@@ -42,6 +44,10 @@ internal fun Intent.eventToOpen(): SessionId? {
     }
     return id?.takeIf { it.isNotBlank() && it.length <= MAX_ID_LENGTH }?.let(::SessionId)
 }
+
+/** The event in the hub that this link leads to, by the last part of its address, or `null` if it is no such link. */
+internal fun Intent.hubEventToOpen(): String? =
+    dataString?.takeIf { action == Intent.ACTION_VIEW }?.let(::hubEventSlug)?.takeIf(linkedHubEvent::matches)
 
 /** The name of a place, or what c3nav calls it, whose events this intent opens. Any website can send one with any text. */
 internal fun Intent.placeToOpen(): String? = linkTo("room")?.trim()
@@ -82,6 +88,14 @@ internal class EventInbox : ViewModel() {
     var place: String? by mutableStateOf(null)
         private set
 
+    /** Which event is to be opened instead, see [hubEventToOpen]. */
+    var hubEvent: String? by mutableStateOf(null)
+        private set
+
+    fun receiveHubEvent(slug: String) {
+        hubEvent = slug
+    }
+
     fun receive(id: SessionId) {
         event = id
     }
@@ -98,5 +112,6 @@ internal class EventInbox : ViewModel() {
         event = null
         destination = null
         place = null
+        hubEvent = null
     }
 }

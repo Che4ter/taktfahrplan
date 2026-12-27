@@ -69,6 +69,7 @@ class SettingsScreenTest {
         appearance = Appearance.System,
         reminders = true,
         notifications = NotificationState(allowed = true, liveUpdates = true),
+        linkOpener = LinkOpener.Other,
     )
 
     @Test
@@ -269,6 +270,28 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_eventLinks_sayWhereTheyOpenAndLeadToTheSettings() {
+        var opened = 0
+        var uiState by mutableStateOf(content.copy(linkOpener = LinkOpener.FahrplanApp))
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onOpenLinkSettings = { opened++ }, onSaveFailedShown = {}, onBack = {}, onImport = {})
+            }
+        }
+
+        listOf(
+            LinkOpener.FahrplanApp to "They open in the Fahrplan app",
+            LinkOpener.Other to "They open in the browser",
+            LinkOpener.ThisApp to "They open in this app",
+        ).forEach { (opener, title) ->
+            uiState = content.copy(linkOpener = opener)
+            composeRule.onNodeWithText(title).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        }
+
+        assertEquals(3, opened)
+    }
+
+    @Test
     fun settingsScreen_launcherWithoutWidgets_doesNotMentionThem() {
         show(content, onAddWidget = null)
 
@@ -281,7 +304,7 @@ class SettingsScreenTest {
         var uiState by mutableStateOf(content)
         composeRule.setContent {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {}, onImport = {})
+                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onOpenLinkSettings = {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {}, onImport = {})
             }
         }
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
@@ -395,6 +418,7 @@ class SettingsScreenTest {
                     onSetAppearance = onSetAppearance,
                     onSetReminders = onSetReminders,
                     onOpenNotificationPage = onOpenNotificationPage,
+                    onOpenLinkSettings = {},
                     onSaveFailedShown = {},
                     onBack = onBack,
                     onImport = onImport,

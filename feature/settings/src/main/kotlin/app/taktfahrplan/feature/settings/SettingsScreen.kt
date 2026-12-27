@@ -70,6 +70,7 @@ internal fun SettingsScreen(
     onSetAppearance: (Appearance) -> Unit,
     onSetReminders: (Boolean) -> Unit,
     onOpenNotificationPage: (NotificationPage) -> Unit,
+    onOpenLinkSettings: () -> Unit,
     onSaveFailedShown: () -> Unit,
     onBack: () -> Unit,
     onImport: () -> Unit,
@@ -113,6 +114,7 @@ internal fun SettingsScreen(
                 AppearanceSection(content.appearance, onSetAppearance)
                 ColorSection(content.colorMode, onSetColorMode)
                 NotificationSection(content.reminders, content.notifications, onSetReminders, onOpenNotificationPage)
+                LinkSection(content.linkOpener, onOpenLinkSettings)
                 if (onAddWidget != null) WidgetSection(onAddWidget)
                 if (updates != null) Section(R.string.settings_updates, updates)
                 // What can be set comes first, what is only there to read comes last.
@@ -212,6 +214,18 @@ private fun NotificationSection(
         system.liveUpdates?.let { on ->
             val details = if (on) R.string.settings_live_updates_on else R.string.settings_live_updates_off
             PageLink(R.string.settings_live_updates, details) { onOpen(NotificationPage.LiveUpdates) }
+        }
+    }
+}
+
+/** One step at a time. When the visitor comes back from the system, the next one is there. */
+@Composable
+private fun LinkSection(opener: LinkOpener, onOpen: () -> Unit) {
+    Section(R.string.settings_links) {
+        when (opener) {
+            LinkOpener.ThisApp -> PageLink(R.string.settings_links_here, R.string.settings_links_here_details, onOpen = onOpen)
+            LinkOpener.FahrplanApp -> PageLink(R.string.settings_links_fahrplan, R.string.settings_links_fahrplan_details, onOpen = onOpen)
+            LinkOpener.Other -> PageLink(R.string.settings_links_browser, R.string.settings_links_browser_details, onOpen = onOpen)
         }
     }
 }

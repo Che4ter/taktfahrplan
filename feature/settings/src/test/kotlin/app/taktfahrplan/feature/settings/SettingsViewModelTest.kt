@@ -157,7 +157,7 @@ class SettingsViewModelTest {
     }
 
     private fun viewModel(languages: LanguageSettings = system) =
-        SettingsViewModel(repository, languages, notifications)
+        SettingsViewModel(repository, languages, notifications, FakeEventLinks())
 
     private fun TestScope.collected(languages: LanguageSettings = system): SettingsViewModel {
         val viewModel = viewModel(languages)

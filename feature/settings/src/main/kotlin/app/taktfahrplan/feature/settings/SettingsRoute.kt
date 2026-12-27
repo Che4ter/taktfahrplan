@@ -40,6 +40,7 @@ fun SettingsRoute(
         onSetAppearance = viewModel::setAppearance,
         onSetReminders = viewModel::setReminders,
         onOpenNotificationPage = viewModel::openNotificationPage,
+        onOpenLinkSettings = viewModel::openLinkSettings,
         onSaveFailedShown = viewModel::onSaveFailedShown,
         onBack = onBack,
         onImport = onImport,

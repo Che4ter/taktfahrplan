@@ -19,14 +19,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The language and what notifications may do come from the system, everything else from the settings of the app. */
+/** The language, what notifications may do and what opens links come from the system, everything else from the settings of the app. */
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val languageSettings: LanguageSettings,
     private val notificationAccess: NotificationAccess,
+    private val eventLinks: EventLinks,
 ) : ViewModel() {
     private val language = MutableStateFlow(languageSettings.current())
     private val notifications = MutableStateFlow(notificationAccess.current())
+    private val linkOpener = MutableStateFlow(eventLinks.current())
     private val saveFailed = MutableStateFlow(false)
 
     internal val uiState: StateFlow<SettingsUiState> =
@@ -34,14 +36,16 @@ class SettingsViewModel(
             language,
             settingsRepository.settings,
             notifications,
+            linkOpener,
             saveFailed,
-        ) { language, settings, notifications, saveFailed ->
+        ) { language, settings, notifications, linkOpener, saveFailed ->
             SettingsUiState.Content(
                 language = language,
                 colorMode = settings.colorMode,
                 appearance = settings.appearance,
                 reminders = settings.reminders,
                 notifications = notifications,
+                linkOpener = linkOpener,
                 saveFailed = saveFailed,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
@@ -55,6 +59,7 @@ class SettingsViewModel(
     fun refresh() {
         language.value = languageSettings.current()
         notifications.value = notificationAccess.current()
+        linkOpener.value = eventLinks.current()
     }
 
     fun setColorMode(mode: ColorMode) = update { it.copy(colorMode = mode) }
@@ -64,6 +69,8 @@ class SettingsViewModel(
     fun setReminders(wanted: Boolean) = update { it.copy(reminders = wanted) }
 
     fun openNotificationPage(page: NotificationPage) = notificationAccess.open(page)
+
+    fun openLinkSettings() = eventLinks.openSettings(linkOpener.value)
 
     private fun update(transform: (Settings) -> Settings) {
         viewModelScope.launch {
@@ -84,8 +91,9 @@ class SettingsViewModel(
             settingsRepository: SettingsRepository,
             languageSettings: LanguageSettings,
             notificationAccess: NotificationAccess,
+            eventLinks: EventLinks,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SettingsViewModel(settingsRepository, languageSettings, notificationAccess) }
+            initializer { SettingsViewModel(settingsRepository, languageSettings, notificationAccess, eventLinks) }
         }
     }
 }

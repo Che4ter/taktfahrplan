@@ -34,6 +34,17 @@
     <string name="settings_live_updates_on">The countdown also shows in the status bar and on the lock screen.</string>
     <string name="settings_live_updates_off">Off, so reminders come as normal notifications</string>
 
+    <!-- Which app opens a link to an event. The texts below say what to do in the system settings, where a tap leads. -->
+    <string name="settings_links">Links to events</string>
+    <string name="settings_links_here">They open in this app</string>
+    <string name="settings_links_here_details">Links to events.ccc.de that somebody shares with you</string>
+    <!-- “Add link” is what Android calls it. -->
+    <string name="settings_links_browser">They open in the browser</string>
+    <string name="settings_links_browser_details">To open them here, tap this, then “Add link”, and choose events.ccc.de.</string>
+    <!-- The Fahrplan app is another app. -->
+    <string name="settings_links_fahrplan">They open in the Fahrplan app</string>
+    <string name="settings_links_fahrplan_details">Android gives them to one app only. To open them here, tap this and turn off links for the Fahrplan app. Then come back for the second step.</string>
+
     <!-- Only if the launcher takes widgets from an app -->
     <string name="settings_widget">Home screen</string>
     <string name="settings_widget_add">Add widget</string>

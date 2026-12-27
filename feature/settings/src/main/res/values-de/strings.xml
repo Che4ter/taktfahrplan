@@ -31,6 +31,17 @@
     <string name="settings_live_updates_on">Der Countdown steht auch in der Statusleiste und auf dem Sperrbildschirm.</string>
     <string name="settings_live_updates_off">Aus, deshalb kommen Erinnerungen als normale Benachrichtigungen</string>
 
+    <!-- Which app opens a link to an event. The texts below say what to do in the system settings, where a tap leads. -->
+    <string name="settings_links">Links zu Events</string>
+    <string name="settings_links_here">Sie öffnen sich in dieser App</string>
+    <string name="settings_links_here_details">Links zu events.ccc.de, die jemand mit dir teilt</string>
+    <!-- «Link hinzufügen» is what Android calls it. -->
+    <string name="settings_links_browser">Sie öffnen sich im Browser</string>
+    <string name="settings_links_browser_details">Damit sie sich hier öffnen, tippe hier, dann auf «Link hinzufügen», und wähle events.ccc.de.</string>
+    <!-- The Fahrplan app is another app. -->
+    <string name="settings_links_fahrplan">Sie öffnen sich in der Fahrplan-App</string>
+    <string name="settings_links_fahrplan_details">Android gibt sie nur einer App. Damit sie sich hier öffnen, tippe hier und schalte Links bei der Fahrplan-App aus. Komm dann für den zweiten Schritt zurück.</string>
+
     <!-- Only if the launcher takes widgets from an app -->
     <string name="settings_widget">Startbildschirm</string>
     <string name="settings_widget_add">Widget hinzufügen</string>

@@ -14,9 +14,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.hubEventSlug
+import app.taktfahrplan.core.model.hubEventUrl
 import app.taktfahrplan.core.model.searchForPlace
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
+import app.taktfahrplan.core.ui.openInBrowser
 import app.taktfahrplan.feature.plan.importing.readImportFile
 import app.taktfahrplan.navigation.AppNavigation
 import app.taktfahrplan.navigation.rememberNavigator
@@ -40,6 +43,7 @@ class MainActivity : ComponentActivity() {
         val event = if (isNew) intent.eventToOpen() else null
         val destination = if (isNew) intent.destinationToOpen() else null
         val place = if (isNew) intent.placeToOpen() else null
+        val hubEvent = if (isNew) intent.hubEventToOpen() else null
         // Every ViewModel gets the extras of this intent as its first saved state. Any app can start this activity,
         // and the system brings the original intent back each time, so this comes before anything else.
         intent = intent.withoutContent()
@@ -50,6 +54,7 @@ class MainActivity : ComponentActivity() {
         if (event != null) eventInbox.receive(event)
         if (destination != null) eventInbox.receive(destination)
         if (place != null) eventInbox.receivePlace(place)
+        if (hubEvent != null) eventInbox.receiveHubEvent(hubEvent)
         val container = (application as AppContainerOwner).container
         val uiModeManager = getSystemService(UiModeManager::class.java)
         lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
@@ -91,6 +96,15 @@ class MainActivity : ComponentActivity() {
                     eventInbox.onOpened()
                 }
             }
+            val hubEvent = eventInbox.hubEvent
+            LaunchedEffect(hubEvent) {
+                if (hubEvent != null) {
+                    val session = container.data.scheduleRepository.sessions.first().find { hubEventSlug(it.hubUrl) == hubEvent }
+                    // The schedule on this phone can be older than the link.
+                    if (session != null) navigator.openEvent(EventKey(session.id)) else openInBrowser(hubEventUrl(hubEvent))
+                    eventInbox.onOpened()
+                }
+            }
             TaktfahrplanTheme {
                 AppNavigation(container, navigator)
                 ReminderPermission(container.notifications)
@@ -124,6 +138,7 @@ class MainActivity : ComponentActivity() {
         intent.eventToOpen()?.let(eventInbox::receive)
         intent.destinationToOpen()?.let(eventInbox::receive)
         intent.placeToOpen()?.let(eventInbox::receivePlace)
+        intent.hubEventToOpen()?.let(eventInbox::receiveHubEvent)
     }
 
     private fun receiveFile(uri: Uri) {

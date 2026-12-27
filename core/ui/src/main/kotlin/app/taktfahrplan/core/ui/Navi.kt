@@ -3,6 +3,7 @@ package app.taktfahrplan.core.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.net.toUri
 import app.taktfahrplan.core.model.Way
 
@@ -22,6 +23,13 @@ private fun Context.open(intent: Intent): Boolean = try {
     true
 } catch (_: ActivityNotFoundException) {
     false
+}
+
+/** Opens [url] in the browser, even if this or another app takes such links. Returns whether there is a browser. */
+public fun Context.openInBrowser(url: String): Boolean {
+    // The selector decides which app it is, and an address without a host fits browsers only.
+    val anyPage = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
+    return open(Intent(Intent.ACTION_VIEW, url.toUri()).apply { selector = anyPage })
 }
 
 /** Opens Congress Navi, the other app that shows ways. Returns whether it is there. */

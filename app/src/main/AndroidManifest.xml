@@ -47,6 +47,19 @@
                 <data android:host="event" />
                 <data android:host="room" />
             </intent-filter>
+
+            <!-- The events in the hub, as shared. The CCC confirms only the Fahrplan app, so the visitor has to choose this one. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="events.ccc.de" />
+                <data android:pathAdvancedPattern="/congress/2026/hub/event/[^/]+" />
+                <data android:pathAdvancedPattern="/congress/2026/hub/event/[^/]+/" />
+                <data android:pathAdvancedPattern="/congress/2026/hub/[a-z]{2}/event/[^/]+" />
+                <data android:pathAdvancedPattern="/congress/2026/hub/[a-z]{2}/event/[^/]+/" />
+            </intent-filter>
         </activity>
 
         <!-- In a task of its own, so that a tap on a notification does not bring the app to the front first. -->

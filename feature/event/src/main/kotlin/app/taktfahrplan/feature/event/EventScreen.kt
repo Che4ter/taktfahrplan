@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
@@ -96,6 +97,7 @@ import app.taktfahrplan.core.ui.isHubUrl
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.languageNames
 import app.taktfahrplan.core.ui.mediaText
+import app.taktfahrplan.core.ui.openInBrowser
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import app.taktfahrplan.core.ui.sessionColors
@@ -553,8 +555,10 @@ private fun Texts(texts: EventTexts) {
 
 @Composable
 private fun HubLink(url: String) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    FilledTonalButton(onClick = { uriHandler.openUri(url) }, shape = MaterialTheme.shapes.medium) {
+    // The visitor is in the app that such links may lead to. Without a browser the handler says so.
+    FilledTonalButton(onClick = { if (!context.openInBrowser(url)) uriHandler.openUri(url) }, shape = MaterialTheme.shapes.medium) {
         Icon(painterResource(TaktfahrplanIcons.OpenInNew), contentDescription = null, Modifier.size(iconSize()))
         Text(stringResource(R.string.event_open_in_hub), Modifier.padding(start = 8.dp))
     }
