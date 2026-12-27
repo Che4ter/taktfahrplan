@@ -131,6 +131,8 @@ internal fun ScheduleScreen(
             val filterMoves = rememberSaveable(saver = FilterMoves.Saver) { FilterMoves() }
             val nowJob = remember { mutableStateOf<Job?>(null) }
             val selectDay = { day: CongressDay ->
+                nowJob.value?.cancel()
+                filterMoves.isGoingToNow = false
                 onSelectDay(day)
                 dayInView.onTap(day)
                 showBars()
