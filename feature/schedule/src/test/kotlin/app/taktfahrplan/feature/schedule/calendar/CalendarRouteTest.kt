@@ -41,6 +41,7 @@ import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
 import app.taktfahrplan.feature.schedule.clockAt
+import app.taktfahrplan.feature.schedule.whatsNext
 import app.taktfahrplan.feature.schedule.session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -73,7 +74,8 @@ class CalendarRouteTest {
     @Composable
     private fun Screen() {
         val viewModel = remember {
-            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), clock, savedState, Dispatchers.Main)
+            val whatsNext = whatsNext(schedule, plan, clock)
+            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), whatsNext, clock, savedState, Dispatchers.Main)
         }
         TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
     }

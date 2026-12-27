@@ -143,6 +143,8 @@
     <!-- Title above events that started before the hour and are still on -->
     <string name="calendar_already_running">Already running</string>
     <string name="calendar_all_rooms">Show all rooms in the calendar</string>
+    <!-- Read out after the title of the event that the visitor has to leave for next -->
+    <string name="calendar_next">Your next event</string>
     <string name="calendar_zoom_in">Zoom in</string>
     <string name="calendar_zoom_out">Zoom out</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->

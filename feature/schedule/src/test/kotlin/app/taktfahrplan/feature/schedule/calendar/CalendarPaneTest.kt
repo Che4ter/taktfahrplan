@@ -52,6 +52,7 @@ import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
@@ -62,6 +63,7 @@ import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.ScheduleToolbar
 import app.taktfahrplan.feature.schedule.ScheduleUiState
 import app.taktfahrplan.feature.schedule.ScopeCounter
+import app.taktfahrplan.feature.schedule.at
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
@@ -555,6 +557,20 @@ class CalendarPaneTest {
         val item = composeRule.runOnIdle { state.someBlock() }
         val track = ApplicationProvider.getApplicationContext<Context>().getString(trackName(checkNotNull(item.row.track)))
         blockOf(item).assert(hasContentDescription(", Main stage, $track", substring = true))
+    }
+
+    @Test
+    fun screenReader_nextEvent_hearsThatItIsNext() {
+        val state = CalendarZoomState()
+        val talks = congressSessions().filter { congressRooms()[it.roomId]?.name == "access" && it.start >= at("28T14:30") }.sortedBy { it.start }.take(2)
+        show(state, mutableStateOf(congressContent(plan = planOf(*talks.map { it to PickState.Going }.toTypedArray()))))
+        val (next, after) = composeRule.runOnIdle {
+            val items = checkNotNull(state.day).items.filterIsInstance<SessionItem>()
+            talks.map { talk -> items.first { it.key == talk.id.value } }
+        }
+
+        blockOf(next).assert(hasContentDescription("${next.row.title}, Your next event, ", substring = true))
+        blockOf(after).assert(!hasContentDescription("Your next event", substring = true))
     }
 
     @Test

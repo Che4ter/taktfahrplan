@@ -58,6 +58,7 @@ import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.spokenPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
+import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.timedPicks
 import kotlinx.coroutines.coroutineScope
@@ -92,7 +93,7 @@ internal fun SessionBlock(
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
     val pickMotion = rememberPickMotion(row.pick, painter.look)
     val fade = remember(state) { CardFade(state.fades) }
-    val description = spokenText(row, time, colorMode)
+    val description = spokenText(row, item.isNext, time, colorMode)
     val pick = stringResource(pickName(row.pick))
     val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown)
     Spacer(
@@ -124,8 +125,9 @@ internal val ScheduleRow.pickMenuState: PickMenuState
 
 @Composable
 @ReadOnlyComposable
-private fun spokenText(row: ScheduleRow, time: String, colorMode: ColorMode): String = listOfNotNull(
+private fun spokenText(row: ScheduleRow, isNext: Boolean, time: String, colorMode: ColorMode): String = listOfNotNull(
     row.title,
+    stringResource(R.string.calendar_next).takeIf { isNext },
     stringResource(CoreUiR.string.session_cancelled).takeIf { row.cancelled },
     stringResource(CoreUiR.string.session_dismissed).takeIf { row.turnedDown },
     row.speakers,

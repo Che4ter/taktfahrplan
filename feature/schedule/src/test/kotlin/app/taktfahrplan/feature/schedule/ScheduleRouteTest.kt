@@ -108,8 +108,9 @@ class ScheduleRouteTest {
         settings: FakeSettingsRepository = FakeSettingsRepository(Settings(scheduleView = view, pickHintShown = true)),
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
-        val viewModel =
-            ScheduleViewModel(schedule, plan, settings, FakePlanNewsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
+        val viewModel = ScheduleViewModel(
+            schedule, plan, settings, FakePlanNewsRepository(), whatsNext(schedule, plan, clock), clock, SavedStateHandle(), Dispatchers.Main,
+        )
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             pressBack = back::onBackPressed

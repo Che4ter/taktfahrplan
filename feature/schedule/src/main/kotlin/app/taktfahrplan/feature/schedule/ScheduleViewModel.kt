@@ -7,19 +7,20 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
@@ -30,7 +31,6 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.nearestCongressDay
-import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -57,6 +57,7 @@ class ScheduleViewModel(
     planRepository: PlanRepository,
     private val settingsRepository: SettingsRepository,
     planNews: PlanNewsRepository,
+    whatsNext: WhatsNext,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -78,11 +79,12 @@ class ScheduleViewModel(
             planNews.changes,
             scheduleRepository.newSessions,
         ) { sessions, rooms, changes, added -> Schedule(sessions, rooms, changes.associateBy { it.id }, added) },
-        planRepository.plan,
+        whatsNext.moments,
         shownSettings,
         scheduleRepository.syncState,
-        combine(input, clock.everyMinute(), ::Pair),
-    ) { schedule, plan, settings, sync, (input, now) -> Sources(schedule, plan, settings, sync, now, input) }
+        input,
+        ::Sources,
+    )
         // While one state is built, only the latest sources wait.
         .conflate()
         .map { it.toUiState() }
@@ -191,6 +193,7 @@ class ScheduleViewModel(
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
             planNews: PlanNewsRepository,
+            whatsNext: WhatsNext,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -199,6 +202,7 @@ class ScheduleViewModel(
                     planRepository,
                     settingsRepository,
                     planNews,
+                    whatsNext,
                     clock,
                     createSavedStateHandle(),
                 )
@@ -215,17 +219,16 @@ private fun Settings.hintFor(state: ScheduleUiState.Content): PickHint? = when {
 
 private class Sources(
     val schedule: Schedule,
-    val plan: Plan,
+    val moment: Moment,
     val settings: Settings,
     val sync: SyncState,
-    val now: Instant,
     val input: ScheduleInput,
 ) {
     fun toUiState(): ScheduleUiState {
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
-            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, plan, settings, sync, now, input)
+            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, moment, settings, sync, input)
             error != null -> ScheduleUiState.Offline(error, retrying = sync.running)
             else -> ScheduleUiState.Loading
         }
