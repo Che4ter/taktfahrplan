@@ -13,7 +13,8 @@ class CalendarScaleTest {
 
     @Test
     fun levels_fewColumns_shareTheWidthUpToALimit() {
-        assertEquals(355f / 2, path(columns = 2f).at(1f).columnWidth, 0.01f)
+        val margin = metrics().endPadding
+        assertEquals((355f - margin) / 2, path(columns = 2f).at(1f).columnWidth, 0.01f)
         assertEquals(280f, path(columns = 1f).at(1f).columnWidth, 0.01f)
     }
 
