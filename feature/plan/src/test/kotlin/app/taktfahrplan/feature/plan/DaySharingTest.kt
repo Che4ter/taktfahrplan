@@ -51,10 +51,10 @@ class DaySharingTest {
     private val maybe = entry(session("maybe", title = "Perhaps"), PickState.Maybe)
     private val gone = entry(session("gone", title = "Gone").copy(cancelled = true), PickState.Going)
     private val dinner = PlanEntry(
-        PlanItem.Own(1, "Dinner with the crew", berlin("27T17:10"), berlin("27T18:00"), lab.id), lab, isOver = false, isNext = false,
+        PlanItem.Own(1, "Dinner with the crew", berlin("27T17:10"), berlin("27T18:00"), lab.id), lab, isOver = false, departure = null,
     )
 
-    private fun entry(session: Session, state: PickState) = PlanEntry(PlanItem.Picked(session, state), fork, isOver = false, isNext = false)
+    private fun entry(session: Session, state: PickState) = PlanEntry(PlanItem.Picked(session, state), fork, isOver = false, departure = null)
 
     private fun show(vararg rows: PlanRow) = composeRule.setContent {
         TaktfahrplanTheme { ShareDayButton(CongressDay.Day1, rows.toList()) }

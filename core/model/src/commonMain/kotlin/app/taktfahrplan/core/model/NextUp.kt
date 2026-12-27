@@ -37,12 +37,15 @@ public sealed interface Departure {
     public data class Running(val since: Duration) : Departure
 }
 
-/** What to do about this item at [now]. */
-public fun NextUp.departureAt(now: Instant): Departure = when {
-    item.start <= now -> Departure.Running(now - item.start)
-    walk == null || walk == Duration.ZERO -> Departure.StartsIn(item.start - now)
-    leaveAt <= now -> Departure.LeaveNow
-    else -> Departure.LeaveIn(leaveAt - now)
+/** What to do about this item at [now]. Counts whole minutes, so that it is the same for all of a minute. */
+public fun NextUp.departureAt(now: Instant): Departure {
+    val minute = Instant.fromEpochSeconds(now.epochSeconds - now.epochSeconds.mod(60))
+    return when {
+        item.start <= minute -> Departure.Running(minute - item.start)
+        walk == null || walk == Duration.ZERO -> Departure.StartsIn(item.start - minute)
+        leaveAt <= minute -> Departure.LeaveNow
+        else -> Departure.LeaveIn(leaveAt - minute)
+    }
 }
 
 /**

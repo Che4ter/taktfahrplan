@@ -18,6 +18,7 @@ import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.buildTimeline
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.congressDayOf
+import app.taktfahrplan.core.model.departureAt
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.hasPlace
 import app.taktfahrplan.core.model.nearestCongressDay
@@ -58,7 +59,7 @@ private class RowBuilder(
     private val changes: Map<SessionId, UnseenChange>,
 ) {
     private val now = moment.now
-    private val next = moment.next?.item
+    private val next = moment.next
     private val sessions = moment.outlook.sessions
     private val rooms = moment.outlook.rooms
     private val byId: Map<SessionId, Session> by lazy { sessions.associateBy { it.id } }
@@ -89,7 +90,8 @@ private class RowBuilder(
             item = item,
             room = rooms[item.roomId],
             isOver = item.end <= now,
-            isNext = item == next,
+            departure = next?.takeIf { it.item == item }?.departureAt(now),
+            isWalkEstimate = next?.isWalkEstimate == true,
             change = (item as? PlanItem.Picked)?.let { changes[it.session.id] },
         )
 

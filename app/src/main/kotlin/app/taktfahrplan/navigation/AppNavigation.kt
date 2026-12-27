@@ -2,7 +2,6 @@ package app.taktfahrplan.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -143,9 +141,7 @@ private fun TopLevelItem(
     NavigationSuiteItem(
         selected = selected,
         onClick = onClick,
-        icon = {
-            Icon(painterResource(if (selected) destination.selectedIcon else destination.icon), contentDescription = null)
-        },
+        icon = { TopLevelIcon(destination, selected) },
         label = {
             Text(
                 text = stringResource(destination.label),

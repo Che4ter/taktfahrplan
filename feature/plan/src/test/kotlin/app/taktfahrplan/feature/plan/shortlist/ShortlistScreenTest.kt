@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -43,6 +47,7 @@ import app.taktfahrplan.feature.plan.capture
 import app.taktfahrplan.feature.plan.fork
 import app.taktfahrplan.feature.plan.session
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -149,6 +154,21 @@ class ShortlistScreenTest {
         listOf("No", "Maybe", "Going").forEach { composeRule.onNodeWithText(it).performClick() }
 
         assertEquals(listOf<Any?>(talk.id to Vote.No, talk.id to Vote.Maybe, talk.id to Vote.Going), events)
+    }
+
+    /** Yellow says that something is in the plan, so not before that. */
+    @Test
+    fun shortlistScreen_buttons_areNotYellow() {
+        var plan = Color.Unspecified
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                plan = TaktfahrplanTheme.colors.plan
+                Screen(content)
+            }
+        }
+
+        val button = composeRule.onNodeWithText("Going").captureToImage().toPixelMap()
+        assertFalse(button.buffer.any { it == plan.toArgb() })
     }
 
     @Test

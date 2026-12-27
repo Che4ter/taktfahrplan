@@ -16,14 +16,12 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -58,6 +55,8 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.ui.ContentSheet
+import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberClosableSheet
@@ -72,7 +71,6 @@ internal const val NEW_ENTRY = 0L
 private const val DEFAULT_MINUTES = 60L
 
 /** Adds an own entry on [day], or changes or deletes [entry]. */
-@OptIn(ExperimentalMaterial3Api::class) // reason: the only modal sheet of Material 3
 @Composable
 internal fun OwnEntrySheet(
     entry: PlanItem.Own?,
@@ -89,7 +87,7 @@ internal fun OwnEntrySheet(
     // What the sheet was opened with. The next day can begin in the meantime, and the plan then shows that one.
     val openedDay = rememberSaveable { day }
     val openedEntry = rememberSaveable { entry?.id ?: NEW_ENTRY }
-    ModalBottomSheet(onClosed, sheetState = sheet.state, containerColor = MaterialTheme.colorScheme.surface) {
+    ContentSheet(sheet, onClosed) {
         OwnEntryForm(
             input = input,
             entryId = openedEntry.takeIf { it != NEW_ENTRY },
@@ -164,11 +162,7 @@ internal fun OwnEntryForm(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(if (entryId == null) UiR.string.own_entry else R.string.own_edit),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-        )
+        SheetTitle(stringResource(if (entryId == null) UiR.string.own_entry else R.string.own_edit))
         val isTitleWrong = input.hasTried && !draft.isTitleValid
         OutlinedTextField(
             state = input.title,

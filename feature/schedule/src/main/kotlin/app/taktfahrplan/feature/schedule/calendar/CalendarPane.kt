@@ -75,6 +75,8 @@ internal fun CalendarPane(
     state: ScheduleUiState.Content,
     day: CalendarDay,
     zoomState: CalendarZoomState,
+    /** Not while it leaves the screen for another day. */
+    isCurrent: Boolean = true,
     onOpenSession: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
     onSetTurnedDown: (SessionId, Boolean) -> Unit,
@@ -105,7 +107,11 @@ internal fun CalendarPane(
         launch { zoomState.fades.run(fadeSpec) }
     }
     val entrance = remember(zoomState) { Entrance() }
-    LaunchedEffect(zoomState, day.day, state.choice) {
+    LaunchedEffect(zoomState, day.day, state.choice, isCurrent) {
+        if (!isCurrent) {
+            entrance.isOver = false
+            return@LaunchedEffect
+        }
         if (state.filter.activeCount > 0) {
             // A day that comes in is at the right place from the start.
             zoomState.showNearestIfEmpty(animated = entrance.isOver, onFilter)

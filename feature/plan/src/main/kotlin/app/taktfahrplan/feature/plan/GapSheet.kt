@@ -5,26 +5,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.ui.ContentSheet
+import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.rememberClosableSheet
 import app.taktfahrplan.core.ui.timeRangeText
 
 /** What fits a gap. Any choice for a session closes the sheet. */
-@OptIn(ExperimentalMaterial3Api::class) // reason: the only modal sheet of Material 3
 @Composable
 internal fun GapSheet(
     gap: PlanRow.Gap,
@@ -36,7 +31,7 @@ internal fun GapSheet(
     onClosed: () -> Unit,
 ) {
     val sheet = rememberClosableSheet()
-    ModalBottomSheet(onClosed, sheetState = sheet.state, containerColor = MaterialTheme.colorScheme.surface) {
+    ContentSheet(sheet, onClosed) {
         GapSheetContent(
             gap = gap,
             colorMode = colorMode,
@@ -77,10 +72,9 @@ internal fun GapSheetContent(
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         item(key = "heading", contentType = "heading") {
-            Text(
+            SheetTitle(
                 text = stringResource(R.string.plan_free, timeRangeText(gap.from, gap.until)),
-                modifier = Modifier.padding(start = 4.dp, bottom = 12.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
             )
         }
         items(gap.events, key = { it.session.id.value }, contentType = { "event" }) { event ->

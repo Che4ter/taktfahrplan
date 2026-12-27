@@ -18,6 +18,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
@@ -77,7 +78,8 @@ class NowScreenshotTest {
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_stream() {
         val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
-        capture { Now(content("27T14:40", planOf(talks[1])).withStreams(listOf(live))) }
+        val maybe = live.copy(id = SessionId("maybe"), title = "A talk that may be worth it", isMaybe = true)
+        capture { Now(content("27T14:40", planOf(talks[1])).withStreams(listOf(live, maybe))) }
     }
 
     @Test

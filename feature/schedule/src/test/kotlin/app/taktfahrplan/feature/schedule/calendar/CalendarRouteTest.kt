@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -301,6 +302,48 @@ class CalendarRouteTest {
         clock.advanceBy(1.minutes)
         composeRule.mainClock.advanceTimeBy(61_000)
         composeRule.runOnIdle { assertShowsNow() }
+    }
+
+    @Test
+    fun now_anotherDayWhileItZooms_arrivesAtTheSameZoom() {
+        composeRule.setContent { Screen() }
+        val finished = zoomToNowAndLeave(after = 3_000)
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+
+        val interrupted = zoomToNowAndLeave(after = 48)
+
+        assertEquals(finished, interrupted)
+    }
+
+    private fun zoomToNowAndLeave(after: Long): String {
+        repeat(4) { if (composeRule.onNodeWithContentDescription("Zoom out").isEnabled()) composeRule.onNodeWithContentDescription("Zoom out").performClick() }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        nowButton().performClick()
+        composeRule.mainClock.advanceTimeBy(after)
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+        composeRule.mainClock.autoAdvance = true
+        return composeRule.runOnIdle { timeInView() }
+    }
+
+    private fun SemanticsNodeInteraction.isEnabled() = SemanticsProperties.Disabled !in fetchSemanticsNode().config
+
+    @Test
+    fun filter_backFromAnotherDayWhileItSlides_movesToTheNearestEventAgain() {
+        grow()
+        composeRule.setContent { Screen() }
+        showOnlyNew()
+        repeat(3) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 900f), Offset(600f, 1700f)) } }
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsNotDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithContentDescription("Wednesday, December 30").performClick()
+        composeRule.mainClock.advanceTimeBy(64)
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(added.title, substring = true).assertIsDisplayed()
     }
 
     @Test

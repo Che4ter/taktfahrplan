@@ -129,9 +129,11 @@ internal fun ScheduleScreen(
             var filterOpen by rememberSaveable { mutableStateOf(false) }
             val currentState by rememberUpdatedState(uiState)
             val filterMoves = rememberSaveable(saver = FilterMoves.Saver) { FilterMoves() }
+            SideEffect { filterMoves.show(uiState.day) }
             val nowJob = remember { mutableStateOf<Job?>(null) }
             val selectDay = { day: CongressDay ->
-                nowJob.value?.cancel()
+                // A zoom that is running goes on, the other day takes it over.
+                if (filterMoves.isGoingToNow) nowJob.value?.cancel()
                 filterMoves.isGoingToNow = false
                 onSelectDay(day)
                 dayInView.onTap(day)
@@ -217,6 +219,7 @@ internal fun ScheduleScreen(
                                 state = shown,
                                 day = shown.calendar,
                                 zoomState = calendars[shown.day],
+                                isCurrent = shown === uiState,
                                 onOpenSession = onOpenSession,
                                 onSetPick = onSetPick,
                                 onSetTurnedDown = onSetTurnedDown,
@@ -333,28 +336,46 @@ internal val ScheduleUiState.Content.choice: FilterChoice
 
 private class Shown(var choice: FilterChoice)
 
-private val ScheduleUiState.Content.dayAndChoice: Pair<CongressDay, FilterChoice>
-    get() = day to choice
-
 /**
  * Lets the calendar look for the nearest event once for each day and filter, also if it left the screen in between.
  * Not where the visitor asked for the current time.
  */
 internal class FilterMoves(private var handled: String? = null) {
+    private var day: CongressDay? = null
+
     /** From the tap until the day of today is there. */
     var isGoingToNow = false
 
+    /** Every day looks again when the visitor comes back to it, also if the other one had no time to look. */
+    fun show(day: CongressDay) {
+        if (this.day != null && this.day != day) handled = null
+        this.day = day
+    }
+
     /** Whether the day and the filter of [state] are new. The next call says no. */
     fun begin(state: ScheduleUiState.Content): Boolean {
-        val key = state.dayAndChoice.toString()
+        val key = keyOf(state)
         if (isGoingToNow || key == handled) return false
         handled = key
         return true
     }
 
     fun stayAtNow(state: ScheduleUiState.Content) {
-        handled = state.dayAndChoice.toString()
+        handled = keyOf(state)
         isGoingToNow = false
+    }
+
+    /** The same after the end of the process, when a set can have another order. */
+    private fun keyOf(state: ScheduleUiState.Content): String {
+        val (filter, followsNow) = state.choice
+        val sorted = filter.copy(
+            kinds = filter.kinds.sorted().toSet(),
+            tracks = filter.tracks.sorted().toSet(),
+            languages = filter.languages.sorted().toSet(),
+            stages = filter.stages.sorted().toSet(),
+            halls = filter.halls.sorted().toSet(),
+        )
+        return "${state.day} $followsNow $sorted"
     }
 
     companion object {

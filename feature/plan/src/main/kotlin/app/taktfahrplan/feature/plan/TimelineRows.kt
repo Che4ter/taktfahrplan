@@ -2,11 +2,13 @@ package app.taktfahrplan.feature.plan
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -41,11 +44,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
-import app.taktfahrplan.core.designsystem.CategoryColors
+import app.taktfahrplan.core.designsystem.PAST_FADE
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
@@ -57,6 +61,7 @@ import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.ui.WithDepartureBadge
 import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
@@ -153,7 +158,11 @@ private fun NowLine(now: Instant, timeWidth: Dp) {
     }
 }
 
-/** Filled if the visitor attends it, with an outline if that is not sure yet, and quiet once it is over. */
+/**
+ * In the colour of the plan if the visitor attends it, only with an outline if that is not sure yet, pale once it is over,
+ * and grey if it is cancelled. The kind has its colour on a tile, or its icon beside the place of the next event, which has
+ * the badge instead.
+ */
 @Composable
 private fun EntryCard(
     entry: PlanEntry,
@@ -165,65 +174,44 @@ private fun EntryCard(
     modifier: Modifier = Modifier,
 ) {
     val session = (entry.item as? PlanItem.Picked)?.session
-    val isMaybe = (entry.item as? PlanItem.Picked)?.state == PickState.Maybe
-    val isCancelled = session?.cancelled == true
-    val colors = entryColors(entry, colorMode)
+    val look = lookOf(entry)
     val time = timeRangeText(entry.item.start, entry.item.end)
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        color = colors.container,
-        contentColor = colors.onContainer,
-        border = BorderStroke(2.dp, TaktfahrplanTheme.colors.planOutline).takeIf { isMaybe && !entry.isOver },
+        color = look.container,
+        contentColor = look.title,
+        border = look.outline?.let { BorderStroke(2.dp, it) },
     ) {
         Column {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        onClickLabel = stringResource(if (session == null) R.string.own_edit else UiR.string.session_open),
-                        role = Role.Button,
-                        onClick = when (val item = entry.item) {
-                            is PlanItem.Picked -> dropUnlessResumed { onOpenSession(item.session.id) }
-                            is PlanItem.Own -> {
-                                { onOpenOwn(item.id) }
-                            }
-                        },
-                    )
-                    .semantics { if (!isInConflict) stateDescription = time }
-                    .heightIn(min = 48.dp)
-                    .padding(CardPadding),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Text(
-                    text = entry.item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    textDecoration = if (isCancelled) TextDecoration.LineThrough else null,
+            val content = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    onClickLabel = stringResource(if (session == null) R.string.own_edit else UiR.string.session_open),
+                    role = Role.Button,
+                    onClick = when (val item = entry.item) {
+                        is PlanItem.Picked -> dropUnlessResumed { onOpenSession(item.session.id) }
+                        is PlanItem.Own -> {
+                            { onOpenOwn(item.id) }
+                        }
+                    },
                 )
-                if (isCancelled) {
-                    Detail(stringResource(UiR.string.session_cancelled), MaterialTheme.colorScheme.error, TaktfahrplanIcons.Cancelled, isBold = true)
-                }
-                entry.change?.let { changeText(it) }?.let {
-                    Detail(AnnotatedString(it), colors.onContainer, TaktfahrplanIcons.Schedule, Modifier.speaksPlace(it), isBold = true)
-                }
-                if (!session?.speakers.isNullOrEmpty()) Detail(session.speakers.joinToString(), colors.onContainer)
+                .semantics { if (!isInConflict) stateDescription = time }
+                .heightIn(min = 48.dp)
+                .padding(CardPadding)
+            val texts = @Composable { textModifier: Modifier ->
                 // Entries that overlap have times of their own.
-                if (isInConflict) Detail(time, colors.onContainerVariant)
-                if (session == null) {
-                    val place = entry.room?.let { placeText(it, locationText = null) }
-                    val text = place ?: stringResource(UiR.string.own_entry)
-                    Detail(AnnotatedString(text), colors.onContainerVariant, TaktfahrplanIcons.Person, Modifier.speaksPlace(text))
-                } else {
-                    val icon = sessionIcon(session.kind, session.track, colorMode)
-                    val place = placeText(entry.room, session.locationText)
-                    Detail(withStrongPlace(place, place), colors.onContainerVariant, icon, Modifier.speaksPlace(place))
-                    if (session.canOnlyBeSeenLive) {
-                        Detail(stringResource(UiR.string.session_not_recorded), colors.onContainerVariant, TaktfahrplanIcons.NotRecorded)
-                    }
-                }
-                if (isMaybe) Detail(stringResource(UiR.string.pick_maybe), colors.onContainerVariant, TaktfahrplanIcons.StarHalf)
+                EntryTexts(entry, look, colorMode, time.takeIf { isInConflict }, textModifier)
             }
-            if (isCancelled) {
+            if (entry.departure == null) {
+                Row(content, Arrangement.spacedBy(TileGap), Alignment.CenterVertically) {
+                    KindTile(entry, colorMode)
+                    texts(Modifier.weight(1f))
+                }
+            } else {
+                WithDepartureBadge(entry.departure, entry.isWalkEstimate, small = true, content, texts)
+            }
+            if (session?.cancelled == true) {
                 TextButton(
                     onClick = { onRemovePick(session.id) },
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -234,17 +222,102 @@ private fun EntryCard(
     }
 }
 
+/** Short, because what is more to know is one tap away. */
 @Composable
-private fun entryColors(entry: PlanEntry, colorMode: ColorMode): CategoryColors {
+private fun EntryTexts(entry: PlanEntry, look: EntryLook, colorMode: ColorMode, time: String?, modifier: Modifier = Modifier) {
+    val session = (entry.item as? PlanItem.Picked)?.session
+    val isCancelled = session?.cancelled == true
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            text = entry.item.title,
+            style = if (entry.isNext) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+            textDecoration = if (isCancelled) TextDecoration.LineThrough else null,
+        )
+        if (!session?.speakers.isNullOrEmpty()) {
+            Text(
+                text = session.speakers.joinToString(),
+                color = look.title,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (isCancelled) {
+            Detail(stringResource(UiR.string.session_cancelled), MaterialTheme.colorScheme.error, TaktfahrplanIcons.Cancelled, isBold = true)
+        }
+        entry.change?.let { changeText(it) }?.let {
+            Detail(AnnotatedString(it), look.title, TaktfahrplanIcons.Schedule, Modifier.speaksPlace(it), isBold = true)
+        }
+        if (time != null) Detail(time, look.text)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val icon = kindIcon(entry, colorMode).takeIf { entry.isNext }
+            if (session == null) {
+                val text = entry.room?.let { placeText(it, locationText = null) } ?: stringResource(UiR.string.own_entry)
+                Detail(withStrongPlace(text, text), look.text, icon, Modifier.speaksPlace(text))
+            } else {
+                val place = placeText(entry.room, session.locationText)
+                Detail(withStrongPlace(place, place), look.text, icon, Modifier.speaksPlace(place))
+                if (entry.isMaybe) Detail(stringResource(UiR.string.pick_maybe), look.text, TaktfahrplanIcons.StarHalf)
+                if (session.canOnlyBeSeenLive) {
+                    Detail(stringResource(UiR.string.session_not_recorded), look.text, TaktfahrplanIcons.NotRecorded)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KindTile(entry: PlanEntry, colorMode: ColorMode) {
+    val colors = when (val item = entry.item) {
+        is PlanItem.Picked -> sessionColors(item.session, colorMode)
+        is PlanItem.Own -> TaktfahrplanTheme.colors.categories.neutral
+    }
+    val scheme = MaterialTheme.colorScheme
+    val isQuiet = entry.isOver || (entry.item as? PlanItem.Picked)?.session?.cancelled == true
+    Box(
+        modifier = Modifier
+            .size(TileSize)
+            .background(if (isQuiet) scheme.surfaceContainerHigh else colors.container, MaterialTheme.shapes.small),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(kindIcon(entry, colorMode)),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = if (isQuiet) scheme.onSurfaceVariant else colors.onContainer,
+        )
+    }
+}
+
+private val TileSize = 36.dp
+private val TileGap = 12.dp
+
+@DrawableRes
+private fun kindIcon(entry: PlanEntry, colorMode: ColorMode): Int = when (val item = entry.item) {
+    is PlanItem.Picked -> sessionIcon(item.session.kind, item.session.track, colorMode)
+    is PlanItem.Own -> TaktfahrplanIcons.Person
+}
+
+private val PlanEntry.isMaybe get() = (item as? PlanItem.Picked)?.state == PickState.Maybe
+
+private class EntryLook(val container: Color, val title: Color, val text: Color, val outline: Color? = null)
+
+@Composable
+private fun lookOf(entry: PlanEntry): EntryLook {
     val plan = TaktfahrplanTheme.colors
     val scheme = MaterialTheme.colorScheme
-    val item = entry.item
+    fun faded(color: Color) = if (entry.isOver) lerp(color, scheme.surface, PAST_FADE) else color
     return when {
-        entry.isOver || item is PlanItem.Picked && item.session.cancelled ->
-            CategoryColors(scheme.onSurfaceVariant, scheme.surfaceContainer, scheme.onSurfaceVariant, scheme.onSurfaceVariant)
-        entry.isNext -> CategoryColors(plan.planOutline, plan.plan, plan.onPlan, plan.onPlanVariant)
-        item is PlanItem.Picked -> sessionColors(item.session, colorMode)
-        else -> plan.categories.neutral
+        (entry.item as? PlanItem.Picked)?.session?.cancelled == true ->
+            EntryLook(scheme.surfaceContainer, scheme.onSurfaceVariant, scheme.onSurfaceVariant)
+        entry.isMaybe -> EntryLook(
+            container = scheme.surface,
+            title = if (entry.isOver) scheme.onSurfaceVariant else scheme.onSurface,
+            text = scheme.onSurfaceVariant,
+            outline = faded(plan.planOutline),
+        )
+        entry.isOver -> EntryLook(faded(plan.plan), scheme.onSurface, scheme.onSurface)
+        else -> EntryLook(plan.plan, plan.onPlan, plan.onPlanVariant)
     }
 }
 
@@ -273,7 +346,7 @@ private fun DetailIcon(@DrawableRes icon: Int, color: Color) {
     Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = color)
 }
 
-/** Two entries beside each other if they fit, else all below each other, and what to do about them. */
+/** Two entries beside each other if they fit and none is the next one, else all below each other, and what to do about them. */
 @Composable
 private fun Conflict(
     conflict: PlanRow.Conflict,
@@ -284,8 +357,8 @@ private fun Conflict(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RowGap)) {
         BoxWithConstraints {
             // About ten characters of a title. Measured with a small size, because large ones grow less with the setting.
-            val narrowest = with(LocalDensity.current) { 13.sp.toDp() } * 11
-            if (conflict.entries.size == 2 && (maxWidth - RowGap) / 2 >= narrowest) {
+            val narrowest = with(LocalDensity.current) { 13.sp.toDp() } * 11 + TileSize + TileGap
+            if (conflict.entries.size == 2 && conflict.entries.none { it.isNext } && (maxWidth - RowGap) / 2 >= narrowest) {
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(RowGap)) {
                     conflict.entries.forEach { card(it, true, Modifier.weight(1f).fillMaxHeight()) }
                 }
@@ -355,34 +428,37 @@ private fun Walk(walk: PlanRow.Walk, modifier: Modifier = Modifier) {
     }
 }
 
-/** Opens what fits. Without anything that fits it is only a remark. */
+/** Opens what fits. Without anything that fits it is only a remark, as quiet as a walk. */
 @Composable
 private fun Gap(gap: PlanRow.Gap, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val content = @Composable {
+    val free = stringResource(R.string.plan_free, durationText(gap.until - gap.from))
+    if (gap.events.isEmpty()) {
+        FlowRow(modifier.padding(horizontal = CardPadding, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
+            Detail(free, MaterialTheme.colorScheme.onSurfaceVariant, isBold = true)
+            Detail(stringResource(R.string.plan_fitting_none), MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics { role = Role.Button },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(CardPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (gap.events.isNotEmpty()) Icon(painterResource(TaktfahrplanIcons.AddCircle), contentDescription = null)
+            Icon(painterResource(TaktfahrplanIcons.AddCircle), contentDescription = null)
             Column {
-                Text(stringResource(R.string.plan_free, durationText(gap.until - gap.from)), style = MaterialTheme.typography.titleSmall)
+                Text(free, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = if (gap.events.isEmpty()) {
-                        stringResource(R.string.plan_fitting_none)
-                    } else {
-                        pluralStringResource(R.plurals.plan_fitting, gap.events.size, gap.events.size)
-                    },
+                    text = pluralStringResource(R.plurals.plan_fitting, gap.events.size, gap.events.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
-    }
-    val color = MaterialTheme.colorScheme.surfaceContainer
-    if (gap.events.isEmpty()) {
-        Surface(modifier, MaterialTheme.shapes.medium, color, content = content)
-    } else {
-        Surface(onClick, modifier.semantics { role = Role.Button }, shape = MaterialTheme.shapes.medium, color = color, content = content)
     }
 }

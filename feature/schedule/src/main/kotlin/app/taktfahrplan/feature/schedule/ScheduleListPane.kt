@@ -2,7 +2,6 @@ package app.taktfahrplan.feature.schedule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,6 +45,8 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.activeCount
+import app.taktfahrplan.core.ui.EmptyState
+import app.taktfahrplan.core.ui.EmptyStateButton
 import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.dayOfMonth
@@ -285,26 +286,22 @@ internal fun EmptyResult(
 ) {
     val filtered = state.filter.activeCount > 0
     val otherDays = CongressDay.entries.filter { it != state.day && (state.counts.hitsPerDay[it] ?: 0) > 0 }
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val hasOtherDays = filtered && otherDays.isNotEmpty()
+    EmptyState(
+        icon = when {
+            state.searching -> TaktfahrplanIcons.Search
+            filtered -> TaktfahrplanIcons.Filter
+            else -> TaktfahrplanIcons.Calendar
+        },
+        text = when {
+            state.searching -> stringResource(R.string.nothing_found, state.filter.query.trim())
+            filtered -> stringResource(R.string.nothing_filtered)
+            else -> stringResource(R.string.nothing_planned)
+        },
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = bottomPadding),
+        hint = if (hasOtherDays) stringResource(R.string.something_on_days) else null,
     ) {
-        Text(
-            text = when {
-                state.searching -> stringResource(R.string.nothing_found, state.filter.query.trim())
-                filtered -> stringResource(R.string.nothing_filtered)
-                else -> stringResource(R.string.nothing_planned)
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (filtered && otherDays.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.something_on_days),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        if (hasOtherDays) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -312,16 +309,11 @@ internal fun EmptyResult(
                 otherDays.forEach { day ->
                     val count = state.counts.hitsPerDay.getValue(day)
                     val hits = pluralStringResource(UiR.plurals.day_hits, count, count)
-                    FilledTonalButton({ onSelectDay(day) }, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                        Text(stringResource(UiR.string.day_with_hits, "${weekdayText(day.start)} ${dayOfMonth(day.start)}", hits))
-                    }
+                    val name = stringResource(UiR.string.day_with_hits, "${weekdayText(day.start)} ${dayOfMonth(day.start)}", hits)
+                    EmptyStateButton(name, { onSelectDay(day) })
                 }
             }
         }
-        if (filtered) {
-            FilledTonalButton(onResetFilter, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                Text(stringResource(R.string.reset_filters))
-            }
-        }
+        if (filtered) EmptyStateButton(stringResource(R.string.reset_filters), onResetFilter, isMain = true)
     }
 }

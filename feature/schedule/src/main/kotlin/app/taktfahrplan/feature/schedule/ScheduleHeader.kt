@@ -75,6 +75,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.DayTabs
+import app.taktfahrplan.core.ui.DayTabsDefaults
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.kindName
@@ -84,9 +85,6 @@ import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.math.roundToInt
 import app.taktfahrplan.core.ui.R as UiR
-
-/** Below this width the days and the buttons beside them would be too small for a finger. */
-private val NarrowestSharedRow = 360.dp
 
 /**
  * Days, views and search, with the search field above them and the chips below. Only the days and the views stay when
@@ -162,17 +160,17 @@ private fun DaysAndViews(
     }
     val view = if (state.calendar == null) ScheduleView.List else ScheduleView.Calendar
     val namedSwitch = textWidth(stringResource(R.string.view_calendar)) + textWidth(stringResource(R.string.view_list)) + 120.dp
-    val row = Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)
+    val row = Modifier.fillMaxWidth().padding(DayTabsDefaults.SharedRowPadding)
     BoxWithConstraints {
-        if (maxWidth >= NarrowestSharedRow) {
+        if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
             Row(row, verticalAlignment = Alignment.CenterVertically) {
                 days(Modifier.weight(1f))
                 if (onOpenSearch != null) SearchButton(onOpenSearch)
-                ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= NarrowestSharedRow + namedSwitch, onSetView)
+                ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= DayTabsDefaults.NarrowestSharedRow + namedSwitch, onSetView)
             }
         } else {
             Column {
-                days(Modifier.padding(start = 6.dp, top = 4.dp, end = 6.dp))
+                days(Modifier.padding(DayTabsDefaults.OwnRowPadding))
                 Row(row, verticalAlignment = Alignment.CenterVertically) {
                     ViewSwitch(view, hasNames = this@BoxWithConstraints.maxWidth >= namedSwitch + 60.dp, onSetView)
                     Spacer(Modifier.weight(1f))

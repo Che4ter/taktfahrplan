@@ -20,11 +20,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.MorphingShapes
+import app.taktfahrplan.core.designsystem.hasMotion
 import app.taktfahrplan.core.model.SyncError
 import kotlinx.coroutines.delay
 
@@ -74,10 +73,10 @@ public fun ScheduleLoading(modifier: Modifier = Modifier) {
 public fun ScheduleRefreshing(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.first_start_loading)
     val described = modifier.clearAndSetSemantics { contentDescription = description }
-    if (rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
-        ContainedLoadingIndicator(progress = { 0f }, described)
-    } else {
+    if (hasMotion()) {
         ContainedLoadingIndicator(described)
+    } else {
+        ContainedLoadingIndicator(progress = { 0f }, described)
     }
 }
 
