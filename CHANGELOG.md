@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.8 (2026-12-27)
 
 - The app is called Taktfahrplan - 40C3 now
 - Filter is the first button above the schedule, settings are in Now and My day
