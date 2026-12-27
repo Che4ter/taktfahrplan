@@ -20,7 +20,7 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner {
     override val container: AppContainer by lazy {
         val clock = ScreenClock()
         val data = DataContainer(this, applicationScope, clock)
-        AppContainer(data, clock, NotificationsContainer(this, data, applicationScope, clock) { eventIntent(this, it) })
+        AppContainer(data, clock, NotificationsContainer(this, data, applicationScope, clock, { eventIntent(this, it) }) { planIntent(this) })
     }
 
     override fun onCreate() {

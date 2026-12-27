@@ -28,8 +28,8 @@ class TestApplication : Application(), NotificationsOwner {
     val data = InMemoryData(schedule, scope.backgroundScope, clock)
 
     override val notifications by lazy {
-        NotificationsContainer(this, data, reminderStore(this, scope.backgroundScope), scope.backgroundScope, clock) { id ->
-            Intent("open").putExtra("id", id.value)
+        NotificationsContainer(this, data, reminderStore(this, scope.backgroundScope), scope.backgroundScope, clock, { id -> Intent("open").putExtra("id", id.value) }) {
+            Intent("plan")
         }
     }
 

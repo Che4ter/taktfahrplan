@@ -62,11 +62,16 @@ internal class LeaveReminders(
     private val memory: ReminderMemory,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    /** Hears which sessions have a reminder on screen, each time that they were worked out. */
+    private val onShown: (Set<SessionId>) -> Unit = {},
 ) : ReminderScheduler {
     private val oneAtATime = Mutex()
 
     /** The [Reminder.appointment] of each reminder that has made its sound. The system lists a new one only later. */
     private val alerted = mutableSetOf<String>()
+
+    /** The sessions with a reminder on screen, which the system lists only later, or `null` before the first look. */
+    private var onScreen: Set<SessionId>? = null
 
     private val readings = AtomicLong()
     private var appliedReading = 0L
@@ -107,6 +112,16 @@ internal class LeaveReminders(
         val refresh = scope.launch { scheduleRepository.sync() }
         withTimeoutOrNull(refreshLimit) { refresh.join() }
         update(alarmReadingLimit)
+    }
+
+    /** Calls [block] with the sessions that have a reminder on screen. None comes or goes in the meantime. */
+    suspend fun withShown(block: (Set<SessionId>) -> Unit) = oneAtATime.withLock {
+        block(onScreen ?: notifications.shown().mapTo(HashSet()) { it.sessionId })
+    }
+
+    private fun remember(shown: Set<SessionId>) {
+        onScreen = shown
+        onShown(shown)
     }
 
     /** Removes the session with this [id] from the plan, and its reminder. If that cannot be stored, both stay. */
@@ -153,20 +168,26 @@ internal class LeaveReminders(
         val wanted = due.filter { it.appointment !in dismissed }
 
         (shown.keys - wanted.mapTo(HashSet()) { it.sessionId }).forEach(notifications::cancel)
-        wanted.forEach { show(it, now, before = shown[it.sessionId]) }
+        remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
         alarms.set(later.sortedBy { it.showFrom }, nextUpdate(wanted, later, now))
     }
 
-    private fun show(reminder: Reminder, now: Instant, before: Reminder?) {
+    /** Says `false` if the visitor does not allow it. */
+    private fun show(reminder: Reminder, now: Instant, before: Reminder?): Boolean {
         val isNews = reminder.appointment != before?.appointment && reminder.appointment !in alerted
-        if (notifications.show(reminder, now, alert = isNews)) alerted += reminder.appointment
+        val isShown = notifications.show(reminder, now, alert = isNews)
+        if (isShown) alerted += reminder.appointment
+        return isShown
     }
 
     /** Shows what an alarm was set for without the plan. Too much is better here than too late. */
     private suspend fun showUnchecked(reminder: Reminder) = oneAtATime.withLock {
         val now = clock.now() + tolerance
         if (reminder.start > now && reminder.appointment !in memory.dismissed()) {
-            show(reminder, now, before = notifications.shown().find { it.sessionId == reminder.sessionId })
+            val shown = notifications.shown()
+            if (show(reminder, now, before = shown.find { it.sessionId == reminder.sessionId })) {
+                remember(shown.mapTo(HashSet()) { it.sessionId } + reminder.sessionId)
+            }
         }
     }
 

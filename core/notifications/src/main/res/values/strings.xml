@@ -25,4 +25,18 @@
     <!-- An estimated number of minutes, which the word after it follows -->
     <string name="reminder_metric_about">about %1$d</string>
     <string name="reminder_metric_minutes">min</string>
+
+    <string name="changes_channel">Changes to your plan</string>
+    <string name="changes_channel_description">Says when an event in your plan is moved or cancelled</string>
+    <plurals name="changes_title">
+        <item quantity="one">%d change in your plan</item>
+        <item quantity="other">%d changes in your plan</item>
+    </plurals>
+
+    <string name="recordings_channel">Recordings</string>
+    <string name="recordings_channel_description">Says at most once a day that events in your plan can be watched now</string>
+    <plurals name="recordings_title">
+        <item quantity="one">%d recording is out</item>
+        <item quantity="other">%d recordings are out</item>
+    </plurals>
 </resources>

@@ -24,6 +24,7 @@ public class NotificationsContainer internal constructor(
     private val scope: CoroutineScope,
     clock: Clock,
     openEvent: (SessionId) -> Intent,
+    openPlan: () -> Intent,
 ) {
     private val memory = StoredReminderMemory(store)
     private val systemAccess = SystemNotificationAccess(context)
@@ -39,6 +40,7 @@ public class NotificationsContainer internal constructor(
         memory = memory,
         clock = clock,
         scope = scope,
+        onShown = ::onReminded,
     )
 
     public val reminders: ReminderScheduler
@@ -50,8 +52,16 @@ public class NotificationsContainer internal constructor(
     public val permissionRequest: PermissionRequest =
         PermissionRequest(data.planRepository, data.settingsRepository, memory, systemAccess)
 
-    /** Keeps the reminders up to date as long as the process lives. */
-    public fun start(): Unit = leaveReminders.start()
+    public val news: PlanNewsNotifications =
+        PlanNewsNotifications(context, data.planNews, data.recordingNews, data.mediaRepository, leaveReminders, openPlan)
+
+    /** Keeps the notifications up to date as long as the process lives. */
+    public fun start() {
+        leaveReminders.start()
+        news.start(scope)
+    }
+
+    private fun onReminded(ids: Set<SessionId>) = news.onReminded(ids)
 
     internal fun launch(work: suspend LeaveReminders.() -> Unit): Job = scope.launch { leaveReminders.work() }
 }
@@ -61,6 +71,7 @@ public class NotificationsContainer internal constructor(
  *
  * @param scope has to live as long as the process
  * @param openEvent an explicit intent for the screen of a session
+ * @param openPlan one for the plan
  */
 public fun NotificationsContainer(
     context: Context,
@@ -68,9 +79,10 @@ public fun NotificationsContainer(
     scope: CoroutineScope,
     clock: Clock = Clock.System,
     openEvent: (SessionId) -> Intent,
+    openPlan: () -> Intent,
 ): NotificationsContainer {
     val app = context.applicationContext
-    return NotificationsContainer(app, data, reminderStore(app, scope + Dispatchers.IO), scope, clock, openEvent)
+    return NotificationsContainer(app, data, reminderStore(app, scope + Dispatchers.IO), scope, clock, openEvent, openPlan)
 }
 
 internal fun reminderStore(context: Context, scope: CoroutineScope): DataStore<Preferences> =

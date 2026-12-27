@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import app.taktfahrplan.core.model.SessionId
 
 private const val ACTION_OPEN_EVENT = "app.taktfahrplan.OPEN_EVENT"
+private const val ACTION_OPEN_PLAN = "app.taktfahrplan.OPEN_PLAN"
 private const val EXTRA_SESSION_ID = "session_id"
 
 /** Far longer than any ID of the schedule. What is opened becomes part of the saved state, which must stay small. */
@@ -32,16 +33,31 @@ internal fun Intent.eventToOpen(): SessionId? {
     return id?.takeIf { it.isNotBlank() && it.length <= MAX_ID_LENGTH }?.let(::SessionId)
 }
 
+/** Opens the app with the plan, for a notification about it. */
+internal fun planIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_OPEN_PLAN)
+
+internal val Intent.opensPlan: Boolean
+    get() = action == ACTION_OPEN_PLAN
+
 /** Holds the event to open until the navigation has opened it, like [ShareInbox]. */
 internal class EventInbox : ViewModel() {
     var event: SessionId? by mutableStateOf(null)
+        private set
+
+    /** Whether the plan is to be opened instead. */
+    var opensPlan: Boolean by mutableStateOf(false)
         private set
 
     fun receive(id: SessionId) {
         event = id
     }
 
+    fun receivePlan() {
+        opensPlan = true
+    }
+
     fun onOpened() {
         event = null
+        opensPlan = false
     }
 }

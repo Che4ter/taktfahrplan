@@ -35,5 +35,5 @@ internal fun AppContainer(
     runBlocking { process.cancelAndJoin() }
     process = SupervisorJob()
     val scope = CoroutineScope(process + Dispatchers.Unconfined)
-    return AppContainer(data, clock, NotificationsContainer(context, data, scope, clock) { eventIntent(context, it) })
+    return AppContainer(data, clock, NotificationsContainer(context, data, scope, clock, { eventIntent(context, it) }) { planIntent(context) })
 }
