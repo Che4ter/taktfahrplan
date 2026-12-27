@@ -7,7 +7,7 @@
 
 | Command | What for |
 |---|---|
-| `./gradlew check` | tests, lint and screenshots, has to pass before each commit |
+| `./gradlew check` | tests, lint and screenshots. GitHub runs all of it for each release, here the modules you touched are enough. |
 | `./gradlew :app:assembleGithubDebug` | debug APK, needs no key |
 | `./gradlew testDebugUnitTest` | tests of all Android modules. In the app only `:app:testGithubDebugUnitTest` takes `--tests`. |
 | `./gradlew :app:recordRoborazziDebug` | records the reference pictures in `src/test/screenshots` |
@@ -42,13 +42,13 @@ To change the key you need the old one too. `apksigner rotate` makes a lineage t
 1. Raise the version in `gradle/libs.versions.toml`.
 2. Refresh the schedule that comes with the app, `python3 -I tools/make_schedule.py FEED OUTPUT`, see its header.
 3. Add a section for it to `CHANGELOG.md`. The app shows it with the update.
-4. Run `./gradlew check`, the workflow does not.
-5. Push `main` to the branch `release`, `git push origin main:release`.
-6. Wait for the workflow `Android versions`, which runs the tests on Android 14 to 16.
+4. Push `main` to the branch `release`, `git push origin main:release`.
 
-The workflow `Release` builds and signs the APK, checks its certificate, compares it with the last release and creates a draft. Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
+The workflow `Release` runs `./gradlew check` in parts and the tests on Android 14 to 16. At the same time it builds and signs the APK, checks its certificate and compares it with the last release. If all of that is green it creates a draft. The workflow `Checks` runs the tests alone, by hand and for any branch.
 
-It needs two secrets:
+Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
+
+The workflow needs two secrets:
 
 ```sh
 base64 <taktfahrplan-release.p12 | tr -d '\n' | gh secret set SIGNING_KEYSTORE

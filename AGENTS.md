@@ -4,7 +4,7 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 
 ## Gate
 
-`./gradlew check` muss vor jedem Commit mit `BUILD SUCCESSFUL` enden. Kotlin-Warnungen und Lint-Warnungen brechen den Build. Nur als Hinweis erscheinen die Lint-IDs `AndroidGradlePluginVersion`, `GradleDependency`, `NewerVersionAvailable` und `OldTargetApi`, weil sie von neuen Versionen abhängen und nicht vom Code.
+Vor jedem Commit muss `check` der geänderten Module und von `:app` mit `BUILD SUCCESSFUL` enden, etwa `./gradlew :feature:now:check :app:check`. Den vollen `./gradlew check` macht GitHub vor jeder Release, auf Teile verteilt. Kotlin-Warnungen und Lint-Warnungen brechen den Build. Nur als Hinweis erscheinen die Lint-IDs `AndroidGradlePluginVersion`, `GradleDependency`, `NewerVersionAvailable` und `OldTargetApi`, weil sie von neuen Versionen abhängen und nicht vom Code.
 
 ## Regeln
 

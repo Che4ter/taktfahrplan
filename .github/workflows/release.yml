@@ -1,7 +1,7 @@
 name: Release
 
-# Only builds and signs. Tests, lint and the comparison of pictures run before, with ./gradlew check, and in android-versions.yml.
-# Never on pull_request, because the job sees the signing key.
+# Tests and builds at the same time. Only if all of it went well there is a draft.
+# Never on pull_request, because the build sees the signing key.
 on:
   push:
     branches: [release]
@@ -14,11 +14,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  build:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
+      # Only with this GitHub also lists the drafts.
       contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -32,10 +38,11 @@ jobs:
           cache-disabled: true
 
       - name: This version is new
+        id: version
         run: |
           version=$(sed -n 's/^taktfahrplan = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
           [[ -n $version ]] || { echo "::error::gradle/libs.versions.toml has no version"; exit 1; }
-          echo "VERSION=$version" >>"$GITHUB_ENV"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
           # The list also has the drafts.
           known=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
           if grep -qxF "v$version" <<<"$known"; then echo "::error::There already is a release $version"; exit 1; fi
@@ -55,7 +62,7 @@ jobs:
             if [[ $name == *Password && -n $value ]]; then echo "::add-mask::$value"; fi
           done <<<"$SIGNING_PROPERTIES"
 
-      # The configuration cache would write the passwords to the disk. Lint is part of ./gradlew check.
+      # The configuration cache would write the passwords to the disk. Lint is one of the checks.
       - run: >-
           ./gradlew :app:assembleGithubRelease -x :app:lintVitalGithubRelease --no-configuration-cache
           -Ptaktfahrplan.keystore.properties="$RUNNER_TEMP/signing/keystore.properties"
@@ -81,13 +88,34 @@ jobs:
           fi
           tools/release.sh "${compare[@]}" app/build/outputs/apk/github/release/app-github-release.apk CHANGELOG.md
 
-      # A draft, so that somebody looks at it before the phones find it. GitHub creates the tag when it gets published.
-      - run: >-
-          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION"
-          --notes-file build/release/notes.md build/release/taktfahrplan.apk build/release/latest.json
-
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: build/release
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mapping
           path: app/build/outputs/mapping/githubRelease/mapping.txt
           retention-days: 90
+
+  draft:
+    needs: [checks, build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      # A draft, so that somebody looks at it before the phones find it. GitHub creates the tag when it gets published.
+      - run: >-
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION"
+          --notes-file release/notes.md release/taktfahrplan.apk release/latest.json

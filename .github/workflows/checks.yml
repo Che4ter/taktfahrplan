@@ -1,0 +1,82 @@
+name: Checks
+
+# ./gradlew check in parts that run at once, and the tests on the older versions of Android that the app runs on.
+# Each release runs them, see release.yml. By hand they run for any branch.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check ${{ matrix.part }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: lint
+            tasks: lint
+          - part: app
+            tasks: :app:check -x lint
+          - part: schedule
+            tasks: :feature:schedule:check -x lint
+          - part: plan, now and widget
+            tasks: :feature:plan:check :feature:now:check :feature:widget:check -x lint
+          # All that has no part of its own, so a new module cannot be forgotten.
+          - part: the rest
+            tasks: >-
+              check -x lint -x :app:check -x :feature:schedule:check
+              -x :feature:plan:check -x :feature:now:check -x :feature:widget:check
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - &gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - run: ./gradlew ${{ matrix.tasks }} --continue
+      # The pictures that differ are in build/outputs/roborazzi.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-${{ matrix.part }}
+          path: |
+            **/build/reports
+            **/build/outputs/roborazzi
+          retention-days: 7
+
+  android:
+    name: Android ${{ matrix.android }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: 14, sdk: 34 }
+          - { android: 15, sdk: 35 }
+          - { android: 16, sdk: 36 }
+    steps:
+      - *checkout
+      - *java
+      - *gradle
+      # Pictures are not compared, they are made for the newest version.
+      - name: Test with SDK ${{ matrix.sdk }}
+        run: |
+          git ls-files '*robolectric.properties' | xargs sed -i 's/^sdk=.*/sdk=${{ matrix.sdk }}/'
+          ./gradlew testDebugUnitTest --continue
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-android-${{ matrix.android }}
+          path: "**/build/reports/tests"
+          retention-days: 7
