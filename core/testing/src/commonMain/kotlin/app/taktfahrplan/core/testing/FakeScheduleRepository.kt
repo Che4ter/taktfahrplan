@@ -111,7 +111,7 @@ public class FakeScheduleRepository(
         served = null
         val ids = sessions.mapTo(HashSet()) { it.id }
         known.update { old -> sessions + old.filter { it.id !in ids }.map { it.copy(cancelled = true) } }
-        val stillUsed = known.value.filter { it.cancelled }.mapNotNullTo(HashSet()) { it.roomId }
+        val stillUsed = (known.value.filter { it.cancelled }.map { it.roomId } + plan.value.own.map { it.roomId }).toSet()
         _rooms.update { old -> rooms + old.filterKeys { it in stillUsed && it !in rooms } }
         plan.update { it.copy(picks = it.picks.mapValues { (id, pick) -> plannedSession(id, pick.state) ?: pick }) }
         return SyncResult.Updated

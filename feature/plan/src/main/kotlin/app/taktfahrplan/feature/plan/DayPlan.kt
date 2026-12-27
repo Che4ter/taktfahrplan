@@ -40,7 +40,7 @@ internal fun rowsOf(
     val items = picked + plan.own.filter { nearestCongressDay(it.start) == day }
     val candidates = ofDay.filter { it.id !in plan.picks && it.repeatKey !in plan.dismissed && !it.cancelled }
     return RowBuilder(sessions, rooms, isToday = congressDayOf(now) == day, now, items)
-        .rowsOf(buildTimeline(items, candidates, walking, now))
+        .rowsOf(buildTimeline(items, candidates, walking.including(rooms.values), now))
 }
 
 private class RowBuilder(
@@ -87,6 +87,7 @@ private class RowBuilder(
         val room = rooms[to.roomId]?.takeIf { it.hall != Hall.Unknown && it.hall != rooms[from.roomId]?.hall }
         return PlanRow.Walk(
             minutes = walk.minutes,
+            isEstimate = walk.isEstimate,
             available = if (walk.tooShort) (to.start - from.end).inWholeMinutes.toInt() else null,
             to = room,
             isOver = to.start <= now,

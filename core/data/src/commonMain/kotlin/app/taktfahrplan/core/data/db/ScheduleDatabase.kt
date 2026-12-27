@@ -13,6 +13,7 @@ import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import kotlinx.coroutines.flow.Flow
@@ -44,9 +45,16 @@ internal data class SessionEntity(
     val cancelled: Boolean,
 )
 
-/** Hall and point are not stored: an app update can correct them, and they do not come from the feed. */
+/** The point is not stored, because it does not come from the feed. */
 @Entity(tableName = "room")
-internal data class RoomEntity(@PrimaryKey val id: String, val name: String)
+internal data class RoomEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    /** Only counts for a room that the app does not know, so that an app update can correct it. */
+    val hall: Hall,
+    /** Belongs to [hall]. */
+    val floor: Int?,
+)
 
 /** The one row that says where the content comes from. */
 @Entity(tableName = "schedule_state")
@@ -133,7 +141,7 @@ internal interface ScheduleDao {
  * Raise the version also when the translation of the feed changes. The server does not send an unchanged feed again, so
  * the old translation would stay.
  */
-@Database(entities = [SessionEntity::class, RoomEntity::class, ScheduleStateEntity::class], version = 1)
+@Database(entities = [SessionEntity::class, RoomEntity::class, ScheduleStateEntity::class], version = 2)
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(ScheduleDatabaseConstructor::class)
 internal abstract class ScheduleDatabase : RoomDatabase() {

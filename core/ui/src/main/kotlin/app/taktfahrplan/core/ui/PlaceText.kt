@@ -9,7 +9,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.Room
-import app.taktfahrplan.core.model.floor
 
 internal const val SEPARATOR = " · "
 

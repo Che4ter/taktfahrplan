@@ -57,6 +57,8 @@ sealed interface PlanRow {
     /** The way to the next entry. */
     data class Walk(
         val minutes: Int,
+        /** Whether only the halls are known, not the way between the rooms. */
+        val isEstimate: Boolean,
         /** The minutes there are, if they are not enough. */
         val available: Int?,
         /** Where it goes, if that is another building. */

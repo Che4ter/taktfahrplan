@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.data
 
 import app.cash.turbine.test
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -191,6 +192,39 @@ abstract class RepositoryContract {
 
         assertEquals(mapOf(fork.id to fork, lounge.id to lounge), subject.schedule.rooms.first())
         assertEquals("Lounge", subject.plan.plan.first().picks[b.id]?.place)
+    }
+
+    @Test
+    fun sync_roomLeavesWithOwnEntry_staysWithItsPlace() = runTest {
+        val subject = newInstallation()
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        subject.serve(listOf(a, b), rooms = listOf(fork, dome))
+        subject.schedule.sync()
+        subject.plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours, dome.id))
+
+        subject.load(a, b)
+        assertEquals(mapOf(fork.id to fork, dome.id to dome), subject.schedule.rooms.first())
+
+        subject.plan.deleteOwn(subject.plan.plan.first().own.single().id)
+        subject.load(a, b)
+        assertEquals(mapOf(fork.id to fork), subject.schedule.rooms.first())
+    }
+
+    @Test
+    fun sync_roomGetsNewNameAndPlace_replacesTheOld() = runTest {
+        val subject = newInstallation()
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        val inDome = b.copy(roomId = dome.id)
+        subject.serve(listOf(a, inDome), rooms = listOf(fork, dome))
+        subject.schedule.sync()
+        subject.plan.setPick(b.id, PickState.Going)
+        val moved = dome.copy(name = "Big Dome", hall = Hall.A1, floor = null)
+
+        subject.serve(listOf(a, inDome), rooms = listOf(fork, moved))
+        subject.schedule.sync()
+
+        assertEquals(mapOf(fork.id to fork, dome.id to moved), subject.schedule.rooms.first())
+        assertEquals("Big Dome", subject.plan.plan.first().picks[b.id]?.place)
     }
 
     @Test
