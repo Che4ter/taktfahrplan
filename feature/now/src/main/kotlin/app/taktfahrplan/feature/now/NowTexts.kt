@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.ui.R as UiR
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -36,9 +37,14 @@ private fun spokenDuration(duration: Duration): String {
 internal class BadgeText(val before: String?, val value: String, val after: String?, val spoken: String)
 
 @Composable
-internal fun badgeText(departure: Departure): BadgeText = when (departure) {
-    is Departure.LeaveIn ->
-        countdown(departure.time, R.string.badge_leave_before, R.string.badge_leave_after, R.string.spoken_leave_in)
+internal fun badgeText(departure: Departure, isWalkEstimate: Boolean): BadgeText = when (departure) {
+    is Departure.LeaveIn -> countdown(
+        time = departure.time,
+        before = if (isWalkEstimate) R.string.badge_leave_about_before else R.string.badge_leave_before,
+        after = R.string.badge_leave_after,
+        spoken = R.string.spoken_leave_in,
+        isEstimate = isWalkEstimate,
+    )
     Departure.LeaveNow -> single(R.string.badge_leave_now, R.string.spoken_leave_now)
     is Departure.StartsIn ->
         countdown(departure.time, R.string.badge_start_before, R.string.badge_start_after, R.string.spoken_starts_in)
@@ -50,13 +56,19 @@ internal fun badgeText(departure: Departure): BadgeText = when (departure) {
 }
 
 @Composable
-private fun countdown(time: Duration, @StringRes before: Int, @StringRes after: Int, @StringRes spoken: Int) = BadgeText(
+private fun countdown(
+    time: Duration,
+    @StringRes before: Int,
+    @StringRes after: Int,
+    @StringRes spoken: Int,
+    isEstimate: Boolean = false,
+) = BadgeText(
     before = stringResource(before),
     value = time.toComponents { hours, minutes, _, _ ->
         if (hours == 0L) minutes.toString() else stringResource(R.string.badge_hours_minutes, hours, minutes)
     },
     after = stringResource(after),
-    spoken = stringResource(spoken, spokenDuration(time)),
+    spoken = stringResource(spoken, aboutIf(isEstimate, spokenDuration(time))),
 )
 
 @Composable
@@ -71,19 +83,29 @@ internal fun leaveText(row: NowRow, now: Instant): String {
     val lead = when {
         walk == Duration.ZERO -> stringResource(R.string.row_starts_in, durationText(row.start - now))
         leaveIn <= Duration.ZERO -> stringResource(R.string.row_leave_now)
-        else -> stringResource(R.string.row_leave_in, durationText(leaveIn))
+        else -> stringResource(R.string.row_leave_in, walkText(leaveIn, row.isWalkEstimate))
     }
-    return withWalk(lead, walk)
+    return withWalk(lead, row)
 }
 
 /** How much is left of a session that is running. */
 @Composable
 internal fun leftText(row: NowRow, now: Instant): String =
-    withWalk(stringResource(R.string.row_left, durationText(row.end - now)), row.walk ?: Duration.ZERO)
+    withWalk(stringResource(R.string.row_left, durationText(row.end - now)), row)
 
 @Composable
-private fun withWalk(lead: String, walk: Duration): String =
-    if (walk == Duration.ZERO) lead else stringResource(R.string.row_with_walk, lead, durationText(walk))
+private fun withWalk(lead: String, row: NowRow): String = if (row.walk == null || row.walk == Duration.ZERO) {
+    lead
+} else {
+    stringResource(R.string.row_with_walk, lead, walkText(row.walk, row.isWalkEstimate))
+}
+
+/** How long a walk takes, or the time until leaving for it. */
+@Composable
+internal fun walkText(duration: Duration, isEstimate: Boolean): String = aboutIf(isEstimate, durationText(duration))
+
+@Composable
+private fun aboutIf(isEstimate: Boolean, time: String): String = if (isEstimate) stringResource(UiR.string.about, time) else time
 
 @get:StringRes
 internal val FreeTime.label: Int

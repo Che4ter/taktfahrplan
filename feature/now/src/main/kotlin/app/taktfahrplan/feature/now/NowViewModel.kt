@@ -15,6 +15,7 @@ import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -22,7 +23,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncState
-import app.taktfahrplan.core.model.WalkingTimes
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,7 +40,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import kotlin.time.Instant
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val FREE_TIME = "free_time"
@@ -47,14 +47,14 @@ private const val KINDS = "kinds"
 
 /**
  * What to leave for next, and what to join until then. [dispatcher] is where both are worked out, and where
- * [walkingTimes] reads its file.
+ * [measuredWalks] reads its file.
  */
 class NowViewModel(
     private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     private val positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
-    private val walkingTimes: () -> WalkingTimes,
+    private val measuredWalks: () -> MeasuredWalks,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -83,7 +83,7 @@ class NowViewModel(
     }
         // While one state is built, only the latest sources wait.
         .conflate()
-        .map { it.toUiState(walkingTimes()) }
+        .map { it.toUiState(measuredWalks()) }
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<NowUiState> =
@@ -153,13 +153,13 @@ class NowViewModel(
     internal fun onChangeShown(change: PickChange) = picks.forget(change)
 
     companion object {
-        /** Builds the ViewModel with the saved state of its navigation entry. [walkingTimes] may read a file. */
+        /** Builds the ViewModel with the saved state of its navigation entry. [measuredWalks] may read a file. */
         fun factory(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             positionRepository: PositionRepository,
             settingsRepository: SettingsRepository,
-            walkingTimes: () -> WalkingTimes,
+            measuredWalks: () -> MeasuredWalks,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -168,7 +168,7 @@ class NowViewModel(
                     planRepository,
                     positionRepository,
                     settingsRepository,
-                    walkingTimes,
+                    measuredWalks,
                     clock,
                     createSavedStateHandle(),
                 )
@@ -187,7 +187,7 @@ private class Sources(
     val sync: SyncState,
     val input: NowInput,
 ) {
-    fun toUiState(walking: WalkingTimes): NowUiState {
+    fun toUiState(walking: MeasuredWalks): NowUiState {
         val content = contentOf(schedule, plan, moment.whereabouts, walking, colorMode, moment.time, input)
         val error = sync.error
         return when {

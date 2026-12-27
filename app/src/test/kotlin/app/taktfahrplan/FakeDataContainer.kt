@@ -2,7 +2,7 @@ package app.taktfahrplan
 
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.ScheduleSync
-import app.taktfahrplan.core.model.WalkingTimes
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
@@ -20,5 +20,5 @@ class FakeDataContainer(
     override val settingsRepository = FakeSettingsRepository()
     override val positionRepository = FakePositionRepository()
     override val scheduleSync = ScheduleSync(scheduleRepository, CoroutineScope(Dispatchers.Unconfined), clock)
-    override val walkingTimes = WalkingTimes(emptyMap())
+    override val measuredWalks = MeasuredWalks(emptyMap())
 }

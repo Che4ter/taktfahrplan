@@ -84,6 +84,18 @@ class SessionMapperTest {
     }
 
     @Test
+    fun parse_roomOnlyNamedByAnEvent_isUnlisted() {
+        val feed = feedWith(
+            event("a", """"room": { "guid": "room-new", "name": "Saal neu" }"""),
+            event("b", """"room": { "guid": "listed", "name": "Listed" }"""),
+            rooms = """[{ "guid": "listed", "name": "Listed" }]""",
+        )
+
+        assertEquals(setOf(RoomId("room-new")), map(feed).unlistedRooms)
+        assertEquals(emptySet(), map(laterFeed).unlistedRooms)
+    }
+
+    @Test
     fun parse_roomOfFeedWithoutPlace_hasUnknownHallAndNoWalkingMinutes() {
         val room = RoomId("room-new")
         val feed = feedWith(
@@ -94,9 +106,10 @@ class SessionMapperTest {
         val programme = map(feed)
 
         assertEquals(Room(room, "Saal neu", Hall.Unknown, point = null), programme.rooms[room])
+        val walking = RoomPlaces.bundled.measuredWalks.among(programme.rooms.values)
         congressRooms().keys.forEach { other ->
-            assertNull(RoomPlaces.bundled.walkingTimes.minutes(room, other))
-            assertNull(RoomPlaces.bundled.walkingTimes.minutes(other, room))
+            assertNull(walking.minutes(room, other))
+            assertNull(walking.minutes(other, room))
         }
     }
 

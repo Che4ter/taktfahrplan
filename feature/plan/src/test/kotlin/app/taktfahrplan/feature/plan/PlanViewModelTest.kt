@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.plan
 
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanEdit
@@ -11,7 +12,6 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -19,6 +19,8 @@ import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -35,8 +37,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class) // reason: control over virtual time
 class PlanViewModelTest {
@@ -282,7 +282,7 @@ class PlanViewModelTest {
     private suspend fun states() = plan.plan.first().picks.entries.associate { (id, pick) -> id.value to pick.state }
 
     private fun viewModel() =
-        PlanViewModel(savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), { WalkingTimes(emptyMap()) }, clock, dispatcher)
+        PlanViewModel(savedState, schedule, LatePlanRepository(plan), FakeSettingsRepository(), { MeasuredWalks(emptyMap()) }, clock, dispatcher)
 
     private fun TestScope.open(): PlanViewModel {
         val viewModel = viewModel()

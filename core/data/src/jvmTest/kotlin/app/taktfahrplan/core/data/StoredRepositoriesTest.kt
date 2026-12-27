@@ -108,8 +108,9 @@ class StoredRepositoriesTest : RepositoryContract() {
         sessions: List<Session>,
         rooms: List<Room> = listOf(fork),
         skipped: Set<SessionId> = emptySet(),
+        unlistedRooms: Set<RoomId> = emptySet(),
         etag: String? = null,
-    ) = FeedResult.Fresh(sessions, rooms.associateBy { it.id }, skipped, etag)
+    ) = FeedResult.Fresh(sessions, rooms.associateBy { it.id }, skipped, unlistedRooms, etag)
 
     private val a = session("a")
     private val b = session("b", start = noon + 1.hours)
@@ -420,6 +421,23 @@ class StoredRepositoriesTest : RepositoryContract() {
     }
 
     @Test
+    fun sync_roomOnlyNamedByItsEvents_keepsItsPlace() = runTest {
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        val stored = stored()
+        stored.sync(fresh(listOf(a), rooms = listOf(fork, dome)))
+
+        val withoutPlace = dome.copy(name = "New dome", hall = Hall.Unknown, floor = null)
+        repeat(2) {
+            stored.sync(fresh(listOf(a), rooms = listOf(fork, withoutPlace), unlistedRooms = setOf(dome.id)))
+
+            assertEquals(dome.copy(name = "New dome"), stored.schedule.rooms.first()[dome.id])
+        }
+        // A list that has the room but no place takes it back.
+        stored.sync(fresh(listOf(a), rooms = listOf(fork, withoutPlace)))
+        assertEquals(withoutPlace, stored.schedule.rooms.first()[dome.id])
+    }
+
+    @Test
     fun sync_notModifiedWithoutSchedule_isServerError() = runTest {
         assertEquals(SyncResult.Failed(SyncError.Server), stored().sync(FeedResult.NotModified))
     }
@@ -451,6 +469,9 @@ class StoredRepositoriesTest : RepositoryContract() {
         val copy = PlannedSession(shown.id, PickState.Going, shown.title, shown.start, shown.end, shown.locationText)
         assertEquals(plannedB, copy)
         assertEquals(false, shown.cancelled)
+
+        assertEquals(SyncResult.Failed(SyncError.Offline), rebuilt.sync(FeedResult.Failed(FeedError.Offline)))
+        assertEquals(listOf(shown), rebuilt.schedule.sessions.first())
 
         rebuilt.plan.setPick(b.id, PickState.Maybe)
         assertEquals(mapOf(b.id to plannedB.copy(state = PickState.Maybe)), rebuilt.plan.plan.first().picks)

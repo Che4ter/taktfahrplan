@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.testing.congressRooms
 import kotlin.test.Test
@@ -10,6 +11,7 @@ import kotlin.test.assertNull
 
 class RoomPlacesTest {
     private val places = RoomPlaces.bundled
+    private val walking = places.measuredWalks.among(congressRooms().values)
 
     private fun roomNamed(name: String): RoomId = congressRooms().values.single { it.name == name }.id
 
@@ -60,7 +62,7 @@ class RoomPlacesTest {
 
         assertEquals(Hall.Unknown, places.hallOf(unknown))
         assertNull(places.pointOf(unknown))
-        assertNull(places.walkingTimes.minutes(unknown, roomNamed("access")))
+        assertNull(walking.minutes(unknown, roomNamed("access")))
     }
 
     @Test
@@ -76,16 +78,35 @@ class RoomPlacesTest {
         lounge.forEach { room ->
             assertEquals(Hall.A2, places.hallOf(room))
             assertEquals(2, places.pointOf(room)?.level)
-            assertNotNull(places.walkingTimes.minutes(room, access))
-            assertNotNull(places.walkingTimes.minutes(access, room))
+            assertNotNull(walking.minutes(room, access))
+            assertNotNull(walking.minutes(access, room))
         }
+    }
+
+    /** Each measured room once as if it was new, so that only its hall is known. Too short would be too late. */
+    @Test
+    fun walkingTimes_estimates_areHardlyEverTooShort() {
+        val rooms = congressRooms().values.filter { it.hall != Hall.Unknown }
+        val halls = rooms.associate { it.id to it.hall }
+        val minutes = rooms.associate { from ->
+            from.id to rooms.mapNotNull { to -> walking.between(from.id, to.id)?.takeIf { !it.isEstimate }?.let { to.id to it.minutes } }.toMap()
+        }
+        val tooShort = rooms.flatMap { new ->
+            val others = MeasuredWalks(minutes.minus(new.id).mapValues { it.value - new.id }, halls - new.id).among(rooms)
+            rooms.flatMap { listOf(new to it, it to new) }.mapNotNull { (from, to) ->
+                val missing = minutes[from.id]?.get(to.id)?.minus(others.minutes(from.id, to.id) ?: return@mapNotNull null) ?: 0
+                "${from.name} to ${to.name}: $missing".takeIf { missing > 0 }
+            }
+        }
+
+        assertEquals(setOf("modify to SoS Shanghai: 1", "SoS Shanghai to modify: 1"), tooShort.toSet())
     }
 
     @Test
     fun walkingTimes_mainStages_areMinutesPerDirection() {
-        assertEquals(10, places.walkingTimes.minutes(roomNamed("access"), roomNamed("fork")))
-        assertEquals(9, places.walkingTimes.minutes(roomNamed("fork"), roomNamed("access")))
-        assertEquals(1, places.walkingTimes.minutes(roomNamed("fork"), roomNamed("distribute")))
+        assertEquals(10, walking.minutes(roomNamed("access"), roomNamed("fork")))
+        assertEquals(9, walking.minutes(roomNamed("fork"), roomNamed("access")))
+        assertEquals(1, walking.minutes(roomNamed("fork"), roomNamed("distribute")))
     }
 
     @Test
@@ -94,7 +115,7 @@ class RoomPlacesTest {
 
         assertNotNull(places.pointOf(roomNamed("access")))
         assertNull(places.pointOf(stage))
-        assertNull(places.walkingTimes.minutes(stage, roomNamed("access")))
-        assertNull(places.walkingTimes.minutes(roomNamed("access"), stage))
+        assertNull(walking.minutes(stage, roomNamed("access")))
+        assertNull(walking.minutes(roomNamed("access"), stage))
     }
 }

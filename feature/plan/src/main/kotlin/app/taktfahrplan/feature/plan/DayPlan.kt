@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -11,7 +12,6 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.TimelineEntry
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.model.buildTimeline
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.end
@@ -31,7 +31,7 @@ internal fun rowsOf(
     sessions: List<Session>,
     rooms: Map<RoomId, Room>,
     plan: Plan,
-    walking: WalkingTimes,
+    measured: MeasuredWalks,
     now: Instant,
 ): List<PlanRow> {
     val ofDay = sessions.filter { nearestCongressDay(it.start) == day }
@@ -40,7 +40,7 @@ internal fun rowsOf(
     val items = picked + plan.own.filter { nearestCongressDay(it.start) == day }
     val candidates = ofDay.filter { it.id !in plan.picks && it.repeatKey !in plan.dismissed && !it.cancelled }
     return RowBuilder(sessions, rooms, isToday = congressDayOf(now) == day, now, items)
-        .rowsOf(buildTimeline(items, candidates, walking.including(rooms.values), now))
+        .rowsOf(buildTimeline(items, candidates, measured.among(rooms.values), now))
 }
 
 private class RowBuilder(

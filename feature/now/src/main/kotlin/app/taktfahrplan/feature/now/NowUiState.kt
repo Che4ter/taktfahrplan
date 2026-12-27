@@ -55,6 +55,8 @@ internal data class NextEvent(
     val departure: Departure,
     /** Walking time, or `null` if unknown. */
     val walk: Duration?,
+    /** Whether [walk] is an estimate, and with it when to leave. */
+    val isWalkEstimate: Boolean,
     /** Titles of what is planned at the same time. */
     val overlapping: List<String>,
 )
@@ -118,6 +120,8 @@ internal data class NowRow(
     val locationText: String?,
     /** Walking time, or `null` if unknown. */
     val walk: Duration?,
+    /** Whether [walk] is an estimate, and with it when to leave. */
+    val isWalkEstimate: Boolean,
     val languages: List<String>,
     val kind: SessionKind,
     val track: Track?,

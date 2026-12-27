@@ -8,7 +8,7 @@ class WalkingTimesTest {
     private val one = RoomId("one")
     private val other = RoomId("other")
     private val unknown = RoomId("unknown")
-    private val walking = WalkingTimes(mapOf(one to mapOf(other to 4)))
+    private val walking = MeasuredWalks(mapOf(one to mapOf(other to 4))).among(emptyList())
 
     @Test
     fun walking_knownRooms_isListedTime() {
@@ -31,16 +31,30 @@ class WalkingTimesTest {
     }
 
     @Test
-    fun walk_newRoomInKnownHall_isTheLongestTimeBetweenTheHalls() {
-        assertEquals(WalkingTime(6, isEstimate = true), venue.between(newInA1, b1a))
-        assertEquals(WalkingTime(8, isEstimate = true), venue.between(b1a, newInA1))
-        assertEquals(WalkingTime(6, isEstimate = true), venue.between(newInA1, newInB1))
+    fun walk_newRoomInKnownHall_isMoreThanTheLongestTimeBetweenTheHalls() {
+        assertEquals(WalkingTime(8, isEstimate = true), venue.between(newInA1, b1a))
+        assertEquals(WalkingTime(10, isEstimate = true), venue.between(b1a, newInA1))
+        assertEquals(WalkingTime(8, isEstimate = true), venue.between(newInA1, newInB1))
     }
 
     @Test
-    fun walk_newRoomInTheSameHall_isTheLongestTimeThere() {
-        assertEquals(WalkingTime(3, isEstimate = true), venue.between(newInA1, a1a))
+    fun walk_newRoomInTheSameHall_isMoreThanTheLongestTimeThere() {
+        assertEquals(WalkingTime(5, isEstimate = true), venue.between(newInA1, a1a))
         assertEquals(WalkingTime(0, isEstimate = false), venue.between(newInA1, newInA1))
+    }
+
+    @Test
+    fun walk_newRoomInHallWithShortOrNoListedTimes_isAtLeastThreeMinutes() {
+        val other = Room(RoomId("new b1 too"), "New B1 too", Hall.B1, point = null)
+        val times = measured.among(listOf(Room(newInB1, "New B1", Hall.B1, point = null), other))
+        val nextToEachOther = MeasuredWalks(
+            minutes = mapOf(a1a to mapOf(a1b to 0), a1b to mapOf(a1a to 0)),
+            halls = mapOf(a1a to Hall.A1, a1b to Hall.A1),
+        ).among(listOf(Room(newInA1, "New A1", Hall.A1, point = null)))
+
+        assertEquals(WalkingTime(3, isEstimate = true), times.between(newInB1, b1a))
+        assertEquals(WalkingTime(3, isEstimate = true), times.between(newInB1, other.id))
+        assertEquals(WalkingTime(3, isEstimate = true), nextToEachOther.between(newInA1, a1a))
     }
 
     @Test
@@ -51,7 +65,7 @@ class WalkingTimesTest {
 
     @Test
     fun walk_listedRoomWithoutTimes_isEstimatedToo() {
-        assertEquals(WalkingTime(8, isEstimate = true), venue.between(b1WithoutTimes, a1a))
+        assertEquals(WalkingTime(10, isEstimate = true), venue.between(b1WithoutTimes, a1a))
     }
 
     @Test
@@ -59,7 +73,7 @@ class WalkingTimesTest {
         val nowhere = Room(RoomId("nowhere"), "Nowhere", Hall.Unknown, point = null)
         val alsoNowhere = Room(RoomId("also nowhere"), "Also nowhere", Hall.Unknown, point = null)
         val inB7 = Room(RoomId("new b7"), "New", Hall.B7, point = null)
-        val times = venue.including(listOf(nowhere, alsoNowhere, inB7))
+        val times = measured.among(listOf(nowhere, alsoNowhere, inB7))
 
         assertNull(times.between(nowhere.id, a1a))
         assertNull(times.between(nowhere.id, alsoNowhere.id))
@@ -68,10 +82,10 @@ class WalkingTimesTest {
     }
 
     @Test
-    fun including_roomThatIsListed_keepsItsHall() {
+    fun among_roomThatIsMeasured_keepsItsHall() {
         val moved = Room(b1WithoutTimes, "b1", Hall.A1, point = null)
 
-        assertEquals(WalkingTime(8, isEstimate = true), venue.including(listOf(moved)).between(moved.id, a1a))
+        assertEquals(WalkingTime(10, isEstimate = true), measured.among(listOf(moved)).between(moved.id, a1a))
     }
 
     private companion object {
@@ -82,14 +96,15 @@ class WalkingTimesTest {
         val newInA1 = RoomId("new a1")
         val newInB1 = RoomId("new b1")
 
-        val venue = WalkingTimes(
+        val measured = MeasuredWalks(
             minutes = mapOf(
                 a1a to mapOf(a1b to 2, b1a to 4),
                 a1b to mapOf(a1a to 3, b1a to 6),
                 b1a to mapOf(a1a to 5, a1b to 8),
             ),
             halls = mapOf(a1a to Hall.A1, a1b to Hall.A1, b1a to Hall.B1, b1WithoutTimes to Hall.B1),
-        ).including(
+        )
+        val venue = measured.among(
             listOf(
                 Room(newInA1, "New A1", Hall.A1, point = null),
                 Room(newInB1, "New B1", Hall.B1, point = null),

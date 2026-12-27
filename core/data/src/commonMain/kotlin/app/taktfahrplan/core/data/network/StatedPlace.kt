@@ -15,30 +15,51 @@ private val hallsByName = listOf(Hall.A1, Hall.A2, Hall.A4, Hall.B1, Hall.B2, Ha
 /** They have a ground and one upper floor. Elsewhere "upper floor" can be any. */
 private val hallsWithOneUpperFloor = setOf(Hall.B1, Hall.B2, Hall.B3, Hall.B4)
 
-/** Only at the start, because further on it is prose, such as "paper in A4". */
+/** Only at the start, because further on it can be about something else, such as "opposite of B2". */
 private val leadingHall = Regex("""^(?:(?:Hall|Halle)\s+)?([AB]\d)\b(.*)""")
 
-private val groundFloor = Regex("""\bEG\b|\bErdgeschoss\b|\bground floor\b""", RegexOption.IGNORE_CASE)
-private val numberedFloor = Regex("""\b(\d)(?:\.\s*(?:OG|Obergeschoss|Stock)|(?:st|nd|rd|th) floor)\b""", RegexOption.IGNORE_CASE)
-private val upperFloor = Regex("""\bOG\b|\bObergeschoss\b|\bupper floor\b""", RegexOption.IGNORE_CASE)
+/** The conference rooms have letters and are above hall A4. */
+private val leadingConference = Regex("""^Conference\s+(?:[Rr]oom\s+)?[A-Z]\b(.*)""")
 
-/** The place from the description, else from the building, or `null` if neither names one. */
+private val groundFloor = Regex("""\bEG\b|\b(?i:Erdgeschoss|ground floor)\b""")
+private val numberedFloor = Regex("""\b(\d)(?:\.\s*(?:OG|Obergeschoss|Stock|Etage)|(?:st|nd|rd|th) floor)\b""", RegexOption.IGNORE_CASE)
+private val upperFloor = Regex("""\bOG\b|\b(?i:Obergeschoss|upper floor)\b""")
+
+/** Anything that sounds like a hall or a floor. */
+private val anyPlace = Regex(
+    """\b(?:[AB]\d|[EOU]G|Conference\s+(?:[Rr]oom\s+)?[A-Z\d])\b""" +
+        """|(?i)\b(?:(?:hall|halle|saal|level|ebene)\s+\w?\d|foyer|entrance|eingang|basement|keller|etage|\d\.\s*stock)\b""" +
+        """|geschoss\b|\b(?:ground|lower|upper|top|first|second|third|fourth|\d(?:st|nd|rd|th))\s+floor\b""",
+)
+
+/**
+ * The place from the description, else from the building, or `null` if neither names one. The building is not always the
+ * right one, so it does not count either if the description names a place that this function does not understand.
+ */
 internal fun RoomDto.statedPlace(): StatedPlace? {
-    val described = listOfNotNull(description.string("en"), description.string("de")).mapNotNull(::placeIn)
-    return described.firstOrNull { it.floor != null }
-        ?: described.firstOrNull()
-        ?: hallsByName[meta.string("building")?.trim()?.uppercase()]?.let { StatedPlace(it, floor = null) }
+    val descriptions = listOfNotNull(description.string("en"), description.string("de"))
+    val described = descriptions.mapNotNull(::placeIn)
+    return when {
+        described.isNotEmpty() -> described.firstOrNull { it.floor != null } ?: described.first()
+        descriptions.any { anyPlace in it } -> null
+        else -> hallsByName[meta.string("building")?.trim()?.uppercase()]?.let { StatedPlace(it, floor = null) }
+    }
 }
 
 private fun placeIn(description: String): StatedPlace? {
-    val (name, rest) = leadingHall.find(description.trim().lineSequence().first())?.destructured ?: return null
+    val text = description.trim().lineSequence().first()
+    leadingConference.find(text)?.let { return StatedPlace(Hall.A4Upper, floorIn(it.groupValues[1], Hall.A4Upper)) }
+
+    val (name, rest) = leadingHall.find(text)?.destructured ?: return null
     val hall = hallsByName[name] ?: return null
-    val floor = when {
-        groundFloor in rest -> 0
-        numberedFloor in rest -> numberedFloor.find(rest)?.groupValues?.get(1)?.toInt()
-        upperFloor in rest && hall in hallsWithOneUpperFloor -> 1
-        else -> null
-    }
-    // The conference rooms are above the hall.
-    return StatedPlace(if (hall == Hall.A4 && floor != null && floor > 0) Hall.A4Upper else hall, floor)
+    val floor = floorIn(rest, hall)
+    val isAbove = numberedFloor in rest || upperFloor in rest
+    return StatedPlace(if (hall == Hall.A4 && isAbove) Hall.A4Upper else hall, floor)
+}
+
+private fun floorIn(text: String, hall: Hall): Int? = when {
+    groundFloor in text -> 0
+    numberedFloor in text -> numberedFloor.find(text)?.groupValues?.get(1)?.toInt()
+    upperFloor in text && hall in hallsWithOneUpperFloor -> 1
+    else -> null
 }

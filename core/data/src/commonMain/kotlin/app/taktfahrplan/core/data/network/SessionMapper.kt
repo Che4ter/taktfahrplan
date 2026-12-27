@@ -33,6 +33,8 @@ internal data class Programme(
     val rooms: Map<RoomId, Room>,
     /** Events that are in the feed, but malformed. */
     val skipped: Set<SessionId>,
+    /** Rooms that only an event names, so that the feed does not say where they are. */
+    val unlistedRooms: Set<RoomId>,
 )
 
 /**
@@ -51,6 +53,7 @@ internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
         sessions = events.map { it.toSession(rooms, recordedRooms) },
         rooms = rooms,
         skipped = skippedEvents.map(::SessionId).toSet(),
+        unlistedRooms = rooms.keys - listed.map { it.id }.toSet(),
     )
 }
 
