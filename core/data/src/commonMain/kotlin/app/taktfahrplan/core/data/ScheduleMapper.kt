@@ -4,6 +4,7 @@ import app.taktfahrplan.core.data.db.PickEntity
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.SessionCopy
 import app.taktfahrplan.core.data.db.SessionEntity
+import app.taktfahrplan.core.data.network.StatedPlace
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
@@ -55,11 +56,10 @@ internal fun SessionEntity.toSession(): Session = Session(
     cancelled = cancelled,
 )
 
-/** The place comes from the app, because the feed does not know it. */
-internal fun roomOf(id: RoomId, name: String) =
-    Room(id, name, RoomPlaces.bundled.hallOf(id), RoomPlaces.bundled.pointOf(id))
-
-internal fun roomsOf(rows: ScheduleRows): Map<RoomId, Room> = rows.rooms.associate { RoomId(it.id) to roomOf(RoomId(it.id), it.name) }
+internal fun roomsOf(rows: ScheduleRows): Map<RoomId, Room> = rows.rooms.associate { row ->
+    val id = RoomId(row.id)
+    id to RoomPlaces.bundled.room(id, row.name, StatedPlace(row.hall, row.floor))
+}
 
 /** The session as far as the plan remembers it. */
 internal fun PickEntity.toSession(cancelled: Boolean): Session {

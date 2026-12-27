@@ -13,6 +13,7 @@ import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import kotlinx.coroutines.flow.Flow
@@ -44,9 +45,16 @@ internal data class SessionEntity(
     val cancelled: Boolean,
 )
 
-/** Hall and point are not stored: an app update can correct them, and they do not come from the feed. */
+/** The point is not stored, because it does not come from the feed. */
 @Entity(tableName = "room")
-internal data class RoomEntity(@PrimaryKey val id: String, val name: String)
+internal data class RoomEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    /** Only counts for a room that the app does not know, so that an app update can correct it. */
+    val hall: Hall,
+    /** Belongs to [hall]. */
+    val floor: Int?,
+)
 
 /** The one row that says where the content comes from. */
 @Entity(tableName = "schedule_state")

@@ -19,6 +19,8 @@
     <!-- The badge with the countdown to the next event has three short lines, such as "leave in", "6", "min".
          The middle one is a number of minutes, or hours and minutes such as 3 h 05. -->
     <string name="badge_leave_before">in</string>
+    <!-- Instead of the one before if the walking time is only an estimate -->
+    <string name="badge_leave_about_before">in etwa</string>
     <string name="badge_leave_after">min los</string>
     <string name="badge_leave_now">Jetzt\nlos</string>
     <string name="badge_start_before">beginnt in</string>

@@ -101,7 +101,8 @@ internal fun contentOf(
     return ScheduleUiState.Content(
         day = day,
         today = today,
-        daysWithPicks = plan.picks.values.filter { it.state in timedPicks }.mapTo(HashSet()) { nearestCongressDay(it.start) },
+        plannedDays = (plan.picks.values.filter { it.state in timedPicks }.map { it.start } + plan.own.map { it.start })
+            .mapTo(HashSet()) { nearestCongressDay(it) },
         listGroups = parts.past.takeIf { input.showEarlier }.orEmpty() + listOfNotNull(parts.running) + parts.upcoming,
         earlier = parts.past.sumOf { it.count }.takeIf { it > 0 }?.let { Earlier(it, input.showEarlier) },
         nowGroupId = (parts.running ?: parts.upcoming.firstOrNull() ?: parts.past.lastOrNull())
@@ -119,17 +120,15 @@ internal fun contentOf(
         stages = schedule.stages,
         halls = schedule.halls,
         colorMode = settings.colorMode,
-        sync = oldScheduleOf(sync, now),
+        lastUpdate = lastUpdateOf(sync, now),
         calendar = if (searching || settings.scheduleView == ScheduleView.List) null else calendar(),
     )
 }
 
 private fun Session.isRunning(now: Instant) = !cancelled && start <= now && now < end
 
-private fun oldScheduleOf(sync: SyncState, now: Instant): OldSchedule? {
-    val error = sync.error ?: return null
-    val lastSuccess = sync.lastSuccess ?: return null
-    return OldSchedule(lastSuccess, isToday = lastSuccess.berlinDate() == now.berlinDate(), error)
+private fun lastUpdateOf(sync: SyncState, now: Instant): LastUpdate? = sync.lastSuccess?.let {
+    LastUpdate(it, isToday = it.berlinDate() == now.berlinDate(), sync.error)
 }
 
 /** The list of the current day in the order of time. */

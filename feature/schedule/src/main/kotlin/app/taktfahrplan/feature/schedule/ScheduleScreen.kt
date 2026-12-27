@@ -39,6 +39,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -104,7 +105,9 @@ internal fun ScheduleScreen(
             val scope = rememberCoroutineScope()
             val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(listState)
             val toolbar = rememberToolbarScrollBehavior(
-                isScrolling = { listState.isScrollInProgress || calendarState.motion != CalendarZoomState.Motion.None },
+                isScrolling = {
+                    listState.isScrollInProgress || calendarState.isHeld || calendarState.motion != CalendarZoomState.Motion.None
+                },
             )
             val showBars = {
                 scrollBehavior.state.heightOffset = 0f
@@ -175,7 +178,8 @@ internal fun ScheduleScreen(
                     )
                 },
             ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
+                // A group, so that a screen reader reads the toolbar before the content, but not before the header.
+                Box(Modifier.fillMaxSize().padding(padding).semantics { isTraversalGroup = true }) {
                     if (uiState.calendar != null) {
                         CalendarPane(
                             state = uiState,
@@ -219,7 +223,7 @@ internal fun ScheduleScreen(
             }
 
             if (filterOpen) {
-                FilterSheet(uiState, onSetFilter, onDismiss = { filterOpen = false })
+                FilterSheet(uiState, onSetFilter, onRefresh, onDismiss = { filterOpen = false })
             }
         }
     }

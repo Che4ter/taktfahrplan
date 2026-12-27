@@ -17,5 +17,10 @@ class RoomTest {
         assertEquals(null, room(MapPoint(level = 99, 0.0, 0.0)).floor)
     }
 
+    @Test
+    fun floor_statedWithoutPoint_isKept() {
+        assertEquals(2, Room(RoomId("dome"), "Dome", Hall.A4Upper, point = null, floor = 2).floor)
+    }
+
     private fun room(point: MapPoint?) = Room(RoomId("inspect"), "inspect", Hall.B4, point)
 }

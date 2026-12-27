@@ -72,7 +72,7 @@ class StoredPlanNewsTest {
 
         suspend fun sync(vararg sessions: Session) {
             val rooms = listOf(fork, dive).filter { room -> sessions.any { it.roomId == room.id } }
-            answer = FeedResult.Fresh(sessions.toList(), rooms.associateBy { it.id }, skipped = emptySet(), etag = null)
+            answer = FeedResult.Fresh(sessions.toList(), rooms.associateBy { it.id }, skipped = emptySet(), unlistedRooms = emptySet(), etag = null)
             assertEquals(SyncResult.Updated, schedule.sync())
         }
 

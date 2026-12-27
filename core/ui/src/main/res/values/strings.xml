@@ -17,6 +17,8 @@
     <!-- Both arguments are times such as 14:20. -->
     <string name="time_range">%1$s to %2$s</string>
     <string name="time_until">until %1$s</string>
+    <!-- Before a time that is only an estimate, such as 9 min -->
+    <string name="about">about %1$s</string>
     <!-- A weekday such as Mon, then a time such as 13:00 or a time range such as 14:20 to 15:00 -->
     <string name="weekday_time">%1$s %2$s</string>
     <!-- Results of a search on one day, shown in the tab of that day -->
@@ -45,10 +47,6 @@
     <string name="floor_ground">ground floor</string>
     <string name="floor_upper">upper floor</string>
     <string name="floor_number">level %1$d</string>
-    <!-- The same in the narrow columns of the calendar, at most six characters -->
-    <string name="floor_ground_short">L0</string>
-    <string name="floor_upper_short">L1</string>
-    <string name="floor_number_short">L%1$d</string>
     <string name="place_not_set">Location not set</string>
     <string name="language_not_set">Language not set</string>
     <!-- Read out by the screen reader as the action of a row -->

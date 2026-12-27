@@ -65,6 +65,7 @@ import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayTimeText
 import app.taktfahrplan.core.ui.withStrongPlace
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -329,10 +330,12 @@ private fun Walk(walk: PlanRow.Walk, modifier: Modifier = Modifier) {
     val target = walk.to?.let { room ->
         if (room.isMainStage) placeText(room, locationText = null) else hallName(room.hall)?.let { stringResource(it) }
     }
+    val exact = durationText(walk.minutes.minutes)
+    val time = if (walk.isEstimate) stringResource(UiR.string.about, exact) else exact
     val text = when {
-        walk.available != null -> stringResource(R.string.plan_walk_short, walk.minutes, walk.available)
-        target != null -> stringResource(R.string.plan_walk_to, walk.minutes, target)
-        else -> stringResource(R.string.plan_walk, walk.minutes)
+        walk.available != null -> stringResource(R.string.plan_walk_short, time, walk.available)
+        target != null -> stringResource(R.string.plan_walk_to, time, target)
+        else -> stringResource(R.string.plan_walk, time)
     }
     Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp)) {
         Detail(text, if (isWarning) scheme.error else scheme.onSurfaceVariant, TaktfahrplanIcons.Walk, isBold = isWarning)

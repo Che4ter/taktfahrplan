@@ -1,8 +1,11 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toComposeRect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -21,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
@@ -153,6 +157,38 @@ class CalendarRouteTest {
         composeRule.mainClock.advanceTimeBy(5_000)
 
         composeRule.onNodeWithContentDescription("Zoom in").assertIsDisplayed()
+    }
+
+    @Test
+    fun toolbar_flingCaughtAndDragged_staysAway() {
+        composeRule.setContent { Screen() }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 1100f), durationMillis = 60) }
+        composeRule.mainClock.advanceTimeBy(100)
+
+        composeRule.onRoot().performTouchInput { down(Offset(600f, 1500f)) }
+        repeat(60) {
+            composeRule.onRoot().performTouchInput { moveBy(Offset(0f, -4f)) }
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsNotDisplayed()
+        composeRule.onRoot().performTouchInput { up() }
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithContentDescription("Zoom in").assertIsDisplayed()
+    }
+
+    @Test
+    fun strip_atTheEdgeOfTheScreen_isNoBackGesture() {
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            Screen()
+        }
+
+        val strip = composeRule.onNodeWithContentDescription("Time of day").fetchSemanticsNode().boundsInRoot
+        val excluded = composeRule.runOnIdle { ViewCompat.getSystemGestureExclusionRects(view).map { it.toComposeRect() } }
+        assertTrue("$strip in $excluded", excluded.any { it.contains(strip.center) && it.width >= strip.width })
     }
 
     @Test

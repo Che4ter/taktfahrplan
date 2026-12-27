@@ -190,11 +190,13 @@ internal class StoredPlanNewsRepository(
         return planChanges(before = affected.map { it.asIn(knownById.getValue(it.id)) }, after = affected, plan)
             .filterNot { store.isOver(knownById.getValue(it.id).end, current.getValue(it.id).end) }
             .map { change ->
-                val oldRoom = change.oldPlace?.roomId
-                UnseenChange(change, oldRoom?.let { rooms[it] ?: knownById.getValue(change.id).roomName?.let { name -> roomOf(it, name) } })
+                UnseenChange(change, change.oldPlace?.roomId?.let { rooms[it] ?: knownById.getValue(change.id).room(it) })
             }
     }
 }
+
+/** The room under its old name, in case that the schedule does not have it any more. */
+private fun KnownSession.room(id: RoomId): Room? = roomName?.let { RoomPlaces.bundled.room(id, it, stated = null) }
 
 private fun Session.asIn(known: KnownSession) = copy(
     start = known.start,

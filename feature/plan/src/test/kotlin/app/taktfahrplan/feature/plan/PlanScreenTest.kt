@@ -34,6 +34,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlaceChange
@@ -47,7 +48,6 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
-import app.taktfahrplan.core.model.WalkingTimes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -247,6 +247,33 @@ class PlanScreenTest {
         composeRule.onNodeWithText("9 min walk, you only have 5 min").assertIsDisplayed()
     }
 
+    private val estimatedWalk = content.rows.firstNotNullOf { it as? PlanRow.Walk }.copy(minutes = 9, isEstimate = true, isOver = false)
+
+    @Test
+    fun planScreen_estimatedWalk_saysThatItIsOne() {
+        show(
+            content.copy(
+                rows = listOf(
+                    estimatedWalk.copy(to = null, available = null, key = "one"),
+                    estimatedWalk.copy(to = lab, available = null, key = "two"),
+                    estimatedWalk.copy(to = lab, available = 5, key = "three"),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("about 9 min walk").assertIsDisplayed()
+        composeRule.onNodeWithText("about 9 min walk to Hall B1").assertIsDisplayed()
+        composeRule.onNodeWithText("about 9 min walk, you only have 5 min").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun planScreen_estimatedWalkInGerman_saysThatItIsOne() {
+        show(content.copy(rows = listOf(estimatedWalk.copy(to = null, available = null))))
+
+        composeRule.onNodeWithText("etwa 9 min laufen").assertIsDisplayed()
+    }
+
     @Test
     fun planScreen_suggestion_isWrittenOutAndApplied() {
         show(content)
@@ -414,7 +441,7 @@ class PlanScreenTest {
             dismissed = emptySet(),
         )
         val roomsById = rooms.associateBy { it.id }
-        val walking = WalkingTimes(mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)))
+        val walking = MeasuredWalks(mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)))
         val rows = rowsOf(CongressDay.Day1, sessions.toList(), roomsById, plan, walking, now)
         return PlanUiState.Content(
             day = CongressDay.Day1,

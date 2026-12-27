@@ -33,7 +33,7 @@ internal fun parseSchedule(json: String): ParsedSchedule {
     return ParsedSchedule(
         rooms = schedule.conference?.rooms.orEmpty().mapNotNull { it.decodeOrNull(RoomDto.serializer()) },
         events = events,
-        skippedEvents = schedule.events.mapNotNull { it.guidOrNull() }.toSet() - events.map { it.guid }.toSet(),
+        skippedEvents = schedule.events.mapNotNull { it.string("guid") }.toSet() - events.map { it.guid }.toSet(),
     )
 }
 
@@ -44,5 +44,6 @@ internal fun <T : Any> JsonElement.decodeOrNull(serializer: KSerializer<T>): T? 
     null
 }
 
-private fun JsonElement.guidOrNull(): String? =
-    ((this as? JsonObject)?.get("guid") as? JsonPrimitive)?.takeIf { it.isString }?.content
+/** The text of the field [name], or `null` if there is none. */
+internal fun JsonElement?.string(name: String): String? =
+    ((this as? JsonObject)?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.horizontalScrollAxisRange
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -93,19 +94,8 @@ private fun HallHeader(
     onClick: () -> Unit,
 ) {
     val name = groupName(group.group)
-    val shortName = shortGroupName(group.group)
-    val roomCount = when (group) {
-        is HallGroup.Collapsed -> group.roomCount
-        is HallGroup.Expanded -> group.rooms.count { it.roomId != null }
-    }
-    val roomsText = if (roomCount == 0) "" else pluralStringResource(R.plurals.calendar_rooms, roomCount, roomCount)
-    // The main stages share a header, but not a building.
-    val stages = (group as? HallGroup.Expanded)?.rooms.orEmpty().takeIf { group.group == CalendarGroup.MainStages }.orEmpty()
-    val buildings = stages.mapNotNull { day.rooms[it.roomId] }
-        .associate { it.id to listOfNotNull(buildingText(it), shortBuildingText(it), shortGroupName(CalendarGroup.InHall(it.hall))).distinct() }
-    val painter = remember(group, day.rooms, name, shortName, buildings, roomsText, style) {
-        HeaderPainter(group, day, name, shortName, buildings, roomsText, style)
-    }
+    val roomsText = roomsText(group)
+    val painter = rememberHeaderPainter(group, day, style)
     // Keeps the name of the hall in view. Constant for every hall that starts in view.
     val hidden by remember(index, state) { derivedStateOf { max(0f, state.scrollX - state.groupSpan(index).start) } }
     val isFolded = group is HallGroup.Collapsed
@@ -135,35 +125,59 @@ private fun HallHeader(
     )
 }
 
-/** For halls that are only a few bars wide. */
 @Composable
-private fun shortGroupName(group: CalendarGroup): String = when (group) {
-    CalendarGroup.MainStages -> stringResource(R.string.calendar_main_stages_short)
-    CalendarGroup.NoRoom -> "?"
+private fun roomsText(group: HallGroup): String {
+    val count = when (group) {
+        is HallGroup.Collapsed -> group.roomCount
+        is HallGroup.Expanded -> group.rooms.count { it.roomId != null }
+    }
+    return if (count == 0) "" else pluralStringResource(R.plurals.calendar_rooms, count, count)
+}
+
+@Composable
+internal fun rememberHeaderPainter(group: HallGroup, day: CalendarDay, style: CalendarStyle): HeaderPainter {
+    val name = groupName(group.group)
+    val shortNames = shortGroupNames(group.group)
+    val roomsText = roomsText(group)
+    // The main stages share a header, but not a building.
+    val stages = (group as? HallGroup.Expanded)?.rooms.orEmpty().takeIf { group.group == CalendarGroup.MainStages }.orEmpty()
+    val buildings = stages.mapNotNull { day.rooms[it.roomId] }.associate { room ->
+        room.id to (listOfNotNull(buildingText(room), shortBuildingText(room)) + shortGroupNames(CalendarGroup.InHall(room.hall)).last()).distinct()
+    }
+    return remember(group, day.rooms, name, shortNames, buildings, roomsText, style) {
+        HeaderPainter(group, day, name, shortNames, buildings, roomsText, style)
+    }
+}
+
+/** For halls that are only a few bars wide, the longest first. */
+@Composable
+private fun shortGroupNames(group: CalendarGroup): List<String> = when (group) {
+    CalendarGroup.MainStages -> listOf(stringResource(R.string.calendar_main_stages_short))
+    CalendarGroup.NoRoom -> listOf("?")
     is CalendarGroup.InHall -> when (group.hall) {
-        Hall.A4Upper -> "Conf"
-        Hall.FoyerEast -> stringResource(R.string.calendar_foyer_short)
-        Hall.Entrance -> stringResource(R.string.calendar_entrance_short)
-        Hall.Unknown -> "+"
-        else -> group.hall.name
+        Hall.A4Upper -> listOf("Conf", Hall.A4.name)
+        Hall.FoyerEast -> listOf(stringResource(R.string.calendar_foyer_short), "F")
+        Hall.Entrance -> listOf(stringResource(R.string.calendar_entrance_short), "E")
+        Hall.Unknown -> listOf("+")
+        else -> listOf(group.hall.name)
     }
 }
 
 /** A cut name says enough from this width on, else the short one is better. */
 private const val SHORTEST_CUT_NAME_IN_LINES = 3.5f
 
-private class HeaderPainter(
+internal class HeaderPainter(
     private val group: HallGroup,
     day: CalendarDay,
     private val name: String,
-    shortName: String,
+    shortNames: List<String>,
     /** For each room from the longest name to the shortest. */
     buildings: Map<RoomId, List<String>>,
     private val roomsText: String,
     private val style: CalendarStyle,
 ) {
     private val fullName = style.measure(name, style.title)
-    private val shortNames = style.narrow.map { style.measure(shortName, it) }
+    private val shortNames = style.narrow.flatMap { size -> shortNames.map { style.measure(it, size) } }
     private val rooms = (group as? HallGroup.Expanded)?.rooms.orEmpty().map { day.rooms[it.roomId] }
     private val buildingsOfRoom = rooms.map { room -> room?.let { buildings[it.id] }.orEmpty().flatMap(::measuredBuilding) }
     private val icon = when {
@@ -186,6 +200,14 @@ private class HeaderPainter(
         if (cardness > 0f) drawRooms(hidden, columnWidth, cardness)
     }
 
+    /** The name for a header without space for a cut one. Large letters come before a long name. */
+    internal fun shortName(room: Float): TextLayoutResult? =
+        shortNames.firstOrNull { it.size.width <= room - style.metrics.gap } ?: shortNames.lastOrNull { it.size.width <= room }
+
+    /** Whether a symbol stands for the name in a header of the width [room]. */
+    internal fun showsSymbol(room: Float): Boolean =
+        shortName(room) == null && group.group == CalendarGroup.MainStages && style.iconSize <= room
+
     private fun DrawScope.drawName(hidden: Float, room: Float) {
         val padding = style.padding.x
         val iconSpace = if (icon != null) style.iconSize + 2.dp.toPx() else 0f
@@ -200,14 +222,14 @@ private class HeaderPainter(
             }
             return
         }
-        val short = shortNames.firstOrNull { it.size.width <= room }
+        val short = shortName(size.width)
         if (short != null) {
             drawText(
                 textLayoutResult = short,
                 color = style.scheme.onSurface,
                 topLeft = Offset((size.width - short.size.width) / 2, (style.metrics.hallRow - short.size.height) / 2),
             )
-        } else if (group.group == CalendarGroup.MainStages && style.iconSize <= size.width) {
+        } else if (showsSymbol(size.width)) {
             val topLeft = Offset((size.width - style.iconSize) / 2, (style.metrics.hallRow - style.iconSize) / 2)
             with(style) { drawIcon(sessionIcon(SessionKind.MainStage, null, ColorMode.Kind), topLeft, scheme.onSurface) }
         }

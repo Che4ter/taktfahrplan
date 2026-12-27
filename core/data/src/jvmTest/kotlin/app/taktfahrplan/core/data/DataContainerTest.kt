@@ -75,7 +75,7 @@ class DataContainerTest {
         assertSame(container.mediaRepository, container.mediaRepository)
         assertSame(container.planNews, container.planNews)
         assertSame(container.scheduleSync, container.scheduleSync)
-        assertSame(container.walkingTimes, container.walkingTimes)
+        assertSame(container.measuredWalks, container.measuredWalks)
         job.cancelAndJoin()
     }
 

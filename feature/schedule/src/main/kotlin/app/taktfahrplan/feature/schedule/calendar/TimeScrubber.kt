@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -91,6 +92,8 @@ private fun Strip(
     val description = stringResource(R.string.calendar_time)
     Spacer(
         modifier
+            // The view can be at the edge of the screen, where a finger would else go back.
+            .systemGestureExclusion()
             .semantics {
                 contentDescription = description
                 stateDescription = resources.getString(
