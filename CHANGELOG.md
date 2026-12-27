@@ -11,7 +11,7 @@
 - Easier with a screen reader, a keyboard and large text: whole events at once, the calendar in the order of time
 - Kinds and tracks differ more for people who do not see red or green
 - Shows and filters events that promise an interpretation into German Sign Language
-- Undo in the shortlist is beside the answers
+- “Plan” is the new name of Shortlist, a swipe up or “Skip” leaves an event for later, and undo is below the answers
 
 ## 0.0.6 (2026-12-27)
 

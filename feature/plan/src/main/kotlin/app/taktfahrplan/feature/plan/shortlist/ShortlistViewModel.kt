@@ -122,18 +122,20 @@ class ShortlistViewModel(
         val shortlist = shortlistOf(day, sessions, plan, now, shown = position.card)
         val ofTopic = shortlist.filter { it.session in position.topic }
         val open = ofTopic.filter { it.isOpen }.map { it.session }
-        val card = open.find { it.id == position.card } ?: open.firstOrNull()
+        val (skipped, waiting) = open.partition { it.repeatKey in progress.skipped }
+        val card = waiting.find { it.id == position.card } ?: waiting.firstOrNull()
         return ShortlistUiState.Content(
             day = day,
             topic = position.topic,
             openCount = open.size,
             totalCount = ofTopic.size,
             card = card?.let { cardOf(it, sessions, schedule.rooms, plan, now) },
-            nextTopic = if (card == null) nextTopicWithOpen(position.topic, shortlist) else null,
+            nextTopic = if (card == null) nextTopicWithOpen(position.topic, shortlist, progress.skipped) else null,
             canUndo = progress.votes.isNotEmpty(),
             failure = edit.lastChange as? PickChange.Failed,
             colorMode = edit.colorMode,
             turn = progress.turn,
+            skipped = skipped.mapTo(HashSet()) { it.repeatKey },
         )
     }
 
@@ -170,6 +172,10 @@ class ShortlistViewModel(
             return
         }
         val cast = CastVote(Position(content.topic, id), session, vote, turn)
+        if (vote == Vote.Skip) {
+            change { it.copy(turn = turn, votes = it.votes + cast, skipped = it.skipped + session.repeatKey) }
+            return
+        }
         val decision = Decision(cast, isUndone = false)
         change { it.copy(turn = turn, votes = it.votes + cast, waiting = it.waiting + decision) }
         inOrder {
@@ -177,6 +183,7 @@ class ShortlistViewModel(
                 Vote.No -> editor.dismiss(session.repeatKey)
                 Vote.Maybe -> editor.set(session, PickState.Maybe)
                 Vote.Going -> editor.set(session, PickState.Going)
+                Vote.Skip -> error("A skipped card has nothing to store")
             }
             if (isStored) {
                 stored += cast
@@ -190,6 +197,17 @@ class ShortlistViewModel(
     /** Takes back the last vote and returns to its card. */
     fun undo() {
         val cast = progress.value.votes.lastOrNull() ?: return
+        if (cast.vote == Vote.Skip) {
+            change {
+                it.copy(
+                    position = cast.position,
+                    turn = it.turn + 1,
+                    votes = it.votes - cast,
+                    skipped = it.skipped - cast.session.repeatKey,
+                )
+            }
+            return
+        }
         val before = progress.value.position
         val decision = Decision(cast, isUndone = true)
         change {
@@ -211,6 +229,19 @@ class ShortlistViewModel(
                         .without(decision, returnTo = if (it.position == cast.position) before else it.position)
                 }
             }
+        }
+    }
+
+    /** Starts another pass through what was skipped in this topic. Undo goes on with the answers before. */
+    internal fun showSkipped() {
+        val again = (uiState.value as? ShortlistUiState.Content)?.skipped ?: return
+        change {
+            it.copy(
+                position = it.position.copy(card = null),
+                turn = it.turn + 1,
+                votes = it.votes.filterNot { cast -> cast.vote == Vote.Skip && cast.session.repeatKey in again },
+                skipped = it.skipped - again,
+            )
         }
     }
 
@@ -245,6 +276,8 @@ class ShortlistViewModel(
         val votes: List<CastVote> = emptyList(),
         /** What is not stored yet, in order. The screen goes on without waiting for it. */
         val waiting: List<Decision> = emptyList(),
+        /** See [ShortlistUiState.Content.skipped], here of all topics. Not saved, so that a new start asks again. */
+        val skipped: Set<String> = emptySet(),
     ) {
         /** After [decision] could not be stored. Another topic chosen since then stays. */
         fun without(decision: Decision, returnTo: Position) = copy(
@@ -310,11 +343,14 @@ class ShortlistViewModel(
     }
 }
 
-/** The first topic after [topic] that has something open, starting over at the end. */
-private fun nextTopicWithOpen(topic: Topic, shortlist: List<ShortlistItem>): Topic? {
+/** The first topic after [topic] that has something open, starting over at the end. One with only [skipped] ones comes last. */
+private fun nextTopicWithOpen(topic: Topic, shortlist: List<ShortlistItem>, skipped: Set<String>): Topic? {
     val position = Topic.all.indexOf(topic)
     val others = Topic.all.drop(position + 1) + Topic.all.take(position)
-    return others.firstOrNull { other -> shortlist.any { it.isOpen && it.session in other } }
+    val (later, open) = shortlist.filter { it.isOpen }.map { it.session }.partition { it.repeatKey in skipped }
+    return others.firstOrNull { other -> open.any { it in other } }
+        // What this topic has left was skipped too, and is offered already.
+        ?: others.takeIf { later.none { it in topic } }?.firstOrNull { other -> later.any { it in other } }
 }
 
 /** The abstract, or else the description, for the BCP 47 [language] of the app. Its links are plain text, the card is for deciding. */

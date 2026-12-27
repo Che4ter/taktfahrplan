@@ -110,6 +110,8 @@
     <string name="shortlist_no">No</string>
     <string name="shortlist_maybe">Maybe</string>
     <string name="shortlist_going">Going</string>
+    <!-- Puts the event away without an answer. It comes again after the others -->
+    <string name="shortlist_skip">Skip</string>
     <!-- Titles in quotes, joined like a list -->
     <string name="shortlist_overlaps">Overlaps with %1$s</string>
     <!-- The same for what the visitor marked as Maybe -->
@@ -117,6 +119,11 @@
     <!-- Times such as Mon 10:00, separated by commas -->
     <string name="shortlist_repeats">Also runs %1$s</string>
     <string name="shortlist_done">All done</string>
+    <plurals name="shortlist_only_skipped">
+        <item quantity="one">Only %d skipped event left</item>
+        <item quantity="other">Only %d skipped events left</item>
+    </plurals>
+    <string name="shortlist_again">Go through them again</string>
     <string name="shortlist_nothing_open">Nothing open here</string>
     <!-- The argument is a kind or a track such as Workshop. -->
     <string name="shortlist_next">Next up is %1$s</string>

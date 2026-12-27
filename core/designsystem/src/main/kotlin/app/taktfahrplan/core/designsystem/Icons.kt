@@ -42,6 +42,7 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Search: Int = R.drawable.ic_search
     @DrawableRes public val Settings: Int = R.drawable.ic_settings
     @DrawableRes public val Share: Int = R.drawable.ic_share
+    @DrawableRes public val Skip: Int = R.drawable.ic_skip_next
     @DrawableRes public val Star: Int = R.drawable.ic_star
     @DrawableRes public val StarFilled: Int = R.drawable.ic_star_filled
     @DrawableRes public val StarHalf: Int = R.drawable.ic_star_half

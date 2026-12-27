@@ -211,6 +211,151 @@ class ShortlistViewModelTest {
     }
 
     @Test
+    fun skip_storesNothingAndGoesOnWithTheOthers() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.Skip)
+        settle()
+
+        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals(3 to 3, viewModel.content.openCount to viewModel.content.totalCount)
+        assertEquals(emptyMap<SessionId, PickState>(), states())
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun skip_onlySkippedOnesLeft_saysSoOnceAPassAndShowsThemAgain() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.Skip)
+        settle()
+        viewModel.vote(keynote.id, Vote.Going)
+        settle()
+        viewModel.vote(exploit.id, Vote.Skip)
+        settle()
+        assertNull(viewModel.content.card)
+        assertEquals(setOf(opening.repeatKey, exploit.repeatKey), viewModel.content.skipped)
+
+        viewModel.showSkipped()
+        settle()
+        assertEquals("opening", viewModel.content.cardId)
+        assertEquals(emptySet<String>(), viewModel.content.skipped)
+
+        viewModel.vote(opening.id, Vote.No)
+        settle()
+        assertEquals("exploit", viewModel.content.cardId)
+        viewModel.vote(exploit.id, Vote.Skip)
+        settle()
+        assertNull(viewModel.content.card)
+        assertEquals(setOf(exploit.repeatKey), viewModel.content.skipped)
+    }
+
+    @Test
+    fun skip_undone_returnsToTheCardInTheOrderOfTheAnswers() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.No)
+        settle()
+        viewModel.vote(keynote.id, Vote.Skip)
+        settle()
+        viewModel.vote(exploit.id, Vote.Going)
+        settle()
+
+        viewModel.undo()
+        settle()
+        assertEquals("exploit", viewModel.content.cardId)
+        viewModel.undo()
+        settle()
+        assertEquals("keynote", viewModel.content.cardId)
+        assertEquals(setOf(opening.repeatKey), plan.plan.first().dismissed)
+        viewModel.undo()
+        settle()
+        assertEquals("opening", viewModel.content.cardId)
+        assertFalse(viewModel.content.canUndo)
+        assertEquals(emptySet<String>(), plan.plan.first().dismissed)
+    }
+
+    @Test
+    fun undo_afterTheSkippedOnesAreBack_takesBackTheLastAnswer() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.Going)
+        settle()
+        viewModel.vote(exploit.id, Vote.Skip)
+        settle()
+        viewModel.showSkipped()
+        settle()
+
+        viewModel.undo()
+        settle()
+        assertEquals("keynote", viewModel.content.cardId)
+        assertFalse(viewModel.content.canUndo)
+        assertEquals(emptyMap<SessionId, PickState>(), states())
+    }
+
+    @Test
+    fun skip_doubleTap_skipsOneCard() = runTest {
+        given(opening, keynote, exploit)
+        val viewModel = open()
+        viewModel.vote(opening.id, Vote.Skip)
+        viewModel.vote(opening.id, Vote.Skip)
+        settle()
+
+        assertEquals("keynote", viewModel.content.cardId)
+        viewModel.undo()
+        settle()
+        assertFalse(viewModel.content.canUndo)
+    }
+
+    @Test
+    fun skip_repeatedEvent_doesNotBringItsRepetition() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.selectTopic(workshops)
+        settle()
+        viewModel.vote(yoga1.id, Vote.Skip)
+        settle()
+        assertEquals("lego", viewModel.content.cardId)
+
+        sync(yoga2, keynote, exploit, lego)
+        viewModel.vote(lego.id, Vote.No)
+        settle()
+        assertNull(viewModel.content.card)
+    }
+
+    @Test
+    fun nextTopic_skippedOnes_comeAfterTheOthers() = runTest {
+        given(keynote, exploit, lego)
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.No)
+        settle()
+        viewModel.vote(exploit.id, Vote.Skip)
+        settle()
+        assertEquals(workshops, viewModel.content.nextTopic)
+
+        viewModel.selectTopic(workshops)
+        settle()
+        viewModel.vote(lego.id, Vote.No)
+        settle()
+        assertEquals(Topic.OfTrack(Track.Security), viewModel.content.nextTopic)
+    }
+
+    @Test
+    fun skip_rotationOrNewStart_isKeptOrForgotten() = runTest {
+        given()
+        val viewModel = open()
+        viewModel.vote(keynote.id, Vote.Skip)
+        settle()
+        viewModel.vote(exploit.id, Vote.Skip)
+        settle()
+        // The screen comes back to the same view model after a rotation.
+        assertNull(viewModel.uiState.first { it is ShortlistUiState.Content }.let { it as ShortlistUiState.Content }.card)
+
+        val saved = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) })
+        assertEquals(emptySet<String>(), open(saved).content.skipped)
+    }
+
+    @Test
     fun shortlistViewModel_undo_bringsCardBack() = runTest {
         given()
         val viewModel = open()
@@ -565,7 +710,7 @@ class ShortlistViewModelTest {
         given()
         val viewModel = open()
         plan.failing = true
-        Vote.entries.forEach { vote ->
+        (Vote.entries - Vote.Skip).forEach { vote ->
             viewModel.vote(keynote.id, vote)
             settle()
             assertEquals("keynote", viewModel.content.cardId)

@@ -37,7 +37,7 @@ The list has the same events with their language.
 | --- | --- |
 | Touch targets of 48 dp | Test and pictures. Events in the calendar are as large as their time allows: the list, a zoom or the numbers of a hall lead to the same events |
 | Every gesture has another way | Read, some of the other ways also by test, see below |
-| Undo in the shortlist is beside the answers | Test and picture |
+| Undo and skip in “Plan” are below the answers | Test and picture |
 | A message with "Undo" stays as long as the system setting "Time to take action" says | Test |
 | Keyboard in the calendar: a block with the focus comes into view, Page Up and Page Down scroll, plus and minus zoom, left and right move the strip of the day | Test |
 | What stands on a control is part of its name, for Voice Access | Test |
@@ -49,7 +49,7 @@ The list has the same events with their language.
 | Pinch, double tap | Zoom buttons, plus and minus |
 | Drag of the calendar | Strip of the day, Now, Page Up and Page Down, named actions for the rooms |
 | Drag of a sheet | Tap on its handle, Back |
-| Swipe on a card of the shortlist | Buttons |
+| Swipe on a card in “Plan”, also up to skip it | Buttons, named actions |
 | Pull to refresh | Refresh in the filter |
 
 ## Hearing
@@ -71,7 +71,7 @@ Not there yet: a link from an event to the live audio of its interpretation.
 
 ## Screens in `ScreenReaderWalkTest`
 
-Now, choice of the room, calendar, calendar with the whole day, list, search, filter, event, My day, own entry, shortlist,
+Now, choice of the room, calendar, calendar with the whole day, list, search, filter, event, My day, own entry, Plan,
 settings and licences. A new screen belongs there too. It does not cover the widget, sharing, updates and the import yet.
 
 Two things in Material's own sheet are left out of the check for roles, its handle and the area around it.
