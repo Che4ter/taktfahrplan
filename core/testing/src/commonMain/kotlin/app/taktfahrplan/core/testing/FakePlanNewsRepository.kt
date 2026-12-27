@@ -53,10 +53,10 @@ public class FakePlanNewsRepository(changes: List<UnseenChange> = emptyList()) :
 
     override suspend fun tellNew(show: suspend (List<ChangeToTell>) -> Set<SessionId>) {
         val changes = state.value
-        if (announced.containsAll(changes)) return
+        if (changes.all { it.withoutTitle() in announced }) return
         val told = show(changes.map(::toTell))
         failIfAsked()
-        announced = announced + changes.filter { it.id in told }
+        announced = announced + changes.filter { it.id in told }.map { it.withoutTitle() }
     }
 
     private fun toTell(unseen: UnseenChange) = ChangeToTell(
@@ -65,7 +65,17 @@ public class FakePlanNewsRepository(changes: List<UnseenChange> = emptyList()) :
         expectedStart = expectedStarts[unseen.id]
             ?: (unseen.change as? PlanChange.Moved)?.oldStart
             ?: Instant.DISTANT_FUTURE,
-        isNew = unseen !in announced && unseen !in shown,
+        isNew = unseen.withoutTitle() !in announced && unseen !in shown,
+    )
+
+    /** A new title alone is nothing to tell. */
+    private fun UnseenChange.withoutTitle() = copy(
+        change = when (val change = change) {
+            is PlanChange.Cancelled -> change.copy(title = "")
+            is PlanChange.Moved -> change.copy(title = "")
+            is PlanChange.Reinstated -> change.copy(title = "")
+            is PlanChange.RoomChanged -> change.copy(title = "")
+        },
     )
 
     private fun failIfAsked() {

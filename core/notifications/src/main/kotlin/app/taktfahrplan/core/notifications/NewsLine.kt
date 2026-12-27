@@ -30,6 +30,9 @@ internal data class NewsLine(
     /** The change first, because the end of a long title is cut off. */
     val text: String
         get() = listOfNotNull(what, title).joinToString(" · ")
+
+    /** A new title alone is no news. */
+    fun saysTheSameAs(other: NewsLine): Boolean = id == other.id && what == other.what
 }
 
 internal fun UnseenChange.toLine(context: Context) =

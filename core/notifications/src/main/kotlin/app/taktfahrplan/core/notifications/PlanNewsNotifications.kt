@@ -79,7 +79,10 @@ public class PlanNewsNotifications internal constructor(
         val lines = changes.map { it.unseen.toLine(context) }
         val urgent = if (manager.canShow(News.Urgent.channel)) reminders.takeUrgent(changes) else emptySet()
         removeOutdated(lines)
-        val onTheirOwn = active(News.Urgent).flatMap { it.notification.newsLines() }.mapTo(HashSet()) { it.id }
+        // The system may still list what was just removed, so only those that say the same count.
+        val onTheirOwn = active(News.Urgent).flatMap { it.notification.newsLines() }
+            .filter { shown -> lines.any(shown::saysTheSameAs) }
+            .mapTo(HashSet()) { it.id }
         val (loud, quiet) = lines.partition { it.id in urgent && it !in saidAloud }
         loud.forEach { show(News.Urgent, listOf(it), it.id.value.hashCode()) }
         saidAloud += loud
@@ -141,7 +144,7 @@ public class PlanNewsNotifications internal constructor(
     }
 
     /** Removes the loud notifications that say something else than the [current] lines. */
-    private fun removeOutdated(current: List<NewsLine>) = keepUrgent { it in current }
+    private fun removeOutdated(current: List<NewsLine>) = keepUrgent { current.any(it::saysTheSameAs) }
 
     private fun keepUrgent(isNews: (NewsLine) -> Boolean) = active(News.Urgent)
         .filter { shown -> shown.notification.newsLines().none(isNews) }
