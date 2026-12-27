@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.setPick
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Mutex
@@ -69,13 +70,17 @@ class StoredRecordingNewsTest {
             assertTrue(media.refreshRecordings())
         }
 
-        suspend fun take() = news.takeUntold().map { it.id.value }
+        suspend fun take(): List<String> {
+            var told = emptyList<String>()
+            news.tellNew { out -> told = out.map { it.id.value } }
+            return told
+        }
     }
 
     private suspend fun TestScope.app() = App(this).apply { plan() }
 
     @Test
-    fun takeUntold_recordingOfThePlan_isToldOnce() = runTest {
+    fun tellNew_recordingOfThePlan_isToldOnce() = runTest {
         val app = app()
         app.release()
 
@@ -87,7 +92,7 @@ class StoredRecordingNewsTest {
     }
 
     @Test
-    fun takeUntold_moreOnTheSameDay_waitForTheNext() = runTest {
+    fun tellNew_moreOnTheSameDay_waitForTheNext() = runTest {
         val app = app()
         app.release()
         app.release("b")
@@ -102,7 +107,7 @@ class StoredRecordingNewsTest {
     }
 
     @Test
-    fun takeUntold_firstAnswerOfTheServer_isNoNews() = runTest {
+    fun tellNew_firstAnswerOfTheServer_isNoNews() = runTest {
         val app = app()
 
         app.release("a", "b")
@@ -111,7 +116,7 @@ class StoredRecordingNewsTest {
     }
 
     @Test
-    fun takeUntold_plannedAfterTheRecording_isNoNews() = runTest {
+    fun tellNew_plannedAfterTheRecording_isNoNews() = runTest {
         val app = app()
         app.release()
         app.release("c")
@@ -123,7 +128,7 @@ class StoredRecordingNewsTest {
     }
 
     @Test
-    fun takeUntold_twoAtOnce_onlyOneGetsThem() = runTest {
+    fun tellNew_twoAtOnce_onlyOneGetsThem() = runTest {
         val app = app()
         app.release()
         app.release("a")
@@ -131,5 +136,17 @@ class StoredRecordingNewsTest {
         val taken = List(2) { async { app.take() } }.awaitAll()
 
         assertEquals(setOf(emptyList(), listOf("a")), taken.toSet())
+    }
+
+    @Test
+    fun tellNew_endsWhileShowing_showsThemAgain() = runTest {
+        val app = app()
+        app.release()
+        app.release("a")
+
+        assertFailsWith<IllegalStateException> { app.news.tellNew { error("The process ended") } }
+
+        assertEquals(listOf("a"), app.take())
+        assertEquals(emptyList(), app.take())
     }
 }

@@ -18,9 +18,12 @@
 
     <string name="settings_notifications">Benachrichtigungen</string>
     <string name="settings_reminders">Ans Loslaufen erinnern</string>
-    <string name="settings_reminders_details">15 Minuten bevor du losmusst, für jedes Event, bei dem du dabei bist</string>
+    <string name="settings_reminders_details">15 Minuten bevor du losmusst. Ohne deinen Raum 10 Minuten vor Beginn.</string>
     <string name="settings_notifications_off">Benachrichtigungen sind aus</string>
     <string name="settings_notifications_off_details">Android zeigt keine Erinnerungen dieser App, bis du sie erlaubst.</string>
+    <!-- If the visitor allows the other notifications of the app -->
+    <string name="settings_reminders_off">Erinnerungen sind aus</string>
+    <string name="settings_reminders_off_details">Android zeigt keine Erinnerungen, bis du sie für diese App einschaltest.</string>
     <string name="settings_reminder_channel">Ton und Anzeige</string>
     <string name="settings_reminder_channel_details">Was Android tut, wenn eine Erinnerung kommt</string>
     <!-- The name Android uses for this kind of notification. -->

@@ -17,6 +17,8 @@ internal fun NotificationManager.createChannels(context: Context) {
         context.getString(R.string.reminder_channel),
         NotificationManager.IMPORTANCE_HIGH,
     )
+    // Otherwise it vibrates only while the ringer is off. Once the channel exists, the app cannot change this.
+    leave.enableVibration(true)
     leave.description = context.getString(R.string.reminder_channel_description)
     // Low, because news about the plan can wait until the visitor looks at the phone anyway.
     val changes = NotificationChannel(

@@ -178,6 +178,21 @@ class SettingsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "+de")
+    fun settingsScreen_onlyRemindersOff_saysSoAndLeadsToThem() {
+        val pages = mutableListOf<NotificationPage>()
+        show(
+            content.copy(notifications = NotificationState(allowed = false, liveUpdates = true, onlyRemindersOff = true)),
+            onOpenNotificationPage = pages::add,
+        )
+
+        composeRule.onNodeWithText("Erinnerungen sind aus").performScrollTo().performClick()
+
+        assertEquals(listOf(NotificationPage.Reminders), pages)
+        composeRule.onNodeWithText("Benachrichtigungen sind aus").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsScreen_remindersOff_hidesTheirSettings() {
         show(content.copy(reminders = false, notifications = NotificationState(allowed = false, liveUpdates = true)))
 

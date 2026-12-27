@@ -18,11 +18,13 @@ import java.io.IOException
 import kotlin.time.Instant
 
 private val dismissedKey = stringSetPreferencesKey("dismissed")
+private val waysKey = stringSetPreferencesKey("ways")
 private val askedKey = booleanPreferencesKey("permission_asked")
 
 /** Keeps it in a preferences file, and until the process ends also what that file could not take. */
 internal class StoredReminderMemory(private val store: DataStore<Preferences>) : ReminderMemory {
     private val unsaved = MutableStateFlow(emptySet<String>())
+    private val waysNow = MutableStateFlow<Map<String, KnownWay>?>(null)
     private val askedNow = MutableStateFlow(false)
 
     private val preferences: Flow<Preferences> =
@@ -46,13 +48,33 @@ internal class StoredReminderMemory(private val store: DataStore<Preferences>) :
         save { it[dismissedKey] = current }
     }
 
+    override suspend fun knownWays(): Map<String, KnownWay> =
+        waysNow.value ?: preferences.first()[waysKey].orEmpty().mapNotNull { it.toWay() }.toMap()
+
+    override suspend fun rememberWays(ways: Map<String, KnownWay>) {
+        if (ways == knownWays()) return
+        waysNow.value = ways
+        save { it[waysKey] = ways.mapTo(HashSet()) { (appointment, way) -> way.toText(appointment) } }
+    }
+
     private suspend fun save(change: (MutablePreferences) -> Unit) {
         try {
             store.edit(change)
         } catch (_: IOException) {
-            // It counts until the process ends, and then the visitor sees the reminder once more.
+            // It counts until the process ends. After that a reminder at most comes once more, or without its way.
         }
     }
+}
+
+private fun KnownWay.toText(appointment: String): String =
+    "${leaveAt.toEpochMilliseconds()} $isEstimate $appointment"
+
+private fun String.toWay(): Pair<String, KnownWay>? {
+    val parts = split(' ', limit = 3)
+    val leaveAt = parts[0].toLongOrNull() ?: return null
+    val isEstimate = parts.getOrNull(1)?.toBooleanStrictOrNull() ?: return null
+    val appointment = parts.getOrNull(2) ?: return null
+    return appointment to KnownWay(Instant.fromEpochMilliseconds(leaveAt), isEstimate)
 }
 
 /** Reads the start that every [Reminder.appointment] begins with. */

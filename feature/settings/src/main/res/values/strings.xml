@@ -21,9 +21,12 @@
 
     <string name="settings_notifications">Notifications</string>
     <string name="settings_reminders">Remind me to leave</string>
-    <string name="settings_reminders_details">15 minutes before you have to go, for every event you are going to</string>
+    <string name="settings_reminders_details">15 minutes before you have to go. Without your room, 10 minutes before the start.</string>
     <string name="settings_notifications_off">Notifications are off</string>
     <string name="settings_notifications_off_details">Android shows no reminders from this app until you allow them.</string>
+    <!-- If the visitor allows the other notifications of the app -->
+    <string name="settings_reminders_off">Reminders are off</string>
+    <string name="settings_reminders_off_details">Android shows no reminders until you turn them on for this app.</string>
     <string name="settings_reminder_channel">Sound and display</string>
     <string name="settings_reminder_channel_details">What Android does when a reminder comes</string>
     <!-- The name Android uses for this kind of notification. -->

@@ -178,6 +178,12 @@ private fun NotificationSection(
         }
         // The rest is about what the system does with the reminders.
         if (!reminders) return@Section
+        if (system.onlyRemindersOff) {
+            PageLink(R.string.settings_reminders_off, R.string.settings_reminders_off_details, isProblem = true) {
+                onOpen(NotificationPage.Reminders)
+            }
+            return@Section
+        }
         if (!system.allowed) {
             PageLink(R.string.settings_notifications_off, R.string.settings_notifications_off_details, isProblem = true) {
                 onOpen(NotificationPage.App)

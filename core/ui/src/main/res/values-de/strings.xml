@@ -80,6 +80,9 @@
     <string name="change_moved_place">Verschoben, vorher %1$s, %2$s</string>
     <string name="change_place">Anderer Ort</string>
     <string name="change_place_from">Anderer Ort, vorher %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <string name="change_moved_back">Wieder um %1$s</string>
+    <string name="change_place_back">Wieder am alten Ort</string>
     <!-- The session was cancelled for a while -->
     <string name="change_reinstated">Findet doch statt</string>
     <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->

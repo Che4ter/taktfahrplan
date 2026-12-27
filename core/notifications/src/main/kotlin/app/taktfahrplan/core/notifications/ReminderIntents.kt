@@ -14,6 +14,9 @@ internal enum class ReminderAction {
 
     /** Look at the plan and the schedule again. */
     Update,
+
+    /** Try once more what did not work after a restart. */
+    Retry,
     Skip,
     Dismissed,
 }

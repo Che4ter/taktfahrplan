@@ -22,8 +22,11 @@ internal fun ReminderPermission(notifications: NotificationsContainer) {
     val isDue by request.due.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(RequestPermission()) {
-        // A reminder can already be due.
-        scope.launch { notifications.reminders.reschedule() }
+        scope.launch {
+            // Both can already have something to say. The reminders come first, because the news depend on them.
+            notifications.reminders.reschedule()
+            notifications.news.announce()
+        }
     }
     if (isDue) {
         ReminderPermissionDialog(
