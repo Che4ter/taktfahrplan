@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.CoroutineWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.taktfahrplan.core.model.PickState
@@ -33,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val ID = 7
@@ -58,13 +60,20 @@ class WidgetTest {
     }
 
     @Test
-    fun widget_changeFoundInTheBackground_isShown() {
+    fun widget_changeFoundInTheBackground_isShown() =
+        assertShowsChangeFoundBy(TestListenableWorkerBuilder<ScheduleSyncWorker>(application).build())
+
+    @Test
+    fun widget_changeFoundForAReminder_isShown() =
+        assertShowsChangeFoundBy(TestListenableWorkerBuilder<ReminderSyncWorker>(application, inputDataFor(5.minutes)).build())
+
+    private fun assertShowsChangeFoundBy(worker: CoroutineWorker) {
         runBlocking { application.container.data.planRepository.setPick(talk.id, PickState.Going) }
         place()
 
         schedule.serve(listOf(talk.copy(title = "Hacking trams")))
         clock.advanceBy(1.hours)
-        runBlocking { TestListenableWorkerBuilder<ScheduleSyncWorker>(application).build().doWork() }
+        runBlocking { worker.doWork() }
 
         assertShows("Hacking trams")
     }
