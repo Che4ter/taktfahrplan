@@ -2,6 +2,7 @@ package app.taktfahrplan.core.notifications
 
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.core.app.NotificationCompat
@@ -262,13 +263,16 @@ class LeaveNotificationTest {
     }
 
     @Test
-    fun channel_reminders_canInterrupt() {
+    fun channel_reminders_canInterruptWithoutASound() {
+        manager.createNotificationChannel(NotificationChannel("leave", "Loud", NotificationManager.IMPORTANCE_HIGH))
         show(talk, "13:55")
 
-        val channel = manager.getNotificationChannel("leave")
+        val channel = manager.getNotificationChannel(REMINDER_CHANNEL)
         assertEquals("Time to leave", channel.name)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
         assertTrue(channel.shouldVibrate())
+        assertNull(channel.sound)
+        assertNull(manager.getNotificationChannel("leave"))
     }
 
     private fun notifications(canPromote: Boolean = true) =

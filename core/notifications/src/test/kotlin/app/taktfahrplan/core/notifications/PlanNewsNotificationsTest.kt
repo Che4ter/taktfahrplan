@@ -217,7 +217,7 @@ class PlanNewsNotificationsTest {
         app.data.planNews.report(listOf(cancelled("talk"), cancelled("late")))
         news.announce()
 
-        val (loud, quiet) = shown.partition { it.channelId == "leave" }.let { it.first.single() to it.second.single() }
+        val (loud, quiet) = shown.partition { it.channelId == REMINDER_CHANNEL }.let { it.first.single() to it.second.single() }
         assertEquals("Title of talk" to "Cancelled", loud.extras.getString(Notification.EXTRA_TITLE) to loud.extras.getString(Notification.EXTRA_TEXT))
         assertEquals("Title of late", quiet.extras.getString(Notification.EXTRA_TITLE))
 
@@ -237,7 +237,7 @@ class PlanNewsNotificationsTest {
         app.data.planNews.report(listOf(cancelled("talk"), moved("a", from = "18:00")))
         news.announce()
 
-        assertEquals(listOf("changes", "leave"), shown.map { it.channelId }.sorted())
+        assertEquals(listOf("changes", REMINDER_CHANNEL), shown.map { it.channelId }.sorted())
         assertEquals(setOf("Title of talk", "Title of a"), titles.toSet())
         assertEquals(listOf("Now 15:00, fork"), texts())
     }
@@ -250,7 +250,7 @@ class PlanNewsNotificationsTest {
         cancelTalk()
         app.data.planNews.report(listOf(cancelled("talk"), cancelled("late")))
         news.announce()
-        assertEquals(listOf("leave"), shown.map { it.channelId })
+        assertEquals(listOf(REMINDER_CHANNEL), shown.map { it.channelId })
         assertEquals(listOf("Title of talk"), titles)
 
         manager.cancelAll()
@@ -272,7 +272,7 @@ class PlanNewsNotificationsTest {
 
         assertEquals(setOf("Title of a", "Title of c"), loudTitles())
         assertEquals(listOf("Title of b · Title of d"), texts())
-        assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel("leave").importance)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel(REMINDER_CHANNEL).importance)
     }
 
     /** Whatever is not Going was only a thought, and another room or end keeps nobody from going. */
@@ -357,7 +357,7 @@ class PlanNewsNotificationsTest {
         app.data.planNews.report(listOf(cancelled("a")))
         news.announce()
 
-        assertEquals(listOf("leave" to "Cancelled"), shown.map { it.channelId to it.extras.getString(Notification.EXTRA_TEXT) })
+        assertEquals(listOf(REMINDER_CHANNEL to "Cancelled"), shown.map { it.channelId to it.extras.getString(Notification.EXTRA_TEXT) })
     }
 
     /** A new title alone is no news, so nothing would come in place of the loud notification. */
@@ -414,7 +414,7 @@ class PlanNewsNotificationsTest {
 
         news.announce()
 
-        assertEquals(listOf("leave"), shown.map { it.channelId })
+        assertEquals(listOf(REMINDER_CHANNEL), shown.map { it.channelId })
         assertEquals(emptyList<String>(), texts())
     }
 
@@ -444,7 +444,7 @@ class PlanNewsNotificationsTest {
         moveTo("14:35")
         app.notifications.reminders.reschedule()
 
-        val lines = shown.filter { it.channelId == "leave" }.flatMap { it.newsLines() }
+        val lines = shown.filter { it.channelId == REMINDER_CHANNEL }.flatMap { it.newsLines() }
         assertEquals(listOf("Title of a"), lines.map { it.title })
     }
 
@@ -494,7 +494,7 @@ class PlanNewsNotificationsTest {
 
         news.announce()
 
-        assertEquals(listOf("leave"), shown.map { it.channelId })
+        assertEquals(listOf(REMINDER_CHANNEL), shown.map { it.channelId })
         assertEquals("Cancelled", shown.single().extras.getString(Notification.EXTRA_TEXT))
     }
 
@@ -509,7 +509,7 @@ class PlanNewsNotificationsTest {
 
         news.announce()
 
-        assertEquals(listOf("leave"), shown.map { it.channelId })
+        assertEquals(listOf(REMINDER_CHANNEL), shown.map { it.channelId })
     }
 
     @Test
@@ -591,7 +591,7 @@ class PlanNewsNotificationsTest {
 
     /** The titles of the changes that are as loud as a reminder. */
     private fun loudTitles(): Set<String> =
-        shown.filter { it.channelId == "leave" }.flatMap { it.newsLines() }.mapTo(HashSet()) { it.title }
+        shown.filter { it.channelId == REMINDER_CHANNEL }.flatMap { it.newsLines() }.mapTo(HashSet()) { it.title }
 
     private fun quietTitles(): List<String> =
         shown.filter { it.channelId == "changes" }.flatMap { it.newsLines() }.map { it.title }
