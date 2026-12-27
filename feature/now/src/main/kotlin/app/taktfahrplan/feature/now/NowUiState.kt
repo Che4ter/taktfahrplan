@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.now
 
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
@@ -79,7 +80,7 @@ internal data class MaybesLeft(val count: Int, val title: String, val start: Ins
 /** What the visitor can join without having planned it. */
 internal data class Spontaneous(
     /** Where the visitor is, or `null` if unknown. */
-    val room: Room?,
+    val place: Place?,
     val rooms: RoomChoice,
     val freeTime: FreeTime,
     val kinds: Set<SessionKind>,

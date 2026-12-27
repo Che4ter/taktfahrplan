@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.now
 
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
@@ -57,13 +58,35 @@ class NowContentTest {
 
     @Test
     fun next_withinAMinute_countsFullMinutes() {
-        val content = contentOf(
-            Schedule(listOf(talk), rooms), planOf(talk), Whereabouts(access.id, emptyList()), walking, ColorMode.Kind,
-            time = at("27T14:04") + 59.seconds, NowInput(),
-        )
+        val moment = momentOf(at("27T14:04") + 59.seconds, listOf(talk), planOf(talk), access)
+        val content = contentOf(moment, emptyMap(), emptyList(), ColorMode.Kind, NowInput())
 
         assertEquals(at("27T14:04"), content.now)
         assertEquals(Departure.LeaveIn(6.minutes), content.next?.departure)
+    }
+
+    /** The plan marks the same one, see the test of its rows. */
+    @Test
+    fun next_overlapNeedsTheEarlierDeparture_isTheLaterOne() {
+        val near = session("near", "27T14:20", "27T15:00", lounge)
+        val far = session("far", "27T14:25", "27T15:00", fork)
+
+        assertEquals(far.id, contentAt("27T14:04", listOf(near, far), planOf(near, far), room = access).next?.id)
+        assertEquals(near.id, contentAt("27T14:04", listOf(near, far), planOf(near, far), room = null).next?.id)
+    }
+
+    /** The visitor has not chosen a room, but sits in a talk of the plan. */
+    @Test
+    fun room_plannedSessionHasBegun_isItsRoomWithEstimatedWays() {
+        val begun = session("begun", "27T13:30", "27T14:30", access)
+        val next = session("next", "27T14:35", "27T15:00", fork)
+        val open = session("open", "27T14:20", "27T14:30", fork)
+
+        val content = contentAt("27T14:04", listOf(begun, next, open), planOf(begun, next), room = null)
+
+        assertEquals(Place(access, isEstimate = true), content.spontaneous?.place)
+        assertEquals(10.minutes to true, content.next?.let { it.walk to it.isWalkEstimate })
+        assertEquals(listOf(10.minutes to true), content.spontaneous?.startingSoon?.rows?.map { it.walk to it.isWalkEstimate })
     }
 
     @Test
@@ -248,7 +271,7 @@ class NowContentTest {
     fun room_thatLeftTheSchedule_isUnknown() {
         val gone = Room(RoomId("gone"), "Gone", Hall.A1, point = null)
 
-        assertNull(contentAt("27T14:00", listOf(talk), planOf(), room = gone).spontaneous?.room)
+        assertNull(contentAt("27T14:00", listOf(talk), planOf(), room = gone).spontaneous?.place?.room)
     }
 
     private fun contentAt(
@@ -259,7 +282,7 @@ class NowContentTest {
         recent: List<RoomId> = emptyList(),
         input: NowInput = NowInput(),
         allRooms: Map<RoomId, Room> = rooms,
-    ) = contentOf(Schedule(sessions, allRooms), plan, Whereabouts(room?.id, recent), walking, ColorMode.Kind, at(time), input)
+    ) = contentOf(momentOf(at(time), sessions, plan, room, allRooms), emptyMap(), recent, ColorMode.Kind, input)
 
     private val NowUiState.Content.soon: NowList
         get() = checkNotNull(spontaneous).startingSoon

@@ -33,6 +33,8 @@
     <!-- The argument is a duration such as 10 min. -->
     <string name="next_walk">%1$s walk</string>
     <string name="next_here">You are already there</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="next_here_assumed">Probably already there</string>
     <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
     <string name="next_overlap">Overlaps with “%1$s”</string>
     <plurals name="next_overlaps">
@@ -57,6 +59,8 @@
 
     <!-- The row that says where the visitor is, above the name of a room. It opens the list of rooms. -->
     <string name="room_current">You are at</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="room_assumed">Probably at</string>
     <string name="room_unknown">Where are you?</string>
     <string name="room_unknown_hint">Choose your room to see how long you walk.</string>
     <string name="room_change">Choose your room</string>

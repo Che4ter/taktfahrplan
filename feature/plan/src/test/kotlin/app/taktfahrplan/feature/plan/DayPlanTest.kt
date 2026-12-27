@@ -1,5 +1,7 @@
 package app.taktfahrplan.feature.plan
 
+import app.taktfahrplan.core.data.Moment
+import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.MeasuredWalks
@@ -7,6 +9,8 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
+import app.taktfahrplan.core.model.Position
+import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
@@ -135,6 +139,53 @@ class DayPlanTest {
         assertEquals(listOf("firm"), rows.filterIsInstance<Entry>().filter { it.entry.isNext }.map { it.key })
     }
 
+    /** The start page names the same one, see the test of its content. */
+    @Test
+    fun rows_overlapNeedsTheEarlierDeparture_laterOneIsNext() {
+        val near = picked("near", "27T14:00", "27T15:00")
+        val far = picked("far", "27T14:05", "27T15:00", lab.id)
+
+        assertEquals(listOf("far"), nextIn(rowsOf(near, far, now = "27T13:30", from = fork)))
+        assertEquals(listOf("near"), nextIn(rowsOf(near, far, now = "27T13:30")))
+    }
+
+    @Test
+    fun rows_plannedSessionHasBegun_nextIsSeenFromItsRoom() {
+        val begun = picked("begun", "27T12:30", "27T13:30")
+        val near = picked("near", "27T14:00", "27T15:00")
+        val far = picked("far", "27T14:05", "27T15:00", lab.id)
+
+        assertEquals(listOf("far"), nextIn(rowsOf(begun, near, far, now = "27T13:20")))
+    }
+
+    @Test
+    fun rows_ownEntry_canBeNext() {
+        val rows = rowsOf(picked("talk", "27T14:00", "27T15:00"), own = listOf(own(1, "27T13:00", "27T13:30")), now = "27T12:00")
+
+        assertEquals(listOf("own 1"), nextIn(rows))
+    }
+
+    @Test
+    fun rows_justStarted_isStillNext() {
+        val picks = arrayOf(picked("a", "27T14:00", "27T15:00"), picked("b", "27T17:00", "27T18:00"))
+
+        assertEquals(listOf("a"), nextIn(rowsOf(*picks, now = "27T14:04")))
+        assertEquals(listOf("b"), nextIn(rowsOf(*picks, now = "27T14:05")))
+    }
+
+    @Test
+    fun rows_timeToLeaveForTheNextDay_isNextThere() {
+        val early = picked("early", "28T06:05", "28T07:00", lab.id)
+
+        assertEquals(listOf("early"), nextIn(rowsOf(early, now = "28T05:55", from = fork, day = CongressDay.Day2)))
+        assertEquals(emptyList<String>(), nextIn(rowsOf(early, now = "28T05:55", day = CongressDay.Day2)))
+    }
+
+    private fun nextIn(rows: List<PlanRow>): List<String> =
+        rows.flatMap { (it as? Entry)?.let { row -> listOf(row.entry) } ?: (it as? Conflict)?.entries.orEmpty() }
+            .filter { it.isNext }
+            .map { it.key }
+
     @Test
     fun rows_conflict_saysWhatStaysAndWhatRunsAgain() {
         val yoga = session("yoga", "27T14:30", "27T15:30", title = "Yoga")
@@ -229,14 +280,20 @@ class DayPlanTest {
         others: List<Session> = emptyList(),
         dismissed: Set<String> = emptySet(),
         now: String = "26T12:00",
-    ): List<PlanRow> = rowsOf(
-        day = CongressDay.Day1,
-        sessions = picks.map { it.session } + others,
-        rooms = rooms,
-        plan = planOf(picks.asList(), own, dismissed),
-        measured = walking,
-        now = berlin(now),
-    )
+        from: Room? = null,
+        day: CongressDay = CongressDay.Day1,
+    ): List<PlanRow> {
+        val position = from?.let { Position(it.id, PositionSource.Manual, precisionMeters = null) }
+        val outlook = Outlook(
+            plan = planOf(picks.asList(), own, dismissed),
+            sessions = picks.map { it.session } + others,
+            rooms = rooms,
+            position = position,
+            positionSetAt = from?.let { berlin(now) },
+            measuredWalks = walking,
+        )
+        return rowsOf(day, Moment(berlin(now), outlook))
+    }
 
     private fun picked(id: String, start: String, end: String, room: RoomId = fork.id) =
         Pick(session(id, start, end).copy(roomId = room), PickState.Going)

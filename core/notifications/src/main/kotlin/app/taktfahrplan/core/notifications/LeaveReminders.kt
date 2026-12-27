@@ -1,26 +1,20 @@
 package app.taktfahrplan.core.notifications
 
 import app.taktfahrplan.core.data.ChangeToTell
+import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.data.PlanRepository
-import app.taktfahrplan.core.data.PlanState
-import app.taktfahrplan.core.data.PositionRepository
-import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScheduleSync
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.data.positionCountsFor
 import app.taktfahrplan.core.data.removePick
-import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanChange
-import app.taktfahrplan.core.model.Position
-import app.taktfahrplan.core.model.Room
-import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.congressDayOf
-import app.taktfahrplan.core.model.plannedAhead
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -78,11 +72,9 @@ private val retryAfter = 3.minutes
  */
 internal class LeaveReminders(
     private val planRepository: PlanRepository,
-    private val scheduleRepository: ScheduleRepository,
+    whatsNext: WhatsNext,
     private val scheduleSync: ScheduleSync,
-    positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
-    private val measuredWalks: () -> MeasuredWalks,
     private val alarms: ReminderAlarms,
     private val notifications: ReminderNotifications,
     private val memory: ReminderMemory,
@@ -116,15 +108,13 @@ internal class LeaveReminders(
 
     /** What the reminders follow from, as soon as all of it could be read. */
     private val sources: Flow<Sources> = combine(
-        planRepository.planState,
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
-        combine(positionRepository.position, positionRepository.lastSetAt, ::Pair),
+        whatsNext.outlook,
         settingsRepository.settings.map { it.reminders }.distinctUntilChanged(),
-    ) { state, (sessions, rooms), (position, positionSetAt), enabled ->
+    ) { outlook, enabled ->
         when {
             !enabled -> Sources.Off
-            state !is PlanState.Readable || !sessions.haveAllPicksOf(state.plan) -> null
-            else -> Sources.On(state.plan, sessions, rooms, position, positionSetAt)
+            !outlook.isPlanRead || !outlook.sessions.haveAllPicksOf(outlook.plan) -> null
+            else -> Sources.On(outlook)
         }
     }.filterNotNull()
 
@@ -258,10 +248,15 @@ internal class LeaveReminders(
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
         val leaving = wanted.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
         val starting = wanted.filter { it.phaseAt(now) == Phase.StartsSoon }.map { it.start }
-        val lead = refreshBefore + memory.refreshOffset()
+        val offset = memory.refreshOffset()
+        val lead = refreshBefore + offset
         val refreshes = (leaving + starting + later.map { it.showFrom }).associateWith { it - lead }
         refreshedFor = refreshes.filter { (moment, refresh) -> refresh <= now && moment > now }.keys.maxOrNull()
-        alarms.set(later.sortedBy { it.showFrom }, updateAt = (leaving + refreshes.values).filter { it > now }.minOrNull())
+        // Then the ways to the later ones are others. With the offset, because the alarm can ask the server.
+        val moved = (sources as? Sources.On)?.outlook?.nextPlaceAfter(now - offset)
+            ?.takeIf { moment -> reminders.any { it.start > moment } }?.plus(offset)
+        val updates = leaving + refreshes.values + listOfNotNull(moved)
+        alarms.set(later.sortedBy { it.showFrom }, updateAt = updates.filter { it > now }.minOrNull())
         memory.rememberWays(reminders.knownWays())
     }
 
@@ -285,25 +280,25 @@ internal class LeaveReminders(
     }
 
     private fun Sources.On.reminders(now: Instant): List<Reminder> =
-        // The rooms come along, because some were added after the walking times were measured.
-        plannedAhead(sessions, now, rooms[position?.roomId]?.id, plan, measuredWalks().among(rooms.values))
-            .mapNotNull { it.toReminder(rooms) }
+        outlook.plannedAhead(now)
+            .mapNotNull { it.toReminder(outlook.rooms) }
             .filter { it.start > now }
 
     /**
-     * A position counts only for some time. Without a new one, reminders that come soon after keep the leaving times they
-     * had with it. Later ones do not, because by then the visitor is probably elsewhere.
+     * A place counts only for some time, whether it was chosen or follows from the plan. Without a new one, reminders that
+     * come soon after keep the leaving times they had with it. Later ones do not, because by then the visitor is probably
+     * elsewhere.
      */
     private suspend fun List<Reminder>.withKnownWays(sources: Sources.On, now: Instant): List<Reminder> {
-        // A position from the future means that the clock was set back, so nobody knows how old it is.
-        val setAt = sources.positionSetAt?.takeIf { it <= now }
-        if (sources.position != null || setAt == null) return this
+        val isPlaceKnown = sources.outlook.position != null || sources.outlook.placeAt(now) != null
+        val lastStay = sources.outlook.lastStayAt(now)
+        if (isPlaceKnown || lastStay == null) return this
         val ways = memory.knownWays()
-        val lastDue = setAt + positionCountsFor + waysOutlastPosition
+        val lastDue = lastStay.endInclusive + positionCountsFor + waysOutlastPosition
         return map { reminder ->
             ways[reminder.appointment]
                 ?.let { reminder.copy(leaveAt = it.leaveAt, isEstimate = it.isEstimate) }
-                ?.takeIf { it.showFrom <= lastDue && congressDayOf(it.start) == congressDayOf(setAt) }
+                ?.takeIf { it.showFrom <= lastDue && congressDayOf(it.start) == congressDayOf(lastStay.start) }
                 ?: reminder
         }
     }
@@ -326,7 +321,7 @@ private fun List<Session>.haveAllPicksOf(plan: Plan): Boolean {
 /** The sessions that the visitor goes to, also those that are cancelled. */
 private fun Sources.going(): List<Session> = when (this) {
     Sources.Off -> emptyList()
-    is Sources.On -> sessions.filter { plan.picks[it.id]?.state == PickState.Going }
+    is Sources.On -> outlook.sessions.filter { outlook.plan.picks[it.id]?.state == PickState.Going }
 }
 
 /** Whether this says that a session does not begin when the visitor expects it, which is soon. */
@@ -340,12 +335,5 @@ private sealed interface Sources {
     /** The visitor wants no reminders. */
     data object Off : Sources
 
-    class On(
-        val plan: Plan,
-        val sessions: List<Session>,
-        val rooms: Map<RoomId, Room>,
-        /** `null` if there is none that still counts. */
-        val position: Position?,
-        val positionSetAt: Instant?,
-    ) : Sources
+    class On(val outlook: Outlook) : Sources
 }

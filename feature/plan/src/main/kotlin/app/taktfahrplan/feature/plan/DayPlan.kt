@@ -1,8 +1,8 @@
 package app.taktfahrplan.feature.plan
 
+import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
-import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickState
@@ -39,39 +39,29 @@ private val bySchedule: Comparator<Session> = compareBy({ it.start }, { it.end }
 private val bestForAGap: Comparator<Session> =
     compareBy({ !it.hasPlace }, { it.kind != SessionKind.MainStage }, { !it.canOnlyBeSeenLive })
 
-/** The timeline of [day] at the time [now]. */
-internal fun rowsOf(
-    day: CongressDay,
-    sessions: List<Session>,
-    rooms: Map<RoomId, Room>,
-    plan: Plan,
-    measured: MeasuredWalks,
-    now: Instant,
-    changes: Map<SessionId, UnseenChange> = emptyMap(),
-): List<PlanRow> {
+/** The timeline of [day] at this [moment]. */
+internal fun rowsOf(day: CongressDay, moment: Moment, changes: Map<SessionId, UnseenChange> = emptyMap()): List<PlanRow> {
+    val sessions = moment.outlook.sessions
+    val plan = moment.outlook.plan
     val ofDay = sessions.filter { nearestCongressDay(it.start) == day }
     val picked = ofDay.mapNotNull { session -> plan.picks[session.id]?.let { PlanItem.Picked(session, it.state) } }
         .filter { it.state != PickState.WatchLater }
     val items = picked + plan.own.filter { nearestCongressDay(it.start) == day }
     val candidates = ofDay.filter { it.id !in plan.picks && it.repeatKey !in plan.dismissed && !it.cancelled }
-    return RowBuilder(sessions, rooms, isToday = congressDayOf(now) == day, now, items, changes)
-        .rowsOf(buildTimeline(items, candidates, measured.among(rooms.values), now))
+    return RowBuilder(moment, isToday = congressDayOf(moment.now) == day, changes)
+        .rowsOf(buildTimeline(items, candidates, moment.outlook.walking, moment.now))
 }
 
 private class RowBuilder(
-    private val sessions: List<Session>,
-    private val rooms: Map<RoomId, Room>,
+    moment: Moment,
     private val isToday: Boolean,
-    private val now: Instant,
-    items: List<PlanItem>,
     private val changes: Map<SessionId, UnseenChange>,
 ) {
+    private val now = moment.now
+    private val next = moment.next?.item
+    private val sessions = moment.outlook.sessions
+    private val rooms = moment.outlook.rooms
     private val byId: Map<SessionId, Session> by lazy { sessions.associateBy { it.id } }
-
-    private val next: PlanItem? = items
-        .filter { it.start > now && !it.isCancelled && (it as? PlanItem.Picked)?.state != PickState.Maybe }
-        .minByOrNull { it.start }
-        .takeIf { isToday }
 
     fun rowsOf(timeline: List<TimelineEntry>): List<PlanRow> {
         val rows = timeline.mapIndexed { index, entry ->

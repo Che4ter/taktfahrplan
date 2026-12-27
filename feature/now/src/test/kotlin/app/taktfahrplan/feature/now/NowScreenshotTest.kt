@@ -125,6 +125,14 @@ class NowScreenshotTest {
     @Config(qualifiers = "de-w411dp-h2000dp-420dpi")
     fun nowScreen_wholeWithoutRoom() = capture { Now(content("27T14:12", room = null)) }
 
+    /** Nobody chose a room, but the visitor should be in a talk, and the next one is in the same room. */
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun nowScreen_assumedRoom() {
+        val next = sessions.first { it.roomId == talks[0].roomId && it.start >= talks[0].end }
+        capture { Now(content("27T14:40", planOf(talks[0], next), room = null)) }
+    }
+
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_nothingLeftAndFiltered() =
@@ -170,7 +178,7 @@ class NowScreenshotTest {
         input: NowInput = NowInput(),
         changes: List<UnseenChange> = emptyList(),
     ) = contentOf(
-        Schedule(sessions, rooms, changes.associateBy { it.id }), plan, Whereabouts(room?.id, emptyList()), walking, ColorMode.Kind, at(time), input,
+        momentOf(at(time), sessions, plan, room, rooms, walking), changes.associateBy { it.id }, recentRooms = emptyList(), ColorMode.Kind, input,
     )
 
     @Composable

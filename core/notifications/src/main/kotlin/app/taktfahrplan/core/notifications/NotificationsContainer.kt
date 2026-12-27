@@ -33,11 +33,9 @@ public class NotificationsContainer internal constructor(
 
     private val leaveReminders = LeaveReminders(
         planRepository = data.planRepository,
-        scheduleRepository = data.scheduleRepository,
+        whatsNext = data.whatsNext,
         scheduleSync = data.scheduleSync,
-        positionRepository = data.positionRepository,
         settingsRepository = data.settingsRepository,
-        measuredWalks = { data.measuredWalks },
         alarms = SystemReminderAlarms(context),
         notifications = SystemReminderNotifications(context, systemAccess::canPromote, openEvent),
         memory = memory,

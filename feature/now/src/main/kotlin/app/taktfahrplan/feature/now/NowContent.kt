@@ -1,8 +1,10 @@
 package app.taktfahrplan.feature.now
 
+import app.taktfahrplan.core.data.Moment
+import app.taktfahrplan.core.data.Outlook
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.NextUp
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -15,57 +17,32 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.UnseenChange
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.departureAt
 import app.taktfahrplan.core.model.isMainStage
-import app.taktfahrplan.core.model.nextUp
 import app.taktfahrplan.core.model.reachable
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.title
-import kotlin.math.floor
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /** What the visitor entered on this screen. */
 internal data class NowInput(val freeTime: FreeTime = FreeTime.UntilNext, val kinds: Set<SessionKind> = emptySet())
 
-internal class Schedule(
-    val sessions: List<Session>,
-    val rooms: Map<RoomId, Room>,
-    val changes: Map<SessionId, UnseenChange> = emptyMap(),
-) {
-    val halls: List<RoomsInHall> = rooms.values
-        .sortedWith(compareBy<Room> { it.hall }.thenByDescending { it.isMainStage }.thenBy { it.name.lowercase() })
-        .groupBy { it.hall }
-        .map { (hall, rooms) -> RoomsInHall(hall, rooms) }
-}
-
-/** Where the visitor is and was. */
-internal data class Whereabouts(val room: RoomId?, val recent: List<RoomId>)
-
-/** Everything the screen shows at [time]. Goes through the whole schedule, so call it off the main thread. */
+/** Everything the screen shows at this [moment]. Goes through the whole schedule, so call it off the main thread. */
 internal fun contentOf(
-    schedule: Schedule,
-    plan: Plan,
-    whereabouts: Whereabouts,
-    measured: MeasuredWalks,
+    moment: Moment,
+    changes: Map<SessionId, UnseenChange>,
+    recentRooms: List<RoomId>,
     colorMode: ColorMode,
-    time: Instant,
     input: NowInput,
 ): NowUiState.Content {
+    val outlook = moment.outlook
     // The clock of the phone shows full minutes too, and the numbers have to match it.
-    val now = time.startOfMinute()
+    val now = moment.now.startOfMinute()
     val today = congressDayOf(now)
-    val endOfDay = endOfDay(now)
-    val room = schedule.rooms[whereabouts.room]
-    val walking = measured.among(schedule.rooms.values)
-    val planned = nextUp(schedule.sessions, now, room?.id, plan, walking)
-    // Early in the morning it can be time to leave for the next day while this one is not over yet.
-    val next = planned?.takeIf { it.leaveAt < endOfDay }
-    val maybes = today?.takeIf { next == null }?.maybesLeft(schedule.sessions, plan, now)
+    val maybes = today?.takeIf { moment.next == null }?.maybesLeft(outlook.sessions, outlook.plan, now)
 
     return NowUiState.Content(
         now = now,
@@ -74,15 +51,15 @@ internal fun contentOf(
             now < CongressDay.Day1.start -> Phase.Before
             else -> Phase.After
         },
-        next = next?.toNextEvent(now, schedule),
-        later = planned?.takeIf { next == null }?.let { LaterEvent(it.item.title, it.item.start) },
+        next = moment.next?.toNextEvent(now, outlook.rooms, changes),
+        later = moment.later?.let { LaterEvent(it.item.title, it.item.start) },
         maybes = maybes,
-        dayToSort = today?.takeIf { next == null && maybes == null && it.isToSort(schedule.sessions, plan, now) },
+        dayToSort = today?.takeIf { moment.next == null && maybes == null && it.isToSort(outlook.sessions, outlook.plan, now) },
         spontaneous = today?.let {
-            val search = Search(schedule, now, room, plan, walking, input)
+            val search = Search(outlook, moment.place, changes, now, input)
             Spontaneous(
-                room = room,
-                rooms = RoomChoice(recent = whereabouts.recent.mapNotNull(schedule.rooms::get), halls = schedule.halls),
+                place = moment.place,
+                rooms = RoomChoice(recent = recentRooms.mapNotNull(outlook.rooms::get), halls = outlook.rooms.values.byHall()),
                 freeTime = input.freeTime,
                 kinds = input.kinds,
                 startingSoon = search.startingSoon(),
@@ -95,9 +72,10 @@ internal fun contentOf(
 
 internal fun Instant.startOfMinute(): Instant = Instant.fromEpochSeconds(epochSeconds - epochSeconds.mod(60))
 
-/** Days start at the same time as those of the congress, also around it. */
-private fun endOfDay(now: Instant): Instant =
-    CongressDay.Day1.start + (floor((now - CongressDay.Day1.start) / 1.days) + 1).days
+private fun Collection<Room>.byHall(): List<RoomsInHall> =
+    sortedWith(compareBy<Room> { it.hall }.thenByDescending { it.isMainStage }.thenBy { it.name.lowercase() })
+        .groupBy { it.hall }
+        .map { (hall, rooms) -> RoomsInHall(hall, rooms) }
 
 /** Whether nothing is planned for this day, although some of it is still to come. */
 private fun CongressDay.isToSort(sessions: List<Session>, plan: Plan, now: Instant): Boolean {
@@ -113,20 +91,20 @@ private fun CongressDay.maybesLeft(sessions: List<Session>, plan: Plan, now: Ins
     return MaybesLeft(left.size, first.title, first.start)
 }
 
-private fun NextUp.toNextEvent(now: Instant, schedule: Schedule): NextEvent {
+private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: Map<SessionId, UnseenChange>): NextEvent {
     val session = (item as? PlanItem.Picked)?.session
     return NextEvent(
         id = session?.id,
         title = item.title,
         speakers = session?.speakerNames(),
         start = item.start,
-        room = schedule.rooms[item.roomId],
+        room = rooms[item.roomId],
         locationText = session?.locationText,
         departure = departureAt(now),
         walk = walk,
         isWalkEstimate = isWalkEstimate,
         overlapping = overlapping.map { it.title },
-        change = schedule.changes[session?.id],
+        change = changes[session?.id],
     )
 }
 
@@ -134,13 +112,16 @@ private fun Session.speakerNames(): String? = speakers.joinToString().ifEmpty { 
 
 /** Finds what the visitor can join, or why there is nothing. */
 private class Search(
-    private val schedule: Schedule,
+    private val outlook: Outlook,
+    private val place: Place?,
+    private val changes: Map<SessionId, UnseenChange>,
     private val now: Instant,
-    private val room: Room?,
-    private val plan: Plan,
-    private val walking: WalkingTimes,
     private val input: NowInput,
 ) {
+    private val sessions = outlook.sessions
+    private val room = place?.room
+    private val plan = outlook.plan
+    private val walking = outlook.walking
     private val found = reachable()
 
     fun startingSoon(): NowList = NowList(
@@ -159,11 +140,11 @@ private class Search(
     )
 
     private fun reachable(freeFor: Duration = input.freeTime.duration, kinds: Set<SessionKind> = input.kinds): ReachableSessions =
-        reachable(schedule.sessions, now, room?.id, freeFor, plan, walking, kinds)
+        reachable(sessions, now, room?.id, freeFor, plan, walking, kinds)
 
     /** Everything there would be with all the time in the world. */
     private fun withoutPlan(from: Room? = room): ReachableSessions {
-        val open = schedule.sessions.filter { plan.picks[it.id]?.state != PickState.Going }
+        val open = sessions.filter { plan.picks[it.id]?.state != PickState.Going }
         return reachable(open, now, from?.id, Duration.INFINITE, plan.copy(own = emptyList()), walking)
     }
 
@@ -173,7 +154,7 @@ private class Search(
         reachable(Duration.INFINITE, kinds = emptySet()).startingSoon.isNotEmpty() -> EmptyReason.Kinds
         withoutPlan().startingSoon.isNotEmpty() -> EmptyReason.Plan
         withoutPlan(from = null).startingSoon.isNotEmpty() -> EmptyReason.TooFar
-        else -> EmptyReason.NothingOn(schedule.sessions.filter { !it.cancelled && it.start > now }.minOfOrNull { it.start })
+        else -> EmptyReason.NothingOn(sessions.filter { !it.cancelled && it.start > now }.minOfOrNull { it.start })
     }
 
     private fun row(found: ReachableSession): NowRow {
@@ -184,16 +165,16 @@ private class Search(
             speakers = session.speakerNames(),
             start = session.start,
             end = session.end,
-            room = schedule.rooms[session.roomId],
+            room = outlook.rooms[session.roomId],
             locationText = session.locationText,
             walk = found.walk,
-            isWalkEstimate = found.isWalkEstimate,
+            isWalkEstimate = found.isWalkEstimate || (found.walk != null && place?.isEstimate == true),
             languages = session.languages,
             kind = session.kind,
             track = session.track,
             pick = plan.picks[session.id]?.state,
             recordingPlanned = session.recordingPlanned,
-            change = schedule.changes[session.id],
+            change = changes[session.id],
         )
     }
 }

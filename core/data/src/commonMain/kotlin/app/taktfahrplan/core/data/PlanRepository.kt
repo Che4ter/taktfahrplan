@@ -14,8 +14,9 @@ public interface PlanRepository {
     public val planState: Flow<PlanState>
 
     /**
-     * Changes the plan in one transaction, so that no other writer gets in between. [next] gets the decisions as they
-     * are and returns them as they should be. It only computes, and it can run more than once.
+     * Changes the plan in one transaction, so that no other writer gets in between. When it returns, [plan] and [planState]
+     * have the new plan for everyone who reads them. [next] gets the decisions as they are and returns them as they should be.
+     * It only computes, and it can run more than once.
      *
      * What a new pick says about its session comes from the schedule, or from [known] if the schedule does not have it.
      * One that is [known] counts as returned, so what the schedule has changed about it stays unread.

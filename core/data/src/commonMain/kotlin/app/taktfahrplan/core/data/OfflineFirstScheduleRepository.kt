@@ -74,6 +74,8 @@ internal class OfflineFirstScheduleRepository(
     private val mapping: CoroutineDispatcher = Dispatchers.Default,
     /** Sees what every new schedule changes. */
     private val news: PlanNewsStore? = null,
+    /** Hears that the plan has new times or places. */
+    private val onPlanUpdated: suspend () -> Unit = {},
     /** The sessions whose recording is out. Not all of them were announced in the schedule. */
     recorded: Flow<Set<SessionId>> = flowOf(emptySet()),
 ) : ScheduleRepository {
@@ -276,7 +278,9 @@ internal class OfflineFirstScheduleRepository(
             storage { planDao.updateCopies(outdated) }
         } catch (_: StorageException) {
             // The next update tries again.
+            return
         }
+        onPlanUpdated()
     }
 
     private data class Progress(

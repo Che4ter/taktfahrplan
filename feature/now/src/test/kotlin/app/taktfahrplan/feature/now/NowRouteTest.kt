@@ -42,6 +42,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Media
@@ -88,7 +89,7 @@ class NowRouteTest {
     private val running = session("running", "27T14:00", "27T15:30", lounge, title = "Running workshop")
     private val sessions = soon + planned + running
     private val opened = mutableListOf<Any>()
-    private val position = FakePositionRepository()
+    private var position = FakePositionRepository()
     private val media = FakeMediaRepository()
     private var planColor = Color.Unspecified
 
@@ -100,7 +101,8 @@ class NowRouteTest {
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel = NowViewModel(
-            schedule, plan, position, FakeSettingsRepository(), media, FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            schedule, plan, position, FakeSettingsRepository(), media, FakePlanNewsRepository(),
+            WhatsNext(plan, schedule, position, clock, dispatcher) { walking }, clock, SavedStateHandle(), dispatcher,
         )
         setContent {
             TaktfahrplanTheme {
@@ -161,6 +163,23 @@ class NowRouteTest {
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals(page, intent.dataString)
         assertEquals(emptyList<Any>(), opened)
+    }
+
+    @Test
+    fun room_onlyFollowsFromThePlan_isMarkedUntilTheVisitorChoosesOne() {
+        val clock = clockAt("27T14:10")
+        val begun = running.copy(roomId = fork.id)
+        val schedule = FakeScheduleRepository(listOf(begun, planned), rooms, clock)
+        val plan = planOnly(schedule).also { runBlocking { it.setPick(begun.id, PickState.Going) } }
+        position = FakePositionRepository(clock)
+        show(clock, plan, schedule)
+        scrollTo(hasText("Probably at"))
+        composeRule.onNodeWithText("Probably already there", substring = true).assertExists()
+
+        chooseRoom("fork")
+
+        scrollTo(hasText("You are at"))
+        composeRule.onNodeWithText("You are already there", substring = true).assertExists()
     }
 
     @Test

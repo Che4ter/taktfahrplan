@@ -20,7 +20,7 @@ class LiveStreamsTest {
     )
 
     private fun streams(plan: Plan, time: String = "27T14:30", vararg sessions: Session = arrayOf(inFork, inLounge, inAccess, next)) =
-        liveStreamsOf(Schedule(sessions.toList(), rooms), plan, media, at(time)).map { it.id.value }
+        liveStreamsOf(momentOf(at(time), sessions.toList(), plan).outlook, media, at(time)).map { it.id.value }
 
     @Test
     fun liveStreams_plannedAndOnNow_areThoseWithAStream() {
