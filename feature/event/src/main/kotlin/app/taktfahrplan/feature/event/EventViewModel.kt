@@ -12,6 +12,7 @@ import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.firstLoad
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
@@ -21,7 +22,6 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.stateOf
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,7 +40,7 @@ import kotlin.time.Instant
 /** One session in detail, with what the plan says about it. */
 class EventViewModel(
     private val sessionId: SessionId,
-    scheduleRepository: ScheduleRepository,
+    private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
     mediaRepository: MediaRepository,
@@ -109,6 +109,11 @@ class EventViewModel(
         viewModelScope.launch { picks.toggle(session, state) }
     }
 
+    /** Loads the schedule after the first attempt failed. */
+    fun retry() {
+        viewModelScope.launch { scheduleRepository.sync() }
+    }
+
     fun undo() {
         viewModelScope.launch { picks.undo() }
     }
@@ -152,13 +157,14 @@ class EventViewModel(
 private const val MAX_REPEATS = 4
 
 /** Without any schedule yet, nobody can say what is in it. `null` as soon as there is one. */
-private fun ScheduleRepository.unloadedState(): Flow<EventUiState?> = syncState.map {
+private fun ScheduleRepository.unloadedState(): Flow<EventUiState?> = firstLoad().map { load ->
+    val error = load?.error
     when {
-        it.lastSuccess != null -> null
-        it.error == null -> EventUiState.Loading
-        else -> EventUiState.NotLoaded(isOffline = it.error == SyncError.Offline)
+        load == null -> null
+        error == null -> EventUiState.Loading
+        else -> EventUiState.NotLoaded(error, load.running)
     }
-}.distinctUntilChanged()
+}
 
 /** Picks count with the current times of their sessions, not with those the plan remembers. */
 private fun overlapsOf(session: Session, sessions: List<Session>, plan: Plan): List<Overlap> {

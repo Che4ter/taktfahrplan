@@ -38,6 +38,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SessionPlace
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -171,13 +172,19 @@ class EventScreenTest {
     fun eventScreen_notSaved() = capture(content.copy(lastChange = PickChange.Failed(1, canUndo = true)))
 
     @Test
-    fun eventScreen_neverLoaded_saysWhy() {
-        var uiState by mutableStateOf<EventUiState>(EventUiState.NotLoaded(isOffline = true))
-        composeRule.setContent { Screen(uiState) }
-        composeRule.onNodeWithText("The schedule has not been loaded yet, and this device is offline.").assertIsDisplayed()
+    fun eventScreen_neverLoaded() = capture(EventUiState.NotLoaded(SyncError.Offline, retrying = false))
 
-        uiState = EventUiState.NotLoaded(isOffline = false)
-        composeRule.onNodeWithText("The schedule could not be loaded yet.").assertIsDisplayed()
+    @Test
+    fun eventScreen_neverLoaded_saysWhyAndOffersRetry() {
+        var retries = 0
+        var uiState by mutableStateOf<EventUiState>(EventUiState.NotLoaded(SyncError.Offline, retrying = false))
+        composeRule.setContent { Screen(uiState, onRetry = { retries++ }) }
+        composeRule.onNodeWithText("No connection").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").performClick()
+        assertEquals(1, retries)
+
+        uiState = EventUiState.Loading
+        composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
     }
 
     @Test
@@ -423,7 +430,8 @@ class EventScreenTest {
         onOpenSession: (SessionId) -> Unit = {},
         onShare: (String, String) -> Unit = { _, _ -> },
         onBack: (() -> Unit)? = {},
+        onRetry: () -> Unit = {},
     ) = TaktfahrplanTheme {
-        EventScreen(uiState, onPick, onUndo, onChangeShown = {}, onOpenSession, onShare, onBack)
+        EventScreen(uiState, onRetry, onPick, onUndo, onChangeShown = {}, onOpenSession, onShare, onBack)
     }
 }

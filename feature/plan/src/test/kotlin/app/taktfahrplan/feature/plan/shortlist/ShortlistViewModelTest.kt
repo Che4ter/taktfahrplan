@@ -8,6 +8,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.repeatKeyOf
@@ -26,6 +27,7 @@ import app.taktfahrplan.feature.plan.settle
 import app.taktfahrplan.feature.plan.untilPlanIsRead
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -82,6 +84,30 @@ class ShortlistViewModelTest {
         assertEquals("keynote", content.cardId)
         assertEquals(2 to 2, content.openCount to content.totalCount)
         assertFalse(content.canUndo)
+    }
+
+    @Test
+    fun uiState_firstStartFailed_saysWhyAndCanBeRetried() = runTest {
+        schedule = FakeScheduleRepository(clock = clock)
+        plan = FakePlanRepository(schedule)
+        val viewModel = open()
+        assertEquals(ShortlistUiState.Loading, viewModel.uiState.value)
+
+        schedule.syncError = SyncError.Server
+        schedule.sync()
+        settle()
+        assertEquals(ShortlistUiState.Offline(SyncError.Server, retrying = false), viewModel.uiState.value)
+
+        schedule.syncError = null
+        schedule.syncDuration = 1.seconds
+        schedule.serve(listOf(keynote, exploit), mapOf(fork.id to fork))
+        viewModel.retry()
+        settle()
+        assertEquals(ShortlistUiState.Offline(SyncError.Server, retrying = true), viewModel.uiState.value)
+
+        advanceTimeBy(1.seconds)
+        settle()
+        assertEquals("keynote", viewModel.content.cardId)
     }
 
     @Test

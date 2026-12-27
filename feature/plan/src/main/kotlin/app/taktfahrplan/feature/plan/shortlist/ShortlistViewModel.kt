@@ -14,6 +14,7 @@ import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
+import app.taktfahrplan.core.data.firstLoad
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
@@ -24,6 +25,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.markdown
 import app.taktfahrplan.feature.plan.ShortlistItem
@@ -51,7 +53,7 @@ import kotlinx.coroutines.sync.withLock
 class ShortlistViewModel(
     private val day: CongressDay,
     private val savedState: SavedStateHandle,
-    scheduleRepository: ScheduleRepository,
+    private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
     clock: ScreenClock,
@@ -76,7 +78,7 @@ class ShortlistViewModel(
         .flatMapLatest { read -> planRepository.plan.map { ReadPlan(it, read) } }
 
     val uiState: StateFlow<ShortlistUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleRepository.firstLoad(), ::Schedule),
         plan,
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::EditState),
         progress,
@@ -84,7 +86,7 @@ class ShortlistViewModel(
     ) { schedule, plan, edit, progress, now -> derive(schedule, plan, edit, progress, now) }
         .flowOn(dispatcher)
         .onEach { derived -> if (derived.from === progress.value) change { derived.next } }
-        .map { it.content }
+        .map { it.uiState }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShortlistUiState.Loading)
 
     private fun change(next: (Progress) -> Progress) {
@@ -93,7 +95,7 @@ class ShortlistViewModel(
     }
 
     private fun derive(
-        schedule: Pair<List<Session>, Map<RoomId, Room>>,
+        schedule: Schedule,
         plan: ReadPlan,
         edit: EditState,
         progress: Progress,
@@ -103,17 +105,17 @@ class ShortlistViewModel(
         val content = contentOf(schedule, plan.plan.with(unread), edit, progress, now)
         // Kept from now on, so that an update of the schedule does not put another card in its place.
         val position = content.card?.let { progress.position.copy(card = it.session.id) } ?: progress.position
-        return Derived(progress, progress.copy(position = position, unread = unread), content)
+        return Derived(progress, progress.copy(position = position, unread = unread), schedule.unloaded ?: content)
     }
 
     private fun contentOf(
-        schedule: Pair<List<Session>, Map<RoomId, Room>>,
+        schedule: Schedule,
         plan: Plan,
         edit: EditState,
         progress: Progress,
         now: Instant,
     ): ShortlistUiState.Content {
-        val (sessions, rooms) = schedule
+        val sessions = schedule.sessions
         val position = progress.position
         val shortlist = shortlistOf(day, sessions, plan, now, shown = position.card)
         val ofTopic = shortlist.filter { it.session in position.topic }
@@ -124,7 +126,7 @@ class ShortlistViewModel(
             topic = position.topic,
             openCount = open.size,
             totalCount = ofTopic.size,
-            card = card?.let { cardOf(it, sessions, rooms, plan, now) },
+            card = card?.let { cardOf(it, sessions, schedule.rooms, plan, now) },
             nextTopic = if (card == null) nextTopicWithOpen(position.topic, shortlist) else null,
             canUndo = progress.votes.isNotEmpty(),
             failure = edit.lastChange as? PickChange.Failed,
@@ -152,6 +154,11 @@ class ShortlistViewModel(
                 .map { it.start }
                 .sorted(),
         )
+    }
+
+    /** Loads the schedule after the first attempt failed. */
+    fun retry() {
+        viewModelScope.launch { scheduleRepository.sync() }
     }
 
     fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
@@ -216,6 +223,15 @@ class ShortlistViewModel(
 
     fun onFailureShown(failure: PickChange.Failed) = editor.forget(failure)
 
+    private class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>, firstLoad: SyncState?) {
+        /** What to show as long as there is nothing to decide about. */
+        val unloaded: ShortlistUiState? = when (val error = firstLoad?.error) {
+            // A success can arrive before the sessions.
+            null -> ShortlistUiState.Loading.takeIf { firstLoad != null || sessions.isEmpty() }
+            else -> ShortlistUiState.Offline(error, retrying = firstLoad.running)
+        }
+    }
+
     private data class Position(val topic: Topic, val card: SessionId?) {
         companion object {
             val Start = Position(Topic.Start, card = null)
@@ -253,8 +269,8 @@ class ShortlistViewModel(
 
     private class ReadPlan(val plan: Plan, val read: Int)
 
-    /** The [content] for the progress it was derived [from], and the progress once that is on screen. */
-    private class Derived(val from: Progress, val next: Progress, val content: ShortlistUiState.Content)
+    /** The [uiState] for the progress it was derived [from], and the progress once that is on screen. */
+    private class Derived(val from: Progress, val next: Progress, val uiState: ShortlistUiState)
 
     private class EditState(val colorMode: ColorMode, val lastChange: PickChange?)
 

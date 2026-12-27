@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.plan
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,7 +49,9 @@ import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.DayTabs
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.SettingsButton
@@ -60,6 +63,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun PlanScreen(
     uiState: PlanUiState,
+    onRetry: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
     onSetPick: (Session, PickState?) -> Unit,
     onTurnDown: (Session) -> Unit,
@@ -99,11 +103,15 @@ internal fun PlanScreen(
         },
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },
     ) { padding ->
-        if (content == null) return@Scaffold
+        if (content == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { ScheduleLoading() }
+            return@Scaffold
+        }
         CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbarHostState)) {
             Day(
                 content = content,
                 listState = listStates.getValue(content.day),
+                onRetry = onRetry,
                 onRemovePick = onRemovePick,
                 onApply = onApply,
                 onChangesSeen = onChangesSeen,
@@ -155,6 +163,7 @@ private fun PlanRow.ownEntry(id: Long): PlanItem.Own? = when (this) {
 private fun Day(
     content: PlanUiState.Content,
     listState: LazyListState,
+    onRetry: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
     onApply: (PlanSuggestion) -> Unit,
     onChangesSeen: (List<UnseenChange>) -> Unit,
@@ -190,7 +199,14 @@ private fun Day(
             )
         }
         if (content.rows.isEmpty()) {
-            item(key = "empty", contentType = "empty") { EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist) }
+            item(key = "empty", contentType = "empty") {
+                val noSchedule = content.noSchedule
+                if (noSchedule == null) {
+                    EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist)
+                } else {
+                    FirstStartFailed(noSchedule.error, noSchedule.retrying, onRetry, Modifier.fillMaxWidth())
+                }
+            }
         }
         items(content.rows, key = { it.key }, contentType = { it::class }) { row ->
             TimelineRow(

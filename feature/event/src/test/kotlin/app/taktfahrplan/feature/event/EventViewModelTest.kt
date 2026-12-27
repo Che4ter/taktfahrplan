@@ -120,18 +120,27 @@ class EventViewModelTest {
     }
 
     @Test
-    fun uiState_unknownIdAndFirstLoadFailed_showsNotLoaded() = runTest {
+    fun uiState_unknownIdAndFirstLoadFailed_saysWhyAndCanBeRetried() = runTest {
         given()
         val viewModel = open("talk")
         schedule.syncError = SyncError.Offline
         schedule.sync()
         runCurrent()
-        assertEquals(EventUiState.NotLoaded(isOffline = true), viewModel.uiState.value)
+        assertEquals(EventUiState.NotLoaded(SyncError.Offline, retrying = false), viewModel.uiState.value)
 
         schedule.syncError = SyncError.Server
         schedule.sync()
         runCurrent()
-        assertEquals(EventUiState.NotLoaded(isOffline = false), viewModel.uiState.value)
+        assertEquals(EventUiState.NotLoaded(SyncError.Server, retrying = false), viewModel.uiState.value)
+
+        schedule.syncError = null
+        schedule.syncDuration = 1.minutes
+        schedule.serve(listOf(talk), mapOf(fork.id to fork))
+        viewModel.retry()
+        runCurrent()
+        assertEquals(EventUiState.NotLoaded(SyncError.Server, retrying = true), viewModel.uiState.value)
+        advanceTimeBy(2.minutes)
+        assertEquals(talk, viewModel.content.session)
     }
 
     @Test

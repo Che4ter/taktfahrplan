@@ -21,6 +21,7 @@ fun EventRoute(
     val context = LocalContext.current
     EventScreen(
         uiState = uiState,
+        onRetry = viewModel::retry,
         onPick = viewModel::togglePick,
         onUndo = viewModel::undo,
         onChangeShown = viewModel::onChangeShown,

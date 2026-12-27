@@ -62,8 +62,10 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.PickSnackbarHost
+import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
@@ -90,6 +92,7 @@ internal val MaxTextWidth = 560.dp
 @Composable
 internal fun EventScreen(
     uiState: EventUiState,
+    onRetry: () -> Unit,
     onPick: (PickState) -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
@@ -110,10 +113,9 @@ internal fun EventScreen(
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbars) },
     ) { padding ->
         when (uiState) {
-            EventUiState.Loading -> Unit
-            is EventUiState.NotLoaded -> {
-                val text = if (uiState.isOffline) R.string.event_not_loaded_offline else R.string.event_not_loaded
-                Notice(stringResource(text), Modifier.padding(padding))
+            EventUiState.Loading -> Centered(Modifier.padding(padding)) { ScheduleLoading() }
+            is EventUiState.NotLoaded -> Centered(Modifier.padding(padding)) {
+                FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
             }
             EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), Modifier.padding(padding))
             is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
@@ -177,8 +179,13 @@ private fun EventPickBar(content: EventUiState.Content, onPick: (PickState) -> U
 }
 
 @Composable
+private fun Centered(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
 private fun Notice(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+    Centered(modifier.padding(24.dp)) {
         Text(
             text = text,
             textAlign = TextAlign.Center,

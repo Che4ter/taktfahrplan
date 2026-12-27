@@ -33,6 +33,7 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.feature.plan.berlin
 import app.taktfahrplan.feature.plan.capture
@@ -90,6 +91,22 @@ class ShortlistScreenTest {
 
     @Test
     fun shortlistScreen_done() = capture(done)
+
+    @Test
+    fun shortlistScreen_neverLoaded() = capture(ShortlistUiState.Offline(SyncError.Offline, retrying = false))
+
+    @Test
+    fun shortlistScreen_neverLoaded_offersRetry() {
+        show(ShortlistUiState.Offline(SyncError.Offline, retrying = false))
+        composeRule.onNodeWithText("Try again").performClick()
+        assertEquals(listOf<Any?>("retry"), events)
+    }
+
+    @Test
+    fun shortlistScreen_loading_saysSo() {
+        show(ShortlistUiState.Loading)
+        composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+    }
 
     @Test
     fun shortlistScreen_halfSwiped() {
@@ -269,6 +286,7 @@ class ShortlistScreenTest {
     private fun Screen(uiState: ShortlistUiState) = TaktfahrplanTheme {
         ShortlistScreen(
             uiState = uiState,
+            onRetry = { events += "retry" },
             onSelectTopic = events::add,
             onVote = { id: SessionId, vote: Vote -> events += id to vote },
             onUndo = { events += "undo" },

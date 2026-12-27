@@ -7,12 +7,16 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
 import kotlin.time.Instant
 
 /** What [ShortlistScreen] shows. */
 sealed interface ShortlistUiState {
     data object Loading : ShortlistUiState
+
+    /** There has never been a schedule on this device, and loading it failed. */
+    data class Offline(val error: SyncError, val retrying: Boolean) : ShortlistUiState
 
     data class Content(
         val day: CongressDay,

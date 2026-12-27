@@ -15,6 +15,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
@@ -22,6 +23,7 @@ import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -179,6 +181,40 @@ class PlanViewModelTest {
         viewModel.onChangesSeen(changes)
         settle()
         assertTrue(viewModel.content.changes.isEmpty())
+    }
+
+    @Test
+    fun uiState_firstStartFailed_saysWhyAndCanBeRetried() = runTest {
+        given()
+        val viewModel = open()
+        assertEquals(PlanUiState.Loading, viewModel.uiState.value)
+
+        schedule.syncError = SyncError.Offline
+        schedule.sync()
+        settle()
+        assertEquals(NoSchedule(SyncError.Offline, retrying = false), viewModel.content.noSchedule)
+
+        schedule.syncError = null
+        schedule.syncDuration = 1.seconds
+        schedule.serve(listOf(session("a")))
+        viewModel.retry()
+        settle()
+        assertEquals(NoSchedule(SyncError.Offline, retrying = true), viewModel.content.noSchedule)
+
+        advanceTimeBy(1.seconds)
+        settle()
+        assertNull(viewModel.content.noSchedule)
+        assertEquals(1, viewModel.content.openCount)
+    }
+
+    @Test
+    fun uiState_ownEntryBeforeTheFirstSchedule_isShown() = runTest {
+        given()
+        plan.saveOwn(PlanItem.Own(0, "Shift", berlin("27T18:00"), berlin("27T20:00")))
+
+        val content = open().content
+        assertEquals(1, content.rows.filterIsInstance<PlanRow.Entry>().size)
+        assertNull(content.noSchedule)
     }
 
     @Test

@@ -9,6 +9,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
 import kotlin.time.Instant
 
@@ -36,8 +37,13 @@ sealed interface PlanUiState {
         val newEntryStart: Instant,
         val colorMode: ColorMode,
         val lastChange: PickChange?,
+        /** Why there has never been a schedule on this device, or `null` if there is one or it is still loading. */
+        val noSchedule: NoSchedule? = null,
     ) : PlanUiState
 }
+
+/** Loading the first schedule failed with [error]. */
+data class NoSchedule(val error: SyncError, val retrying: Boolean)
 
 /** [pick] is `null` for a session that could be planned. */
 data class PlannedEvent(
