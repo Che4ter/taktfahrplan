@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
-import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickChange
@@ -226,14 +225,14 @@ private fun VoteBar(onVote: (Vote) -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun VoteButton(vote: Vote, label: String, isIconAbove: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val plan = TaktfahrplanTheme.colors
     val scheme = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
         shape = MaterialTheme.shapes.medium,
+        // Not in the colour of the plan, because nothing is in it yet.
         colors = if (vote == Vote.Going) {
-            ButtonDefaults.buttonColors(plan.plan, plan.onPlan)
+            ButtonDefaults.buttonColors(scheme.primary, scheme.onPrimary)
         } else {
             ButtonDefaults.buttonColors(scheme.surfaceContainerHigh, scheme.onSurface)
         },

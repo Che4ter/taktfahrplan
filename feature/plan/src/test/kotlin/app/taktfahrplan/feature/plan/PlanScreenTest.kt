@@ -1,5 +1,7 @@
 package app.taktfahrplan.feature.plan
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -7,6 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.TouchInjectionScope
@@ -14,6 +20,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -312,6 +320,54 @@ class PlanScreenTest {
 
         composeRule.onNodeWithText(next.title).assert(hasStateDescription("14:20 to 15:00")).performClick()
         assertEquals(listOf<Any?>(next.id), events)
+    }
+
+    @Test
+    fun planScreen_cards_areYellowIfTheyAreMine() = assertCardColours()
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun planScreen_cardsInTheDark_areYellowIfTheyAreMine() = assertCardColours()
+
+    private fun assertCardColours() {
+        var plan = Color.Unspecified
+        lateinit var scheme: ColorScheme
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                plan = TaktfahrplanTheme.colors.plan
+                scheme = MaterialTheme.colorScheme
+                Screen(content)
+            }
+        }
+
+        listOf(next.title, fab.title, dinner.title, lego.title, club.title).forEach { assertEquals(it, plan.toArgb(), colourOf(it)) }
+        listOf(quantum.title, yoga.title).forEach { assertEquals(it, scheme.surface.toArgb(), colourOf(it)) }
+        assertEquals(lerp(plan, scheme.surface, 0.6f).toArgb(), colourOf(over.title))
+        assertEquals(scheme.surfaceContainer.toArgb(), colourOf(gone.title))
+    }
+
+    /** Of the card, where nothing is written. An event to watch later has a row of its own further down. */
+    private fun colourOf(title: String): Int {
+        val card = composeRule.onAllNodes(hasText(title) and hasClickAction()).onFirst().captureToImage()
+        return card.toPixelMap()[card.width / 2, 8].toArgb()
+    }
+
+    @Test
+    fun planScreen_nextEvent_isTheOnlyOneWithTheTimeUntilThen() {
+        show(content)
+
+        composeRule.onAllNodes(hasContentDescription("Starts in 2 hours, 20 minutes", substring = true), useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h2000dp-240dpi")
+    fun planScreen_nextEventOverlaps_standsAboveTheOther() {
+        show(contentOf(mapOf(fab to PickState.Going, quantum to PickState.Maybe), emptyList()))
+
+        val first = composeRule.onNodeWithText(fab.title).getUnclippedBoundsInRoot()
+        val second = composeRule.onNodeWithText(quantum.title).getUnclippedBoundsInRoot()
+        assertTrue("$first $second", first.bottom <= second.top)
     }
 
     @Test

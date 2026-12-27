@@ -2,6 +2,7 @@ package app.taktfahrplan.core.designsystem
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,6 +56,15 @@ class ColorContrastTest {
             assertContrast("$mode now on row", colors.now, scheme.surfaceContainer, TEXT)
             assertContrast("$mode now on high container", colors.now, scheme.surfaceContainerHigh, TEXT)
             assertContrast("$mode plan outline on row", colors.planOutline, scheme.surfaceContainer, GRAPHICS)
+        }
+    }
+
+    @Test
+    fun plan_overOrTentative_meetsContrast() {
+        listOf(Triple("light", lightColors, lightScheme), Triple("dark", darkColors, darkScheme)).forEach { (mode, colors, scheme) ->
+            assertContrast("$mode over", scheme.onSurface, lerp(colors.plan, scheme.surface, PAST_FADE), TEXT)
+            assertContrast("$mode tentative", colors.planOutline, scheme.surface, GRAPHICS)
+            assertContrast("$mode tentative and over", scheme.onSurfaceVariant, scheme.surface, TEXT)
         }
     }
 

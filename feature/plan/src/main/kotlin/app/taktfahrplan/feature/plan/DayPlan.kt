@@ -5,6 +5,7 @@ import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
+import app.taktfahrplan.core.model.NextUp
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -17,6 +18,7 @@ import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.buildTimeline
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.congressDayOf
+import app.taktfahrplan.core.model.departureAt
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.roomId
@@ -58,10 +60,11 @@ private class RowBuilder(
 ) {
     private val byId: Map<SessionId, Session> by lazy { sessions.associateBy { it.id } }
 
-    private val next: PlanItem? = items
+    private val next: NextUp? = items
         .filter { it.start > now && !it.isCancelled && (it as? PlanItem.Picked)?.state != PickState.Maybe }
         .minByOrNull { it.start }
         .takeIf { isToday }
+        ?.let { NextUp(it, walk = null, overlapping = emptyList()) }
 
     fun rowsOf(timeline: List<TimelineEntry>): List<PlanRow> {
         val rows = timeline.mapIndexed { index, entry ->
@@ -89,7 +92,7 @@ private class RowBuilder(
             item = item,
             room = rooms[item.roomId],
             isOver = item.end <= now,
-            isNext = item == next,
+            departure = next?.takeIf { it.item == item }?.departureAt(now),
             change = (item as? PlanItem.Picked)?.let { changes[it.session.id] },
         )
 

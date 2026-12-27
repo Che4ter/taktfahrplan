@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
@@ -17,6 +18,7 @@ import app.taktfahrplan.feature.plan.PlanRow.Entry
 import app.taktfahrplan.feature.plan.PlanRow.Gap
 import app.taktfahrplan.feature.plan.PlanRow.Now
 import app.taktfahrplan.feature.plan.PlanRow.Walk
+import kotlin.time.Duration.Companion.hours
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -102,7 +104,7 @@ class DayPlanTest {
         assertEquals(berlin("27T12:00"), rows.filterIsInstance<Now>().single().time)
         val entries = rows.filterIsInstance<Entry>().map { it.entry }
         assertEquals(listOf(true, false, false), entries.map { it.isOver })
-        assertEquals(listOf(false, false, true), entries.map { it.isNext })
+        assertEquals(listOf(null, null, Departure.StartsIn(2.hours)), entries.map { it.departure })
     }
 
     @Test

@@ -118,4 +118,24 @@
     <string name="first_start_storage">The schedule could not be stored on this device</string>
     <string name="first_start_hint">Once loaded, the schedule also works offline.</string>
     <string name="first_start_retry">Try again</string>
+
+    <!-- The badge with the countdown to the next event has three short lines, such as "leave in", "6", "min".
+         The middle one is a number of minutes, or hours and minutes such as 3 h 05. -->
+    <string name="badge_leave_before">leave in</string>
+    <!-- Instead of the one before if the walking time is only an estimate -->
+    <string name="badge_leave_about_before">leave in\nabout</string>
+    <string name="badge_leave_after">min</string>
+    <string name="badge_leave_now">Leave\nnow</string>
+    <string name="badge_start_before">starts in</string>
+    <string name="badge_start_after">min</string>
+    <string name="badge_start_now">Starts\nnow</string>
+    <string name="badge_running_before">started</string>
+    <string name="badge_running_after">min ago</string>
+    <string name="badge_hours_minutes">%1$d h %2$02d</string>
+    <!-- What the screen reader says for the badge. The argument is a duration in full words, such as 6 minutes. -->
+    <string name="spoken_leave_in">Leave in %1$s</string>
+    <string name="spoken_leave_now">Leave now</string>
+    <string name="spoken_starts_in">Starts in %1$s</string>
+    <string name="spoken_starts_now">Starts now</string>
+    <string name="spoken_running">Started %1$s ago</string>
 </resources>

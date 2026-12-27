@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.now
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickState
@@ -37,6 +39,8 @@ internal data class LiveStream(
     val room: Room?,
     val end: Instant,
     val media: MediaState.Live,
+    /** Whether the visitor is not sure yet. */
+    val isMaybe: Boolean = false,
 )
 
 /** The planned sessions that are streamed at [now], ordered by start. */
@@ -47,7 +51,10 @@ internal fun liveStreamsOf(schedule: Schedule, plan: Plan, media: Media, now: In
         .sortedBy { it.start }
         .mapNotNull { session ->
             val live = media.stateOf(session, now) as? MediaState.Live
-            live?.let { LiveStream(session.id, session.title, schedule.rooms[session.roomId], session.end, it) }
+            live?.let {
+                val isMaybe = plan.picks[session.id]?.state == PickState.Maybe
+                LiveStream(session.id, session.title, schedule.rooms[session.roomId], session.end, it, isMaybe)
+            }
         }
 
 /** Offers the [streams], the one of the next event in its card. */
@@ -56,11 +63,19 @@ internal fun NowUiState.Content.withStreams(streams: List<LiveStream>): NowUiSta
     streams = streams.filter { it.id != next?.id },
 )
 
-/** A planned session that is on, with the way to its stream. */
+/** A planned session that is on, with the way to its stream. In the colour of the plan, or only an outline for a maybe. */
 @Composable
 internal fun LiveStreamCard(stream: LiveStream, onOpenSession: (SessionId) -> Unit, modifier: Modifier = Modifier) {
-    val variant = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+    val colors = TaktfahrplanTheme.colors
+    val scheme = MaterialTheme.colorScheme
+    val variant = if (stream.isMaybe) scheme.onSurfaceVariant else colors.onPlanVariant
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (stream.isMaybe) scheme.surface else colors.plan,
+        contentColor = if (stream.isMaybe) scheme.onSurface else colors.onPlan,
+        border = if (stream.isMaybe) BorderStroke(2.dp, colors.planOutline) else null,
+    ) {
         Column(Modifier.padding(bottom = 16.dp)) {
             Column(
                 modifier = Modifier
@@ -83,7 +98,11 @@ internal fun LiveStreamCard(stream: LiveStream, onOpenSession: (SessionId) -> Un
                 state = stream.media,
                 modifier = Modifier.padding(horizontal = 16.dp),
                 title = stream.title,
-                colors = ButtonDefaults.filledTonalButtonColors(),
+                colors = if (stream.isMaybe) {
+                    ButtonDefaults.filledTonalButtonColors()
+                } else {
+                    ButtonDefaults.buttonColors(containerColor = colors.onPlan, contentColor = colors.plan)
+                },
             )
         }
     }

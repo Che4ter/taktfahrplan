@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -110,11 +111,15 @@ data class PlanEntry(
     val item: PlanItem,
     val room: Room?,
     val isOver: Boolean,
-    /** Whether this is where the visitor has to be next. */
-    val isNext: Boolean,
+    /** What to do about it if this is where the visitor has to be next, else `null`. */
+    val departure: Departure?,
     /** What the visitor does not know yet about it. */
     val change: UnseenChange? = null,
+    /** Whether [departure] rests on an estimate of the walk. */
+    val isWalkEstimate: Boolean = false,
 ) {
+    val isNext: Boolean get() = departure != null
+
     val key: String
         get() = when (item) {
             is PlanItem.Picked -> item.session.id.value
