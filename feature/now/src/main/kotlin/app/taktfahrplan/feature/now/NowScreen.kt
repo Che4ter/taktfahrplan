@@ -184,7 +184,9 @@ private fun NowPane(
                     Empty(list.emptyBecause, isRunning, now, onResetKinds, Modifier.animatedIn(this).then(margin))
                 }
             }
-            val rows = if (showsAll) list.rows else list.rows.take(SHOWN_AT_FIRST)
+            val best = if (showsAll) list.rows else list.rows.take(SHOWN_AT_FIRST)
+            // The ranking chooses what is worth showing first, but what is to come reads by time.
+            val rows = if (isRunning) best else best.sortedBy { it.start }
             items(rows, key = { "$name ${it.id.value}" }, contentType = { ItemType.Session }) { row ->
                 NowSessionRow(
                     row, now, isRunning, state.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown,

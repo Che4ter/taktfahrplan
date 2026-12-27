@@ -389,6 +389,23 @@ class NowRouteTest {
     }
 
     @Test
+    fun startingSoon_maybe_isAmongTheFirstButInOrderOfTime() {
+        val clock = clockAt("27T14:01")
+        val schedule = FakeScheduleRepository(sessions, rooms, clock)
+        val plan = planOnly(schedule).also { runBlocking { it.setPick(soon.last().id, PickState.Maybe) } }
+        show(clock, plan, schedule)
+
+        scrollTo(hasText("2 more"))
+        val shown = composeRule.onAllNodes(hasText("Quick talk", substring = true)).fetchSemanticsNodes()
+            .sortedBy { it.positionInRoot.y }
+            .flatMap { it.config[SemanticsProperties.Text] }
+            .map { it.text }
+            .filter { it.startsWith("Quick talk") }
+        assertEquals("Quick talk 7", shown.last())
+        assertEquals(shown.sorted(), shown)
+    }
+
+    @Test
     fun choices_restored_areKept() {
         val restoration = StateRestorationTester(composeRule)
         val clock = clockAt("27T14:01")
