@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-27)
 
 - Links to events can open here instead of the Fahrplan app, the settings show how
 - “Open in the Hub” always opens the browser
 - Looks for updates every 15 minutes, or at once with the button in the settings
+- Clearer import, with a field to paste your favourites
 
 ## 0.0.9 (2026-12-27)
 
