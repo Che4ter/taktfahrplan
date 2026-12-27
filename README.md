@@ -15,9 +15,13 @@ Kein offizielles Angebot des CCC. Kein Account, kein Tracking, kein eigener Serv
 | Befehl | Zweck |
 |---|---|
 | `./gradlew check` | Tests, Lint und Screenshot-Vergleich. Gate vor jedem Commit. |
-| `./gradlew :app:assembleDebug` | Debug-APK, braucht keinen Keystore |
-| `./gradlew :app:recordRoborazziDebug` | Referenzbilder in `src/test/screenshots` neu aufnehmen |
-| `./gradlew :app:assembleRelease` | signierte APK in `app/build/outputs/apk/release` |
+| `./gradlew :app:assembleGithubDebug` | Debug-APK, braucht keinen Keystore |
+| `./gradlew :app:testGithubDebugUnitTest` | Tests der App, in den anderen Modulen heisst die Aufgabe `testDebugUnitTest` |
+| `./gradlew :app:recordRoborazziGithubDebug` | Referenzbilder in `src/test/screenshots` neu aufnehmen, in den anderen Modulen `recordRoborazziDebug` |
+| `./gradlew :app:assembleGithubRelease` | signierte APK für GitHub in `app/build/outputs/apk/github/release` |
+| `./gradlew :app:assembleStoreRelease` | signierte APK für F-Droid und Google Play in `app/build/outputs/apk/store/release` |
+
+Die APK für GitHub aktualisiert sich selbst. In der APK für Stores fehlen der Code und die Berechtigungen dafür, `check` prüft das.
 
 Die Version der App steht in `gradle/libs.versions.toml` unter `taktfahrplan`. Der `versionCode` wird daraus berechnet.
 
@@ -38,9 +42,20 @@ keyAlias=taktfahrplan
 keyPassword=…
 ```
 
-Ohne diese Datei bricht nur `assembleRelease` ab.
+Ohne diese Datei brechen nur die Release-Builds ab.
 
 **Keystore sichern.** Android installiert Updates nur mit demselben Schlüssel. Geht er verloren, müssen alle die App neu installieren und verlieren ihren Plan.
+
+## Auf GitHub veröffentlichen
+
+Die App sucht Updates in den Releases des Repositorys, das in `gradle.properties` unter `taktfahrplan.releases.repository` steht.
+
+1. Version in `gradle/libs.versions.toml` erhöhen und `./gradlew :app:assembleGithubRelease` ausführen.
+2. Je eine Textdatei mit den Neuerungen auf Deutsch und Englisch schreiben.
+3. `tools/release.sh APK NEU_DE NEU_EN` prüft Signatur und Version gegen den letzten Release, schreibt `latest.json` und zeigt den Befehl zum Veröffentlichen. Beim ersten Mal vergleicht `--previous ALTE.apk` mit der zuletzt verteilten APK.
+4. Den Befehl ausführen. Tag und Dateinamen müssen so bleiben, und der Release darf kein Pre-Release sein, sonst findet ihn die App nicht.
+
+`tools/release_test.sh` testet das Skript mit eigenen Testschlüsseln.
 
 ## Mehr
 

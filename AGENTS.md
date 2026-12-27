@@ -10,6 +10,8 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 
 - Abhängigkeiten zeigen nur nach unten (UI, data, model). Kein Feature hängt von einem anderen Feature ab.
 - Versionen stehen nur in `gradle/libs.versions.toml`. Neue Plugins zusätzlich in `build.gradle.kts` mit `apply false` eintragen, sonst laden Module sie doppelt.
+- Die Lizenzen der Bibliotheken schreibt der Build in die APK. Bei einer unbekannten Lizenz bricht er ab, dann in `build-logic` in `Licenses.kt` nachtragen.
+- Code für Updates der App steht nur in `:core:update` und `:feature:update`. `:app` bindet sie nur in der Variante `github` ein (`app/src/github`), nie in `store`.
 - Navigation-Keys stehen in `:core:navigation`, damit Features einander öffnen können, ohne voneinander abzuhängen.
 - Farben, Radien und Icons kommen aus `:core:designsystem`. Rohe Farbwerte stehen nur dort.
 - DAOs, Entities und DTOs sind `internal`. In `:core:*` gilt `explicitApi()`, öffentliche Deklarationen haben KDoc.
@@ -35,4 +37,4 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 - Datenbanktests laufen als `jvmTest` mit `BundledSQLiteDriver`, nicht mit Robolectric.
 - In `:app` ersetzt `TestApplication` die echte Application (`app/src/test/resources/robolectric.properties`).
 - Robolectric lädt beim ersten Test rund 250 MB nach `~/.m2`.
-- Ein Screenshot ändert sich nur mit Absicht. Danach das Modul mit `recordRoborazziDebug` neu aufnehmen und das Bild ansehen.
+- Ein Screenshot ändert sich nur mit Absicht. Danach das Modul mit `recordRoborazziDebug` (in `:app` `recordRoborazziGithubDebug`) neu aufnehmen und das Bild ansehen.
