@@ -620,6 +620,7 @@ class ScheduleViewModelTest {
             tracks = setOf(Track.Art),
             languages = setOf("en"),
             stages = setOf("fork"),
+            otherRooms = setOf(lounge.name),
             halls = setOf(Hall.A2),
             startFrom = LocalTime(9, 30),
             startUntil = LocalTime(2, 0),

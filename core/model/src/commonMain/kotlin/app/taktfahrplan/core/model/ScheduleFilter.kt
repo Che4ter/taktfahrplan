@@ -12,8 +12,10 @@ public data class ScheduleFilter(
     val tracks: Set<Track> = emptySet(),
     /** Sessions without any language pass too. */
     val languages: Set<String> = emptySet(),
-    /** Names of main stages. Forms one group with [halls]: a session passes with either. */
+    /** Names of main stages. Forms one group with [otherRooms] and [halls]: a session passes with any of them. */
     val stages: Set<String> = emptySet(),
+    /** Names of rooms that are no main stage. */
+    val otherRooms: Set<String> = emptySet(),
     /** Stands for the rooms in these halls that are no main stage. */
     val halls: Set<Hall> = emptySet(),
     /** Earliest start in Berlin time, inclusive. Later than [startUntil] means across midnight, equal to it means off. */
@@ -38,7 +40,7 @@ public val ScheduleFilter.activeCount: Int
     get() = listOf(
         kinds.isNotEmpty() || tracks.isNotEmpty(),
         languages.isNotEmpty(),
-        stages.isNotEmpty() || halls.isNotEmpty(),
+        stages.isNotEmpty() || otherRooms.isNotEmpty() || halls.isNotEmpty(),
         hasTimeWindow,
         onlyWithoutRecording,
         onlyFittingPlan,
@@ -105,9 +107,9 @@ private fun ScheduleFilter.matchesTopic(session: Session): Boolean {
 }
 
 private fun ScheduleFilter.matchesPlace(room: Room?): Boolean = when {
-    stages.isEmpty() && halls.isEmpty() -> true
+    stages.isEmpty() && otherRooms.isEmpty() && halls.isEmpty() -> true
     room?.isMainStage == true -> room.name in stages
-    else -> (room?.hall ?: Hall.Unknown) in halls
+    else -> room != null && room.name in otherRooms || (room?.hall ?: Hall.Unknown) in halls
 }
 
 private const val SECONDS_PER_DAY = 24 * 60 * 60

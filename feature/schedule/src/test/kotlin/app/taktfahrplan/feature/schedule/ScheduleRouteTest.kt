@@ -713,6 +713,22 @@ class ScheduleRouteTest {
         assertEquals(start, scrollPosition())
     }
 
+    @Test
+    fun filterSheet_allRooms_canBeUnfoldedAndChosen() {
+        val sessions = congressSessions()
+        val rooms = Schedule(sessions, congressRooms()).otherRooms
+        val last = rooms.last().name
+        show(FakeScheduleRepository(sessions, congressRooms(), clock))
+        composeRule.onNode(hasContentDescription("Filter", substring = true)).performClick()
+        composeRule.onNodeWithText(last).assertDoesNotExist()
+
+        composeRule.onNodeWithText("All rooms (${rooms.size})").performScrollTo().performClick()
+        composeRule.onNodeWithText(last).performScrollTo().performClick()
+
+        composeRule.onNodeWithText(last).assertIsSelected()
+        composeRule.onNodeWithText("All rooms (${rooms.size})").assertDoesNotExist()
+    }
+
     private fun inFilterSheet(button: String) {
         composeRule.onNode(hasContentDescription("Filter", substring = true)).performClick()
         composeRule.onNodeWithText(button).performClick()

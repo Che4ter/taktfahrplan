@@ -66,6 +66,16 @@ internal class Schedule(
 ) {
     val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
 
+    /** Those with the most sessions first. */
+    val otherRooms: List<Room> = sessions
+        .filter { !it.cancelled }
+        .groupingBy { it.roomId }
+        .eachCount()
+        .mapNotNull { (id, count) -> rooms[id]?.takeIf { !it.isMainStage }?.let { it to count } }
+        .sortedWith(compareByDescending<Pair<Room, Int>> { it.second }.thenBy { it.first.name.lowercase() })
+        .map { it.first }
+        .distinctBy { it.name }
+
     /** Where the other rooms are. */
     val halls: List<Hall> =
         rooms.values.filter { !it.isMainStage && it.hall != Hall.Unknown }.map { it.hall }.distinct().sorted()
@@ -100,8 +110,11 @@ internal fun contentOf(
     val today = congressDayOf(now)
     val day = input.day.dayAt(now)
     val nextTwoHours = if (day == today) nextTwoHours(now, day) else null
-    // Nobody could take back a hall that is no longer offered.
-    val offered = input.filter.copy(halls = input.filter.halls.intersect(schedule.halls.toSet()))
+    // Nobody could take back a room or a hall that is no longer offered.
+    val offered = input.filter.copy(
+        otherRooms = input.filter.otherRooms.intersect(schedule.otherRooms.mapTo(HashSet()) { it.name }),
+        halls = input.filter.halls.intersect(schedule.halls.toSet()),
+    )
     val filter = if (input.followsNow && nextTwoHours != null) offered.with(nextTwoHours) else offered
     val searching = filter.query.isNotBlank()
     // What still runs belongs to today, even if it started before the day did.
@@ -148,6 +161,7 @@ internal fun contentOf(
         nextTwoHours = nextTwoHours,
         followsNow = input.followsNow && nextTwoHours != null,
         stages = schedule.stages,
+        otherRooms = schedule.otherRooms,
         halls = schedule.halls,
         colorMode = settings.colorMode,
         lastUpdate = lastUpdateOf(sync, now),

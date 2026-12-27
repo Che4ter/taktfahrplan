@@ -148,6 +148,20 @@ class ScheduleFilterTest {
     }
 
     @Test
+    fun filter_otherRoom_passesItsSessionsOnly() {
+        val sessions = listOf(
+            session("on-stage", roomId = access.id),
+            session("workshop", roomId = workshop.id),
+            session("in-a1"),
+            session("nowhere", roomId = null),
+        )
+
+        assertIds(listOf("workshop"), sessions, ScheduleFilter(otherRooms = setOf(workshop.name)))
+        assertIds(listOf("workshop", "in-a1"), sessions, ScheduleFilter(otherRooms = setOf(workshop.name), halls = setOf(Hall.A1)))
+        assertEquals(1, ScheduleFilter(otherRooms = setOf(workshop.name)).activeCount)
+    }
+
+    @Test
     fun filter_hall_meansItsOtherRooms() {
         val sessions = listOf(session("on-stage", roomId = access.id), session("workshop", roomId = workshop.id))
 

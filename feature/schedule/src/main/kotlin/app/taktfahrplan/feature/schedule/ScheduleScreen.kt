@@ -403,6 +403,7 @@ internal class FilterMoves(private var handled: String? = null) {
             tracks = filter.tracks.sorted().toSet(),
             languages = filter.languages.sorted().toSet(),
             stages = filter.stages.sorted().toSet(),
+            otherRooms = filter.otherRooms.sorted().toSet(),
             halls = filter.halls.sorted().toSet(),
         )
         return "${state.day} $followsNow $sorted"

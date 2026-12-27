@@ -43,6 +43,8 @@ internal sealed interface ScheduleUiState {
         val followsNow: Boolean,
         /** The main stages to filter by. */
         val stages: List<Room>,
+        /** The other rooms to filter by, those with the most sessions first. */
+        val otherRooms: List<Room>,
         /** The halls to filter the other rooms by. */
         val halls: List<Hall>,
         val colorMode: ColorMode,

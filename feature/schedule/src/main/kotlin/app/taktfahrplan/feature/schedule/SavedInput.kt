@@ -44,6 +44,8 @@ private class SavedInput(
     val hallNames: Set<String>,
     /** `null` in what older versions of the app saved. */
     val stageNames: Set<String>? = null,
+    /** The default is for what older versions of the app saved. */
+    val otherRoomNames: Set<String> = emptySet(),
     val startFrom: LocalTime?,
     val startUntil: LocalTime?,
     /** In milliseconds, `null` for the same reasons as [dayUntil]. */
@@ -69,6 +71,7 @@ private class SavedInput(
         languages = input.filter.languages,
         hallNames = input.filter.halls.names(),
         stageNames = input.filter.stages,
+        otherRoomNames = input.filter.otherRooms,
         startFrom = input.filter.startFrom,
         startUntil = input.filter.startUntil,
         startWindowUntil = input.startWindowUntil?.toEpochMilliseconds(),
@@ -97,6 +100,7 @@ private class SavedInput(
             tracks = Track.entries.named(trackNames),
             languages = languages,
             stages = stageNames?.intersect(mainStageNames.toSet()) ?: hallNames.flatMap { stagesOfHalls[it].orEmpty() }.toSet(),
+            otherRooms = otherRoomNames,
             halls = Hall.entries.named(if (stageNames == null) hallNames - stagesOfHalls.keys else hallNames),
             startFrom = startFrom,
             startUntil = startUntil,

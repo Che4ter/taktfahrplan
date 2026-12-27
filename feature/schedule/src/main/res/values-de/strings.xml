@@ -90,8 +90,11 @@
     <string name="language">Sprache</string>
     <string name="language_de">Deutsch</string>
     <string name="language_en">Englisch</string>
-    <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
+    <!-- One of the five big halls, by the name of its stage. Below it are the other rooms and their buildings. -->
     <string name="stage">Saal</string>
+    <!-- Unfolds the rooms that are no big hall. The argument is their number. -->
+    <string name="all_rooms">Alle Räume (%1$d)</string>
+    <string name="hall">Halle</string>
     <string name="reset">Zurücksetzen</string>
     <!-- Closes the filters. The number is what the list will show. The label has to fit into half the width of a phone. -->
     <plurals name="show_hits">

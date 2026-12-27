@@ -24,12 +24,14 @@ import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberRangeSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -175,7 +177,10 @@ internal fun FilterSheetContent(
                     )
                 }
             }
-            Section(UiR.string.other_rooms) {
+            if (state.otherRooms.isNotEmpty()) {
+                OtherRooms(state.otherRooms, filter.otherRooms) { change(filter.copy(otherRooms = it)) }
+            }
+            Section(R.string.hall) {
                 state.halls.forEach { hall ->
                     ChoiceChip(
                         label = hallName(hall)?.let { stringResource(it) } ?: hall.name,
@@ -210,6 +215,22 @@ internal fun FilterSheetContent(
                 },
                 shape = MaterialTheme.shapes.medium,
             ) { Text(pluralStringResource(R.plurals.show_hits, state.counts.hits, state.counts.hits), textAlign = TextAlign.Center) }
+        }
+    }
+}
+
+/** More would push everything below them out of sight. */
+private const val ROOMS_AT_FIRST = 6
+
+@Composable
+private fun OtherRooms(rooms: List<Room>, chosen: Set<String>, onChange: (Set<String>) -> Unit) {
+    var showsAll by rememberSaveable { mutableStateOf(false) }
+    // What is chosen has to stay in sight to be taken back.
+    val shown = if (showsAll) rooms else rooms.filterIndexed { index, room -> index < ROOMS_AT_FIRST || room.name in chosen }
+    Section(UiR.string.other_rooms) {
+        shown.forEach { room -> StageChip(room, room.name in chosen, onClick = { onChange(chosen.toggled(room.name)) }) }
+        if (shown.size < rooms.size) {
+            TextButton(onClick = { showsAll = true }) { Text(stringResource(R.string.all_rooms, rooms.size)) }
         }
     }
 }
