@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
+import java.io.File
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.time.Duration.Companion.minutes
@@ -130,15 +131,14 @@ class NextUpWidgetsTest {
 
     @Test
     fun widget_otherAppearanceInTheApp_isDrawnAgain() {
-        go(testTalk)
         place()
-        assertShows("Opening ceremony")
+        val text = "Your plan is still empty."
+        assertShows(text)
+        val before = views().textView(text).currentTextColor
 
         runBlocking { app.settings.update { it.copy(appearance = Appearance.Dark) } }
 
-        assertTrue(waitUntil { app.widgets.content.value?.appearance == Appearance.Dark })
-        val dark = app.getColor(android.R.color.black)
-        assertTrue(waitUntil { views().textView("Opening ceremony").currentTextColor != dark })
+        assertTrue("Still has the colour from before", waitUntil { views().textView(text).currentTextColor != before })
     }
 
     @Test
@@ -205,14 +205,16 @@ class NextUpWidgetsTest {
     fun widget_otherTimeZone_keepsTheTimesOfTheCongress() {
         val before = TimeZone.getDefault()
         try {
-            go(testTalk)
+            go(testTalk, testLate)
             place()
             assertShows("14:20")
 
             TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+            app.clock.advanceBy(at("27T14:30") - app.clock.now())
             app.remindersWorkedOut.tryEmit(Unit)
 
-            assertShows("14:20")
+            assertShows("Hacker Jeopardy")
+            assertShows("20:00 · fork")
         } finally {
             TimeZone.setDefault(before)
         }
@@ -257,22 +259,60 @@ class NextUpWidgetsTest {
     }
 
     @Test
-    fun preview_newVersionOrLanguage_isPublishedOnce() {
-        val published = app.noBackupFilesDir.resolve("widget_preview")
-
-        app.widgets.start()
-        assertTrue(waitUntil { published.exists() })
-        val first = published.lastModified().also { published.setLastModified(it - 60_000) }
+    fun preview_nextStart_isNotPublishedAgain() {
+        publishPreview()
+        val before = published.setBack()
 
         app.restart()
         app.widgets.start()
-        waitUntil { published.lastModified() == first }
+        waitUntil { published.lastModified() != before }
 
-        assertTrue("Published again", published.lastModified() < first)
+        assertEquals(before, published.lastModified())
+    }
+
+    @Test
+    fun preview_newVersion_isPublishedAgain() {
+        publishPreview()
+        val before = published.setBack()
+
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).longVersionCode += 1
+        app.restart()
+        app.widgets.start()
+
+        assertTrue(waitUntil { published.lastModified() != before })
+    }
+
+    @Test
+    fun preview_otherLanguage_isPublishedInIt() {
+        publishPreview()
+        assertTrue("${previewTexts()}", "Opening ceremony" in previewTexts())
+
+        RuntimeEnvironment.setQualifiers("+de")
+        app.restart()
+        app.widgets.start()
+
+        assertTrue("${previewTexts()}", waitUntil { "Eröffnung" in previewTexts() })
+    }
+
+    private val published = app.noBackupFilesDir.resolve("widget_preview")
+
+    private fun publishPreview() {
+        app.widgets.start()
+        assertTrue(waitUntil { published.exists() })
+    }
+
+    /** Lets the file look older, and returns the time that it has now. */
+    private fun File.setBack(): Long {
+        check(setLastModified(lastModified() - 60_000))
+        return lastModified()
+    }
+
+    private fun previewTexts(): List<String> {
         val everywhere = AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
             AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD or
             AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX
-        assertNotNull(manager.getWidgetPreview(provider, null, everywhere))
+        val views = checkNotNull(manager.getWidgetPreview(provider, null, everywhere))
+        return emptyActivity().show(views, NextUpWidget.MediumPreview).texts()
     }
 
     private fun go(vararg sessions: Session) = runBlocking {
