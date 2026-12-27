@@ -74,7 +74,7 @@ internal fun AppNavigation(container: AppContainer, navigator: Navigator = remem
             ),
         ),
     ) {
-        Screens(container, navigator)
+        container.updates.Frame(atStart = navigator.isAtStart) { Screens(container, navigator) }
     }
 }
 

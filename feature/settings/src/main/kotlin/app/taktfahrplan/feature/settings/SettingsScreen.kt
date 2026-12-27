@@ -55,6 +55,7 @@ internal fun SettingsScreen(
     onSaveFailedShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    updates: (@Composable () -> Unit)? = null,
 ) {
     val content = uiState as? SettingsUiState.Content
     val snackbars = remember { SnackbarHostState() }
@@ -87,6 +88,7 @@ internal fun SettingsScreen(
                 LanguageSection(content.language, onChooseLanguage)
                 ColorSection(content.colorMode, onSetColorMode)
                 DataSection()
+                if (updates != null) Section(R.string.settings_updates, updates)
                 AboutSection(version)
             }
         }

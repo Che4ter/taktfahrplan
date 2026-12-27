@@ -102,6 +102,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                 factory = SettingsViewModel.factory(data.settingsRepository, SystemLanguageSettings(context)),
             ),
             onBack = onBack,
+            updates = container.updates.settings,
         )
     }
 }

@@ -15,8 +15,10 @@
     <string name="settings_colors_track">By track</string>
 
     <string name="settings_data">Your data</string>
-    <string name="settings_data_private">No account, no tracking. Your plan and settings stay on this phone. The app only downloads the public schedule.</string>
+    <string name="settings_data_private">No account, no tracking. Your plan and settings stay on this phone. The app downloads the public schedule and sends nothing about you.</string>
     <string name="settings_data_transfer">Android’s device transfer takes your plan and settings along to a new phone. They are not part of cloud backups.</string>
+
+    <string name="settings_updates">Updates</string>
 
     <string name="settings_about">About</string>
     <!-- The argument is a version number such as 1.0.0. -->

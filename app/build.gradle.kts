@@ -33,5 +33,6 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     // Stores update the app themselves, so their build has neither this code nor its permissions.
     "githubImplementation"(project(":core:update"))
+    "githubImplementation"(project(":feature:update"))
     testImplementation(project(":core:testing"))
 }

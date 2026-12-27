@@ -10,8 +10,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+/** Without [updates], which is a section of its own, something else updates the app. */
 @Composable
-fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsRoute(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    updates: (@Composable () -> Unit)? = null,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val version = remember(context) { context.versionName() }
@@ -27,6 +33,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Mo
         onSaveFailedShown = viewModel::onSaveFailedShown,
         onBack = onBack,
         modifier = modifier,
+        updates = updates,
     )
 }
 
