@@ -20,7 +20,13 @@ public data class Room(
     val point: MapPoint?,
     /** The floor above the ground, thus 0 for the ground floor, or `null` if it is unknown. */
     val floor: Int? = floorsOfLevels[point?.level] ?: floorInName.find(name)?.run { groupValues[1].toInt() },
+    /** What the indoor navigation calls it in links, or `null` if it has no name of its own there. */
+    val slug: String? = null,
 )
+
+/** What opens this room in the indoor navigation: its [Room.slug], else its point, or `null` if neither is known. */
+public val Room.mapTarget: String?
+    get() = slug ?: point?.takeIf { it.isOnMap }?.run { "c:${shortNamesOfLevels.getValue(level)}:$x:$y" }
 
 /** The levels of the indoor navigation, by their floor above the ground. */
 private val floorsOfLevels = mapOf(2 to 0, 214 to 1, 215 to 2, 216 to 3)

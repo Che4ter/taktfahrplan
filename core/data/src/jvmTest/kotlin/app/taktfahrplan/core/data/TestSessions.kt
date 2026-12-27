@@ -14,7 +14,7 @@ import kotlin.time.Instant
 
 internal val noon: Instant = Instant.parse("2026-12-27T12:00:00+01:00")
 
-internal val fork = Room(RoomId("room-fork"), "fork", Hall.Unknown, point = null)
+internal val fork = Room(RoomId("room-fork"), "fork", Hall.Unknown, point = null, slug = "fork")
 
 /** A session at noon in [fork] with a value in every field. */
 internal fun session(id: String, title: String = "Title of $id", start: Instant = noon): Session = Session(

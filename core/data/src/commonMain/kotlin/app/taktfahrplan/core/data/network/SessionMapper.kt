@@ -50,7 +50,7 @@ internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
     // The later ones win.
     val rooms = (namedByEvents + listed).associateBy { it.id }
     return Programme(
-        sessions = events.map { it.toSession(rooms, recordedRooms) },
+        sessions = events.map { it.toSession(rooms, recordedRooms, places) },
         rooms = rooms,
         skipped = skippedEvents.map(::SessionId).toSet(),
         unlistedRooms = rooms.keys - listed.map { it.id }.toSet(),
@@ -60,12 +60,13 @@ internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
 private fun RoomReferenceDto.toNamedRoom(): Pair<String, String>? =
     if (guid != null && name != null) guid to name.cleanLine() else null
 
-private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<String>): Session {
+private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<String>, places: RoomPlaces): Session {
     val id = SessionId(guid)
     val room = room?.guid?.let { rooms[RoomId(it)] }
     val track = tracksBySlug[track?.slug]
     val kind = kind(track, room)
     val title = title.cleanLine()
+    val locationText = location?.name?.cleanLine()?.takeUnless { it.isBlank() || placeholder.matches(it.trim()) }
     return Session(
         id = id,
         title = title,
@@ -73,7 +74,7 @@ private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<Stri
         start = start,
         end = end,
         roomId = room?.id,
-        locationText = location?.name?.cleanLine()?.takeUnless { it.isBlank() || placeholder.matches(it.trim()) },
+        locationText = locationText,
         kind = kind,
         track = track,
         languages = languages.orEmpty().plainLanguages(),
@@ -84,6 +85,8 @@ private fun EventDto.toSession(rooms: Map<RoomId, Room>, recordedRooms: Set<Stri
         hubUrl = url,
         repeatKey = repeatKeyOf(id, kind, title),
         cancelled = false,
+        // An assembly only counts if the event states no place, because that can be somewhere else.
+        mapSlug = if (room == null) (locationText ?: meta?.assembly)?.let(places::slugOf) else null,
     )
 }
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Makes the two test fixtures from a schedule feed.
 
-Usage: python3 -I tools/make_fixture.py FEED ROOM_PLACES FEED_FIXTURE SESSIONS_FIXTURE
+Usage: python3 -I tools/make_fixture.py FEED ROOM_PLACES MAP_PLACES FEED_FIXTURE SESSIONS_FIXTURE
 
 FEED              schedule.v2.json as served
 ROOM_PLACES       core/data/src/commonMain/resources/app/taktfahrplan/core/data/room-places.json
+MAP_PLACES        map-places.json beside it
 FEED_FIXTURE      core/data/src/jvmTest/resources/feed-2026-12-26.json, the feed with less text and personal data
 SESSIONS_FIXTURE  core/testing/src/commonMain/resources/app/taktfahrplan/core/testing/sessions-2026-12-26.json
 
@@ -104,9 +105,18 @@ def interpretation_of(event):
     return plain_languages((event.get("interpretations") or []) + linked)
 
 
-def session_of(event, recorded_rooms):
+def map_slug_of(event, location, map_places):
+    """The assembly only counts if the event states no place, because that can be somewhere else."""
+    if event.get("room"):
+        return None
+    name = location or event["meta"].get("assembly") or ""
+    return map_places.get("".join(char for char in name.lower().replace("assembly", "") if char.isalnum()))
+
+
+def session_of(event, recorded_rooms, map_places):
     room = (event.get("room") or {}).get("guid")
     location = (event.get("location") or {}).get("name") or ""
+    location = None if not location.strip() or PLACEHOLDER.fullmatch(location.strip()) else clean_line(location)
     languages = plain_languages(event.get("languages") or [])
     abstract_language = "de" if languages and languages[0] == "de" else "en"
     abstract = clean_text(event["abstract"]) if event["abstract"].strip() else None
@@ -117,7 +127,8 @@ def session_of(event, recorded_rooms):
         "start": event["start"],
         "end": event["end"],
         "roomId": room,
-        "locationText": None if not location.strip() or PLACEHOLDER.fullmatch(location.strip()) else clean_line(location),
+        "locationText": location,
+        "mapSlug": map_slug_of(event, location, map_places),
         "kind": kind_of(event),
         "track": TRACKS.get((event.get("track") or {}).get("slug")),
         "languages": languages,
@@ -129,7 +140,7 @@ def session_of(event, recorded_rooms):
     }
 
 
-def translated(feed, places):
+def translated(feed, places, map_places):
     rooms = feed["schedule"]["conference"]["rooms"]
     recorded = {
         room["guid"] for room in rooms if (room.get("features") or {}).get("recording") == "RECORD_BY_DEFAULT"
@@ -142,10 +153,11 @@ def translated(feed, places):
                 "name": clean_line(room["name"]),
                 "hall": place_of[room["guid"]]["hall"],
                 "point": place_of[room["guid"]]["point"],
+                "slug": place_of[room["guid"]]["slug"],
             }
             for room in rooms
         ],
-        "sessions": [session_of(event, recorded) for event in feed["schedule"]["events"]],
+        "sessions": [session_of(event, recorded, map_places) for event in feed["schedule"]["events"]],
     }
 
 
@@ -159,12 +171,13 @@ def one_item_per_line(items):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("feed", "room_places", "feed_fixture", "sessions_fixture"):
+    for name in ("feed", "room_places", "map_places", "feed_fixture", "sessions_fixture"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
 
     feed = shortened(json.loads(args.feed.read_text("utf-8")))
-    sessions = translated(feed, json.loads(args.room_places.read_text("utf-8")))
+    places, map_places = (json.loads(path.read_text("utf-8")) for path in (args.room_places, args.map_places))
+    sessions = translated(feed, places, map_places)
 
     schedule = feed["schedule"]
     head = compact({**feed, "schedule": {key: value for key, value in schedule.items() if key != "events"}})

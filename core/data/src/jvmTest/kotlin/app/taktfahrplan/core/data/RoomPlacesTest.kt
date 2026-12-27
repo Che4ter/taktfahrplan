@@ -4,6 +4,7 @@ import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
+import app.taktfahrplan.core.model.mapTarget
 import app.taktfahrplan.core.testing.congressRooms
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,6 +117,44 @@ class RoomPlacesTest {
         }
 
         assertEquals(setOf("modify to SoS Shanghai: 1", "SoS Shanghai to modify: 1"), tooShort.toSet())
+    }
+
+    @Test
+    fun roomPlaces_everyRoomOnTheMap_canBeOpenedThere() {
+        val rooms = congressRooms().values
+        val targets = rooms.associate { it.name to it.mapTarget }
+
+        assertEquals(rooms.filter { it.point == null }.map { it.name }, targets.filterValues { it == null }.keys.toList())
+        assertEquals("access", targets["access"])
+        assertEquals("prag", targets["SoS Prag"])
+        assertEquals("c:1:667.29:295.01", targets["B4/1_Workshop Space 2"])
+        val allowed = Regex("[a-zA-Z0-9_.:-]{1,100}")
+        assertEquals(emptyList(), targets.values.filterNotNull().filterNot(allowed::matches))
+    }
+
+    @Test
+    fun slugOf_nameOfAPlace_isItsSlugHoweverItIsWritten() {
+        val expected = mapOf(
+            "NixOS Assembly" to "nixos",
+            "Assembly Kellerkinder" to "kllrkndr",
+            "vegan_chaos" to "vegan-chaos",
+            "Hardware Hacking Area -- Kitteh" to "hardwarehackingarea",
+            "House of tea" to "hot",
+        )
+
+        assertEquals(expected, expected.mapValues { (name, _) -> places.slugOf(name) })
+    }
+
+    @Test
+    fun slugOf_anythingElse_isNone() {
+        listOf("", "Assembly", "???", "sos", "Rosengarten, Planten un Blomen", "SoS Prag? (unsicher)", "Near Späti")
+            .forEach { assertNull(places.slugOf(it), it) }
+    }
+
+    /** Later rooms are only known by what the schedule says. */
+    @Test
+    fun roomPlaces_unknownRoomWithTheNameOfAPlace_hasItsSlug() {
+        assertEquals("nixos", places.room(RoomId("unknown"), "NixOS Assembly", stated = null).slug)
     }
 
     @Test
