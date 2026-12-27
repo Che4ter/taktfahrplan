@@ -83,6 +83,7 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
                 val previous = before[previousIds[id]]?.toKnown(roomNames)?.enteredAgainAs(id)
                     ?: before[id]?.toKnown(roomNames)
                     ?: picksById?.getValue(id)?.toKnown(current, newRoomNames[current.roomId])
+                        ?.let { if (id in previousIds) it.enteredAgainAs(id) else it }
                 previous?.takeIf { it.isOutdatedBy(current) && !isOver(it, current) }
             }
         }

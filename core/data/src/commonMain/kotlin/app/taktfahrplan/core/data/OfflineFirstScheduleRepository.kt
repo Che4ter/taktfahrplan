@@ -350,16 +350,21 @@ private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows?): Schedul
 private fun SessionEntity.keepingRepeatKeyOf(old: SessionEntity?): SessionEntity =
     if (old != null && repeatKey == id && kind != SessionKind.MainStage) copy(repeatKey = old.repeatKey) else this
 
-/** The successors of those [picks] whose session is gone since [old], or was before and is now back under its previous ID. */
+/**
+ * The successors of those [picks] whose session is gone since [old], or was before and is now back under its previous ID.
+ * [old] does not have all of them after a restored backup. Then the copy in the plan is compared.
+ */
 private fun FeedResult.Fresh.successorsOf(picks: List<PickEntity>, old: ScheduleRows): Map<SessionId, SessionId> {
     val listed = sessions.mapTo(HashSet()) { it.id.value }
     val unreadable = skipped.mapTo(HashSet()) { it.value }
     val picksById = picks.associateBy { it.id }
+    val known = old.sessions.mapTo(HashSet()) { it.id }
+    val onlyInPlan = picks.filter { it.id !in known && it.id !in listed && it.id !in unreadable }
     val gone = old.sessions.filter { row ->
         val pick = picksById[row.id]
         pick != null && row.id !in listed && row.id !in unreadable && (!row.cancelled || pick.previousId in listed)
     }
-    return successorsOf(gone.map { it.toSession() }, sessions)
+    return successorsOf(gone.map { it.toSession() } + onlyInPlan.map { it.toSession(cancelled = false) }, sessions)
 }
 
 private fun FeedError.toSyncError(): SyncError = when (this) {

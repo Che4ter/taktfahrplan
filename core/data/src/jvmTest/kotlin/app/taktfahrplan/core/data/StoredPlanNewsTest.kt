@@ -3,6 +3,7 @@ package app.taktfahrplan.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.sqlite.throwSQLiteException
+import app.taktfahrplan.core.data.db.PickEntity
 import app.taktfahrplan.core.data.db.PlanDao
 import app.taktfahrplan.core.data.db.PlanRows
 import app.taktfahrplan.core.data.db.ScheduleDao
@@ -605,6 +606,34 @@ class StoredPlanNewsTest {
         app.sync(twin.copy(roomId = a.roomId), b, other)
 
         assertEquals(emptyList(), app.changes())
+    }
+
+    /** A backup has the plan, but not the schedule. */
+    private suspend fun TestScope.restored(): App = App(this).also {
+        it.planDao.upsertPicks(listOf(PickEntity(a.id.value, PickState.Going, a.title, a.start, a.end, place = "fork")))
+    }
+
+    @Test
+    fun restored_enteredAgainSince_followsIt() = runTest {
+        val app = restored()
+
+        app.sync(again, b, other)
+
+        assertEquals(setOf(again.id), app.plan.plan.first().picks.keys)
+        assertEquals(listOf(again, b, other), app.schedule.sessions.first())
+        assertEquals(listOf(enteredAgain), app.changes())
+        assertEquals(emptyList(), app.announce())
+    }
+
+    @Test
+    fun restored_enteredAgainInAnotherRoom_isTold() = runTest {
+        val app = restored()
+
+        app.sync(again.copy(roomId = dive.id), b, other)
+
+        val change = app.announce().single()
+        assertEquals(PlanChange.RoomChanged::class, change.change::class)
+        assertEquals("dive" to true, change.place to change.isEnteredAgain)
     }
 
     @Test

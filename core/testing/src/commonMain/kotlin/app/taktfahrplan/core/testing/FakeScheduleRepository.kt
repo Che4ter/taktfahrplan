@@ -171,7 +171,9 @@ public class FakeScheduleRepository(
             val pick = plan.value.picks[old.id]
             pick != null && old.id !in listed && (!old.cancelled || pick.previousId in listed)
         }
-        return successorsOf(gone, sessions)
+        val known = known.value.mapTo(HashSet()) { it.id }
+        val onlyInPlan = plan.value.picks.values.filter { it.id !in known && it.id !in listed }.map { it.toSession(cancelled = false) }
+        return successorsOf(gone + onlyInPlan, sessions)
     }
 
     private fun withoutNews(): SyncResult =
