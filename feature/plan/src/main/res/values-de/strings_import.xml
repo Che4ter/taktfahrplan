@@ -11,7 +11,7 @@
     <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
     <string name="import_when_and_where">%1$s · %2$s</string>
     <!-- The argument is how it is planned, such as Going. -->
-    <string name="import_already_planned">Schon im Plan: %1$s</string>
+    <string name="import_already_planned">Schon im Plan als «%1$s»</string>
     <!-- Button that puts the selected talks into the plan -->
     <plurals name="import_confirm">
         <item quantity="one">%d übernehmen</item>
