@@ -66,7 +66,7 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
-import app.taktfahrplan.core.ui.weekdayTimeText
+import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -330,7 +330,8 @@ private fun textOf(resolution: Resolution.Suggested): String {
     ).filter { (_, titles) -> titles.isNotEmpty() }
         .map { (text, titles) -> pluralStringResource(text, titles.size, quotedTitles(titles)) }
     val repeats = resolution.repeats.map {
-        stringResource(R.string.plan_runs_again, stringResource(R.string.plan_quoted, it.title), weekdayTimeText(it.start))
+        val title = stringResource(R.string.plan_quoted, it.title)
+        stringResource(R.string.plan_runs_again, title, weekdayText(it.start), formatTime(it.start))
     }
     return (sentences + repeats).joinToString(" ")
 }

@@ -376,10 +376,20 @@ class PlanScreenTest {
 
         val resolution = content.rows.filterIsInstance<PlanRow.Conflict>().last().resolution as Resolution.Suggested
         composeRule.onNodeWithText(
-            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon 10:00.",
+            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon at 10:00.",
         ).assertIsDisplayed()
         composeRule.onAllNodes(hasText("Apply"))[1].performClick()
         assertEquals(listOf<Any?>(resolution.suggestion), events)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun planScreen_suggestionInGerman_quotesTheListAndSaysWhen() {
+        show(content)
+
+        composeRule.onNodeWithText(
+            "«Building with Lego» bleibt. «A SpaceX Odyssey» kommt zu «Nachschauen». «Yoga» fällt weg. «Yoga» läuft nochmals am Mo um 10:00.",
+        ).assertExists()
     }
 
     @Test

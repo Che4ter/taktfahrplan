@@ -140,7 +140,7 @@ class ShortlistScreenTest {
         show(content)
 
         composeRule.onNodeWithText("Overlaps with “Coffee”").assertExists()
-        composeRule.onNodeWithText("May overlap with “Calculating on Real Quantum Computers”").assertExists()
+        composeRule.onNodeWithText("Overlaps with “Calculating on Real Quantum Computers”, marked as maybe").assertExists()
     }
 
     @Test

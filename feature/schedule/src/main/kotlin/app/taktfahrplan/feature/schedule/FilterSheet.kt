@@ -204,9 +204,10 @@ internal fun FilterSheetContent(
                 modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.medium,
             ) { Text(stringResource(R.string.reset), textAlign = TextAlign.Center) }
+            val spoken = pluralStringResource(R.plurals.show_hits_spoken, state.counts.hits, state.counts.hits)
             Button(
                 onClick = onShow,
-                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp),
+                modifier = Modifier.weight(1f).width(IntrinsicSize.Max).heightIn(min = 52.dp).semantics { contentDescription = spoken },
                 shape = MaterialTheme.shapes.medium,
             ) { Text(pluralStringResource(R.plurals.show_hits, state.counts.hits, state.counts.hits), textAlign = TextAlign.Center) }
         }

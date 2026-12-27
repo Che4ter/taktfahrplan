@@ -56,15 +56,15 @@
         <item quantity="other">%s bleiben.</item>
     </plurals>
     <plurals name="plan_to_watch_later">
-        <item quantity="one">%s kommt zu Nachschauen.</item>
-        <item quantity="other">%s kommen zu Nachschauen.</item>
+        <item quantity="one">%s kommt zu «Nachschauen».</item>
+        <item quantity="other">%s kommen zu «Nachschauen».</item>
     </plurals>
     <plurals name="plan_drop">
         <item quantity="one">%s fällt weg.</item>
         <item quantity="other">%s fallen weg.</item>
     </plurals>
-    <!-- A title in quotes, then a weekday and a time such as Mon 10:00 -->
-    <string name="plan_runs_again">%1$s läuft nochmals am %2$s.</string>
+    <!-- A title in quotes, then a weekday such as Mon and a time such as 10:00 -->
+    <string name="plan_runs_again">%1$s läuft nochmals am %2$s um %3$s.</string>
     <string name="plan_move_own">Deine Einträge überschneiden sich. Verschiebe einen davon.</string>
     <!-- Does what the suggestion says -->
     <string name="plan_apply">Übernehmen</string>
@@ -103,7 +103,7 @@
     <!-- Titles in quotes, joined like a list -->
     <string name="shortlist_overlaps">Überschneidet sich mit %1$s</string>
     <!-- The same for what the visitor marked as Maybe -->
-    <string name="shortlist_overlaps_maybe">Überschneidet sich vielleicht mit %1$s</string>
+    <string name="shortlist_overlaps_maybe">Überschneidet sich mit %1$s, als «Vielleicht» gemerkt</string>
     <!-- Times such as Mon 10:00, separated by commas -->
     <string name="shortlist_repeats">Läuft auch %1$s</string>
     <string name="shortlist_done">Alles durch</string>
