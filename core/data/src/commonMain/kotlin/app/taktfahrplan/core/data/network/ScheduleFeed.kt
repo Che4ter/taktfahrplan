@@ -44,7 +44,7 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
         !isSuccessful -> FeedResult.Failed(FeedError.Server)
         else -> try {
             val programme = parseSchedule(body.string()).toProgramme(RoomPlaces.bundled)
-            FeedResult.Fresh(programme.sessions, programme.rooms, programme.skipped, header("ETag"))
+            FeedResult.Fresh(programme.sessions, programme.rooms, programme.skipped, programme.unlistedRooms, header("ETag"))
         } catch (_: SerializationException) {
             FeedResult.Failed(FeedError.Format)
         }
@@ -60,6 +60,8 @@ internal sealed interface FeedResult {
         val rooms: Map<RoomId, Room>,
         /** Events that are still in the schedule, but cannot be read. */
         val skipped: Set<SessionId>,
+        /** Those of the [rooms] that only an event names, so that nothing says where they are. */
+        val unlistedRooms: Set<RoomId>,
         /** To send with the next request. */
         val etag: String?,
     ) : FeedResult
