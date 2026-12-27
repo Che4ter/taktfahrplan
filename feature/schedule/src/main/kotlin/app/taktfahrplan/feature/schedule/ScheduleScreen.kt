@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -37,25 +39,28 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.ScheduleFilter
+import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.activeCount
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.feature.schedule.calendar.CalendarPane
+import app.taktfahrplan.feature.schedule.calendar.CalendarZoomState
 import app.taktfahrplan.feature.schedule.calendar.rememberCalendarZoomState
-import app.taktfahrplan.feature.schedule.calendar.timeScrubberHeight
 import kotlinx.coroutines.launch
 
 @Composable
@@ -82,13 +87,14 @@ internal fun ScheduleScreen(
     onChangeShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val title = stringResource(R.string.schedule)
     when (uiState) {
-        ScheduleUiState.Loading -> WithoutSchedule(onOpenSettings, modifier) {
+        ScheduleUiState.Loading -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
             val description = stringResource(R.string.loading)
             CircularProgressIndicator(Modifier.semantics { contentDescription = description })
         }
 
-        is ScheduleUiState.Offline -> WithoutSchedule(onOpenSettings, modifier) {
+        is ScheduleUiState.Offline -> WithoutSchedule(onOpenSettings, modifier.semantics { paneTitle = title }) {
             FirstStartFailed(uiState, onRetry = onRefresh)
         }
 
@@ -98,6 +104,15 @@ internal fun ScheduleScreen(
             val calendarState = rememberCalendarZoomState()
             val scope = rememberCoroutineScope()
             val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(listState)
+            val toolbar = rememberToolbarScrollBehavior(
+                isScrolling = {
+                    listState.isScrollInProgress || calendarState.isHeld || calendarState.motion != CalendarZoomState.Motion.None
+                },
+            )
+            val showBars = {
+                scrollBehavior.state.heightOffset = 0f
+                toolbar.state.offset = 0f
+            }
             var searchOpen by rememberSaveable { mutableStateOf(uiState.searching) }
             var filterOpen by rememberSaveable { mutableStateOf(false) }
             var nowRequested by remember { mutableStateOf(false) }
@@ -122,7 +137,10 @@ internal fun ScheduleScreen(
             }
 
             Scaffold(
-                modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                modifier = modifier
+                    .semantics { paneTitle = title }
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .nestedScroll(toolbar),
                 topBar = {
                     ScheduleHeader(
                         state = uiState,
@@ -133,22 +151,18 @@ internal fun ScheduleScreen(
                         onCloseSearch = closeSearch,
                         onSearch = onSearch,
                         onOpenSettings = onOpenSettings,
-                        onSetView = {
-                            scrollBehavior.state.heightOffset = 0f
-                            onSetView(it)
+                        onSetView = { view ->
+                            showBars()
+                            // Results are always a list.
+                            if (view == ScheduleView.Calendar && uiState.searching) closeSearch()
+                            onSetView(view)
                         },
                         onRefresh = onRefresh,
                         onSelectDay = { day ->
                             onSelectDay(day)
                             dayInView.onTap(day)
-                            scrollBehavior.state.heightOffset = 0f
+                            showBars()
                             if (uiState.searching) scope.launch { listState.scrollToItem(uiState.indexOfDay(day)) }
-                        },
-                        onOpenFilter = { filterOpen = true },
-                        onShowNow = {
-                            searchOpen = false
-                            nowRequested = true
-                            onShowNow()
                         },
                         onToggleKind = onToggleKind,
                         onToggleTrack = onToggleTrack,
@@ -160,41 +174,56 @@ internal fun ScheduleScreen(
                         change = uiState.lastChange,
                         onUndo = onUndo,
                         onShown = onChangeShown,
-                        modifier = Modifier.padding(bottom = if (uiState.calendar == null) 0.dp else timeScrubberHeight()),
+                        modifier = Modifier.padding(bottom = ToolbarClearance),
                     )
                 },
             ) { padding ->
-                if (uiState.calendar != null) {
-                    CalendarPane(
-                        state = uiState,
-                        day = uiState.calendar,
-                        zoomState = calendarState,
-                        onOpenSession = onOpenSession,
-                        onTogglePick = onTogglePick,
-                        onSetPick = onSetPick,
-                        onToggleHall = onToggleHall,
-                        onResetFilter = onResetFilter,
-                        modifier = Modifier.padding(padding),
-                    )
-                    return@Scaffold
-                }
-                PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize().padding(padding)) {
-                    ScheduleListPane(
-                        state = uiState,
-                        listState = listState,
-                        onOpenSession = onOpenSession,
-                        onExpandGroup = onExpandGroup,
-                        onToggleEarlier = onToggleEarlier,
-                        onTogglePick = onTogglePick,
-                        onSetPick = onSetPick,
-                        onResetFilter = onResetFilter,
-                        modifier = Modifier.nestedScroll(dayInView),
+                // A group, so that a screen reader reads the toolbar before the content, but not before the header.
+                Box(Modifier.fillMaxSize().padding(padding).semantics { isTraversalGroup = true }) {
+                    if (uiState.calendar != null) {
+                        CalendarPane(
+                            state = uiState,
+                            day = uiState.calendar,
+                            zoomState = calendarState,
+                            onOpenSession = onOpenSession,
+                            onTogglePick = onTogglePick,
+                            onSetPick = onSetPick,
+                            onToggleHall = onToggleHall,
+                            onResetFilter = onResetFilter,
+                        )
+                    } else {
+                        PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize()) {
+                            ScheduleListPane(
+                                state = uiState,
+                                listState = listState,
+                                onOpenSession = onOpenSession,
+                                onExpandGroup = onExpandGroup,
+                                onToggleEarlier = onToggleEarlier,
+                                onTogglePick = onTogglePick,
+                                onSetPick = onSetPick,
+                                onResetFilter = onResetFilter,
+                                modifier = Modifier.nestedScroll(dayInView),
+                            )
+                        }
+                    }
+                    ScheduleToolbar(
+                        zoom = calendarState.takeIf { uiState.calendar?.items?.isNotEmpty() == true },
+                        showsNow = uiState.today != null,
+                        activeFilters = uiState.filter.activeCount,
+                        scrollBehavior = toolbar,
+                        onShowNow = {
+                            searchOpen = false
+                            nowRequested = true
+                            onShowNow()
+                        },
+                        onOpenFilter = { filterOpen = true },
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }
 
             if (filterOpen) {
-                FilterSheet(uiState, onSetFilter, onDismiss = { filterOpen = false })
+                FilterSheet(uiState, onSetFilter, onRefresh, onDismiss = { filterOpen = false })
             }
         }
     }
@@ -261,7 +290,9 @@ private fun WithoutSchedule(onOpenSettings: () -> Unit, modifier: Modifier = Mod
     Scaffold(
         modifier = modifier,
         topBar = {
-            TaktfahrplanTopAppBar(stringResource(R.string.schedule), actions = { SettingsButton(onOpenSettings) })
+            Box(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets).padding(4.dp), Alignment.CenterEnd) {
+                SettingsButton(onOpenSettings)
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { content() }

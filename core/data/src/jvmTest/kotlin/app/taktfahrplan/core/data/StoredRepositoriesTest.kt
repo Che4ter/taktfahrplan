@@ -24,6 +24,7 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.setPick
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,6 +33,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -105,8 +108,9 @@ class StoredRepositoriesTest : RepositoryContract() {
         sessions: List<Session>,
         rooms: List<Room> = listOf(fork),
         skipped: Set<SessionId> = emptySet(),
+        unlistedRooms: Set<RoomId> = emptySet(),
         etag: String? = null,
-    ) = FeedResult.Fresh(sessions, rooms.associateBy { it.id }, skipped, etag)
+    ) = FeedResult.Fresh(sessions, rooms.associateBy { it.id }, skipped, unlistedRooms, etag)
 
     private val a = session("a")
     private val b = session("b", start = noon + 1.hours)
@@ -322,6 +326,43 @@ class StoredRepositoriesTest : RepositoryContract() {
         assertEquals(clock.now(), stored.schedule.syncState.first().lastSuccess)
     }
 
+    /** Closing a screen can cancel its change at any step. Once stored it cannot be taken back, so everyone has to see it. */
+    @Test
+    fun change_cancelledAtAnyStep_showsWhatIsStored() = runTest {
+        val outcomes = (0..20).map { steps ->
+            val stored = stored()
+            stored.sync(fresh(listOf(a, b)))
+            val shown = stored.plan.plan.stateIn(backgroundScope)
+            val screen = SteppedDispatcher()
+            val change = launch(screen) { stored.plan.setPick(b.id, PickState.Going) }
+
+            repeat(steps) {
+                screen.runNext()
+                runCurrent()
+            }
+            change.cancel()
+            while (screen.runNext()) runCurrent()
+
+            val inDatabase = stored.planDatabase.dao().picks().map { SessionId(it.id) }.toSet()
+            assertEquals(inDatabase, shown.value.picks.keys, "cancelled after $steps steps")
+            inDatabase.size
+        }
+
+        assertEquals(setOf(0, 1), outcomes.toSet())
+    }
+
+    /** A main thread that is busy until the test lets it go on, one step at a time. */
+    private class SteppedDispatcher : CoroutineDispatcher() {
+        private val steps = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            steps += block
+        }
+
+        /** Returns `false` if there was nothing to do. */
+        fun runNext(): Boolean = steps.removeFirstOrNull()?.run() != null
+    }
+
     @Test
     fun dismiss_title_isStoredAndStays() = runTest {
         val stored = stored()
@@ -354,18 +395,46 @@ class StoredRepositoriesTest : RepositoryContract() {
         assertEquals(listOf(a, b), stored.schedule.sessions.first())
     }
 
-    /** The cache holds the names of the rooms, so an app update also places rooms that were cached before it. */
+    /** An app update also places rooms that were cached before it, whatever the feed said. */
     @Test
     fun rooms_cachedBeforeTheirPlaceWasKnown_havePlaceWithoutDownload() = runTest {
         val stored = stored()
         val lounge = RoomId("fd9d8ea5-f5df-466b-aba0-7267aeacdc8b")
-        val rows = ScheduleRows(sessions = emptyList(), rooms = listOf(RoomEntity(lounge.value, "c3lounge")))
+        val rows = ScheduleRows(sessions = emptyList(), rooms = listOf(RoomEntity(lounge.value, "c3lounge", Hall.B1, floor = 1)))
         stored.scheduleDatabase.dao().replace(rows, ScheduleStateEntity(etag = "one", lastSuccess = clock.now()))
 
         assertEquals(SyncResult.Unchanged, stored.sync(FeedResult.NotModified))
 
-        assertEquals(Hall.A2, stored.schedule.rooms.first().getValue(lounge).hall)
+        assertEquals(Hall.A2 to 0, stored.schedule.rooms.first().getValue(lounge).let { it.hall to it.floor })
         assertEquals(listOf<String?>("one"), stored.sentEtags)
+    }
+
+    @Test
+    fun rooms_placeOnlyInTheFeed_isThereOfflineToo() = runTest {
+        val dome = Room(RoomId("dome"), "Dome", Hall.A4Upper, point = null, floor = 2)
+        val old = stored()
+        old.sync(fresh(listOf(a), rooms = listOf(fork, dome)))
+
+        val restarted = stored(old.scheduleDatabase, old.planDatabase)
+
+        assertEquals(mapOf(fork.id to fork, dome.id to dome), restarted.schedule.rooms.first())
+    }
+
+    @Test
+    fun sync_roomOnlyNamedByItsEvents_keepsItsPlace() = runTest {
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        val stored = stored()
+        stored.sync(fresh(listOf(a), rooms = listOf(fork, dome)))
+
+        val withoutPlace = dome.copy(name = "New dome", hall = Hall.Unknown, floor = null)
+        repeat(2) {
+            stored.sync(fresh(listOf(a), rooms = listOf(fork, withoutPlace), unlistedRooms = setOf(dome.id)))
+
+            assertEquals(dome.copy(name = "New dome"), stored.schedule.rooms.first()[dome.id])
+        }
+        // A list that has the room but no place takes it back.
+        stored.sync(fresh(listOf(a), rooms = listOf(fork, withoutPlace)))
+        assertEquals(withoutPlace, stored.schedule.rooms.first()[dome.id])
     }
 
     @Test
@@ -400,6 +469,9 @@ class StoredRepositoriesTest : RepositoryContract() {
         val copy = PlannedSession(shown.id, PickState.Going, shown.title, shown.start, shown.end, shown.locationText)
         assertEquals(plannedB, copy)
         assertEquals(false, shown.cancelled)
+
+        assertEquals(SyncResult.Failed(SyncError.Offline), rebuilt.sync(FeedResult.Failed(FeedError.Offline)))
+        assertEquals(listOf(shown), rebuilt.schedule.sessions.first())
 
         rebuilt.plan.setPick(b.id, PickState.Maybe)
         assertEquals(mapOf(b.id to plannedB.copy(state = PickState.Maybe)), rebuilt.plan.plan.first().picks)

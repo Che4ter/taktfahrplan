@@ -24,6 +24,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 /** Where the data in the app comes from. */
 private val sources = listOf(
     R.string.settings_source_schedule to "https://fahrplan.events.ccc.de/congress/2026/fahrplan/",
+    R.string.settings_source_media to "https://media.ccc.de/c/40c3",
     R.string.settings_source_rooms to "https://40c3.c3nav.de/",
 )
 

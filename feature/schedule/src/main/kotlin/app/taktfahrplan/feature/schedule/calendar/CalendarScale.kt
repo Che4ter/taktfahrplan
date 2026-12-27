@@ -2,6 +2,7 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.feature.schedule.ToolbarClearance
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -26,9 +27,14 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     private val growth = 1 + (density.fontScale.coerceAtLeast(1f) - 1) * 0.5f
 
     val hallRow = with(density) { maxOf(24.dp.toPx(), lineHeight + 6.dp.toPx()) }
-    val roomRow = with(density) { lineHeight * 2 + 4.dp.toPx() }
+    val roomRow = with(density) { lineHeight + 6.dp.toPx() }
     val gap = with(density) { 1.5f.dp.toPx() }
-    val endPadding = with(density) { 12.dp.toPx() }
+
+    /** The last hour ends above the toolbar. */
+    val endPadding = with(density) { ToolbarClearance.toPx() }
+
+    /** In less there is no room for a number. Then the overview scrolls, as on a phone in landscape. */
+    val shortestHour = with(density) { 12.dp.toPx() }
 
     /** Up to [narrow] a block is a coloured bar, from [wide] on it can be a card with text. */
     private val narrow = with(density) { 44.dp.toPx() }
@@ -62,7 +68,7 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
         val overviewColumn = fitting.coerceIn(1f, metrics.widestOverviewColumn)
         startOfCards = metrics.startOfCards(overviewColumn)
         val body = height - headerHeight(overviewColumn) - metrics.endPadding
-        val overview = Scale(overviewColumn, (body / minutes).coerceIn(LOWEST_MINUTE, metrics.titlesMinute))
+        val overview = Scale(overviewColumn, (body / minutes).coerceIn(metrics.shortestHour / MINUTES_PER_HOUR, metrics.titlesMinute))
         // Few columns share the whole width.
         val spread = fitting.coerceAtMost(metrics.widestColumn)
         val titles = Scale(
@@ -117,7 +123,6 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
     private companion object {
         const val PEEK_AT_TITLES = 0.25f
         const val PEEK_AT_DETAILS = 0.15f
-        const val LOWEST_MINUTE = 0.1f
         val LEAST_LOG_PER_LEVEL = ln(1.3f)
 
         /** A whole number of columns of about [ideal], and a bit of the next one to show that there is more. */

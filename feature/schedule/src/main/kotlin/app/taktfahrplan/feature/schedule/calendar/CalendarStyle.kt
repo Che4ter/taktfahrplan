@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.taktfahrplan.core.designsystem.TaktfahrplanColors
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -35,6 +36,9 @@ import kotlin.math.floor
 
 /** A few more than there are blocks in view, so that scrolling back finds their texts. */
 private const val REMEMBERED_TEXTS = 256
+
+/** Of the font size. */
+private val SmallestText = 10.dp
 
 /** What the blocks, the header and the time rail draw with. It only changes with the theme and the font size. */
 internal class CalendarStyle(
@@ -51,8 +55,12 @@ internal class CalendarStyle(
     /** Measured, because large fonts do not scale evenly. */
     val lineHeight: Float = measure("0", title).size.height.toFloat()
 
-    /** For names that would not fit into a column otherwise. */
-    val small: TextStyle = title.copy(fontSize = title.fontSize * 0.8f)
+    /** For what has to fit into a narrow column, the largest first. Large fonts have more steps. */
+    val narrow: List<TextStyle> = run {
+        val smallest = with(density) { SmallestText / title.fontSize.toDp() }.coerceAtMost(1f)
+        (listOf(1f, 0.8f, 0.65f, 0.5f).filter { it > smallest } + smallest)
+            .map { title.copy(fontSize = title.fontSize * it, lineHeight = title.lineHeight * it, letterSpacing = 0.sp) }
+    }
     val metrics = CalendarMetrics(density, railWidth = measure("00:00", title).size.width + with(density) { 12.dp.toPx() }, lineHeight)
 
     /** Icons beside text grow with it. */

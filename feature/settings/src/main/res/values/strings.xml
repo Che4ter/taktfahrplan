@@ -9,13 +9,18 @@
     <string name="settings_language_german" translatable="false">Deutsch</string>
     <string name="settings_language_english" translatable="false">English</string>
 
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_system">System default</string>
+    <string name="settings_appearance_light">Light</string>
+    <string name="settings_appearance_dark">Dark</string>
+
     <!-- What the colour of a session stands for -->
     <string name="settings_colors">Colours</string>
     <string name="settings_colors_kind">By kind</string>
     <string name="settings_colors_track">By track</string>
 
     <string name="settings_data">Your data</string>
-    <string name="settings_data_private">No account, no tracking. Your plan and settings stay on this phone. The app downloads the public schedule and sends nothing about you.</string>
+    <string name="settings_data_private">No account, no tracking. Your plan and settings stay on this phone. The app downloads the schedule, streams and recordings, all of them public, and sends nothing about you.</string>
     <string name="settings_data_transfer">Android’s device transfer takes your plan and settings along to a new phone. They are not part of cloud backups.</string>
 
     <string name="settings_updates">Updates</string>
@@ -26,6 +31,7 @@
     <string name="settings_unofficial">Unofficial app for 40C3, not made by the CCC.</string>
     <string name="settings_download">Download page and all versions</string>
     <string name="settings_source_schedule">Schedule from fahrplan.events.ccc.de</string>
+    <string name="settings_source_media">Streams and recordings from media.ccc.de</string>
     <string name="settings_source_rooms">Walking routes and rooms with data from c3nav</string>
     <string name="settings_licenses">Licences of the libraries</string>
     <string name="settings_no_browser">No app can open this link</string>

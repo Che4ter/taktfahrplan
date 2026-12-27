@@ -12,6 +12,9 @@ public data class ScheduleFilter(
     val tracks: Set<Track> = emptySet(),
     /** Sessions without any language pass too. */
     val languages: Set<String> = emptySet(),
+    /** Names of main stages. Forms one group with [halls]: a session passes with either. */
+    val stages: Set<String> = emptySet(),
+    /** Stands for the rooms in these halls that are no main stage. */
     val halls: Set<Hall> = emptySet(),
     /** Earliest start in Berlin time, inclusive. Later than [startUntil] means across midnight, equal to it means off. */
     val startFrom: LocalTime? = null,
@@ -31,7 +34,7 @@ public val ScheduleFilter.activeCount: Int
     get() = listOf(
         kinds.isNotEmpty() || tracks.isNotEmpty(),
         languages.isNotEmpty(),
-        halls.isNotEmpty(),
+        stages.isNotEmpty() || halls.isNotEmpty(),
         hasTimeWindow,
         onlyWithoutRecording,
         onlyFittingPlan,
@@ -57,7 +60,7 @@ public fun List<Session>.filteredBy(filter: ScheduleFilter, plan: Plan, rooms: M
             filter.matchesTopic(session) &&
             (filter.languages.isEmpty() || session.languages.isEmpty() ||
                 session.languages.any { it in filter.languages }) &&
-            (filter.halls.isEmpty() || (rooms[session.roomId]?.hall ?: Hall.Unknown) in filter.halls) &&
+            filter.matchesPlace(rooms[session.roomId]) &&
             (!filter.onlyWithoutRecording || session.kind == SessionKind.MainStage && !session.recordingPlanned) &&
             (startsInWindow == null || startsInWindow(session.start)) &&
             (picked || taken.none { (start, end) -> session.start < end && start < session.end }) &&
@@ -74,6 +77,12 @@ private fun ScheduleFilter.matchesTopic(session: Session): Boolean {
     if (kinds.isEmpty() && tracks.isEmpty()) return true
     if (session.track in tracks) return true
     return session.kind in kinds && (tracks.isEmpty() || session.kind != SessionKind.MainStage)
+}
+
+private fun ScheduleFilter.matchesPlace(room: Room?): Boolean = when {
+    stages.isEmpty() && halls.isEmpty() -> true
+    room?.isMainStage == true -> room.name in stages
+    else -> (room?.hall ?: Hall.Unknown) in halls
 }
 
 private const val SECONDS_PER_DAY = 24 * 60 * 60
@@ -137,6 +146,8 @@ private fun Session.searchText(roomName: String?): String =
         add(description.de)
         add(description.en)
         add(roomName)
+        // What people call the main stages.
+        if (roomName in mainStageNames) add("Saal Hall $roomName")
         add(locationText)
     }.filterNotNull().joinToString("\n").folded()
 

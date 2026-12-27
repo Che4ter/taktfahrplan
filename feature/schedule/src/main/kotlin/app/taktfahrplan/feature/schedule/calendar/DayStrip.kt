@@ -6,7 +6,7 @@ import app.taktfahrplan.core.model.Track
 
 internal const val STRIP_STEP = 15
 
-/** How much is on during the day, for the strip below the calendar. */
+/** How much is on during the day, for the strip above the calendar. */
 internal data class DayStrip(
     /** From the bottom of the stack to its top. */
     val layers: List<StripLayer>,

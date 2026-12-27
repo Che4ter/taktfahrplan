@@ -7,13 +7,16 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
-import app.taktfahrplan.core.data.everyMinute
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -23,9 +26,9 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.nearestCongressDay
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,8 +39,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /** The visitor's plan for one day, with its conflicts, walks and gaps. */
 class PlanViewModel(
@@ -45,15 +46,16 @@ class PlanViewModel(
     scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
+    mediaRepository: MediaRepository,
     /** Reads a file the first time, so it is only called in the background. */
-    private val walkingTimes: () -> WalkingTimes,
-    clock: Clock,
+    private val measuredWalks: () -> MeasuredWalks,
+    clock: ScreenClock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val editor = PickEditor(planRepository)
 
     val uiState: StateFlow<PlanUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, mediaRepository.media, ::Triple),
         planRepository.plan,
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::Pair),
         savedState.getStateFlow<CongressDay?>(DAY, null),
@@ -64,22 +66,22 @@ class PlanViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUiState.Loading)
 
     private fun contentOf(
-        schedule: Pair<List<Session>, Map<RoomId, Room>>,
+        schedule: Triple<List<Session>, Map<RoomId, Room>, Media>,
         plan: Plan,
         screen: Pair<ColorMode, PickChange?>,
         selectedDay: CongressDay?,
         now: Instant,
     ): PlanUiState {
-        val (sessions, rooms) = schedule
+        val (sessions, rooms, media) = schedule
         val (colorMode, lastChange) = screen
         val day = selectedDay ?: nearestCongressDay(now)
-        val rows = rowsOf(day, sessions, rooms, plan, walkingTimes(), now)
+        val rows = rowsOf(day, sessions, rooms, plan, measuredWalks(), now)
         return PlanUiState.Content(
             day = day,
             openCount = shortlistOf(day, sessions, plan, now).count { it.isOpen },
             conflictCount = rows.count { it is PlanRow.Conflict && it.resolution != null },
             rows = rows,
-            watchLater = watchLaterOf(sessions, rooms, plan),
+            watchLater = watchLaterOf(sessions, rooms, plan, media, now),
             rooms = rooms.values.sortedWith(compareBy({ !it.isMainStage }, { it.name })),
             newEntryStart = newEntryStart(day, now),
             colorMode = colorMode,
@@ -118,8 +120,9 @@ class PlanViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
-            walkingTimes: () -> WalkingTimes,
-            clock: Clock,
+            mediaRepository: MediaRepository,
+            measuredWalks: () -> MeasuredWalks,
+            clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 PlanViewModel(
@@ -127,7 +130,8 @@ class PlanViewModel(
                     scheduleRepository = scheduleRepository,
                     planRepository = planRepository,
                     settingsRepository = settingsRepository,
-                    walkingTimes = walkingTimes,
+                    mediaRepository = mediaRepository,
+                    measuredWalks = measuredWalks,
                     clock = clock,
                 )
             }

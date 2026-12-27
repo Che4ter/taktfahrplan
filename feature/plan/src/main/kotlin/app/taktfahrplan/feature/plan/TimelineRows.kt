@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -53,6 +54,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.end
+import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
@@ -61,6 +63,8 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayTimeText
+import app.taktfahrplan.core.ui.withStrongPlace
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -203,7 +207,8 @@ private fun EntryCard(
                     Detail(place ?: stringResource(R.string.plan_own_entry), colors.onContainerVariant, TaktfahrplanIcons.Person)
                 } else {
                     val icon = sessionIcon(session.kind, session.track, colorMode)
-                    Detail(placeText(entry.room, session.locationText), colors.onContainerVariant, icon)
+                    val place = placeText(entry.room, session.locationText)
+                    Detail(withStrongPlace(place, place), colors.onContainerVariant, icon)
                     if (session.canOnlyBeSeenLive) {
                         Detail(stringResource(UiR.string.session_not_recorded), colors.onContainerVariant, TaktfahrplanIcons.NotRecorded)
                     }
@@ -236,7 +241,11 @@ private fun entryColors(entry: PlanEntry, colorMode: ColorMode): CategoryColors 
 }
 
 @Composable
-private fun Detail(text: String, color: Color, @DrawableRes icon: Int? = null, isBold: Boolean = false) {
+private fun Detail(text: String, color: Color, @DrawableRes icon: Int? = null, isBold: Boolean = false) =
+    Detail(AnnotatedString(text), color, icon, isBold)
+
+@Composable
+private fun Detail(text: AnnotatedString, color: Color, @DrawableRes icon: Int? = null, isBold: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (icon != null) DetailIcon(icon, color)
         Text(text, color = color, fontWeight = FontWeight.SemiBold.takeIf { isBold }, style = MaterialTheme.typography.bodySmall)
@@ -316,11 +325,15 @@ private fun textOf(resolution: Resolution.Suggested): String {
 private fun Walk(walk: PlanRow.Walk, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val isWarning = walk.available != null && !walk.isOver
-    val hall = walk.hall?.let { hallName(it) }
+    val target = walk.to?.let { room ->
+        if (room.isMainStage) placeText(room, locationText = null) else hallName(room.hall)?.let { stringResource(it) }
+    }
+    val exact = durationText(walk.minutes.minutes)
+    val time = if (walk.isEstimate) stringResource(UiR.string.about, exact) else exact
     val text = when {
-        walk.available != null -> stringResource(R.string.plan_walk_short, walk.minutes, walk.available)
-        hall != null -> stringResource(R.string.plan_walk_to, walk.minutes, stringResource(hall))
-        else -> stringResource(R.string.plan_walk, walk.minutes)
+        walk.available != null -> stringResource(R.string.plan_walk_short, time, walk.available)
+        target != null -> stringResource(R.string.plan_walk_to, time, target)
+        else -> stringResource(R.string.plan_walk, time)
     }
     Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp)) {
         Detail(text, if (isWarning) scheme.error else scheme.onSurfaceVariant, TaktfahrplanIcons.Walk, isBold = isWarning)

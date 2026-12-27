@@ -29,10 +29,10 @@
     <string name="plan_edit_own">Edit entry</string>
     <!-- Stands where other entries have a place -->
     <string name="plan_own_entry">Your own entry</string>
-    <!-- The way between two entries. The first number is what it takes, the second one what there is. The text is a hall. -->
-    <string name="plan_walk">%1$d min walk</string>
-    <string name="plan_walk_to">%1$d min walk to %2$s</string>
-    <string name="plan_walk_short">%1$d min walk, you only have %2$d min</string>
+    <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
+    <string name="plan_walk">%1$s walk</string>
+    <string name="plan_walk_to">%1$s walk to %2$s</string>
+    <string name="plan_walk_short">%1$s walk, you only have %2$d min</string>
     <!-- Free time between two entries. The argument is one of the three durations. -->
     <string name="plan_free">%1$s free</string>
     <string name="plan_minutes">%1$d min</string>

@@ -34,6 +34,7 @@ fun SettingsRoute(
         about = About(version, downloadPage, onOpenLicenses),
         onChooseLanguage = viewModel::chooseLanguage,
         onSetColorMode = viewModel::setColorMode,
+        onSetAppearance = viewModel::setAppearance,
         onSaveFailedShown = viewModel::onSaveFailedShown,
         onBack = onBack,
         modifier = modifier,

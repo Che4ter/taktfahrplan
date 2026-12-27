@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation3.runtime.NavEntry
@@ -29,13 +30,14 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.feature.schedule.Schedule
 import app.taktfahrplan.feature.schedule.ScheduleInput
-import app.taktfahrplan.feature.schedule.ScheduleScreen
 import app.taktfahrplan.feature.schedule.ScheduleUiState
+import app.taktfahrplan.feature.schedule.TestScreen
 import app.taktfahrplan.feature.schedule.access
 import app.taktfahrplan.feature.schedule.at
 import app.taktfahrplan.feature.schedule.contentOf
@@ -72,69 +74,106 @@ class CalendarScreenshotTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun calendar_overview_light() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
+    fun calendar_overview_light() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = DARK)
-    fun calendar_overview_dark() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
+    fun calendar_overview_dark() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
 
     @Test
-    fun calendar_titles_light() = capture { Screen(content()) }
-
-    @Test
-    @Config(qualifiers = DARK)
-    fun calendar_titles_dark() = capture { Screen(content()) }
-
-    @Test
-    fun calendar_details_light() = capture(zoomSteps = 1) { Screen(content()) }
+    fun calendar_titles_light() = capture { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = DARK)
-    fun calendar_details_dark() = capture(zoomSteps = 1) { Screen(content()) }
+    fun calendar_titles_dark() = capture { TestScreen(content()) }
+
+    @Test
+    fun calendar_details_light() = capture(zoomSteps = 1) { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = DARK)
+    fun calendar_details_dark() = capture(zoomSteps = 1) { TestScreen(content()) }
+
+    /** The stages on upper floors have the longest names. */
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun calendar_smallPhone_stagesOnUpperFloors() = capture(except = shortSession, before = ::scrollToTheLastStage) { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_smallPhone_fontScale200_stagesOnUpperFloors() = capture(before = ::scrollToTheLastStage) { TestScreen(content()) }
+
+    @Test
+    fun calendar_stagesOnUpperFloors() = capture(before = ::scrollToTheLastStage) { TestScreen(content()) }
+
+    private fun scrollToTheLastStage() {
+        composeRule.onNode(hasContentDescription("Main stages", substring = true) or hasContentDescription("Hauptbühnen", substring = true))
+            .onParent()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> check(scrollBy(1000f, 0f)) }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun calendar_smallPhone_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_smallPhone_fontScale200_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun calendar_landscape_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun calendar_landscape() = capture { TestScreen(content()) }
+
+    @Test
+    fun calendar_byTrack_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content(colorMode = ColorMode.Track)) }
 
     @Test
     @Config(fontScale = 2f)
-    fun calendar_fontScale200_light() = capture { Screen(content()) }
+    fun calendar_fontScale200_light() = capture { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = DARK, fontScale = 2f)
-    fun calendar_fontScale200_dark() = capture { Screen(content()) }
+    fun calendar_fontScale200_dark() = capture { TestScreen(content()) }
 
     @Test
     fun calendar_unfoldedHall() = capture {
         // Starts folded, then the screen follows the hall that unfolds.
         var unfolded by remember { mutableStateOf(emptySet<CalendarGroup>()) }
         LaunchedEffect(Unit) { unfolded = setOf(hallB1) }
-        Screen(content(unfolded = unfolded))
+        TestScreen(content(unfolded = unfolded))
     }
 
     @Test
-    fun calendar_allHallsUnfolded_overview() = capture(zoomSteps = -1, except = smallBars) { Screen(content(unfolded = everyHall)) }
+    fun calendar_allHallsUnfolded_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content(unfolded = everyHall)) }
 
     @Test
     fun calendar_filteredDay_sharesTheWidth() = capture {
-        Screen(content(ScheduleFilter(kinds = setOf(SessionKind.MainStage), halls = setOf(Hall.B7))))
+        TestScreen(content(ScheduleFilter(kinds = setOf(SessionKind.MainStage), stages = setOf("distribute", "fork"))))
     }
 
     /** More columns than have room for text. */
     @Test
     fun calendar_sevenColumns_overview() = capture(zoomSteps = -1, except = smallBars) {
-        Screen(content(ScheduleFilter(halls = setOf(Hall.B1)), unfolded = setOf(hallB1)))
+        TestScreen(content(ScheduleFilter(halls = setOf(Hall.B1)), unfolded = setOf(hallB1)))
     }
 
     @Test
-    fun calendar_withoutARoom() = capture {
+    fun calendar_withoutARoom() = capture(except = shortSession) {
         var unfolded by remember { mutableStateOf(emptySet<CalendarGroup>()) }
         LaunchedEffect(Unit) { unfolded = setOf(CalendarGroup.NoRoom) }
-        Screen(content(unfolded = unfolded))
+        TestScreen(content(unfolded = unfolded))
     }
 
     @Test
-    fun calendar_byTrack() = capture { Screen(content(colorMode = ColorMode.Track)) }
+    fun calendar_byTrack() = capture { TestScreen(content(colorMode = ColorMode.Track)) }
 
     @Test
     fun calendar_nothingLeft_offersReset() = capture {
-        Screen(content(ScheduleFilter(kinds = setOf(SessionKind.Tour), onlyWithoutRecording = true)))
+        TestScreen(content(ScheduleFilter(kinds = setOf(SessionKind.Tour), onlyWithoutRecording = true)))
     }
 
     /** The calendar gets 300 dp here, less than on any phone. */
@@ -148,15 +187,15 @@ class CalendarScreenshotTest {
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
-    fun calendar_expandedWidth_alone() = capture { Screen(content()) }
+    fun calendar_expandedWidth_alone() = capture { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
-    fun calendar_expandedWidth_overview() = capture(zoomSteps = -1, except = smallBars) { Screen(content()) }
+    fun calendar_expandedWidth_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
 
     /** Cancelled, not recorded, only noted for later, too short for its title, and with a message above the strip. */
     @Test
-    fun calendar_everyState() = capture(except = shortSession) { Screen(everyState()) }
+    fun calendar_everyState() = capture(except = shortSession) { TestScreen(everyState()) }
 
     @Test
     fun hourSheet_light() = capture {
@@ -196,7 +235,7 @@ class CalendarScreenshotTest {
             session("next", "27T15:30", "27T15:50", title = "Twenty minutes with a long title", room = access),
         )
         val sync = SyncState(now, running = false, error = null)
-        return contentOf(Schedule(sessions, rooms), planOf(later to PickState.WatchLater), ColorMode.Kind, sync, now, ScheduleInput())
+        return contentOf(Schedule(sessions, rooms), planOf(later to PickState.WatchLater), Settings(), sync, now, ScheduleInput())
             .copy(lastChange = PickChange.Saved(1, PickState.WatchLater))
     }
 
@@ -210,39 +249,13 @@ class CalendarScreenshotTest {
     ) = congressContent(ScheduleInput(filter = filter, unfolded = unfolded), plan, NOW, colorMode)
 
     @Composable
-    private fun Screen(state: ScheduleUiState) {
-        ScheduleScreen(
-            uiState = state,
-            onOpenSession = {},
-            onOpenSettings = {},
-            onRefresh = {},
-            onSelectDay = {},
-            onShowNow = {},
-            onSearch = {},
-            onToggleKind = {},
-            onToggleTrack = {},
-            onSetColorMode = {},
-            onSetFilter = { _, _ -> },
-            onResetFilter = {},
-            onExpandGroup = {},
-            onSetView = {},
-            onToggleHall = {},
-            onToggleEarlier = {},
-            onTogglePick = {},
-            onSetPick = { _, _ -> },
-            onUndo = {},
-            onChangeShown = {},
-        )
-    }
-
-    @Composable
     private fun BesideDetail(state: ScheduleUiState) {
         NavDisplay(
             backStack = listOf("calendar"),
             sceneStrategies = listOf(rememberListDetailStrategy()),
             onBack = {},
             entryProvider = { key ->
-                NavEntry(key, metadata = listPane("schedule") { Surface(Modifier.fillMaxSize()) { Box(Modifier) } }) { Screen(state) }
+                NavEntry(key, metadata = listPane("schedule") { Surface(Modifier.fillMaxSize()) { Box(Modifier) } }) { TestScreen(state) }
             },
         )
     }
@@ -251,6 +264,7 @@ class CalendarScreenshotTest {
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
     private fun capture(
         zoomSteps: Int = 0,
+        before: () -> Unit = {},
         except: Class<out AccessibilityHierarchyCheck>? = null,
         content: @Composable () -> Unit,
     ) {
@@ -259,6 +273,7 @@ class CalendarScreenshotTest {
         composeRule.setContent { TaktfahrplanTheme { content() } }
         repeat(zoomSteps) { press("Zoom in", "Hineinzoomen") }
         repeat(-zoomSteps) { press("Zoom out", "Herauszoomen") }
+        before()
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
         composeRule.onRoot().checkRoboAccessibility(

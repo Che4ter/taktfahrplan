@@ -14,13 +14,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlanTimelineTest {
-    private val walking = WalkingTimes(
+    private val walking = MeasuredWalks(
         mapOf(
             RoomId("one") to mapOf(RoomId("two") to 10, RoomId("side") to 5),
             RoomId("two") to mapOf(RoomId("one") to 12),
             RoomId("side") to mapOf(RoomId("two") to 8),
         ),
-    )
+    ).among(emptyList())
 
     @Test
     fun timeline_emptyPlan_isEmpty() {
@@ -289,8 +289,24 @@ class PlanTimelineTest {
     }
 
     @Test
+    fun timeline_newRoomInKnownHall_hasEstimatedWalk() {
+        val times = MeasuredWalks(
+            minutes = mapOf(RoomId("one") to mapOf(RoomId("two") to 10, RoomId("side") to 5)),
+            halls = mapOf(RoomId("one") to Hall.A1, RoomId("two") to Hall.B1, RoomId("side") to Hall.B1),
+        ).among(listOf(Room(RoomId("new"), "New", Hall.B1, point = null)))
+        val items = listOf(
+            going(session("a", "15:00", "16:00", room = "one")),
+            going(session("b", "16:11", "17:00", room = "new")),
+        )
+
+        val walk = buildTimeline(items, emptyList(), times, now = null).filterIsInstance<Walk>().single()
+
+        assertEquals(Walk(12, tooShort = true, isEstimate = true), walk)
+    }
+
+    @Test
     fun timeline_gapCandidateInTheSameRoom_needsNoWalk() {
-        val sameRoomListed = WalkingTimes(mapOf(RoomId("one") to mapOf(RoomId("one") to 3)))
+        val sameRoomListed = MeasuredWalks(mapOf(RoomId("one") to mapOf(RoomId("one") to 3))).among(emptyList())
         val items = listOf(
             going(session("a", "15:00", "16:00", room = "one")),
             going(session("b", "17:00", "18:00", room = "one")),

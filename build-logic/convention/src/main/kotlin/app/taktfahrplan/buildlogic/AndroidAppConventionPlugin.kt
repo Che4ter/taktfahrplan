@@ -30,6 +30,7 @@ class AndroidAppConventionPlugin : Plugin<Project> {
             checkStoreDistribution(this)
             generateLicenses(this)
         }
+        registerDebugAliases()
         configureKotlin()
     }
 }

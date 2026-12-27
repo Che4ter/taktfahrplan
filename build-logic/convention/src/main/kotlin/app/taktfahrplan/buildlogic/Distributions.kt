@@ -21,6 +21,17 @@ private const val DIMENSION = "distribution"
 private const val GITHUB = "github"
 private const val STORE = "store"
 
+/**
+ * The names without the distribution, as every other module has them. Without these, a run such as
+ * `./gradlew testDebugUnitTest` would leave out the app and still succeed.
+ */
+private val DEBUG_ALIASES = mapOf(
+    "testDebugUnitTest" to "testGithubDebugUnitTest",
+    "recordRoborazziDebug" to "recordRoborazziGithubDebug",
+    "verifyRoborazziDebug" to "verifyRoborazziGithubDebug",
+    "lintDebug" to "lintGithubDebug",
+)
+
 /** Modules and permissions that only an app may have that updates itself. */
 private val UPDATE_MODULES = setOf(":core:update", ":feature:update")
 private val UPDATE_PERMISSIONS = listOf(
@@ -37,6 +48,13 @@ internal fun configureDistributions(android: ApplicationExtension) {
             isDefault = true
         }
         create(STORE) { dimension = DIMENSION }
+    }
+}
+
+internal fun Project.registerDebugAliases() = DEBUG_ALIASES.forEach { (alias, task) ->
+    tasks.register(alias) {
+        description = "Runs $task."
+        dependsOn(task)
     }
 }
 

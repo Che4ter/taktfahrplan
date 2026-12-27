@@ -8,9 +8,9 @@ import app.taktfahrplan.feature.settings.licenses
 import org.robolectric.android.controller.ActivityController
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +37,7 @@ class SettingsNavigationTest {
     @Test
     fun settings_fromTheGear_changesTheColoursOfTheSchedule() {
         launch()
+        composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
         waitFor(hasStateDescription("Kind"))
         composeRule.onNodeWithContentDescription("Settings").performClick()
         waitFor(hasText("By track"))
@@ -45,7 +46,7 @@ class SettingsNavigationTest {
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        composeRule.onNode(hasText("Schedule") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Schedule")).assertIsDisplayed()
         waitFor(hasStateDescription("Track"))
     }
 
@@ -84,10 +85,10 @@ class SettingsNavigationTest {
         composeRule.waitForIdle()
 
         assertEquals(true, first.isDestroyed)
-        composeRule.onNode(hasText("Einstellungen") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Einstellungen")).assertIsDisplayed()
         composeRule.onNodeWithText("Deutsch").assertIsSelected()
         composeRule.onNodeWithContentDescription("Zurück").performClick()
-        composeRule.onNode(hasText("Programm") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(isScreen("Jetzt")).assertIsDisplayed()
     }
 
     private fun launch(): ActivityController<MainActivity> {

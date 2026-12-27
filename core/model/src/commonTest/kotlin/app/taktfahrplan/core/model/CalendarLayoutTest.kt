@@ -217,6 +217,16 @@ class CalendarLayoutTest {
     }
 
     @Test
+    fun layout_cancelledInFoldedHall_isListedButNotCounted() {
+        val sessions = parallel("alpha", 15).mapIndexed { index, session -> session.copy(cancelled = index < 5) }
+
+        val cell = layout(sessions).collapsed(InHall(Hall.A1)).hours.single()
+
+        assertEquals(15, cell.sessions.size)
+        assertEquals(10, cell.kinds.sumOf { it.count })
+    }
+
+    @Test
     fun layout_foldedNoRoom_countsNoRooms() {
         assertEquals(0, layout(List(15) { session("$it", "12:00", "13:00") }).collapsed(NoRoom).roomCount)
     }

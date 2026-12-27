@@ -55,6 +55,7 @@
     <string name="repeats_at">Nochmals %1$s</string>
 
     <!-- How old the schedule is, with a time such as 14:05 or Mon 14:05 -->
+    <string name="schedule_as_of">Stand %1$s</string>
     <string name="old_schedule_offline">Stand %1$s, offline</string>
     <string name="old_schedule_failed">Stand %1$s, Aktualisierung fehlgeschlagen</string>
     <string name="loading">Programm wird geladen</string>
@@ -90,7 +91,9 @@
     <string name="language">Sprache</string>
     <string name="language_de">Deutsch</string>
     <string name="language_en">Englisch</string>
-    <string name="hall">Halle</string>
+    <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
+    <string name="stage">Saal</string>
+    <string name="other_rooms">Weitere Räume</string>
     <string name="reset">Zurücksetzen</string>
     <!-- Closes the filters. The number is what the list will show. -->
     <plurals name="show_hits">
@@ -101,6 +104,9 @@
     <!-- Buttons that switch between the two views of the schedule -->
     <string name="show_list">Als Liste zeigen</string>
     <string name="show_calendar">Als Kalender zeigen</string>
+    <!-- Shown on the same buttons if there is room -->
+    <string name="view_calendar">Kalender</string>
+    <string name="view_list">Liste</string>
     <string name="refresh">Aktualisieren</string>
     <!-- Header above the five big stages, and a shorter word for narrow columns -->
     <string name="calendar_main_stages">Hauptbühnen</string>
@@ -108,7 +114,7 @@
     <!-- Header above rooms whose hall is not known -->
     <string name="calendar_other_rooms">Weitere Räume</string>
     <string name="calendar_no_room">Ohne Raum</string>
-    <!-- Short for East foyer and for Entrance, at most four letters -->
+    <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">Ost</string>
     <string name="calendar_entrance_short">Ein</string>
     <plurals name="calendar_rooms">

@@ -40,4 +40,16 @@ class DayTabsTest {
         composeRule.onNodeWithContentDescription("Sunday, December 27, 0 hits").assertIsSelected()
         composeRule.onNodeWithContentDescription("Monday, December 28, 1 hit").assertIsNotSelected()
     }
+
+    @Test
+    fun dayTabs_dayWithPicks_isMarkedAndReadOut() {
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                DayTabs(CongressDay.Day1, onSelect = {}, hits = null, marked = setOf(CongressDay.Day2))
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Monday, December 28, with planned events").assertIsNotSelected()
+        composeRule.onNodeWithContentDescription("Sunday, December 27").assertIsSelected()
+    }
 }

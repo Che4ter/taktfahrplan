@@ -1,16 +1,19 @@
 package app.taktfahrplan.feature.schedule
 
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.testing.congressRooms
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -24,7 +27,7 @@ class ScheduleContentTest {
         input: ScheduleInput = ScheduleInput(),
         plan: Plan = Plan(emptyMap(), emptyList(), emptySet()),
         sync: SyncState = synced,
-    ) = contentOf(Schedule(sessions, rooms), plan, ColorMode.Kind, sync, at(now), input)
+    ) = contentOf(Schedule(sessions, rooms), plan, Settings(), sync, at(now), input)
 
     private fun planOf(vararg picks: Pair<Session, PickState>, dismissed: Set<String> = emptySet()) = Plan(
         picks = picks.associate { (it, state) -> it.id to PlannedSession(it.id, state, it.title, it.start, it.end, null) },
@@ -41,6 +44,25 @@ class ScheduleContentTest {
 
         assertEquals(listOf(listOf("a", "b"), listOf("late")), content.ids)
         assertEquals(listOf(at("27T14:00"), at("27T15:00")), content.listGroups.map { it.start })
+    }
+
+    @Test
+    fun plannedDays_onlyWhatTakesTime_counts() {
+        val sessions = listOf(
+            session("going", "27T14:00"),
+            session("night", "29T01:30"),
+            session("later", "29T14:00"),
+            session("none", "30T14:00"),
+        )
+        val plan = planOf(
+            sessions[0] to PickState.Going,
+            sessions[1] to PickState.Maybe,
+            sessions[2] to PickState.WatchLater,
+        )
+
+        assertEquals(setOf(CongressDay.Day1, CongressDay.Day2), content(sessions, plan = plan).plannedDays)
+        val own = PlanItem.Own(1, "Dinner", at("30T18:00"), at("30T19:00"))
+        assertEquals(setOf(CongressDay.Day4), content(sessions, plan = Plan(emptyMap(), listOf(own), emptySet())).plannedDays)
     }
 
     @Test
@@ -211,6 +233,15 @@ class ScheduleContentTest {
     }
 
     @Test
+    fun places_areTheStagesInTheirOrderAndTheHallsOfTheOtherRooms() {
+        val schedule = Schedule(emptyList(), congressRooms())
+
+        assertEquals(listOf("access", "distribute", "fork", "inspect", "modify"), schedule.stages.map { it.name })
+        // The stages are all there is in A4 and B7.
+        assertEquals(listOf(Hall.A1, Hall.A4Upper, Hall.B1, Hall.B2, Hall.B3, Hall.B4, Hall.Entrance), schedule.halls)
+    }
+
+    @Test
     fun row_repeatedSession_namesTheNextRepeatToCome() {
         val sessions = listOf(
             session("1", "27T10:00", repeatKey = "yoga"),
@@ -226,12 +257,12 @@ class ScheduleContentTest {
     }
 
     @Test
-    fun sync_lastUpdateFailed_tellsTheAgeOfTheSchedule() {
+    fun lastUpdate_failedOrNot_tellsTheAgeOfTheSchedule() {
         val sessions = listOf(session("a", "27T14:00"))
         val failed = synced.copy(error = SyncError.Offline)
 
-        assertNull(content(sessions).sync)
-        assertEquals(OldSchedule(at("27T12:00"), isToday = true, SyncError.Offline), content(sessions, "27T14:00", sync = failed).sync)
-        assertEquals(false, content(sessions, "28T14:00", sync = failed).sync?.isToday)
+        assertEquals(LastUpdate(at("27T12:00"), isToday = true, error = null), content(sessions, "27T14:00").lastUpdate)
+        assertEquals(LastUpdate(at("27T12:00"), isToday = true, SyncError.Offline), content(sessions, "27T14:00", sync = failed).lastUpdate)
+        assertEquals(false, content(sessions, "28T14:00", sync = failed).lastUpdate?.isToday)
     }
 }

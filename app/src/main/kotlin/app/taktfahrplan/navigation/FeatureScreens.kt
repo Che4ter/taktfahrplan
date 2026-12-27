@@ -8,6 +8,7 @@ import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.designsystem.showsTwoPanes
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.LicensesKey
+import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
@@ -15,6 +16,8 @@ import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.feature.event.EventRoute
 import app.taktfahrplan.feature.event.EventViewModel
+import app.taktfahrplan.feature.now.NowRoute
+import app.taktfahrplan.feature.now.NowViewModel
 import app.taktfahrplan.feature.plan.PlanRoute
 import app.taktfahrplan.feature.plan.PlanViewModel
 import app.taktfahrplan.feature.plan.shortlist.ShortlistRoute
@@ -36,6 +39,26 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
     onBack: () -> Unit,
 ) {
     val data = container.data
+    entry<NowKey> { key ->
+        NowRoute(
+            viewModel = viewModel<NowViewModel>(
+                factory = NowViewModel.factory(
+                    scheduleRepository = data.scheduleRepository,
+                    planRepository = data.planRepository,
+                    positionRepository = data.positionRepository,
+                    settingsRepository = data.settingsRepository,
+                    mediaRepository = data.mediaRepository,
+                    measuredWalks = { data.measuredWalks },
+                    clock = container.clock,
+                ),
+            ),
+            onOpenSession = { onNavigate(key, EventKey(it)) },
+            onOpenSettings = { onNavigate(key, SettingsKey) },
+            onOpenSchedule = { onNavigate(key, ScheduleKey) },
+            onOpenPlan = { onNavigate(key, PlanKey) },
+            onOpenShortlist = { onNavigate(key, ShortlistKey(it)) },
+        )
+    }
     entry<ScheduleKey> { key ->
         ScheduleRoute(
             viewModel = viewModel<ScheduleViewModel>(
@@ -57,7 +80,8 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     scheduleRepository = data.scheduleRepository,
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
-                    walkingTimes = { data.walkingTimes },
+                    mediaRepository = data.mediaRepository,
+                    measuredWalks = { data.measuredWalks },
                     clock = container.clock,
                 ),
             ),
@@ -91,6 +115,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     scheduleRepository = data.scheduleRepository,
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
+                    mediaRepository = data.mediaRepository,
                     clock = container.clock,
                 ),
             ),

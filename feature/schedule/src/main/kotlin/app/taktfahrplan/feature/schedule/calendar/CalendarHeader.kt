@@ -27,7 +27,9 @@ import androidx.compose.ui.semantics.horizontalScrollAxisRange
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
@@ -35,9 +37,11 @@ import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.HallGroup
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionKind
-import app.taktfahrplan.core.ui.hallName
+import app.taktfahrplan.core.ui.buildingText
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.shortBuildingText
 import app.taktfahrplan.feature.schedule.R
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -90,16 +94,8 @@ private fun HallHeader(
     onClick: () -> Unit,
 ) {
     val name = groupName(group.group)
-    val shortName = shortGroupName(group.group)
-    val roomCount = when (group) {
-        is HallGroup.Collapsed -> group.roomCount
-        is HallGroup.Expanded -> group.rooms.count { it.roomId != null }
-    }
-    val roomsText = if (roomCount == 0) "" else pluralStringResource(R.plurals.calendar_rooms, roomCount, roomCount)
-    val hallNames = Hall.entries.mapNotNull { hall -> hallName(hall)?.let { hall to stringResource(it) } }.toMap()
-    val painter = remember(group, day.rooms, name, shortName, hallNames, roomsText, style) {
-        HeaderPainter(group, day, name, shortName, hallNames, roomsText, style)
-    }
+    val roomsText = roomsText(group)
+    val painter = rememberHeaderPainter(group, day, style)
     // Keeps the name of the hall in view. Constant for every hall that starts in view.
     val hidden by remember(index, state) { derivedStateOf { max(0f, state.scrollX - state.groupSpan(index).start) } }
     val isFolded = group is HallGroup.Collapsed
@@ -129,45 +125,68 @@ private fun HallHeader(
     )
 }
 
-/** For halls that are only a few bars wide. */
 @Composable
-private fun shortGroupName(group: CalendarGroup): String = when (group) {
-    CalendarGroup.MainStages -> stringResource(R.string.calendar_main_stages_short)
-    CalendarGroup.NoRoom -> "?"
+private fun roomsText(group: HallGroup): String {
+    val count = when (group) {
+        is HallGroup.Collapsed -> group.roomCount
+        is HallGroup.Expanded -> group.rooms.count { it.roomId != null }
+    }
+    return if (count == 0) "" else pluralStringResource(R.plurals.calendar_rooms, count, count)
+}
+
+@Composable
+internal fun rememberHeaderPainter(group: HallGroup, day: CalendarDay, style: CalendarStyle): HeaderPainter {
+    val name = groupName(group.group)
+    val shortNames = shortGroupNames(group.group)
+    val roomsText = roomsText(group)
+    // The main stages share a header, but not a building.
+    val stages = (group as? HallGroup.Expanded)?.rooms.orEmpty().takeIf { group.group == CalendarGroup.MainStages }.orEmpty()
+    val buildings = stages.mapNotNull { day.rooms[it.roomId] }.associate { room ->
+        room.id to (listOfNotNull(buildingText(room), shortBuildingText(room)) + shortGroupNames(CalendarGroup.InHall(room.hall)).last()).distinct()
+    }
+    return remember(group, day.rooms, name, shortNames, buildings, roomsText, style) {
+        HeaderPainter(group, day, name, shortNames, buildings, roomsText, style)
+    }
+}
+
+/** For halls that are only a few bars wide, the longest first. */
+@Composable
+private fun shortGroupNames(group: CalendarGroup): List<String> = when (group) {
+    CalendarGroup.MainStages -> listOf(stringResource(R.string.calendar_main_stages_short))
+    CalendarGroup.NoRoom -> listOf("?")
     is CalendarGroup.InHall -> when (group.hall) {
-        Hall.A4Upper -> "A4+"
-        Hall.FoyerEast -> stringResource(R.string.calendar_foyer_short)
-        Hall.Entrance -> stringResource(R.string.calendar_entrance_short)
-        Hall.Unknown -> "+"
-        else -> group.hall.name
+        Hall.A4Upper -> listOf("Conf", Hall.A4.name)
+        Hall.FoyerEast -> listOf(stringResource(R.string.calendar_foyer_short), "F")
+        Hall.Entrance -> listOf(stringResource(R.string.calendar_entrance_short), "E")
+        Hall.Unknown -> listOf("+")
+        else -> listOf(group.hall.name)
     }
 }
 
 /** A cut name says enough from this width on, else the short one is better. */
 private const val SHORTEST_CUT_NAME_IN_LINES = 3.5f
 
-private class HeaderPainter(
+internal class HeaderPainter(
     private val group: HallGroup,
     day: CalendarDay,
     private val name: String,
-    shortName: String,
-    hallNames: Map<Hall, String>,
+    shortNames: List<String>,
+    /** For each room from the longest name to the shortest. */
+    buildings: Map<RoomId, List<String>>,
     private val roomsText: String,
     private val style: CalendarStyle,
 ) {
     private val fullName = style.measure(name, style.title)
-    private val shortNames = listOf(style.measure(shortName, style.title), style.measure(shortName, style.small))
-    private val roomNames = (group as? HallGroup.Expanded)?.rooms.orEmpty().map { room ->
-        val inHall = day.rooms[room.roomId]
-        // The main stages share a header, but not a hall.
-        val hall = inHall?.hall?.takeIf { group.group == CalendarGroup.MainStages }?.let(hallNames::get)
-        listOfNotNull(inHall?.name, hall).joinToString("\n")
-    }
+    private val shortNames = style.narrow.flatMap { size -> shortNames.map { style.measure(it, size) } }
+    private val rooms = (group as? HallGroup.Expanded)?.rooms.orEmpty().map { day.rooms[it.roomId] }
+    private val buildingsOfRoom = rooms.map { room -> room?.let { buildings[it.id] }.orEmpty().flatMap(::measuredBuilding) }
     private val icon = when {
         !group.canFold -> null
         group is HallGroup.Collapsed -> TaktfahrplanIcons.UnfoldMore
         else -> TaktfahrplanIcons.UnfoldLess
     }
+
+    private fun measuredBuilding(building: String) = style.narrow.map { style.measure(building, it.copy(fontWeight = FontWeight.Normal)) }
 
     fun DrawScope.draw(hidden: Float, columnWidth: Float, cardness: Float) {
         val gap = style.metrics.gap * (if (cardness > 0f) 1f else 0.5f)
@@ -180,6 +199,14 @@ private class HeaderPainter(
         drawName(hidden, room = size.width - 2 * gap)
         if (cardness > 0f) drawRooms(hidden, columnWidth, cardness)
     }
+
+    /** The name for a header without space for a cut one. Large letters come before a long name. */
+    internal fun shortName(room: Float): TextLayoutResult? =
+        shortNames.firstOrNull { it.size.width <= room - style.metrics.gap } ?: shortNames.lastOrNull { it.size.width <= room }
+
+    /** Whether a symbol stands for the name in a header of the width [room]. */
+    internal fun showsSymbol(room: Float): Boolean =
+        shortName(room) == null && group.group == CalendarGroup.MainStages && style.iconSize <= room
 
     private fun DrawScope.drawName(hidden: Float, room: Float) {
         val padding = style.padding.x
@@ -195,14 +222,14 @@ private class HeaderPainter(
             }
             return
         }
-        val short = shortNames.firstOrNull { it.size.width <= room }
+        val short = shortName(size.width)
         if (short != null) {
             drawText(
                 textLayoutResult = short,
                 color = style.scheme.onSurface,
                 topLeft = Offset((size.width - short.size.width) / 2, (style.metrics.hallRow - short.size.height) / 2),
             )
-        } else if (group.group == CalendarGroup.MainStages && style.iconSize <= size.width) {
+        } else if (showsSymbol(size.width)) {
             val topLeft = Offset((size.width - style.iconSize) / 2, (style.metrics.hallRow - style.iconSize) / 2)
             with(style) { drawIcon(sessionIcon(SessionKind.MainStage, null, ColorMode.Kind), topLeft, scheme.onSurface) }
         }
@@ -211,20 +238,27 @@ private class HeaderPainter(
     private fun DrawScope.drawRooms(hidden: Float, columnWidth: Float, alpha: Float) {
         val color = style.scheme.onSurfaceVariant
         val top = style.metrics.hallRow
+        val gap = 4.dp.toPx()
         when (group) {
             is HallGroup.Collapsed -> {
                 val width = style.steppedWidth(size.width - 2 * style.padding.x)
-                if (width > 0) drawText(style.measure(roomsText, style.body, width, lines = 2), color, Offset(style.padding.x, top), alpha)
+                if (width > 0) drawText(style.measure(roomsText, style.body, width), color, Offset(style.padding.x, top), alpha)
             }
             is HallGroup.Expanded -> group.rooms.forEachIndexed { index, room ->
-                val name = roomNames[index]
                 val left = (room.firstColumn - group.firstColumn) * columnWidth
                 val right = left + room.laneCount * columnWidth
                 val start = max(left, hidden.coerceAtMost(right - columnWidth))
                 val width = style.steppedWidth(right - start - 2 * style.padding.x)
                 // While the hall unfolds, its columns are not yet as wide as the others.
                 if (right <= hidden || width <= 0 || left > size.width) return@forEachIndexed
-                drawText(style.measure(name, style.body, width, lines = 2), color, Offset(start + style.padding.x, top), alpha)
+                val name = style.measure(rooms[index]?.name.orEmpty(), style.title, width)
+                val x = start + style.padding.x
+                drawText(name, style.scheme.onSurface, Offset(x, top), alpha)
+                val building = buildingsOfRoom[index].firstOrNull { x + name.size.width + gap + it.size.width <= right }
+                if (building != null) {
+                    val baseline = top + name.firstBaseline - building.firstBaseline
+                    drawText(building, color, Offset(x + name.size.width + gap, baseline), alpha)
+                }
             }
         }
     }

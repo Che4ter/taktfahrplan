@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.update.AppUpdates
 import app.taktfahrplan.core.update.Offer
 import app.taktfahrplan.core.update.UpdateState
@@ -28,13 +29,12 @@ class GithubUpdatesTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val offer = Offer("0.0.6", size = 12_000_000, LocalizedText(de = null, en = "Reminders"), isHidden = false)
+    private val offer = Offer("0.0.6", size = 12_000_000, LocalizedText(de = "Erinnerungen", en = "Reminders"), isHidden = false)
     private val updates = OfferedUpdates(UpdateState(enabled = true, offer))
 
     @Test
     fun newVersion_isOnTheStartAndInTheSettingsOnly() {
-        val container = AppContainer(FakeDataContainer(), updates = GithubUpdates(updates))
-        composeRule.setContent { TaktfahrplanTheme { AppNavigation(container) } }
+        show()
         val notice = composeRule.onNodeWithText("New version 0.0.6 available")
         notice.assertIsDisplayed()
 
@@ -44,6 +44,11 @@ class GithubUpdatesTest {
         composeRule.onNodeWithContentDescription("Settings").performClick()
         notice.performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Look for updates").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun show() {
+        val container = AppContainer(FakeDataContainer(), FakeClock(), GithubUpdates(updates))
+        composeRule.setContent { TaktfahrplanTheme { AppNavigation(container) } }
     }
 }
 

@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.data
 
 import app.cash.turbine.test
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -23,6 +24,7 @@ import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -193,6 +195,39 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun sync_roomLeavesWithOwnEntry_staysWithItsPlace() = runTest {
+        val subject = newInstallation()
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        subject.serve(listOf(a, b), rooms = listOf(fork, dome))
+        subject.schedule.sync()
+        subject.plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours, dome.id))
+
+        subject.load(a, b)
+        assertEquals(mapOf(fork.id to fork, dome.id to dome), subject.schedule.rooms.first())
+
+        subject.plan.deleteOwn(subject.plan.plan.first().own.single().id)
+        subject.load(a, b)
+        assertEquals(mapOf(fork.id to fork), subject.schedule.rooms.first())
+    }
+
+    @Test
+    fun sync_roomGetsNewNameAndPlace_replacesTheOld() = runTest {
+        val subject = newInstallation()
+        val dome = Room(RoomId("dome"), "Dome", Hall.B3, point = null, floor = 1)
+        val inDome = b.copy(roomId = dome.id)
+        subject.serve(listOf(a, inDome), rooms = listOf(fork, dome))
+        subject.schedule.sync()
+        subject.plan.setPick(b.id, PickState.Going)
+        val moved = dome.copy(name = "Big Dome", hall = Hall.A1, floor = null)
+
+        subject.serve(listOf(a, inDome), rooms = listOf(fork, moved))
+        subject.schedule.sync()
+
+        assertEquals(mapOf(fork.id to fork, dome.id to moved), subject.schedule.rooms.first())
+        assertEquals("Big Dome", subject.plan.plan.first().picks[b.id]?.place)
+    }
+
+    @Test
     fun sync_secondCallWhileRunning_getsSameResult() = runTest {
         val subject = newInstallation()
         subject.serve(listOf(a), duration = 5.seconds)
@@ -273,6 +308,19 @@ abstract class RepositoryContract {
         )
         assertTrue(subject.plan.change { it.withNewPicks(setOf(b.id), PickState.Going) }.isEmpty)
         assertTrue(subject.plan.change { it.withNewPicks(emptySet(), PickState.Going) }.isEmpty)
+    }
+
+    @Test
+    fun change_nextFails_changesNothingAndIsNoStorageFailure() = runTest {
+        val subject = loaded(a, b)
+        subject.plan.setPick(a.id, PickState.Going)
+
+        val failure = assertFailsWith<IllegalStateException> { subject.plan.change { error("wrong") } }
+
+        assertEquals("wrong", failure.message)
+        assertEquals(setOf(a.id), subject.plan.plan.first().picks.keys)
+        subject.plan.setPick(b.id, PickState.Going)
+        assertEquals(setOf(a.id, b.id), subject.plan.plan.first().picks.keys)
     }
 
     @Test

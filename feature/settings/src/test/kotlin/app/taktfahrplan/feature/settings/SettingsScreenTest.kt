@@ -16,15 +16,19 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
@@ -48,7 +52,7 @@ class SettingsScreenTest {
 
     private var openedLicenses = 0
     private val about = About("1.2.3", "https://example.org/releases", onOpenLicenses = { openedLicenses++ })
-    private val content = SettingsUiState.Content(AppLanguage.System, ColorMode.Kind)
+    private val content = SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, Appearance.System)
 
     @Test
     fun settingsScreen_light() = capture()
@@ -91,6 +95,27 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_appearance_isAGroupOfRadioButtonsWithOneSelected() {
+        show(content.copy(appearance = Appearance.Dark))
+
+        composeRule.onNode(hasText("Appearance") and isHeading()).assertIsDisplayed()
+        listOf("System default", "Light").forEach { choice(it).assertIsNotSelected().assertHeightIsAtLeast(48.dp) }
+        choice("Dark").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        // Without the group a screen reader cannot say which of how many it is.
+        choice("Dark").onParent().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+    }
+
+    @Test
+    fun settingsScreen_tap_choosesTheAppearance() {
+        val chosen = mutableListOf<Appearance>()
+        show(content, onSetAppearance = chosen::add)
+
+        listOf("Dark", "Light", "System default").forEach { choice(it).performScrollTo().performClick() }
+
+        assertEquals(listOf(Appearance.Dark, Appearance.Light, Appearance.System), chosen)
+    }
+
+    @Test
     fun settingsScreen_about_namesVersionAndSaysItIsUnofficial() {
         show(content)
 
@@ -106,12 +131,13 @@ class SettingsScreenTest {
         listOf(
             "Download page and all versions",
             "Schedule from fahrplan.events.ccc.de",
+            "Streams and recordings from media.ccc.de",
             "Walking routes and rooms with data from c3nav",
             "Licences of the libraries",
         ).forEach { composeRule.onNodeWithText(it).performScrollTo().assertHeightIsAtLeast(48.dp).performClick() }
 
         assertEquals("https://example.org/releases", opened.first())
-        assertEquals(listOf("fahrplan.events.ccc.de", "40c3.c3nav.de"), opened.drop(1).map { URI(it).host })
+        assertEquals(listOf("fahrplan.events.ccc.de", "media.ccc.de", "40c3.c3nav.de"), opened.drop(1).map { URI(it).host })
         assertEquals(1, openedLicenses)
     }
 
@@ -138,7 +164,7 @@ class SettingsScreenTest {
         var uiState by mutableStateOf(content)
         composeRule.setContent {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, about, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
+                SettingsScreen(uiState, about, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
             }
         }
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
@@ -191,6 +217,7 @@ class SettingsScreenTest {
         uiState: SettingsUiState,
         onChooseLanguage: (AppLanguage) -> Unit = {},
         onSetColorMode: (ColorMode) -> Unit = {},
+        onSetAppearance: (Appearance) -> Unit = {},
         onBack: () -> Unit = {},
         about: About = this.about,
         uriHandler: (String) -> Unit = {},
@@ -200,7 +227,7 @@ class SettingsScreenTest {
         }
         CompositionLocalProvider(LocalUriHandler provides handler) {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, about, onChooseLanguage, onSetColorMode, onSaveFailedShown = {}, onBack)
+                SettingsScreen(uiState, about, onChooseLanguage, onSetColorMode, onSetAppearance, onSaveFailedShown = {}, onBack)
             }
         }
     }

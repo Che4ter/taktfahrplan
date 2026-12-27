@@ -6,6 +6,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.ScheduleSync
+import app.taktfahrplan.core.data.ScreenClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,7 +16,8 @@ class TaktfahrplanApplication : Application(), AppContainerOwner {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val container: AppContainer by lazy {
-        AppContainer(DataContainer(this, applicationScope), updates = updatesOf(this, applicationScope))
+        val clock = ScreenClock()
+        AppContainer(DataContainer(this, applicationScope, clock), clock, updatesOf(this, applicationScope))
     }
 
     override fun onCreate() {

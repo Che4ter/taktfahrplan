@@ -2,7 +2,7 @@ package app.taktfahrplan
 
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.PlanImport
-import kotlin.time.Clock
+import app.taktfahrplan.core.data.ScreenClock
 
 /**
  * Wires the app by hand and holds what lives as long as its process, such as the containers of the data layer.
@@ -10,7 +10,7 @@ import kotlin.time.Clock
  */
 class AppContainer(
     val data: DataContainer,
-    val clock: Clock = Clock.System,
+    val clock: ScreenClock,
     val updates: Updates = NoUpdates,
 ) {
     /** Here, because one screen imports and another one offers to undo it. */

@@ -8,7 +8,9 @@ import kotlin.time.Instant
 
 class ScheduleFilterTest {
     private val saal = Room(RoomId("saal"), "Saal Zuse", Hall.A1, null)
-    private val rooms = mapOf(saal.id to saal)
+    private val access = Room(RoomId("access"), "access", Hall.A4, null)
+    private val workshop = Room(RoomId("workshop"), "Workshop", Hall.A4, null)
+    private val rooms = listOf(saal, access, workshop).associateBy { it.id }
     private val noPlan = Plan(picks = emptyMap(), own = emptyList(), dismissed = emptySet())
 
     @Test
@@ -118,6 +120,22 @@ class ScheduleFilterTest {
         )
 
         assertIds(listOf("nowhere", "unlisted-room"), sessions, ScheduleFilter(halls = setOf(Hall.Unknown)))
+    }
+
+    @Test
+    fun filter_stage_passesItsSessionsOnly() {
+        val sessions = listOf(session("on-stage", roomId = access.id), session("in-a1"), session("nowhere", roomId = null))
+
+        assertIds(listOf("on-stage"), sessions, ScheduleFilter(stages = setOf("access")))
+        assertIds(emptyList(), sessions, ScheduleFilter(stages = setOf("fork")))
+        assertIds(listOf("on-stage", "in-a1"), sessions, ScheduleFilter(stages = setOf("access"), halls = setOf(Hall.A1)))
+    }
+
+    @Test
+    fun filter_hall_meansItsOtherRooms() {
+        val sessions = listOf(session("on-stage", roomId = access.id), session("workshop", roomId = workshop.id))
+
+        assertIds(listOf("workshop"), sessions, ScheduleFilter(halls = setOf(Hall.A4)))
     }
 
     private val clock = listOf("06:00", "01:30", "02:00", "12:00", "21:59", "22:00", "23:30")
@@ -272,6 +290,18 @@ class ScheduleFilterTest {
     }
 
     @Test
+    fun filter_query_findsStageByWhatPeopleCallIt() {
+        val sessions = listOf(
+            session("on-stage", roomId = access.id),
+            session("about-access", title = "Access control", roomId = workshop.id),
+        )
+
+        assertIds(listOf("on-stage", "about-access"), sessions, ScheduleFilter(query = "access"))
+        assertIds(listOf("on-stage"), sessions, ScheduleFilter(query = "saal access"))
+        assertIds(listOf("on-stage"), sessions, ScheduleFilter(query = "Hall access"))
+    }
+
+    @Test
     fun filter_query_requiresEveryWord() {
         assertIds(listOf("title"), searchable, ScheduleFilter(query = "  anfänger \t LÖT "))
         assertIds(emptyList(), searchable, ScheduleFilter(query = "löten funkwellen"))
@@ -333,6 +363,7 @@ class ScheduleFilterTest {
             tracks = setOf(Track.Art),
             languages = setOf("de", "en"),
             halls = setOf(Hall.A1, Hall.B1),
+            stages = setOf("access"),
             startFrom = LocalTime(12, 0),
             startUntil = LocalTime(14, 0),
             onlyWithoutRecording = true,
