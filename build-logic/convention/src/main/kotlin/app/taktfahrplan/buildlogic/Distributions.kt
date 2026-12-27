@@ -6,6 +6,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.tasks.CacheableTask
@@ -65,9 +66,9 @@ internal fun Project.checkStoreDistribution(android: ApplicationAndroidComponent
     android.onVariants(store.withBuildType("release")) { variant ->
         val verify = tasks.register<VerifyStoreDistribution>("verifyStoreDistribution") {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-            components.set(
+            modules.set(
                 variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root ->
-                    root.withDependencies().map { it.id.displayName }.sorted()
+                    root.withDependencies().mapNotNull { (it.id as? ProjectComponentIdentifier)?.projectPath }.sorted()
                 },
             )
             result.set(layout.buildDirectory.file("reports/verifyStoreDistribution.txt"))
@@ -83,7 +84,7 @@ internal abstract class VerifyStoreDistribution : DefaultTask() {
     abstract val mergedManifest: RegularFileProperty
 
     @get:Input
-    abstract val components: ListProperty<String>
+    abstract val modules: ListProperty<String>
 
     @get:OutputFile
     abstract val result: RegularFileProperty
@@ -92,7 +93,7 @@ internal abstract class VerifyStoreDistribution : DefaultTask() {
     fun verify() {
         val manifest = mergedManifest.get().asFile.readText()
         val found = UPDATE_PERMISSIONS.filter { it in manifest } +
-            components.get().filter { component -> UPDATE_MODULES.any { component == "project $it" } }
+            modules.get().filter { it in UPDATE_MODULES }
         if (found.isNotEmpty()) {
             throw GradleException("The store distribution must not update itself, but contains ${found.joinToString()}.")
         }
