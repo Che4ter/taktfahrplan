@@ -28,6 +28,13 @@ class BackgroundFailuresTest {
     }
 
     @Test
+    fun backgroundFailure_error_endsEveryBuild() {
+        listOf(true, false).forEach { isDebug ->
+            assertThrows(OutOfMemoryError::class.java) { handle(OutOfMemoryError(), isDebug) }
+        }
+    }
+
+    @Test
     fun backgroundFailure_debug_onlyTheStorageMayFail() {
         handle(SQLiteFullException(), isDebug = true)
         handle(StorageException(mistake), isDebug = true)

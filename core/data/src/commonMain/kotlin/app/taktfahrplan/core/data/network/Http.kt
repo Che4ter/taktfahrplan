@@ -37,7 +37,7 @@ internal fun Response.retryAfter(now: Instant): Duration? {
 }
 
 /** The schedule had 4 MiB for 1270 events, and it grows with every session and every longer description. */
-internal const val MAX_SCHEDULE_BYTES: Long = 32L * 1024 * 1024
+internal const val MAX_SCHEDULE_BYTES: Long = 16L * 1024 * 1024
 
 /** Far more than the lists of streams and recordings have. */
 internal const val MAX_MEDIA_BYTES: Long = 8L * 1024 * 1024
