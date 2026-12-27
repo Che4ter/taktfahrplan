@@ -75,8 +75,6 @@ internal fun CalendarPane(
     state: ScheduleUiState.Content,
     day: CalendarDay,
     zoomState: CalendarZoomState,
-    /** Not while it leaves the screen for another day. */
-    isCurrent: Boolean = true,
     onOpenSession: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
     onSetTurnedDown: (SessionId, Boolean) -> Unit,
@@ -86,6 +84,8 @@ internal fun CalendarPane(
     onSelectDay: (CongressDay) -> Unit,
     onFilter: () -> Boolean,
     modifier: Modifier = Modifier,
+    /** Not while it leaves the screen for another day. */
+    isCurrent: Boolean = true,
 ) {
     val style = rememberCalendarStyle()
     var openHour by rememberSaveable { mutableStateOf<String?>(null) }

@@ -82,6 +82,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val PANE = "pane"
@@ -207,6 +208,55 @@ class CalendarPaneTest {
         composeRule.runOnIdle {
             assertEquals(listOf(block.row.id), opened)
             assertEquals(state.leftColumn().roundToInt().toFloat(), state.leftColumn(), 0.01f)
+        }
+    }
+
+    /** Such a flick runs out at the column by itself, without a spring. */
+    @Test
+    fun flick_sideways_countsAsArrivedForItsLastBit() {
+        val state = CalendarZoomState()
+        show(state)
+        composeRule.mainClock.autoAdvance = false
+        touch { swipe(Offset(800f, 1000f), Offset(400f, 1000f), durationMillis = 120) }
+        val frames = mutableListOf<Pair<Float, Boolean>>()
+        while (state.motion == CalendarZoomState.Motion.Scroll) {
+            frames += state.leftColumn() to state.isArriving
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+
+        val end = state.leftColumn()
+        val (last, before) = frames.partition { (column, _) -> abs(column - end) < 0.095f }
+        assertTrue("$frames", last.size > 3 && last.all { it.second })
+        assertTrue("$frames", before.filter { (column, _) -> abs(column - end) > 0.105f }.none { it.second })
+    }
+
+    @Test
+    fun tap_onASessionRightAfterOneBesideIt_atTitles_opensTheSession() = tapBesideThenOnASession(ZoomLevel.Titles)
+
+    @Test
+    fun tap_onASessionRightAfterOneBesideIt_atDetails_opensTheSession() = tapBesideThenOnASession(ZoomLevel.Details)
+
+    private fun tapBesideThenOnASession(level: ZoomLevel) {
+        val state = CalendarZoomState(zoom = level.zoom())
+        show(state)
+        val inView = checkNotNull(state.day).items.associateWith { state.boundsOf(it).translate(-state.scrollX, -state.scrollY) }
+        val (block, bounds) = inView.entries.first { (item, bounds) ->
+            val below = Offset(bounds.center.x, bounds.bottom + 25f)
+            item is SessionItem && bounds.left > 0 && below.x < 800 && bounds.bottom > 200 && below.y < 1200 && bounds.height > 130 &&
+                inView.values.none { below in it.inflate(10f) }
+        }
+        val rail = state.scrollX - state.columnAt(0f) * state.scale.columnWidth
+        val edge = Offset(bounds.center.x + rail, bounds.bottom + state.headerHeight + stripHeight())
+
+        touch {
+            click(edge + Offset(0f, 25f))
+            advanceEventTime(100)
+            click(edge - Offset(0f, 30f))
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(listOf((block as SessionItem).row.id), opened)
+            assertEquals(level, state.level)
         }
     }
 

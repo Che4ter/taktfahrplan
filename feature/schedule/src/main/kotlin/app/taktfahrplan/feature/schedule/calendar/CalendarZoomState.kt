@@ -413,19 +413,25 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         if (!snaps) return
         val width = scale.columnWidth
         val end = snappedColumn(target / width, lastLeft) * width
-        snapEnd = end
+        arriveAt(end) { animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) } }
+    }
+
+    private var arrival: Float? = null
+
+    /** Runs [block], which moves the column at [end] to the left edge. */
+    suspend fun arriveAt(end: Float, block: suspend () -> Unit) {
+        arrival = end
         try {
-            animate(scrollX, end, velocity, motionSpec) { value, _ -> scrollBy(Offset(value - scrollX, 0f)) }
+            block()
         } finally {
-            snapEnd = null
+            // The next movement may already have begun.
+            if (arrival == end) arrival = null
         }
     }
 
-    private var snapEnd: Float? = null
-
     /** Whether the last bit of a column is left, which hardly anybody sees. The calendar looks as if it were at rest. */
     val isArriving: Boolean
-        get() = snapEnd?.let { abs(it - scrollX) < scale.columnWidth * ARRIVED } == true
+        get() = arrival?.let { abs(it - scrollX) < scale.columnWidth * ARRIVED } == true
 
     /** Scrolls without a finger. */
     suspend fun animateScrollBy(distance: Offset) = move(Motion.Scroll) {

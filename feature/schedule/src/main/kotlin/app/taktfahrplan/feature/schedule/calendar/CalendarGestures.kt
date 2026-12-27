@@ -87,7 +87,7 @@ internal class CalendarGestures(
         val isSecond = lastTap?.let { isDoubleTap(it, down) } == true
         lastTap = null
         // What lies below the finger must not take these for a tap.
-        if (stopsFling || isSecond || state.showsBars) down.consume()
+        if (stopsFling || state.showsBars) down.consume()
 
         state.isHeld = true
         val end = try {
@@ -251,10 +251,11 @@ internal class CalendarGestures(
         val distance = snappedColumn(natural / width, state.lastLeft) * width - start
         val exact = decay.velocityFor(distance)
         // Arrives at the column with nearly the velocity of the finger. If that is too different, a spring looks better.
-        if (exact.sign == -velocity.sign && exact.absoluteValue in velocity.absoluteValue * 0.6f..velocity.absoluteValue * 1.6f) {
-            flingFreely(-exact) { state.scrollBy(Offset(it, 0f)).x }
+        val runsOut = exact.sign == -velocity.sign && exact.absoluteValue in velocity.absoluteValue * 0.6f..velocity.absoluteValue * 1.6f
+        state.arriveAt(start + distance) {
+            if (runsOut) flingFreely(-exact) { state.scrollBy(Offset(it, 0f)).x }
+            state.snapToColumn(start + distance, if (state.scrollX == start) -velocity else 0f)
         }
-        state.snapToColumn(start + distance, if (state.scrollX == start) -velocity else 0f)
         return 0f
     }
 
