@@ -56,13 +56,21 @@ class NowContentTest {
 
     @Test
     fun next_withinAMinute_countsFullMinutes() {
-        val content = contentOf(
-            Schedule(listOf(talk), rooms), planOf(talk), Whereabouts(access.id, emptyList()), walking, ColorMode.Kind,
-            time = at("27T14:04") + 59.seconds, NowInput(),
-        )
+        val moment = momentOf(at("27T14:04") + 59.seconds, listOf(talk), planOf(talk), access)
+        val content = contentOf(moment, emptyMap(), emptyList(), ColorMode.Kind, NowInput())
 
         assertEquals(at("27T14:04"), content.now)
         assertEquals(Departure.LeaveIn(6.minutes), content.next?.departure)
+    }
+
+    /** The plan marks the same one, see the test of its rows. */
+    @Test
+    fun next_overlapNeedsTheEarlierDeparture_isTheLaterOne() {
+        val near = session("near", "27T14:20", "27T15:00", lounge)
+        val far = session("far", "27T14:25", "27T15:00", fork)
+
+        assertEquals(far.id, contentAt("27T14:04", listOf(near, far), planOf(near, far), room = access).next?.id)
+        assertEquals(near.id, contentAt("27T14:04", listOf(near, far), planOf(near, far), room = null).next?.id)
     }
 
     @Test
@@ -232,7 +240,7 @@ class NowContentTest {
         recent: List<RoomId> = emptyList(),
         input: NowInput = NowInput(),
         allRooms: Map<RoomId, Room> = rooms,
-    ) = contentOf(Schedule(sessions, allRooms), plan, Whereabouts(room?.id, recent), walking, ColorMode.Kind, at(time), input)
+    ) = contentOf(momentOf(at(time), sessions, plan, room, allRooms), emptyMap(), recent, ColorMode.Kind, input)
 
     private val NowUiState.Content.soon: NowList
         get() = checkNotNull(spontaneous).startingSoon

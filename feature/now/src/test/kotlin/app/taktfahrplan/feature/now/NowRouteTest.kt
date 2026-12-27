@@ -42,6 +42,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Media
@@ -100,7 +101,8 @@ class NowRouteTest {
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel = NowViewModel(
-            schedule, plan, position, FakeSettingsRepository(), media, FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            schedule, plan, position, FakeSettingsRepository(), media, FakePlanNewsRepository(),
+            WhatsNext(plan, schedule, position, clock, dispatcher) { walking }, clock, SavedStateHandle(), dispatcher,
         )
         setContent {
             TaktfahrplanTheme {

@@ -1,24 +1,19 @@
 package app.taktfahrplan.core.notifications
 
+import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.data.PlanRepository
-import app.taktfahrplan.core.data.PlanState
 import app.taktfahrplan.core.data.PositionRepository
-import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScheduleSync
 import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.StorageException
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.data.positionCountsFor
 import app.taktfahrplan.core.data.removePick
-import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
-import app.taktfahrplan.core.model.Position
-import app.taktfahrplan.core.model.Room
-import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.congressDayOf
-import app.taktfahrplan.core.model.plannedAhead
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -73,11 +68,10 @@ private val retryAfter = 3.minutes
  */
 internal class LeaveReminders(
     private val planRepository: PlanRepository,
-    private val scheduleRepository: ScheduleRepository,
+    whatsNext: WhatsNext,
     private val scheduleSync: ScheduleSync,
     positionRepository: PositionRepository,
     settingsRepository: SettingsRepository,
-    private val measuredWalks: () -> MeasuredWalks,
     private val alarms: ReminderAlarms,
     private val notifications: ReminderNotifications,
     private val memory: ReminderMemory,
@@ -105,15 +99,14 @@ internal class LeaveReminders(
 
     /** What the reminders follow from, as soon as all of it could be read. */
     private val sources: Flow<Sources> = combine(
-        planRepository.planState,
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Pair),
-        combine(positionRepository.position, positionRepository.lastSetAt, ::Pair),
+        whatsNext.outlook,
+        positionRepository.lastSetAt,
         settingsRepository.settings.map { it.reminders }.distinctUntilChanged(),
-    ) { state, (sessions, rooms), (position, positionSetAt), enabled ->
+    ) { outlook, positionSetAt, enabled ->
         when {
             !enabled -> Sources.Off
-            state !is PlanState.Readable || !sessions.haveAllPicksOf(state.plan) -> null
-            else -> Sources.On(state.plan, sessions, rooms, position, positionSetAt)
+            !outlook.isPlanRead || !outlook.sessions.haveAllPicksOf(outlook.plan) -> null
+            else -> Sources.On(outlook, positionSetAt)
         }
     }.filterNotNull()
 
@@ -266,9 +259,8 @@ internal class LeaveReminders(
     }
 
     private fun Sources.On.reminders(now: Instant): List<Reminder> =
-        // The rooms come along, because some were added after the walking times were measured.
-        plannedAhead(sessions, now, rooms[position?.roomId]?.id, plan, measuredWalks().among(rooms.values))
-            .mapNotNull { it.toReminder(rooms) }
+        outlook.plannedAhead(now)
+            .mapNotNull { it.toReminder(outlook.rooms) }
             .filter { it.start > now }
 
     /**
@@ -278,7 +270,7 @@ internal class LeaveReminders(
     private suspend fun List<Reminder>.withKnownWays(sources: Sources.On, now: Instant): List<Reminder> {
         // A position from the future means that the clock was set back, so nobody knows how old it is.
         val setAt = sources.positionSetAt?.takeIf { it <= now }
-        if (sources.position != null || setAt == null) return this
+        if (sources.outlook.position != null || setAt == null) return this
         val ways = memory.knownWays()
         val lastDue = setAt + positionCountsFor + waysOutlastPosition
         return map { reminder ->
@@ -307,7 +299,8 @@ private fun List<Session>.haveAllPicksOf(plan: Plan): Boolean {
 /** The sessions that the visitor would go to, if they were not cancelled. */
 private fun Sources.cancelled(): Set<SessionId> = when (this) {
     Sources.Off -> emptySet()
-    is Sources.On -> sessions.filter { it.cancelled && plan.picks[it.id]?.state == PickState.Going }.mapTo(HashSet()) { it.id }
+    is Sources.On -> outlook.sessions.filter { it.cancelled && outlook.plan.picks[it.id]?.state == PickState.Going }
+        .mapTo(HashSet()) { it.id }
 }
 
 private sealed interface Sources {
@@ -315,11 +308,8 @@ private sealed interface Sources {
     data object Off : Sources
 
     class On(
-        val plan: Plan,
-        val sessions: List<Session>,
-        val rooms: Map<RoomId, Room>,
-        /** `null` if there is none that still counts. */
-        val position: Position?,
+        val outlook: Outlook,
+        /** Also of a position that no longer counts. */
         val positionSetAt: Instant?,
     ) : Sources
 }

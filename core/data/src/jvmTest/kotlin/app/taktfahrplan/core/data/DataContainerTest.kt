@@ -77,7 +77,7 @@ class DataContainerTest {
         assertSame(container.mediaRepository, container.mediaRepository)
         assertSame(container.planNews, container.planNews)
         assertSame(container.scheduleSync, container.scheduleSync)
-        assertSame(container.measuredWalks, container.measuredWalks)
+        assertSame(container.whatsNext, container.whatsNext)
         job.cancelAndJoin()
     }
 
@@ -95,6 +95,9 @@ class DataContainerTest {
         container.planRepository.setPick(keynote.id, PickState.Going)
         val pick = container.planRepository.plan.first().picks.getValue(keynote.id)
         assertEquals(keynote.title to congressRooms()[keynote.roomId]?.name, pick.title to pick.place)
+        val outlook = container.whatsNext.outlook.first { it.plan.picks.isNotEmpty() }
+        val (access, inFork) = listOf("access", "fork").map { name -> outlook.rooms.values.first { it.name == name } }
+        assertEquals(false, outlook.walking.between(access.id, inFork.id)?.isEstimate)
         job.cancelAndJoin()
     }
 }

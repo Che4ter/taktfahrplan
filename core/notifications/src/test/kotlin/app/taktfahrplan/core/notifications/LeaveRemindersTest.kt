@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.notifications
 
 import app.taktfahrplan.core.data.ScheduleSync
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
@@ -24,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -835,11 +837,10 @@ class LeaveRemindersTest {
 
     private fun TestScope.reminders(schedule: FakeScheduleRepository = this@LeaveRemindersTest.schedule) = LeaveReminders(
         planRepository = plan,
-        scheduleRepository = schedule,
+        whatsNext = WhatsNext(plan, schedule, position, clock, StandardTestDispatcher(testScheduler)) { measured },
         scheduleSync = ScheduleSync(schedule, backgroundScope, clock),
         positionRepository = position,
         settingsRepository = settings,
-        measuredWalks = { measured },
         alarms = alarms,
         notifications = notifications,
         memory = memory,

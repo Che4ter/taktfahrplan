@@ -6,7 +6,6 @@ import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.network.FeedResult
 import app.taktfahrplan.core.data.network.MediaFeed
-import app.taktfahrplan.core.model.MeasuredWalks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 
@@ -22,9 +21,7 @@ public interface DataContainer {
     public val scheduleSync: ScheduleSync
     public val mediaSync: MediaSync
     public val backgroundSync: BackgroundSync
-
-    /** The first access reads a file. */
-    public val measuredWalks: MeasuredWalks
+    public val whatsNext: WhatsNext
 }
 
 /** Builds the data layer on databases and files. */
@@ -89,6 +86,6 @@ internal class StoredDataContainer(
     override val backgroundSync: BackgroundSync =
         BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
 
-    override val measuredWalks: MeasuredWalks
-        get() = RoomPlaces.bundled.measuredWalks
+    override val whatsNext: WhatsNext =
+        WhatsNext(planRepository, scheduleRepository, positionRepository, clock) { RoomPlaces.bundled.measuredWalks }
 }

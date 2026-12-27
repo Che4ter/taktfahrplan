@@ -165,7 +165,7 @@ class NowScreenshotTest {
         input: NowInput = NowInput(),
         changes: List<UnseenChange> = emptyList(),
     ) = contentOf(
-        Schedule(sessions, rooms, changes.associateBy { it.id }), plan, Whereabouts(room?.id, emptyList()), walking, ColorMode.Kind, at(time), input,
+        momentOf(at(time), sessions, plan, room, rooms, walking), changes.associateBy { it.id }, recentRooms = emptyList(), ColorMode.Kind, input,
     )
 
     @Composable
