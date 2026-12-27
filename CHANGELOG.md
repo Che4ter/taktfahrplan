@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Takes your position and pace from Congress Navi, if you have it, for walking times and reminders
+
 ## 0.0.6 (2026-12-27)
 
 - My day is yellow now, and the next event counts down

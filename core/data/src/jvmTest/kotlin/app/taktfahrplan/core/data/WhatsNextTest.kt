@@ -234,6 +234,61 @@ class WhatsNextTest {
     }
 
     @Test
+    fun place_fromNavi_goesBeforeTheRoomOfASession() = runTest {
+        given(session("before", start = noon + 10.minutes).copy(roomId = here.id), inNear, inFar)
+        position.navi = Position(near.id, PositionSource.Navi, precisionMeters = 5.0)
+        clock.advanceBy(9.minutes)
+        position.refresh()
+
+        val moment = momentAfter(3.minutes)
+
+        assertEquals(Place(near, isEstimate = false), moment.place)
+        assertEquals(Triple("before", 2.minutes, false), moment.next?.let { Triple(it.id, it.walk, it.isWalkEstimate) })
+        position.expire()
+        assertEquals(Place(here, isEstimate = true), momentAfter(1.minutes).place)
+    }
+
+    @Test
+    fun place_naviNotSure_isAnEstimateAndSoAreTheWays() = runTest {
+        given(inFar)
+        position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 30.0, isEstimate = true)
+        position.refresh()
+
+        val moment = momentAfter(1.minutes)
+
+        assertEquals(Place(here, isEstimate = true), moment.place)
+        assertEquals(20.minutes to true, moment.next?.let { it.walk to it.isWalkEstimate })
+    }
+
+    @Test
+    fun walks_paceFromNavi_areAsLongAsTheVisitorNeeds() = runTest {
+        given(inFar)
+        position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
+        position.naviSpeed = MeasuredWalks.SPEED / 2
+        position.refresh()
+
+        assertEquals(39.minutes, momentAfter(1.minutes).next?.walk)
+    }
+
+    @Test
+    fun lastStay_isTheLatestOfAllThatIsKnown() = runTest {
+        given(session("before", start = noon + 10.minutes).copy(end = noon + 40.minutes, roomId = here.id))
+        val chosen = clock.now()
+        position.setRoom(near.id)
+        assertEquals(chosen..chosen, whatsNext().outlook.first().lastStayAt(noon))
+
+        clock.advanceBy(5.minutes)
+        position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
+        position.refresh()
+        val measured = clock.now()
+        val outlook = whatsNext().outlook.first()
+
+        assertEquals(chosen..chosen, outlook.lastStayAt(noon))
+        assertEquals(measured..measured, outlook.lastStayAt(noon + 6.minutes))
+        assertEquals(noon + 10.minutes..noon + 40.minutes, outlook.lastStayAt(noon + 11.minutes))
+    }
+
+    @Test
     fun plannedAhead_sessionBegun_hasTheWaysFromThere() = runTest {
         given(session("before", start = noon + 10.minutes).copy(roomId = here.id), inFar)
         val outlook = whatsNext().outlook.first()

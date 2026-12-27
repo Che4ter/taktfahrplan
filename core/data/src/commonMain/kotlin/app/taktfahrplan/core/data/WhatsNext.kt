@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Position
+import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
@@ -48,7 +49,7 @@ public class WhatsNext(
         scheduleRepository.sessions,
         scheduleRepository.rooms,
         flow { emit(measuredWalks()) },
-        positionRepository.lastSetAt,
+        with(positionRepository) { combine(lastSetAt, lastMeasuredAt, walkingSpeed, ::Traces) },
         ::Known,
     )
 
@@ -69,21 +70,26 @@ public class WhatsNext(
         .map { (known, timed) -> Moment(now = timed.first, known.from(timed.second)) }
         .flowOn(dispatcher)
 
+    /** What there is to know about the visitor besides the position. */
+    private class Traces(val setAt: Instant?, val measuredAt: Instant?, val walkingSpeed: Double?)
+
     private class Known(
         private val planState: PlanState,
         private val sessions: List<Session>,
         private val rooms: Map<RoomId, Room>,
         private val walks: MeasuredWalks,
-        private val positionSetAt: Instant?,
+        private val traces: Traces,
     ) {
         fun from(position: Position?) = Outlook(
             plan = (planState as? PlanState.Readable)?.plan ?: Plan(emptyMap(), emptyList(), emptySet()),
             sessions = sessions,
             rooms = rooms,
             position = position,
-            positionSetAt = positionSetAt,
+            positionSetAt = traces.setAt,
             measuredWalks = walks,
             isPlanRead = planState is PlanState.Readable,
+            positionMeasuredAt = traces.measuredAt,
+            walkingSpeed = traces.walkingSpeed,
         )
     }
 }
@@ -97,14 +103,18 @@ public class Outlook(
     public val rooms: Map<RoomId, Room>,
     /** The one that still counts, if there is any. */
     public val position: Position?,
-    /** Also of a position that no longer counts. */
+    /** When the visitor chose a room, also one that no longer counts. */
     private val positionSetAt: Instant?,
     measuredWalks: MeasuredWalks,
     /** `false` as long as nobody knows whether there is anything in the [plan]. */
     public val isPlanRead: Boolean = true,
+    /** From when the last position of Congress Navi is, also of one that no longer counts. */
+    private val positionMeasuredAt: Instant? = null,
+    /** How fast the visitor walks in metres per second, or `null` if nobody knows. */
+    walkingSpeed: Double? = null,
 ) {
-    /** The walking times among all [rooms], also those that were added after the times were measured. */
-    public val walking: WalkingTimes = measuredWalks.among(rooms.values)
+    /** The walking times among all [rooms] at the pace of the visitor, also those that were added after the times were measured. */
+    public val walking: WalkingTimes = measuredWalks.among(rooms.values, walkingSpeed)
 
     /** The Going picks in a known room, in the order in which the visitor goes there. */
     private val visits: List<Session> by lazy {
@@ -120,8 +130,8 @@ public class Outlook(
     /**
      * Where the visitor is at [now], or `null` if that is unknown or no room of the schedule.
      *
-     * A session of the plan that has begun since the [position] was set says more than the position does. Like the
-     * position it counts only for some time after it, and only on the same day of the congress.
+     * A position from Congress Navi counts first. A session of the plan that has begun since the visitor chose a room says
+     * more than that room does. Like the room it counts only for some time after it, and only on the same day of the congress.
      */
     public fun placeAt(now: Instant): Place? = placeFrom(visitAt(now))
 
@@ -133,27 +143,31 @@ public class Outlook(
 
     /**
      * From when to when the visitor was last somewhere for sure or by plan, whether or not that place still counts: from
-     * the start to the end of a session, or the moment at which the position was set. `null` if there was nothing before
-     * [now], and if the position is from the future, because then nobody knows how old it is.
+     * the start to the end of a session, or the moment at which the position was set or measured. `null` if there was
+     * nothing before [now], and if the position is from the future, because then nobody knows how old it is.
      */
-    public fun lastStayAt(now: Instant): ClosedRange<Instant>? =
-        lastVisitAt(now)?.let { it.start..it.end } ?: positionSetAt?.takeIf { it <= now }?.let { it..it }
+    public fun lastStayAt(now: Instant): ClosedRange<Instant>? {
+        val moments = listOfNotNull(positionSetAt, positionMeasuredAt).filter { it <= now }.map { it..it }
+        return (listOfNotNull(lastVisitAt(now)?.let { it.start..it.end }) + moments).maxByOrNull { it.start }
+    }
 
     private fun lastVisitAt(now: Instant, before: Session? = null): Session? = visits
         .lastOrNull { it.start <= now && it != before }
         ?.takeIf { positionSetAt == null || it.start > positionSetAt }
 
+    /** `null` while Congress Navi says where the visitor is, because then the plan need not. */
     private fun visitAt(now: Instant, before: Session? = null): Session? = lastVisitAt(now, before)
+        ?.takeIf { position?.source != PositionSource.Navi }
         ?.takeIf { now - it.end < positionCountsFor && congressDayOf(it.start) == congressDayOf(now) }
 
     private fun placeFrom(visit: Session?): Place? = if (visit != null) {
         Place(rooms.getValue(checkNotNull(visit.roomId)), isEstimate = true)
     } else {
-        position?.roomId?.let(rooms::get)?.let { Place(it, isEstimate = false) }
+        position?.let { rooms[it.roomId] }?.let { Place(it, position.isEstimate) }
     }
 
     private fun NextUp.seenAt(now: Instant): NextUp {
-        val visit = visitAt(now) ?: return this
+        val visit = visitAt(now) ?: return copy(isWalkEstimate = isWalkEstimate || walk != null && placeAt(now)?.isEstimate == true)
         if ((item as? PlanItem.Picked)?.session != visit) return copy(isWalkEstimate = walk != null)
         // Those who are late for it are still on the way from where they were before.
         val from = placeFrom(visitAt(now, before = visit))
@@ -165,7 +179,10 @@ public class Outlook(
 /** Where the visitor is. */
 public data class Place(
     val room: Room,
-    /** Whether nobody has said so, and it only follows from the plan. Then every way from here is an estimate too. */
+    /**
+     * Whether nobody knows for sure, because it only follows from the plan or the position is not precise enough. Then
+     * every way from here is an estimate too.
+     */
     val isEstimate: Boolean,
 )
 

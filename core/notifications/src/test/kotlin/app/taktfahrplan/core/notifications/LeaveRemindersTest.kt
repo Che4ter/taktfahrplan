@@ -22,6 +22,7 @@ import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
@@ -913,7 +914,7 @@ class LeaveRemindersTest {
         val reminders = planned(talk)
         reminders.reschedule()
 
-        position.update(Position(roomId = null, PositionSource.Wifi, precisionMeters = 30.0))
+        position.setRoom(modify.id)
         reminders.reschedule()
         assertEquals(mapOf("talk" to at("14:10")), alarms.times)
 
@@ -1062,6 +1063,53 @@ class LeaveRemindersTest {
         assertEquals(emptyMap<String, Instant>(), alarms.times)
     }
 
+    /** Congress Navi has seen the visitor in another place than the one they had chosen. */
+    @Test
+    fun alarm_naviKnowsThePlace_hasTheWayFromThere() = runTest {
+        val reminders = planned(talk, from = modify.id)
+        reminders.reschedule()
+        assertEquals(mapOf("talk" to at("14:10")), alarms.times)
+        moveTo("14:05")
+        position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
+
+        reminders.onAlarm(null)
+
+        assertEquals(at("14:10"), notifications["talk"]?.leaveAt)
+        assertEquals(listOf("talk"), notifications.alerts)
+    }
+
+    /** The place itself is in no file, so after a restart only what followed from it is left. */
+    @Test
+    fun alarm_naviPlaceExpired_keepsTheLeavingTime() = runTest {
+        val reminders = planned(talk, from = null)
+        position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
+        position.refresh()
+        reminders.reschedule()
+        val alarm = alarms.reminders.single()
+        assertEquals(mapOf("talk" to at("13:55")), alarms.times)
+        position.navi = null
+        position.expire()
+
+        moveTo("13:55")
+        reminders().onAlarm(alarm)
+
+        assertEquals(at("14:10"), notifications["talk"]?.leaveAt)
+    }
+
+    @Test
+    fun alarm_naviHangs_remindsAllTheSame() = runTest {
+        val reminders = planned(talk)
+        reminders.reschedule()
+        position.onRefresh = { awaitCancellation() }
+        moveTo("13:55")
+
+        val before = currentTime
+        reminders.onAlarm(null)
+
+        assertEquals(listOf("talk"), notifications.ids)
+        assertEquals(1_000L, currentTime - before)
+    }
+
     private fun schedule(vararg sessions: Session) {
         schedule = FakeScheduleRepository(sessions.toList(), rooms, clock)
         plan = FakePlanRepository(schedule)
@@ -1098,6 +1146,7 @@ class LeaveRemindersTest {
         clock = clock,
         scope = backgroundScope,
         requestSync = requestedSyncs::add,
+        refreshPosition = position::refresh,
     )
 
     private fun moveTo(time: String) = clock.advanceBy(at(time) - clock.now())

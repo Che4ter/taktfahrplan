@@ -46,6 +46,7 @@ public class NotificationsContainer internal constructor(
         scope = scope,
         onShown = ::onReminded,
         requestSync = requestSync,
+        refreshPosition = data.positionRepository::refresh,
     )
 
     public val reminders: ReminderScheduler

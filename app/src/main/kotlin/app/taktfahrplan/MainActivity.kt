@@ -88,6 +88,8 @@ class MainActivity : ComponentActivity() {
         if (!visit.isRotating) {
             container.data.mediaRepository.onAppOpened()
             container.data.scheduleSync.start()
+            // Coming from Congress Navi is when it knows best where the visitor is.
+            lifecycleScope.launch { container.data.positionRepository.refresh() }
         }
         super.onStart()
     }

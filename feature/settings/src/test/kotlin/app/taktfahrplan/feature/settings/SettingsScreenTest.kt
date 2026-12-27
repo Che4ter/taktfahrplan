@@ -1,5 +1,9 @@
 package app.taktfahrplan.feature.settings
 
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
@@ -46,6 +51,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.net.URI
 
@@ -273,6 +279,31 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("To import favourites from the Fahrplan app, share them there as text with Taktfahrplan.")
             .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreen_navi_opensTheApp() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val main = ComponentName("app.congressnavi", "app.congressnavi.MainActivity")
+        shadowOf(application.packageManager).run {
+            addActivityIfNotPresent(main)
+            addIntentFilterForActivity(main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        }
+        show(content)
+
+        composeRule.onNodeWithText("Position from Congress Navi").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+
+        assertEquals(main, shadowOf(application).nextStartedActivity.component)
+        composeRule.onNodeWithText("Congress Navi is not installed").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_withoutNavi_saysSo() {
+        show(content)
+
+        composeRule.onNodeWithText("Position from Congress Navi").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Congress Navi is not installed").assertIsDisplayed()
     }
 
     @Test

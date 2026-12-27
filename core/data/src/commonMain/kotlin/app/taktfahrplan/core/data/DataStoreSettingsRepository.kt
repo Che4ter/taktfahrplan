@@ -21,7 +21,6 @@ import kotlin.concurrent.Volatile
 private val colorMode = stringPreferencesKey("color_mode")
 private val appearance = stringPreferencesKey("appearance")
 private val reminders = booleanPreferencesKey("reminders")
-private val positioning = booleanPreferencesKey("positioning")
 private val assistant = booleanPreferencesKey("assistant")
 private val scheduleView = stringPreferencesKey("schedule_view")
 private val pickHintShown = booleanPreferencesKey("pick_hint_shown")
@@ -50,7 +49,6 @@ private fun Preferences.toSettings(): Settings {
         colorMode = ColorMode.entries.find { it.name == this[colorMode] } ?: defaults.colorMode,
         appearance = Appearance.entries.find { it.name == this[appearance] } ?: defaults.appearance,
         reminders = this[reminders] ?: defaults.reminders,
-        positioning = this[positioning] ?: defaults.positioning,
         assistant = this[assistant] ?: defaults.assistant,
         scheduleView = ScheduleView.entries.find { it.name == this[scheduleView] } ?: defaults.scheduleView,
         pickHintShown = this[pickHintShown] ?: defaults.pickHintShown,
@@ -61,7 +59,6 @@ private fun MutablePreferences.set(settings: Settings) {
     this[colorMode] = settings.colorMode.name
     this[appearance] = settings.appearance.name
     this[reminders] = settings.reminders
-    this[positioning] = settings.positioning
     this[assistant] = settings.assistant
     this[scheduleView] = settings.scheduleView.name
     this[pickHintShown] = settings.pickHintShown

@@ -65,6 +65,7 @@ class DataContainerTest {
             fetchSchedule = ScheduleFeed(client, server.url("/"))::fetch,
             mediaFeed = HttpMediaFeed({ client }, server.url("/streams"), server.url("/recordings")),
             isMetered = { false },
+            readNavi = { null },
             scope = scope,
             clock = FakeClock(),
             appVersion = 1,

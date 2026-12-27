@@ -25,6 +25,13 @@ public data class Room(
 /** The levels of the indoor navigation, by their floor above the ground. */
 private val floorsOfLevels = mapOf(2 to 0, 214 to 1, 215 to 2, 216 to 3)
 
+/** How the indoor navigation writes its levels in links. */
+private val shortNamesOfLevels = mapOf(2 to "0", 213 to "z", 214 to "1", 215 to "2", 216 to "3")
+
+/** The level with this short name, such as `z`, or `null` if there is none. */
+public fun levelOfShortName(name: String): Int? =
+    shortNamesOfLevels.entries.find { it.value.equals(name, ignoreCase = true) }?.key
+
 /** Rooms such as `B4/1_Workshop Space 1` are named after their building and their floor. */
 private val floorInName = Regex("""^[AB]\d/(\d)_""")
 
@@ -36,4 +43,12 @@ public val Room.isMainStage: Boolean
     get() = name in mainStageNames
 
 /** A position on the venue map, in the coordinates of the indoor navigation. */
-public data class MapPoint(val level: Int, val x: Double, val y: Double)
+public data class MapPoint(val level: Int, val x: Double, val y: Double) {
+    /** Whether this is on the map of the venue at all. */
+    val isOnMap: Boolean
+        get() = level in shortNamesOfLevels && x in mapX && y in mapY
+}
+
+/** The edges of the map. */
+private val mapX = 98.0..765.0
+private val mapY = 126.0..440.0

@@ -1,37 +1,42 @@
 package app.taktfahrplan.core.model
 
+import kotlin.time.Instant
+
 /** How a position was determined. */
-public enum class PositionSource { Manual, Wifi }
+public enum class PositionSource {
+    /** The visitor chose the room. */
+    Manual,
+
+    /** Congress Navi, the navigation app, knows the place, and the room is the one next to it. */
+    Navi,
+}
 
 /** Where the visitor is. */
 public data class Position(
-    /** `null` if the place is not a known room. */
-    val roomId: RoomId?,
+    val roomId: RoomId,
     val source: PositionSource,
     /** Radius of uncertainty, or `null` if unknown. */
     val precisionMeters: Double?,
+    /** Whether the visitor can just as well be in another room, because the position is not precise enough to tell. */
+    val isEstimate: Boolean = false,
 )
 
-/** The outcome of trying to locate the visitor. */
-public sealed interface LocateResult {
-    /** A position was determined. */
-    public data class Found(val position: Position) : LocateResult
+/** What Congress Navi says about the visitor. */
+public data class NaviPosition(
+    val point: MapPoint,
+    val accuracyMeters: Double,
+    val measuredAt: Instant,
+    /** How fast the visitor walks in metres per second, or `null` if Congress Navi does not say. */
+    val walkingSpeed: Double?,
+)
 
-    /** The location service does not know this place. */
-    public data object NotFound : LocateResult
-
-    /** The location service could not be asked. */
-    public data object Unavailable : LocateResult
-
-    /** The app may not access the location. */
-    public data object PermissionMissing : LocateResult
-
-    /** The app may only access the approximate location. */
-    public data object ApproximateOnly : LocateResult
-
-    /** Location is turned off on the device. */
-    public data object LocationOff : LocateResult
-
-    /** The visitor has turned locating off in the app. */
-    public data object Disabled : LocateResult
+/** The one of the [rooms] that this position is next to, or `null` if there is none nearby. */
+public fun NaviPosition.toPosition(rooms: Collection<Room>): Position? {
+    val nearest = nearestRoom(point, rooms) ?: return null
+    return Position(
+        roomId = nearest.id,
+        source = PositionSource.Navi,
+        precisionMeters = accuracyMeters,
+        isEstimate = nearest.metersToSecond != null && accuracyMeters > nearest.metersToSecond,
+    )
 }

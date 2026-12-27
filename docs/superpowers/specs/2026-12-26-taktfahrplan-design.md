@@ -17,7 +17,7 @@ Spec review: fix-spec (2026-12-26, Befunde eingearbeitet, siehe «Review» am Sc
 | Account | keiner, kein Tracking, kein eigener Server |
 | Sprachen | `values` Englisch (Default), `values-de` Hochdeutsch mit ss und «». Umschaltbar in der App. |
 | DI | manuell mit Containern (agent-buenzli `di-manual`). Kleiner Graph, kein Codegen nötig. |
-| Reihenfolge | 1. Programm als Liste mit Merken (sofort nutzbar), 2. Kalender, 3. Mein Tag, 4. Jetzt und Benachrichtigungen, 5. Ortung, 6. Gemini. Danach on-device AI, Widget und zuletzt Orte. Der Kongress startet am 27.12., darum kommt früh eine brauchbare APK und der Rest als Update. |
+| Reihenfolge | 1. Programm als Liste mit Merken (sofort nutzbar), 2. Kalender, 3. Mein Tag, 4. Jetzt und Benachrichtigungen, 5. Position aus Congress Navi, 6. Gemini. Danach on-device AI, Widget und zuletzt Orte. Der Kongress startet am 27.12., darum kommt früh eine brauchbare APK und der Rest als Update. |
 
 ## Struktur nach Googles Modularisierung
 
@@ -32,13 +32,12 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | `:core:navigation` | KMP (android, jvm) | Navigation-Keys aller Screens, damit Features einander öffnen können, ohne voneinander abzuhängen | model |
 | `:core:ui` | Android | geteilte Event-Zeile, Farbe und Icon pro Art und Track, Formatierung von Zeit und Ort | designsystem, model |
 | `:core:notifications` | Android | Alarme, Live Update, Kanäle | model, data |
-| `:core:positioning` | Android | WLAN-Scan, RTT, c3nav-Client. Liefert Messungen an `PositionRepository` in `:core:data`. | model, data |
 | `:core:testing` | KMP (android, jvm) | Fakes, übersetzte Fixture des echten Feeds als `List<Session>`, Testuhr | model, data |
 | `:feature:schedule` | Android | Kalender, Liste, Filter | core:ui, data |
 | `:feature:event` | Android | Detail | core:ui, data |
 | `:feature:plan` | Android | Mein Tag, Vorsortieren, Nachschauen | core:ui, data |
 | `:feature:now` | Android | Nächster Termin, Spontansuche | core:ui, data |
-| `:feature:settings` | Android | Sprache, Benachrichtigungen, Ortung, Assistent | core:ui, data |
+| `:feature:settings` | Android | Sprache, Benachrichtigungen, Position, Assistent | core:ui, data |
 | `:feature:assistant` | Android | AppFunctions für Gemini | data |
 
 `:core:data` ist KMP, weil Room-Tests so ohne Emulator auf der JVM laufen (KTTEST-18). In dieser Umgebung gibt es keinen Emulator.
@@ -97,13 +96,15 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
 - **Aufzeichnung da:** gebündelt, höchstens einmal am Tag, nur für die Nachschau-Liste.
 - Exakte Alarme über `USE_EXACT_ALARM` (Kalender-App). Im Manifest zudem `POST_PROMOTED_NOTIFICATIONS` für Live Updates und `RECEIVE_BOOT_COMPLETED` für den Neustart. Sind Live Updates abgeschaltet (`canPostPromotedNotifications`), kommt eine normale Benachrichtigung.
 
-## Ortung
+## Position
 
-- Weg wie in der offiziellen c3nav-App: WLAN-Scan, optional RTT, Auswertung durch `POST https://40c3.c3nav.de/api/v2/positioning/locate/`. Der Gast-Key kommt von `GET /auth/session/`, ohne Account.
-- Aus Ebene und Koordinate wird der nächste Raum bestimmt. Damit rechnen «Jetzt» und die Erinnerungen.
-- **Offen:** Am 26.12. antwortete der Dienst auf zwei Testanfragen mit HTTP 500. Ob er am Kongress läuft, zeigt sich erst vor Ort.
-- **Fallback:** Raum von Hand wählen. Die App ist ohne Ortung voll nutzbar.
-- **Privacy:** standardmässig aus. Vor dem ersten Mal erklärt die App, dass sichtbare Access Points an c3nav gehen. Kein Verlauf, kein Scan im Hintergrund.
+- Die App ortet nicht selbst. Wo man ist, weiss Congress Navi, die andere App, und Taktfahrplan liest es über deren `ContentProvider`. Beide Apps erkennen einander am Zertifikat, darum wird niemand gefragt und es gibt keinen Schalter.
+- Gelesen wird, wenn die App in den Vordergrund kommt, und direkt vor einer Erinnerung. Eine Messung zählt 15 Minuten.
+- Daraus wird der nächste Raum bestimmt, höchstens 50 m entfernt. Damit rechnen «Jetzt» und die Erinnerungen. Ist die Messung ungenauer als der Abstand zum zweitnächsten Raum, steht der Raum als Vermutung da.
+- **Reihenfolge:** ein Raum, der nach der Messung von Hand gewählt wurde, dann Congress Navi, dann der Raum des zuletzt begonnenen Dabei-Events.
+- **Tempo:** Congress Navi sagt auch, wie schnell man geht. Danach richten sich die Wege, solange die Position zählt.
+- **Fallback:** Raum von Hand wählen. Ohne Congress Navi, ohne Position und bei jedem Fehler dort ist alles, wie wenn es die andere App nicht gäbe.
+- **Privacy:** Der Ort bleibt auf dem Handy und nur im Arbeitsspeicher. Gespeichert wird einzig, wann zuletzt gemessen wurde. Kein Verlauf.
 
 ## Gemini über AppFunctions
 
@@ -116,14 +117,14 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
 | Berechtigung | Wann gefragt | Ohne sie |
 |---|---|---|
 | `POST_NOTIFICATIONS` | beim ersten «Dabei» | Plan ohne Erinnerung |
-| `ACCESS_FINE_LOCATION`, `NEARBY_WIFI_DEVICES` | beim Tippen auf «Standort ermitteln» | Raum von Hand wählen, ebenso bei nur ungefährem Standort oder ausgeschalteter Ortung im System |
+| `app.congressnavi.permission.READ_POSITION` | nie, Congress Navi gibt sie nur dieser App | Raum von Hand wählen |
 
 ## Accessibility, Layout, Tests
 
 - TalkBack muss die vier Flows Programm sichten, Vorsortieren, Tag planen und Spontan schaffen. Die Liste ist die gleichwertige Alternative zum Kalender, Wischen hat immer Knöpfe.
 - Compact zuerst, ab Medium Liste und Detail nebeneinander (Adaptive Tier 3).
 - Reine Logik und Repositories: JVM-Tests gegen eine Fixture des echten Feeds. Screens: Roborazzi hell, dunkel, breit und mit Schrift 200%, mit Accessibility-Check.
-- Pinch-Gefühl, Live Updates und Ortung lassen sich nur auf einem echten Gerät prüfen.
+- Pinch-Gefühl, Live Updates und die Position aus Congress Navi lassen sich nur auf einem echten Gerät prüfen.
 
 ## Nicht in diesem Plan
 
