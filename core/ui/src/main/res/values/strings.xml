@@ -48,6 +48,10 @@
     <string name="floor_upper">upper floor</string>
     <string name="floor_number">level %1$d</string>
     <string name="place_not_set">Location not set</string>
+    <!-- Heading above rooms whose hall is not known, or that are not one of the big halls -->
+    <string name="other_rooms">Other rooms</string>
+    <!-- What the visitor entered into the plan themselves. Stands where events have a place, and above the form for a new one. -->
+    <string name="own_entry">Own entry</string>
     <string name="language_not_set">Language not set</string>
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Show details</string>
@@ -57,6 +61,7 @@
     <!-- The visitor turned it down, and it is shown all the same -->
     <string name="session_dismissed">Dismissed</string>
     <string name="session_not_recorded">Not recorded</string>
+    <string name="session_recorded">Will be recorded</string>
     <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
     <string name="session_pick">Plan “%1$s”</string>
     <string name="pick_going">Going</string>

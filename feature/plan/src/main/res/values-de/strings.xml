@@ -32,9 +32,6 @@
     <string name="plan_empty_past">Für diesen Tag ist nichts geplant.</string>
     <!-- Actions on entries of the timeline -->
     <string name="plan_add_own">Eigenen Eintrag hinzufügen</string>
-    <string name="plan_edit_own">Eintrag bearbeiten</string>
-    <!-- Stands where other entries have a place -->
-    <string name="plan_own_entry">Eigener Eintrag</string>
     <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
     <string name="plan_walk">%1$s Weg</string>
     <string name="plan_walk_to">%1$s Weg bis %2$s</string>
@@ -74,7 +71,6 @@
     <!-- What the screen reader says for the button, with the whole suggestion -->
     <string name="plan_apply_this">Übernehmen. %1$s</string>
     <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
-    <string name="own_new">Eigener Eintrag</string>
     <string name="own_edit">Eintrag bearbeiten</string>
     <string name="own_title">Titel</string>
     <string name="own_title_missing">Gib einen Titel ein.</string>
@@ -104,7 +100,6 @@
     <string name="shortlist_no">Nein</string>
     <string name="shortlist_maybe">Vielleicht</string>
     <string name="shortlist_going">Dabei</string>
-    <string name="shortlist_recorded">Aufzeichnung geplant</string>
     <!-- Titles in quotes, joined like a list -->
     <string name="shortlist_overlaps">Überschneidet sich mit %1$s</string>
     <!-- The same for what the visitor marked as Maybe -->

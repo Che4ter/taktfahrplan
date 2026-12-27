@@ -48,6 +48,10 @@
     <string name="floor_upper">OG</string>
     <string name="floor_number">%1$d. OG</string>
     <string name="place_not_set">Ort offen</string>
+    <!-- Heading above rooms whose hall is not known, or that are not one of the big halls -->
+    <string name="other_rooms">Weitere Räume</string>
+    <!-- What the visitor entered into the plan themselves. Stands where events have a place, and above the form for a new one. -->
+    <string name="own_entry">Eigener Eintrag</string>
     <string name="language_not_set">Sprache offen</string>
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Details anzeigen</string>
@@ -57,6 +61,7 @@
     <!-- The visitor turned it down, and it is shown all the same -->
     <string name="session_dismissed">Aussortiert</string>
     <string name="session_not_recorded">Keine Aufzeichnung</string>
+    <string name="session_recorded">Aufzeichnung geplant</string>
     <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
     <string name="session_pick">«%1$s» einplanen</string>
     <string name="pick_going">Dabei</string>

@@ -47,6 +47,7 @@ import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.weekdayText
 import kotlin.time.Duration
+import app.taktfahrplan.core.ui.R as UiR
 
 private const val MAX_FONT_SCALE_BESIDE_BADGE = 1.3f
 
@@ -163,7 +164,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
             Text(next.speakers, color = variant, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
         }
         val place = if (next.id == null && next.room == null) {
-            stringResource(R.string.next_own_entry)
+            stringResource(UiR.string.own_entry)
         } else {
             placeText(next.room, next.locationText)
         }

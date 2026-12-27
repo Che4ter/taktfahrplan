@@ -21,17 +21,15 @@
     <string name="badge_running_before">started</string>
     <string name="badge_running_after">min ago</string>
     <string name="badge_hours_minutes">%1$d h %2$02d</string>
-    <!-- What the screen reader says for the badge. The argument is a duration in full words, such as 6 minutes. -->
-    <string name="spoken_leave_in">Leave in %1$s</string>
-    <string name="spoken_leave_now">Leave now</string>
-    <string name="spoken_starts_in">Starts in %1$s</string>
+    <!-- In the rows of the lists, and what the screen reader says for the badge. The argument is a duration in full words, such as 6 minutes. -->
+    <string name="leave_in">Leave in %1$s</string>
+    <string name="leave_now">Leave now</string>
+    <string name="starts_in">Starts in %1$s</string>
     <string name="spoken_starts_now">Starts now</string>
     <string name="spoken_running">Started %1$s ago</string>
 
     <!-- The next event. The first argument is its start such as 14:20, the second one its place. -->
     <string name="next_time_place">%1$s · %2$s</string>
-    <!-- Stands where other events have a place -->
-    <string name="next_own_entry">Own entry</string>
     <!-- The argument is a duration such as 10 min. -->
     <string name="next_walk">%1$s walk</string>
     <string name="next_here">You are already there</string>
@@ -62,8 +60,7 @@
     <string name="room_search">Search rooms</string>
     <string name="room_search_clear">Clear search</string>
     <string name="rooms_recent">Recently chosen</string>
-    <!-- Heading above rooms whose hall is not known -->
-    <string name="rooms_other">Other rooms</string>
+    <!-- Below the name of a room to which there are no walking times -->
     <string name="room_no_walks">Walking times unknown</string>
     <!-- The argument is what was searched for. -->
     <string name="rooms_none">No room matches “%1$s”.</string>
@@ -78,9 +75,6 @@
     <string name="starting_soon">Starting soon</string>
     <string name="running">Running now</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
-    <string name="row_leave_in">Leave in %1$s</string>
-    <string name="row_leave_now">Leave now</string>
-    <string name="row_starts_in">Starts in %1$s</string>
     <string name="row_left">%1$s left</string>
     <string name="row_with_walk">%1$s, %2$s walk</string>
     <plurals name="show_more">

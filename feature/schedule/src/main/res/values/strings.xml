@@ -90,7 +90,6 @@
     <string name="language_en">English</string>
     <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
     <string name="stage">Stage</string>
-    <string name="other_rooms">Other rooms</string>
     <string name="reset">Reset</string>
     <!-- Closes the filters. The number is what the list will show. -->
     <plurals name="show_hits">
@@ -108,8 +107,6 @@
     <!-- Header above the five big stages, and a shorter word for narrow columns -->
     <string name="calendar_main_stages">Main stages</string>
     <string name="calendar_main_stages_short">Main</string>
-    <!-- Header above rooms whose hall is not known -->
-    <string name="calendar_other_rooms">Other rooms</string>
     <!-- Header above events without a room, which may still say where they are -->
     <string name="calendar_no_room">No room</string>
     <!-- Short for Foyer East and for Central Entrance, at most four letters -->

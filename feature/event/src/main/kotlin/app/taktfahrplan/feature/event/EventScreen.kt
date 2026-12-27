@@ -385,7 +385,7 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
         }
         when {
             session.cancelled || content.media is MediaState.Recorded || content.media == MediaState.RecordingPending -> Unit
-            session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(R.string.event_recording_planned))
+            session.recordingPlanned -> Fact(TaktfahrplanIcons.Recording, stringResource(UiR.string.session_recorded))
             // Elsewhere nobody expects a recording.
             session.kind == SessionKind.MainStage ->
                 Fact(TaktfahrplanIcons.NotRecorded, stringResource(UiR.string.session_not_recorded))

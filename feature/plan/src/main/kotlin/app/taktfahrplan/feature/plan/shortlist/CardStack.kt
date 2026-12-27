@@ -338,7 +338,7 @@ private fun CardContent(card: ShortlistCard, colorMode: ColorMode, onOpen: () ->
             val place = placeText(card.room, session.locationText)
             Fact(withStrongPlace(place, place), TaktfahrplanIcons.Place, colors.onContainerVariant, Modifier.speaksPlace(place))
             if (session.recordingPlanned) {
-                Fact(stringResource(R.string.shortlist_recorded), TaktfahrplanIcons.Recording, colors.onContainerVariant)
+                Fact(stringResource(UiR.string.session_recorded), TaktfahrplanIcons.Recording, colors.onContainerVariant)
             } else if (session.canOnlyBeSeenLive) {
                 Fact(stringResource(UiR.string.session_not_recorded), TaktfahrplanIcons.NotRecorded, colors.onContainerVariant)
             }

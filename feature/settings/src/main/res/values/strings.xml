@@ -49,5 +49,4 @@
     <string name="settings_source_media">Streams and recordings from media.ccc.de</string>
     <string name="settings_source_rooms">Walking routes and rooms with data from c3nav</string>
     <string name="settings_licenses">Licences of the libraries</string>
-    <string name="settings_no_browser">No app can open this link</string>
 </resources>

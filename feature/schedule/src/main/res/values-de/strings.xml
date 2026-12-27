@@ -90,7 +90,6 @@
     <string name="language_en">Englisch</string>
     <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
     <string name="stage">Saal</string>
-    <string name="other_rooms">Weitere Räume</string>
     <string name="reset">Zurücksetzen</string>
     <!-- Closes the filters. The number is what the list will show. -->
     <plurals name="show_hits">
@@ -109,7 +108,6 @@
     <string name="calendar_main_stages">Hauptbühnen</string>
     <string name="calendar_main_stages_short">Haupt</string>
     <!-- Header above rooms whose hall is not known -->
-    <string name="calendar_other_rooms">Weitere Räume</string>
     <string name="calendar_no_room">Ohne Raum</string>
     <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">Ost</string>

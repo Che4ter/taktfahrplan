@@ -26,14 +26,15 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,8 +50,8 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.notifications.NotificationPage
 import app.taktfahrplan.core.notifications.NotificationState
 import app.taktfahrplan.core.ui.inLanguage
+import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import app.taktfahrplan.core.ui.R as UiR
-import kotlinx.coroutines.launch
 
 /** Keeps lines at a length that reads well in a wide window. */
 internal val MaxContentWidth = 560.dp
@@ -81,8 +82,7 @@ internal fun SettingsScreen(
     }
     // Up here, so that the position outlives the moment without content after a restart.
     val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val noBrowser = stringResource(R.string.settings_no_browser)
+    val uriHandler = rememberReportingUriHandler(snackbars)
     Scaffold(
         modifier = modifier,
         topBar = { TaktfahrplanTopAppBar(stringResource(R.string.settings_title), navigationIcon = { BackButton(onBack) }) },
@@ -107,7 +107,7 @@ internal fun SettingsScreen(
                 // What can be set comes first, what is only there to read comes last.
                 DataSection()
                 Section(R.string.settings_about) {
-                    AboutSection(about, onNoBrowser = { scope.launch { snackbars.showSnackbar(noBrowser) } })
+                    CompositionLocalProvider(LocalUriHandler provides uriHandler) { AboutSection(about) }
                 }
             }
         }
