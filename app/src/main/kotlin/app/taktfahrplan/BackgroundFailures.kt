@@ -7,11 +7,12 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineExceptionHandler
 
 /**
- * Keeps work in the background from ending the app. Without it, a full or damaged storage would do so at every start.
- * In a debug build a mistake in the code still ends the app, so that somebody notices it.
+ * Keeps an exception in the background from ending the app. Without it, a full or damaged storage would do so at every
+ * start. An [Error] still ends it, because nothing works reliably after that. In a debug build every mistake in the code
+ * does too, so that somebody notices it.
  */
 internal fun backgroundFailures(isDebug: () -> Boolean) = CoroutineExceptionHandler { _, failure ->
-    if (!failure.isFromStorage() && isDebug()) throw failure
+    if (failure is Error || !failure.isFromStorage() && isDebug()) throw failure
     logFailure(failure)
 }
 

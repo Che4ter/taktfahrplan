@@ -433,38 +433,38 @@ class StoredRepositoriesTest : RepositoryContract() {
     @Test
     fun sync_smallScheduleForHours_isAccepted() = runTest {
         val stored = stored()
-        stored.sync(fresh(listOf(a, b, session("c")), etag = "one"))
+        val all = (1..7).map { session("$it") }
+        stored.sync(fresh(all, etag = "one"))
 
-        val small = fresh(listOf(a), etag = "two")
-        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
-        clock.advanceBy(2.hours)
-        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
-        clock.advanceBy(1.hours)
+        // The number of sessions changes all the time.
+        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(fresh(all.take(2), etag = "two")))
+        clock.advanceBy(6.hours - 1.seconds)
+        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(fresh(all.take(1), etag = "three")))
+        clock.advanceBy(1.seconds)
 
         val restarted = stored(stored.scheduleDatabase, stored.planDatabase)
-        assertEquals(SyncResult.Updated, restarted.sync(small))
-        assertEquals(listOf(a), restarted.schedule.sessions.first())
+        assertEquals(SyncResult.Updated, restarted.sync(fresh(all.take(3), etag = "four")))
+        assertEquals(all.take(3), restarted.schedule.sessions.first())
         assertEquals(listOf<String?>("one"), restarted.sentEtags)
     }
 
     @Test
     fun sync_smallScheduleWithBreaks_startsOver() = runTest {
         val stored = stored()
-        val others = (1..5).map { session("c$it") }
-        val whole = fresh(listOf(a, b) + others, etag = "one")
-        val small = fresh(listOf(a, b), etag = "two")
-        val smaller = fresh(listOf(a), etag = "three")
+        val all = (1..7).map { session("$it") }
+        val whole = fresh(all, etag = "one")
+        val small = fresh(all.take(2), etag = "two")
         stored.sync(whole)
 
-        for (between in listOf(whole, FeedResult.NotModified, smaller)) {
+        for (between in listOf(whole, FeedResult.NotModified)) {
             stored.sync(small)
-            clock.advanceBy(2.hours)
+            clock.advanceBy(4.hours)
             stored.sync(between)
-            clock.advanceBy(2.hours)
+            clock.advanceBy(4.hours)
             assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
             stored.sync(whole)
         }
-        assertEquals(7, stored.schedule.sessions.first().size)
+        assertEquals(all, stored.schedule.sessions.first())
     }
 
     @Test

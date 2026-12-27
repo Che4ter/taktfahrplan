@@ -149,10 +149,26 @@ class MarkdownTest {
     }
 
     @Test
+    fun markdown_hostThatOnlyBeginsLikeTheLabel_showsTheRealAddress() {
+        listOf(
+            "https://events.ccc.de_x.evil.example/",
+            "https://events.ccc.de%2eevil.example/",
+            "https://evil.example/?from=http://events.ccc.de",
+            "https://events.ccc.de\u3002evil.example/",
+        ).forEach { real ->
+            listOf("https://events.ccc.de", "events.ccc.de", "see events.ccc.de/hub for more", "(events.ccc.de)").forEach {
+                assertEquals("$it $real", listOf(real to real), markdown("[$it]($real)").links())
+            }
+        }
+    }
+
+    @Test
     fun markdown_labelOfTheSameHostOrNone_stays() {
         val address = "https://www.other.example:443/x?a=b.example"
-        listOf("other.example", "https://other.example", "www.Other.example/y", "Slides e. V.", "Version 1.2", "and/or", "v2.0")
-            .forEach { assertEquals(it, listOf(it to address), markdown("[$it]($address)").links()) }
+        listOf(
+            "other.example", "https://other.example", "www.Other.example/y", "Slides e. V.", "Version 1.2", "and/or", "v2.0",
+            "see other.example, page 2", "https://other.example/file.html", "(https://other.example).",
+        ).forEach { assertEquals(it, listOf(it to address), markdown("[$it]($address)").links()) }
     }
 
     @Test
