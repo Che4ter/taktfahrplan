@@ -8,12 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -21,6 +23,9 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,20 +34,27 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
-import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MeasuredWalks
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlaceChange
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -109,7 +121,17 @@ class PlanScreenTest {
     @Config(qualifiers = "w411dp-h500dp-420dpi")
     fun gapSheet_light() {
         composeRule.setContent {
-            TaktfahrplanTheme { Surface { GapSheetContent(firstGap(), ColorMode.Kind, onAttend = {}, onOpenSession = {}) } }
+            TaktfahrplanTheme {
+                Surface {
+                    GapSheetContent(
+                        firstGap(), ColorMode.Kind,
+                        onSetPick = { _, _ -> },
+                        onTurnDown = {},
+                        onGestureKnown = {},
+                        onOpenSession = {},
+                    )
+                }
+            }
         }
         composeRule.capture()
     }
@@ -136,6 +158,45 @@ class PlanScreenTest {
         scrollToTop()
         composeRule.onNodeWithContentDescription("Watch later, 2 events").performClick()
         composeRule.onNodeWithText(later.title).assertIsDisplayed()
+    }
+
+    /** The lecture was earlier and in another room, and one entry is cancelled. */
+    private val changed = run {
+        val place = PlaceChange(SessionPlace(lab.id, null), SessionPlace(fork.id, null))
+        val moved = PlanChange.Moved(next.id, next.title, berlin("27T13:00"), berlin("27T13:40"), next.start, next.end, place)
+        val news = listOf(
+            PlannedEvent(next, fork, PickState.Going, UnseenChange(moved, lab)),
+            PlannedEvent(gone, fork, PickState.Going, UnseenChange(PlanChange.Cancelled(gone.id, gone.title), null)),
+        )
+        content.copy(
+            changes = news,
+            rows = content.rows.map { row ->
+                if (row is PlanRow.Entry && row.key == next.id.value) PlanRow.Entry(row.entry.copy(change = news.first().change)) else row
+            },
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h900dp-420dpi")
+    fun planScreen_changes() = capture(changed)
+
+    @Test
+    fun planScreen_changes_areReadAndOpened() {
+        show(changed)
+        composeRule.onNodeWithText("2 changes in your plan").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Moved, was 13:00 to 13:40, Quantum Lab · B1").assertCountEquals(2)
+
+        composeRule.onAllNodesWithText(next.title)[0].performClick()
+        composeRule.onNodeWithText("Got it").performClick()
+        assertEquals(listOf<Any?>(next.id, changed.changes.map { it.change }), events)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp-420dpi")
+    fun planScreen_changes_comeBeforeTheCurrentTime() {
+        show(changed)
+
+        composeRule.onNodeWithText("2 changes in your plan").assertIsDisplayed()
     }
 
     @Test
@@ -200,6 +261,7 @@ class PlanScreenTest {
         show(content)
 
         composeRule.onNodeWithText("9 min walk to fork · B7").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("9 min walk to fork, B7").assertIsDisplayed()
         composeRule.onNodeWithText("9 min walk, you only have 5 min").assertIsDisplayed()
     }
 
@@ -243,6 +305,15 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_places_areSpokenWithAComma() {
+        show(content)
+        scrollToTop()
+
+        composeRule.onAllNodes(hasContentDescription("fork, B7", substring = true)).onFirst().assertExists()
+        composeRule.onAllNodes(hasContentDescription(" · ", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
     fun planScreen_gap_opensWhatFitsAndPicksIt() {
         show(content)
         composeRule.onAllNodes(hasText("No event fits")).assertCountEquals(2)
@@ -252,8 +323,25 @@ class PlanScreenTest {
         composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf<Any?>(fits.id), events)
+        assertEquals(listOf<Any?>(fits to PickState.Going), events)
         composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    @Test
+    fun planScreen_gap_offersEveryChoiceAndTheSwipes() {
+        show(content)
+        listOf<TouchInjectionScope.() -> Unit>({ swipeLeft() }, { swipeRight() }).forEach { swipe ->
+            composeRule.onNodeWithText("1 event fits").performClick()
+            composeRule.onNodeWithText(fits.title).performTouchInput(swipe)
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits to PickState.Maybe, fits to PickState.Going, fits), events)
+        assertEquals(3, timesKnown)
     }
 
     @Test
@@ -349,6 +437,7 @@ class PlanScreenTest {
         composeRule.onNodeWithText("Shift").assertExists()
     }
 
+    private var timesKnown = 0
     private var state by mutableStateOf<PlanUiState>(PlanUiState.Loading)
 
     private fun show(uiState: PlanUiState) {
@@ -371,13 +460,16 @@ class PlanScreenTest {
         PlanScreen(
             uiState = uiState,
             onSelectDay = events::add,
-            onAttend = events::add,
+            onSetPick = { session, pick -> events += session to pick },
+            onTurnDown = events::add,
+            onGestureKnown = { timesKnown++ },
             onRemovePick = events::add,
             onApply = events::add,
             onSaveOwn = events::add,
             onDeleteOwn = events::add,
             onUndo = { events += "undo" },
             onChangeShown = {},
+            onChangesSeen = events::add,
             onOpenSession = events::add,
             onOpenShortlist = events::add,
             onOpenSettings = {},
@@ -400,6 +492,7 @@ class PlanScreenTest {
         val rows = rowsOf(CongressDay.Day1, sessions.toList(), roomsById, plan, walking, now)
         return PlanUiState.Content(
             day = CongressDay.Day1,
+            changes = emptyList(),
             openCount = shortlistOf(CongressDay.Day1, sessions.toList(), plan, now).count { it.isOpen },
             conflictCount = rows.count { it is PlanRow.Conflict },
             rows = rows,

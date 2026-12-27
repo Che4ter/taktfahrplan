@@ -29,7 +29,7 @@ class PlanImportTest {
     private val schedule = FakeScheduleRepository(listOf(a, b, c), mapOf(fork.id to fork))
     private val repository = FakePlanRepository(schedule)
     private val planImport = PlanImport(repository)
-    private val all = setOf(a.id, b.id, c.id)
+    private val all = listOf(a, b, c)
 
     @Test
     fun undo_import_bringsBackExactlyThePlanBefore() = runTest {
@@ -39,7 +39,7 @@ class PlanImportTest {
         val before = repository.plan.first()
 
         planImport.add(all, PickState.Maybe)
-        assertEquals(all, repository.plan.first().picks.keys)
+        assertEquals(all.map { it.id }.toSet(), repository.plan.first().picks.keys)
         assertEquals(ImportedPicks(1, count = 2, undoFailed = false), planImport.lastImport.first())
 
         planImport.undo()
@@ -48,8 +48,19 @@ class PlanImportTest {
     }
 
     @Test
+    fun add_sessionThatWasTurnedDown_bringsItBackUntilUndone() = runTest {
+        listOf(a, b).forEach { repository.dismiss(it.repeatKey) }
+
+        planImport.add(listOf(a), PickState.Going)
+        assertEquals(setOf(b.repeatKey), repository.plan.first().dismissed)
+
+        planImport.undo()
+        assertEquals(setOf(a.repeatKey, b.repeatKey), repository.plan.first().dismissed)
+    }
+
+    @Test
     fun undo_planChangedElsewhere_keepsEverything() = runTest {
-        planImport.add(setOf(a.id, b.id), PickState.Maybe)
+        planImport.add(listOf(a, b), PickState.Maybe)
         repository.setPick(a.id, PickState.Going)
         val changed = repository.plan.first()
 
@@ -73,7 +84,7 @@ class PlanImportTest {
     @Test
     fun add_nothingNew_reportsNothing() = runTest {
         repository.setPick(a.id, PickState.Going)
-        planImport.add(setOf(a.id), PickState.Maybe)
+        planImport.add(listOf(a), PickState.Maybe)
 
         assertEquals(PickState.Going, repository.plan.first().picks[a.id]?.state)
         assertNull(planImport.lastImport.first())
@@ -95,7 +106,7 @@ class PlanImportTest {
         planImport.undo()
 
         assertTrue(assertNotNull(planImport.lastImport.first()).undoFailed)
-        assertEquals(all, repository.plan.first().picks.keys)
+        assertEquals(all.map { it.id }.toSet(), repository.plan.first().picks.keys)
 
         repository.failing = false
         planImport.undo()
@@ -131,6 +142,6 @@ class PlanImportTest {
         planImport.undo()
 
         assertNull(planImport.lastImport.first())
-        assertEquals(all, repository.plan.first().picks.keys)
+        assertEquals(all.map { it.id }.toSet(), repository.plan.first().picks.keys)
     }
 }

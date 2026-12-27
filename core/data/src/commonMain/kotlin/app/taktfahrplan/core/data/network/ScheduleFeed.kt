@@ -43,8 +43,14 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
         code == HTTP_NOT_MODIFIED -> FeedResult.NotModified
         !isSuccessful -> FeedResult.Failed(FeedError.Server)
         else -> try {
-            val programme = parseSchedule(body.string()).toProgramme(RoomPlaces.bundled)
-            FeedResult.Fresh(programme.sessions, programme.rooms, programme.skipped, programme.unlistedRooms, header("ETag"))
+            val programme = textOrNull()?.let { parseSchedule(it).toProgramme(RoomPlaces.bundled) }
+            if (programme == null) {
+                FeedResult.Failed(FeedError.Format)
+            } else {
+                FeedResult.Fresh(
+                    programme.sessions, programme.rooms, programme.skipped, programme.unlistedRooms, header("ETag"),
+                )
+            }
         } catch (_: SerializationException) {
             FeedResult.Failed(FeedError.Format)
         }

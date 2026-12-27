@@ -4,6 +4,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 
 /** A [Plan] without the copied session data, which an update of the schedule can change at any time. */
@@ -17,12 +18,19 @@ public data class PlanDecisions(
     public fun withPick(id: SessionId, state: PickState?): PlanDecisions =
         copy(picks = if (state == null) picks - id else picks + (id to state))
 
-    /** With those [ids] as [state] that are not picked yet. */
-    public fun withNewPicks(ids: Set<SessionId>, state: PickState): PlanDecisions =
-        copy(picks = ids.associateWith { state } + picks)
+    /** With [session] as [state]. If the visitor had turned it down, it and its repeats are shown again. */
+    public fun withPick(session: Session, state: PickState): PlanDecisions =
+        withPick(session.id, state).withoutDismissed(session.repeatKey)
+
+    /** With those [sessions] as [state] that are not picked yet, like [withPick]. */
+    public fun withNewPicks(sessions: Collection<Session>, state: PickState): PlanDecisions =
+        sessions.filter { it.id !in picks }.fold(this) { plan, session -> plan.withPick(session, state) }
 
     /** Without all sessions with this [repeatKey], except for the ones already picked. */
     public fun withDismissed(repeatKey: String): PlanDecisions = copy(dismissed = dismissed + repeatKey)
+
+    /** With all sessions with this [repeatKey] again. */
+    public fun withoutDismissed(repeatKey: String): PlanDecisions = copy(dismissed = dismissed - repeatKey)
 
     /** With [suggestion] applied to the sessions that are still picked. */
     public fun with(suggestion: PlanSuggestion): PlanDecisions = copy(

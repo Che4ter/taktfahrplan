@@ -36,14 +36,14 @@ import kotlinx.coroutines.yield
 class PickEditorTest {
     private val repository = FailingPlanRepository(FakePlanRepository(FakeScheduleRepository(congressSessions())))
     private val editor = PickEditor(repository)
-    private val talk = congressSessions()[0].id
-    private val other = congressSessions()[1].id
+    private val talk = congressSessions()[0]
+    private val other = congressSessions()[1]
 
     @Test
     fun toggle_notPlanned_plansAndReports() = runTest {
         editor.toggle(talk, PickState.Maybe)
 
-        assertEquals(PickState.Maybe, stateOf(talk))
+        assertEquals(PickState.Maybe, stateOf(talk.id))
         assertEquals(PickState.Maybe, assertIs<PickChange.Saved>(editor.lastChange.first()).state)
     }
 
@@ -52,7 +52,7 @@ class PickEditorTest {
         editor.toggle(talk, PickState.Maybe)
         editor.toggle(talk, PickState.Going)
 
-        assertEquals(PickState.Going, stateOf(talk))
+        assertEquals(PickState.Going, stateOf(talk.id))
     }
 
     @Test
@@ -60,36 +60,26 @@ class PickEditorTest {
         editor.toggle(talk, PickState.Going)
         editor.toggle(talk, PickState.Going)
 
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
         assertNull(assertIs<PickChange.Saved>(editor.lastChange.first()).state)
-    }
-
-    @Test
-    fun toggle_withoutState_removesAnyPick() = runTest {
-        editor.toggle(talk)
-        assertEquals(PickState.Going, stateOf(talk))
-
-        editor.set(talk, PickState.WatchLater)
-        editor.toggle(talk)
-        assertNull(stateOf(talk))
     }
 
     @Test
     fun toggle_twoOverlappingCalls_seeEachOther() = runTest {
         editor.set(talk, PickState.WatchLater)
 
-        List(2) { launch { editor.toggle(talk) } }.joinAll()
+        List(2) { launch { editor.toggle(talk, PickState.WatchLater) } }.joinAll()
 
-        assertEquals(PickState.Going, stateOf(talk))
+        assertEquals(PickState.WatchLater, stateOf(talk.id))
     }
 
     @Test
     fun set_twoOverlappingCalls_keepThePick() = runTest {
         List(2) { launch { editor.set(talk, PickState.Maybe) } }.joinAll()
-        assertEquals(PickState.Maybe, stateOf(talk))
+        assertEquals(PickState.Maybe, stateOf(talk.id))
 
         editor.set(talk, null)
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
     }
 
     @Test
@@ -103,30 +93,30 @@ class PickEditorTest {
         assertEquals(writes, repository.writes)
         assertEquals(change, editor.lastChange.first())
         editor.undo()
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
     }
 
     @Test
     fun toggle_unknownSession_reportsNothing() = runTest {
-        editor.toggle(SessionId("unknown"), PickState.Going)
+        editor.toggle(session("unknown"), PickState.Going)
 
         assertNull(editor.lastChange.first())
     }
 
     @Test
     fun remove_notPlanned_reportsNothing() = runTest {
-        editor.remove(talk)
+        editor.remove(talk.id)
 
         assertNull(editor.lastChange.first())
     }
 
     @Test
     fun undo_removedPick_bringsItBack() = runTest {
-        repository.setPick(talk, PickState.Maybe)
-        editor.remove(talk)
+        repository.setPick(talk.id, PickState.Maybe)
+        editor.remove(talk.id)
         editor.undo()
 
-        assertEquals(PickState.Maybe, stateOf(talk))
+        assertEquals(PickState.Maybe, stateOf(talk.id))
         assertNull(editor.lastChange.first())
     }
 
@@ -136,48 +126,48 @@ class PickEditorTest {
         editor.toggle(other, PickState.Going)
         editor.undo()
 
-        assertEquals(PickState.Going, stateOf(talk))
-        assertNull(stateOf(other))
+        assertEquals(PickState.Going, stateOf(talk.id))
+        assertNull(stateOf(other.id))
     }
 
     @Test
     fun undo_planChangedElsewhere_takesBackOnlyTheOwnChange() = runTest {
         editor.toggle(talk, PickState.Going)
-        repository.setPick(other, PickState.Going)
+        repository.setPick(other.id, PickState.Going)
         repository.dismiss("yoga")
 
         assertTrue(editor.undo())
-        assertNull(stateOf(talk))
-        assertEquals(PickState.Going, stateOf(other))
+        assertNull(stateOf(talk.id))
+        assertEquals(PickState.Going, stateOf(other.id))
         assertEquals(setOf("yoga"), repository.plan.first().dismissed)
     }
 
     @Test
     fun undo_sameSessionChangedElsewhere_keepsThatChange() = runTest {
         editor.toggle(talk, PickState.Going)
-        repository.setPick(talk, PickState.Maybe)
+        repository.setPick(talk.id, PickState.Maybe)
         editor.undo()
 
-        assertEquals(PickState.Maybe, stateOf(talk))
+        assertEquals(PickState.Maybe, stateOf(talk.id))
     }
 
     @Test
     fun undo_anotherWriterAtTheSameTime_losesNothing() = runTest {
         editor.toggle(talk, PickState.Going)
 
-        listOf(launch { editor.undo() }, launch { repository.setPick(other, PickState.Going) }).joinAll()
+        listOf(launch { editor.undo() }, launch { repository.setPick(other.id, PickState.Going) }).joinAll()
 
-        assertNull(stateOf(talk))
-        assertEquals(PickState.Going, stateOf(other))
+        assertNull(stateOf(talk.id))
+        assertEquals(PickState.Going, stateOf(other.id))
     }
 
     @Test
     fun set_anotherWriterAtTheSameTime_isNotPartOfTheUndo() = runTest {
-        listOf(launch { editor.set(talk, PickState.Going) }, launch { repository.setPick(other, PickState.Going) }).joinAll()
+        listOf(launch { editor.set(talk, PickState.Going) }, launch { repository.setPick(other.id, PickState.Going) }).joinAll()
         editor.undo()
 
-        assertNull(stateOf(talk))
-        assertEquals(PickState.Going, stateOf(other))
+        assertNull(stateOf(talk.id))
+        assertEquals(PickState.Going, stateOf(other.id))
     }
 
     @Test
@@ -188,13 +178,13 @@ class PickEditorTest {
         editor.set(other, PickState.Maybe)
 
         assertTrue(editor.undo())
-        assertNull(stateOf(other))
+        assertNull(stateOf(other.id))
         assertTrue(editor.undo())
         assertEquals(emptySet(), repository.plan.first().dismissed)
-        assertEquals(PickState.Going, stateOf(talk))
+        assertEquals(PickState.Going, stateOf(talk.id))
         assertTrue(editor.canUndo.first())
         assertTrue(editor.undo())
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
         assertFalse(editor.canUndo.first())
         assertFalse(editor.undo())
     }
@@ -218,9 +208,9 @@ class PickEditorTest {
         assertTrue(editor.set(talk, PickState.Going))
         assertFalse(editor.set(talk, PickState.Going))
 
-        assertEquals(PickState.Going, stateOf(talk))
+        assertEquals(PickState.Going, stateOf(talk.id))
         editor.undo()
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
     }
 
     @Test
@@ -237,14 +227,14 @@ class PickEditorTest {
     @Test
     fun apply_thenUndo_bringsEveryPickBack() = runTest {
         val third = congressSessions()[2].id
-        listOf(talk, other, third).forEach { repository.setPick(it, PickState.Maybe) }
+        listOf(talk.id, other.id, third).forEach { repository.setPick(it, PickState.Maybe) }
 
-        editor.apply(PlanSuggestion(keep = setOf(talk), watchLater = setOf(other), drop = setOf(third)))
+        editor.apply(PlanSuggestion(keep = setOf(talk.id), watchLater = setOf(other.id), drop = setOf(third)))
         assertEquals(PlanEdit.Resolved, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
-        assertEquals(listOf(PickState.Maybe, PickState.WatchLater, null), listOf(talk, other, third).map { stateOf(it) })
+        assertEquals(listOf(PickState.Maybe, PickState.WatchLater, null), listOf(talk.id, other.id, third).map { stateOf(it) })
 
         editor.undo()
-        assertEquals(List(3) { PickState.Maybe }, listOf(talk, other, third).map { stateOf(it) })
+        assertEquals(List(3) { PickState.Maybe }, listOf(talk.id, other.id, third).map { stateOf(it) })
     }
 
     @Test
@@ -269,11 +259,69 @@ class PickEditorTest {
     }
 
     @Test
+    fun turnDown_pickedSession_leavesThePlanUntilUndone() = runTest {
+        editor.set(talk, PickState.Maybe)
+        editor.set(other, PickState.Going)
+
+        assertTrue(editor.turnDown(talk))
+        assertEquals(PlanEdit.Dismissed, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        assertEquals(setOf(other.id), repository.plan.first().picks.keys)
+        assertEquals(setOf(talk.repeatKey), repository.plan.first().dismissed)
+        assertFalse(editor.turnDown(talk))
+
+        editor.undo()
+        assertEquals(PickState.Maybe, stateOf(talk.id))
+        assertEquals(emptySet(), repository.plan.first().dismissed)
+    }
+
+    @Test
+    fun showAgain_sessionTurnedDownLongAgo_canBeUndone() = runTest {
+        repository.dismiss(talk.repeatKey)
+
+        assertTrue(editor.showAgain(talk))
+        assertEquals(PlanEdit.ShownAgain, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        assertEquals(emptySet(), repository.plan.first().dismissed)
+
+        editor.undo()
+        assertEquals(setOf(talk.repeatKey), repository.plan.first().dismissed)
+    }
+
+    @Test
+    fun everyPick_sessionThatWasTurnedDown_bringsItBackUntilUndone() = runTest {
+        val picks = listOf<suspend () -> Unit>(
+            { editor.set(talk, PickState.Maybe) },
+            { editor.toggle(talk, PickState.Going) },
+        )
+        repository.dismiss(talk.repeatKey)
+
+        picks.forEach { pick ->
+            pick()
+            assertEquals(emptySet(), repository.plan.first().dismissed)
+
+            editor.undo()
+            assertEquals(setOf(talk.repeatKey), repository.plan.first().dismissed)
+            assertNull(stateOf(talk.id))
+        }
+    }
+
+    @Test
+    fun remove_repeatsTurnedDown_leavesThemOut() = runTest {
+        editor.set(talk, PickState.Going)
+        repository.dismiss(talk.repeatKey)
+
+        editor.set(talk, null)
+
+        assertEquals(setOf(talk.repeatKey), repository.plan.first().dismissed)
+    }
+
+    @Test
     fun everyEdit_storageFails_isReported() = runTest {
-        val suggestion = PlanSuggestion(keep = emptySet(), watchLater = emptySet(), drop = setOf(talk))
+        val suggestion = PlanSuggestion(keep = emptySet(), watchLater = emptySet(), drop = setOf(talk.id))
         val edits = listOf<suspend () -> Boolean>(
             { editor.set(talk, PickState.Going) },
             { editor.dismiss("yoga") },
+            { editor.turnDown(talk) },
+            { editor.showAgain(talk) },
             { editor.apply(suggestion) },
             { editor.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours)) },
             { editor.deleteOwn(1) },
@@ -293,7 +341,7 @@ class PickEditorTest {
         editor.forget(assertNotNull(editor.lastChange.first()))
         editor.undo()
 
-        assertEquals(PickState.Going, stateOf(talk))
+        assertEquals(PickState.Going, stateOf(talk.id))
         assertNull(editor.lastChange.first())
     }
 
@@ -313,20 +361,20 @@ class PickEditorTest {
         editor.toggle(talk, PickState.Going)
 
         assertFalse(assertIs<PickChange.Failed>(editor.lastChange.first()).canUndo)
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
         repository.isFailing = false
         editor.undo()
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
     }
 
     @Test
     fun remove_storageFails_keepsThePick() = runTest {
-        repository.setPick(talk, PickState.Going)
+        repository.setPick(talk.id, PickState.Going)
         repository.isFailing = true
-        editor.remove(talk)
+        editor.remove(talk.id)
 
         assertIs<PickChange.Failed>(editor.lastChange.first())
-        assertEquals(PickState.Going, stateOf(talk))
+        assertEquals(PickState.Going, stateOf(talk.id))
     }
 
     @Test
@@ -346,11 +394,11 @@ class PickEditorTest {
         editor.undo()
 
         assertTrue(assertIs<PickChange.Failed>(editor.lastChange.first()).canUndo)
-        assertEquals(PickState.Going, stateOf(talk))
+        assertEquals(PickState.Going, stateOf(talk.id))
 
         repository.isFailing = false
         editor.undo()
-        assertNull(stateOf(talk))
+        assertNull(stateOf(talk.id))
         assertNull(editor.lastChange.first())
     }
 

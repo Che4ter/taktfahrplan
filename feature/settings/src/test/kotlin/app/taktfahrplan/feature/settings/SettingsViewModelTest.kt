@@ -3,6 +3,8 @@ package app.taktfahrplan.feature.settings
 import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.Settings
+import app.taktfahrplan.core.notifications.NotificationPage
+import app.taktfahrplan.core.notifications.NotificationState
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +24,7 @@ import org.junit.Test
 class SettingsViewModelTest {
     private val repository = FakeSettingsRepository()
     private val system = FakeLanguageSettings()
+    private val notifications = FakeNotificationAccess()
 
     @Before
     fun setMainDispatcher() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -60,7 +63,7 @@ class SettingsViewModelTest {
         assertEquals(AppLanguage.System, viewModel.content.language)
 
         system.language = AppLanguage.English
-        viewModel.refreshLanguage()
+        viewModel.refresh()
 
         assertEquals(AppLanguage.English, viewModel.content.language)
         assertEquals(emptyList<AppLanguage>(), system.chosen)
@@ -108,13 +111,44 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun settingsViewModel_remindersOff_isPersisted() = runTest {
+        val viewModel = collected()
+        assertEquals(true, viewModel.content.reminders)
+
+        viewModel.setReminders(false)
+
+        assertEquals(Settings(reminders = false), repository.settings.first())
+        assertEquals(false, viewModel.content.reminders)
+    }
+
+    @Test
+    fun settingsViewModel_notificationsForbiddenOutside_isShownAfterRefresh() = runTest {
+        val viewModel = collected()
+        assertEquals(NotificationState(allowed = true, liveUpdates = true), viewModel.content.notifications)
+
+        notifications.state = NotificationState(allowed = false, liveUpdates = false)
+        viewModel.refresh()
+
+        assertEquals(notifications.state, viewModel.content.notifications)
+        assertEquals(true, viewModel.content.reminders)
+    }
+
+    @Test
+    fun settingsViewModel_openNotificationPage_leadsToTheSystem() = runTest {
+        collected().openNotificationPage(NotificationPage.Reminders)
+
+        assertEquals(listOf(NotificationPage.Reminders), notifications.opened)
+    }
+
+    @Test
     fun settingsViewModel_failedWrite_keepsTheChoiceAndSaysSoOnce() = runTest {
         val viewModel = collected()
         repository.failing = true
 
         viewModel.setColorMode(ColorMode.Track)
 
-        assertEquals(SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, Appearance.System, saveFailed = true), viewModel.content)
+        assertEquals(ColorMode.Kind, viewModel.content.colorMode)
+        assertEquals(true, viewModel.content.saveFailed)
         assertEquals(Settings(), repository.settings.first())
 
         viewModel.onSaveFailedShown()
@@ -122,7 +156,8 @@ class SettingsViewModelTest {
         assertEquals(false, viewModel.content.saveFailed)
     }
 
-    private fun viewModel(languages: LanguageSettings = system) = SettingsViewModel(repository, languages)
+    private fun viewModel(languages: LanguageSettings = system) =
+        SettingsViewModel(repository, languages, notifications)
 
     private fun TestScope.collected(languages: LanguageSettings = system): SettingsViewModel {
         val viewModel = viewModel(languages)

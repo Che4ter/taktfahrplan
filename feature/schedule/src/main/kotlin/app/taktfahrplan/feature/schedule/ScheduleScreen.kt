@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -81,8 +82,10 @@ internal fun ScheduleScreen(
     onSetView: (ScheduleView) -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     onToggleEarlier: () -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    /** The visitor has seen or used the gestures that plan a session. */
+    onGestureKnown: () -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
@@ -114,6 +117,9 @@ internal fun ScheduleScreen(
                 toolbar.state.offset = 0f
             }
             var searchOpen by rememberSaveable { mutableStateOf(uiState.searching) }
+            val snackbars = remember { SnackbarHostState() }
+            val hint = uiState.hint?.takeIf { !isScreenReaderOn() }
+            val nudges = hint == PickHint.Swipe && areAnimationsOn()
             var filterOpen by rememberSaveable { mutableStateOf(false) }
             var nowRequested by remember { mutableStateOf(false) }
             val closeSearch = {
@@ -121,6 +127,8 @@ internal fun ScheduleScreen(
                 onSearch("")
             }
 
+            // A message about the plan goes first.
+            HintLine(hint, canShow = !nudges && uiState.lastChange == null, snackbars, onSeen = onGestureKnown)
             BackHandler(enabled = searchOpen, onBack = closeSearch)
             LaunchedEffect(nowRequested, uiState) {
                 // The list for today may arrive later than the tap.
@@ -175,6 +183,7 @@ internal fun ScheduleScreen(
                         onUndo = onUndo,
                         onShown = onChangeShown,
                         modifier = Modifier.padding(bottom = ToolbarClearance),
+                        hostState = snackbars,
                     )
                 },
             ) { padding ->
@@ -186,8 +195,9 @@ internal fun ScheduleScreen(
                             day = uiState.calendar,
                             zoomState = calendarState,
                             onOpenSession = onOpenSession,
-                            onTogglePick = onTogglePick,
                             onSetPick = onSetPick,
+                            onSetTurnedDown = onSetTurnedDown,
+                            onGestureKnown = onGestureKnown,
                             onToggleHall = onToggleHall,
                             onResetFilter = onResetFilter,
                         )
@@ -199,9 +209,11 @@ internal fun ScheduleScreen(
                                 onOpenSession = onOpenSession,
                                 onExpandGroup = onExpandGroup,
                                 onToggleEarlier = onToggleEarlier,
-                                onTogglePick = onTogglePick,
                                 onSetPick = onSetPick,
+                                onSetTurnedDown = onSetTurnedDown,
                                 onResetFilter = onResetFilter,
+                                nudges = nudges,
+                                onGestureKnown = onGestureKnown,
                                 modifier = Modifier.nestedScroll(dayInView),
                             )
                         }

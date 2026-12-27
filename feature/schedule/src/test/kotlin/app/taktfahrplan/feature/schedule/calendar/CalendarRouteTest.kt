@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -28,7 +30,9 @@ import androidx.core.view.ViewCompat
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
@@ -67,7 +71,7 @@ class CalendarRouteTest {
     @Composable
     private fun Screen() {
         val viewModel = remember {
-            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), clock, savedState, Dispatchers.Main)
+            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), FakePlanNewsRepository(), clock, savedState, Dispatchers.Main)
         }
         TaktfahrplanTheme { ScheduleRoute(viewModel, onOpenSession = { opened += it }, onOpenSettings = {}) }
     }
@@ -76,7 +80,12 @@ class CalendarRouteTest {
         hasContentDescription(title, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick),
     )
 
-    private fun pick() = runBlocking { plan.plan.first().picks[talk.id]?.state }
+    private fun plan(): Plan {
+        composeRule.waitForIdle()
+        return runBlocking { plan.plan.first() }
+    }
+
+    private fun pick() = plan().picks[talk.id]?.state
 
     private fun timeInView() = checkNotNull(
         composeRule.onNodeWithContentDescription("Time of day").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription),
@@ -87,12 +96,33 @@ class CalendarRouteTest {
         composeRule.setContent { Screen() }
 
         block(TALK).performTouchInput { longClick() }
+        assertEquals(null, pick())
+        composeRule.onNodeWithText("Going").performClick()
         assertEquals(PickState.Going, pick())
         composeRule.onNodeWithText("Added to your plan").assertIsDisplayed()
 
         composeRule.onNodeWithText("Undo").performClick()
         assertEquals(null, pick())
         assertTrue(opened.isEmpty())
+    }
+
+    /** A sheet that stayed open would cover the message with the way back. */
+    @Test
+    fun hourSheet_no_canBeUndone() {
+        composeRule.setContent { Screen() }
+        composeRule.onRoot().performTouchInput { swipe(Offset(1000f, 1200f), Offset(100f, 1200f)) }
+
+        composeRule.onAllNodes(hasClickLabel("Show these events")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        // Until then it could be a double tap.
+        composeRule.mainClock.advanceTimeBy(300)
+        val stars = composeRule.onAllNodes(hasContentDescription("Plan “", substring = true))
+        stars.onFirst().performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
+
+        stars.assertCountEquals(0)
+        assertEquals(1, plan().dismissed.size)
+        composeRule.onNodeWithText("Undo").performClick()
+        assertEquals(emptySet<String>(), plan().dismissed)
     }
 
     @Test

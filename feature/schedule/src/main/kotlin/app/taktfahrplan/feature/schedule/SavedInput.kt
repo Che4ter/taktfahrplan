@@ -38,8 +38,8 @@ private class SavedInput(
     val trackNames: Set<String>,
     val languages: Set<String>,
     val hallNames: Set<String>,
-    /** The default is for what older versions of the app saved. */
-    val stageNames: Set<String> = emptySet(),
+    /** `null` in what older versions of the app saved. */
+    val stageNames: Set<String>? = null,
     val startFrom: LocalTime?,
     val startUntil: LocalTime?,
     val onlyWithoutRecording: Boolean,
@@ -78,8 +78,8 @@ private class SavedInput(
             kinds = SessionKind.entries.named(kindNames),
             tracks = Track.entries.named(trackNames),
             languages = languages,
-            stages = stageNames.intersect(mainStageNames.toSet()),
-            halls = Hall.entries.named(hallNames),
+            stages = stageNames?.intersect(mainStageNames.toSet()) ?: hallNames.flatMap { stagesOfHalls[it].orEmpty() }.toSet(),
+            halls = Hall.entries.named(if (stageNames == null) hallNames - stagesOfHalls.keys else hallNames),
             startFrom = startFrom,
             startUntil = startUntil,
             onlyWithoutRecording = onlyWithoutRecording,
@@ -94,6 +94,9 @@ private class SavedInput(
             setOfNotNull(CalendarGroup.NoRoom.takeIf { unfoldedNoRoom }),
     )
 }
+
+/** The halls that had nothing but main stages to choose, before these could be chosen themselves. */
+private val stagesOfHalls = mapOf(Hall.A4.name to setOf("access"), Hall.B7.name to setOf("distribute", "fork"))
 
 private fun Set<Enum<*>>.names(): Set<String> = mapTo(HashSet()) { it.name }
 

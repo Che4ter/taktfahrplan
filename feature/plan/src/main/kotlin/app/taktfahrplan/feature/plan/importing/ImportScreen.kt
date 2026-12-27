@@ -63,6 +63,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.ui.pickIcon
 import app.taktfahrplan.core.ui.pickName
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.withStrongPlace
@@ -284,17 +285,16 @@ private fun SharedRow(row: ImportRow, onSelect: (SessionId, Boolean) -> Unit) {
 @Composable
 private fun SharedTexts(row: ImportRow, modifier: Modifier = Modifier) {
     val place = placeText(row.room, row.locationText)
+    val timeAndPlace = stringResource(
+        R.string.import_when_and_where,
+        stringResource(UiR.string.weekday_time, weekdayText(row.start), timeRangeText(row.start, row.end)),
+        place,
+    )
     Column(modifier) {
         Text(row.title, style = MaterialTheme.typography.titleSmall)
         Text(
-            text = withStrongPlace(
-                stringResource(
-                    R.string.import_when_and_where,
-                    stringResource(UiR.string.weekday_time, weekdayText(row.start), timeRangeText(row.start, row.end)),
-                    place,
-                ),
-                place,
-            ),
+            text = withStrongPlace(timeAndPlace, place),
+            modifier = Modifier.speaksPlace(timeAndPlace),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )

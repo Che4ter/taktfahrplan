@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -30,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.notifications.NotificationPage
+import app.taktfahrplan.core.notifications.NotificationState
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
@@ -52,7 +56,13 @@ class SettingsScreenTest {
 
     private var openedLicenses = 0
     private val about = About("1.2.3", "https://example.org/releases", onOpenLicenses = { openedLicenses++ })
-    private val content = SettingsUiState.Content(AppLanguage.System, ColorMode.Kind, Appearance.System)
+    private val content = SettingsUiState.Content(
+        language = AppLanguage.System,
+        colorMode = ColorMode.Kind,
+        appearance = Appearance.System,
+        reminders = true,
+        notifications = NotificationState(allowed = true, liveUpdates = true),
+    )
 
     @Test
     fun settingsScreen_light() = capture()
@@ -62,12 +72,16 @@ class SettingsScreenTest {
     fun settingsScreen_germanDark() = capture()
 
     @Test
-    @Config(qualifiers = "de-w360dp-h1900dp-420dpi", fontScale = 2f)
+    @Config(qualifiers = "de-w360dp-h2400dp-420dpi", fontScale = 2f)
     fun settingsScreen_germanFontScale200() = capture()
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp-240dpi")
     fun settingsScreen_expanded() = capture()
+
+    @Test
+    fun settingsScreen_notificationsForbidden() =
+        capture(content.copy(notifications = NotificationState(allowed = false, liveUpdates = false)))
 
     @Test
     fun settingsScreen_choices_areRadioButtonsOfAtLeast48dp() {
@@ -113,6 +127,64 @@ class SettingsScreenTest {
         listOf("Dark", "Light", "System default").forEach { choice(it).performScrollTo().performClick() }
 
         assertEquals(listOf(Appearance.Dark, Appearance.Light, Appearance.System), chosen)
+    }
+
+    @Test
+    fun settingsScreen_reminders_isASwitchOfAtLeast48dp() {
+        val reminders = mutableListOf<Boolean>()
+        show(content, onSetReminders = reminders::add)
+
+        composeRule.onNodeWithText("Remind me to leave").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsOn()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(listOf(false), reminders)
+    }
+
+    @Test
+    fun settingsScreen_notificationRows_leadToTheSystem() {
+        val pages = mutableListOf<NotificationPage>()
+        show(content, onOpenNotificationPage = pages::add)
+
+        composeRule.onNodeWithText("Sound and display").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText("Live Updates").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+
+        assertEquals(listOf(NotificationPage.Reminders, NotificationPage.LiveUpdates), pages)
+        composeRule.onNodeWithText("Notifications are off").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_notificationsForbidden_saysSoAndLeadsToTheSystem() {
+        val pages = mutableListOf<NotificationPage>()
+        show(
+            content.copy(notifications = NotificationState(allowed = false, liveUpdates = true)),
+            onOpenNotificationPage = pages::add,
+        )
+
+        composeRule.onNodeWithText("Notifications are off").performScrollTo().performClick()
+
+        assertEquals(listOf(NotificationPage.App), pages)
+        composeRule.onNodeWithText("Sound and display").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_androidWithoutLiveUpdates_doesNotMentionThem() {
+        show(content.copy(notifications = NotificationState(allowed = true, liveUpdates = null)))
+
+        composeRule.onNodeWithText("Sound and display").assertExists()
+        composeRule.onNodeWithText("Live Updates").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_remindersOff_hidesTheirSettings() {
+        show(content.copy(reminders = false, notifications = NotificationState(allowed = false, liveUpdates = true)))
+
+        composeRule.onNodeWithText("Remind me to leave").assertIsOff()
+        listOf("Notifications are off", "Sound and display", "Live Updates").forEach {
+            composeRule.onNodeWithText(it).assertDoesNotExist()
+        }
     }
 
     @Test
@@ -164,7 +236,7 @@ class SettingsScreenTest {
         var uiState by mutableStateOf(content)
         composeRule.setContent {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, about, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
+                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
             }
         }
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
@@ -204,8 +276,8 @@ class SettingsScreenTest {
         .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check
-    private fun capture() {
-        show(content)
+    private fun capture(uiState: SettingsUiState = content) {
+        show(uiState)
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
         composeRule.onRoot().checkRoboAccessibility(
@@ -218,6 +290,8 @@ class SettingsScreenTest {
         onChooseLanguage: (AppLanguage) -> Unit = {},
         onSetColorMode: (ColorMode) -> Unit = {},
         onSetAppearance: (Appearance) -> Unit = {},
+        onSetReminders: (Boolean) -> Unit = {},
+        onOpenNotificationPage: (NotificationPage) -> Unit = {},
         onBack: () -> Unit = {},
         about: About = this.about,
         uriHandler: (String) -> Unit = {},
@@ -227,7 +301,17 @@ class SettingsScreenTest {
         }
         CompositionLocalProvider(LocalUriHandler provides handler) {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, about, onChooseLanguage, onSetColorMode, onSetAppearance, onSaveFailedShown = {}, onBack)
+                SettingsScreen(
+                    uiState = uiState,
+                    about = about,
+                    onChooseLanguage = onChooseLanguage,
+                    onSetColorMode = onSetColorMode,
+                    onSetAppearance = onSetAppearance,
+                    onSetReminders = onSetReminders,
+                    onOpenNotificationPage = onOpenNotificationPage,
+                    onSaveFailedShown = {},
+                    onBack = onBack,
+                )
             }
         }
     }

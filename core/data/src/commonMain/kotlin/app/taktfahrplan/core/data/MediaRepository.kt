@@ -18,6 +18,9 @@ public interface MediaRepository {
      */
     public suspend fun refreshStreams(maxAge: Duration = Duration.ZERO): Boolean
 
+    /** The visitor is back, so after a failed connection the next refresh need not wait. A server in trouble has its pause. */
+    public fun onAppOpened()
+
     /** Loads the recordings, with the same rules as [refreshStreams]. */
     public suspend fun refreshRecordings(maxAge: Duration = Duration.ZERO): Boolean
 }

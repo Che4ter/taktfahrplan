@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.model.SyncResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -17,11 +18,14 @@ public class ScheduleSync(
 ) {
     /** Updates the schedule in the background if the last success is missing or older than 15 minutes. */
     public fun start() {
-        scope.launch {
-            val lastSuccess = repository.syncState.first().lastSuccess
-            // An age below zero means that the clock was set back.
-            val current = lastSuccess != null && clock.now() - lastSuccess in Duration.ZERO..currentFor
-            if (!current) repository.sync()
-        }
+        scope.launch { syncIfOutdated() }
+    }
+
+    /** Does what [start] does while the caller waits, and returns whether the schedule is current now. */
+    public suspend fun syncIfOutdated(): Boolean {
+        val lastSuccess = repository.syncState.first().lastSuccess
+        // An age below zero means that the clock was set back.
+        val isCurrent = lastSuccess != null && clock.now() - lastSuccess in Duration.ZERO..currentFor
+        return isCurrent || repository.sync() !is SyncResult.Failed
     }
 }

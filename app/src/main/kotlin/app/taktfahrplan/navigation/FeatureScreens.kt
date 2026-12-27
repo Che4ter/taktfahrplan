@@ -48,6 +48,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     positionRepository = data.positionRepository,
                     settingsRepository = data.settingsRepository,
                     mediaRepository = data.mediaRepository,
+                    planNews = data.planNews,
                     measuredWalks = { data.measuredWalks },
                     clock = container.clock,
                 ),
@@ -66,6 +67,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     scheduleRepository = data.scheduleRepository,
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
+                    planNews = data.planNews,
                     clock = container.clock,
                 ),
             ),
@@ -81,6 +83,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
                     mediaRepository = data.mediaRepository,
+                    planNews = data.planNews,
                     measuredWalks = { data.measuredWalks },
                     clock = container.clock,
                 ),
@@ -116,6 +119,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                     planRepository = data.planRepository,
                     settingsRepository = data.settingsRepository,
                     mediaRepository = data.mediaRepository,
+                    planNews = data.planNews,
                     clock = container.clock,
                 ),
             ),
@@ -128,7 +132,11 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
         val context = LocalContext.current.applicationContext
         SettingsRoute(
             viewModel = viewModel<SettingsViewModel>(
-                factory = SettingsViewModel.factory(data.settingsRepository, SystemLanguageSettings(context)),
+                factory = SettingsViewModel.factory(
+                    settingsRepository = data.settingsRepository,
+                    languageSettings = SystemLanguageSettings(context),
+                    notificationAccess = container.notifications.access,
+                ),
             ),
             onBack = onBack,
             onOpenLicenses = { onNavigate(key, LicensesKey) },

@@ -9,7 +9,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -19,23 +18,25 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -64,6 +65,19 @@ class SessionRowTest {
         cancelled = false,
     )
 
+    private val moved = UnseenChange(
+        change = PlanChange.Moved(
+            id = SessionId("talk"),
+            title = "",
+            oldStart = Instant.parse("2026-12-27T13:00:00+01:00"),
+            oldEnd = Instant.parse("2026-12-27T13:40:00+01:00"),
+            newStart = Instant.parse("2026-12-27T14:20:00+01:00"),
+            newEnd = Instant.parse("2026-12-27T15:00:00+01:00"),
+            place = null,
+        ),
+        oldRoom = null,
+    )
+
     private val samples = listOf(
         talk,
         talk.copy(
@@ -71,6 +85,7 @@ class SessionRowTest {
             speakers = "Trammell Hudson",
             pick = PickState.Going,
             notRecorded = true,
+            change = moved,
         ),
         talk.copy(
             title = "3D-Wackelkarten & Moiré zum Selbermachen",
@@ -105,6 +120,7 @@ class SessionRowTest {
             speakers = "willscott",
             track = Track.Society,
             colorMode = ColorMode.Track,
+            turnedDown = true,
         ),
     )
 
@@ -149,47 +165,10 @@ class SessionRowTest {
     }
 
     @Test
-    fun sessionRow_longPress_offersTheOtherPicks() {
-        var opened = 0
-        var picked = 0
-        var chosen: PickState? = null
-        composeRule.setContent {
-            TaktfahrplanTheme {
-                SessionRow(
-                    state = talk.copy(pick = PickState.Going),
-                    onClick = { opened++ },
-                    onPick = { picked++ },
-                    onSetPick = { chosen = it },
-                )
-            }
-        }
+    fun sessionRow_screenReader_hearsThePlaceWithAComma() {
+        composeRule.setContent { TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}) } }
 
-        composeRule.onNodeWithText(talk.title).performTouchInput { longClick() }
-        composeRule.onNodeWithText("Remove from plan").assertHasClickAction()
-        composeRule.onNodeWithText("Going").assertDoesNotExist()
-        composeRule.onNodeWithText("Maybe").performClick()
-        assertEquals(PickState.Maybe, chosen)
-        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
-
-        composeRule.onNodeWithContentDescription("Plan “${talk.title}”").performTouchInput { longClick() }
-        composeRule.onNodeWithText("Watch later").performClick()
-        assertEquals(PickState.WatchLater, chosen)
-        assertEquals(0 to 0, opened to picked)
-    }
-
-    @Test
-    fun sessionRow_screenReader_hasTheOtherPicksAsActions() {
-        var chosen: PickState? = PickState.Going
-        composeRule.setContent {
-            TaktfahrplanTheme {
-                SessionRow(talk.copy(pick = PickState.Going), onClick = {}, onPick = {}, onSetPick = { chosen = it })
-            }
-        }
-
-        val actions = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Maybe", "Watch later", "Remove from plan"), actions.map { it.label })
-        composeRule.runOnIdle { actions.last().action() }
-        assertEquals(null, chosen)
+        composeRule.onNodeWithContentDescription("14:20 to 15:00, distribute, B7", useUnmergedTree = true).assertExists()
     }
 
     @Test

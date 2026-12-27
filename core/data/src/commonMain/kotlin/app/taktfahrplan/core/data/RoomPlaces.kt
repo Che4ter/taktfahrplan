@@ -25,7 +25,8 @@ internal class RoomPlaces private constructor(
     fun room(id: RoomId, name: String, stated: StatedPlace?): Room {
         val hall = hallOf(id)
         return if (hall == Hall.Unknown && stated != null) {
-            Room(id, name, stated.hall, pointOf(id), stated.floor)
+            val room = Room(id, name, stated.hall, pointOf(id))
+            if (stated.floor == null) room else room.copy(floor = stated.floor)
         } else {
             Room(id, name, hall, pointOf(id))
         }

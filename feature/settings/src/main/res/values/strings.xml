@@ -19,6 +19,18 @@
     <string name="settings_colors_kind">By kind</string>
     <string name="settings_colors_track">By track</string>
 
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_reminders">Remind me to leave</string>
+    <string name="settings_reminders_details">15 minutes before you have to go, for every event you are going to</string>
+    <string name="settings_notifications_off">Notifications are off</string>
+    <string name="settings_notifications_off_details">Android shows no reminders from this app until you allow them.</string>
+    <string name="settings_reminder_channel">Sound and display</string>
+    <string name="settings_reminder_channel_details">What Android does when a reminder comes</string>
+    <!-- The name Android uses for this kind of notification. -->
+    <string name="settings_live_updates">Live Updates</string>
+    <string name="settings_live_updates_on">The countdown also shows in the status bar and on the lock screen.</string>
+    <string name="settings_live_updates_off">Off, so reminders come as normal notifications</string>
+
     <string name="settings_data">Your data</string>
     <string name="settings_data_private">No account, no tracking. Your plan and settings stay on this phone. The app downloads the schedule, streams and recordings, all of them public, and sends nothing about you.</string>
     <string name="settings_data_transfer">Android’s device transfer takes your plan and settings along to a new phone. They are not part of cloud backups.</string>

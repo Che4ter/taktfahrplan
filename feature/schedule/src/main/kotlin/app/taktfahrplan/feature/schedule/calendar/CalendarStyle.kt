@@ -108,5 +108,8 @@ internal fun rememberCalendarStyle(): CalendarStyle {
 private val calendarIcons: List<Int> = (
     SessionKind.entries.map { sessionIcon(it, null, ColorMode.Kind) } +
         Track.entries.map { sessionIcon(SessionKind.MainStage, it, ColorMode.Track) } +
-        listOf(TaktfahrplanIcons.NotRecorded, TaktfahrplanIcons.Play, TaktfahrplanIcons.UnfoldMore, TaktfahrplanIcons.UnfoldLess)
+        listOf(
+            TaktfahrplanIcons.NotRecorded, TaktfahrplanIcons.Play, TaktfahrplanIcons.Close,
+            TaktfahrplanIcons.UnfoldMore, TaktfahrplanIcons.UnfoldLess,
+        )
     ).distinct()
