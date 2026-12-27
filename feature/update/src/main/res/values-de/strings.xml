@@ -37,5 +37,5 @@
     <string name="update_failed_installation">Android konnte das Update nicht installieren. Deine App bleibt, wie sie ist.</string>
 
     <string name="update_search">Nach Updates suchen</string>
-    <string name="update_search_hint">Beim Öffnen fragt die App github.com nach der neusten Version, normalerweise höchstens alle zwölf Stunden und nach einem Fehler schon früher. GitHub sieht dabei deine IP-Adresse und die Version dieser App.</string>
+    <string name="update_search_hint">Beim Öffnen fragt die App github.com nach der neusten Version, normalerweise höchstens einmal pro Stunde und nach einem Fehler schon früher. GitHub sieht dabei deine IP-Adresse und die Version dieser App.</string>
 </resources>
