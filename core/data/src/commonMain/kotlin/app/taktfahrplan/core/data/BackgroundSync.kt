@@ -8,6 +8,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -16,6 +18,14 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 private val mediaCurrentFor = 5.minutes
+
+/** On a network that may cost something. A bit less than three hours, else the third hourly run would often be too early. */
+private val currentForOnMetered = 3.hours - 10.minutes
+
+/** The hours in Berlin in which hardly anything takes place and nobody looks. */
+private val quietHours = 3..<8
+
+private val berlin = TimeZoneContext.System.get("Europe/Berlin")
 
 /** What there is to load while nobody looks at the app. */
 public enum class BackgroundPhase(
@@ -40,13 +50,15 @@ public enum class BackgroundPhase(
     }
 }
 
-/** Loads what the plan needs, for a caller without a screen. */
+/** Loads what the plan needs, for a caller without a screen. What costs the visitor something it loads less often. */
 public class BackgroundSync(
     private val scheduleSync: ScheduleSync,
     private val scheduleRepository: ScheduleRepository,
     private val planRepository: PlanRepository,
     private val mediaRepository: MediaRepository,
     private val clock: Clock,
+    /** Whether the visitor may pay for what is loaded now. */
+    private val isMetered: () -> Boolean = { false },
 ) {
     /** Loads what is due in the current [BackgroundPhase], and returns whether all of it worked. */
     public suspend fun run(): Boolean {
@@ -59,9 +71,16 @@ public class BackgroundSync(
 
     private suspend fun refreshCongress(): Boolean = coroutineScope {
         listOf(
-            async { scheduleSync.syncIfOutdated() },
+            async { refreshSchedule() },
             async { mediaRepository.refreshStreams(mediaCurrentFor) },
         ).awaitAll().all { it }
+    }
+
+    private suspend fun refreshSchedule(): Boolean = when {
+        !isMetered() -> scheduleSync.syncIfOutdated()
+        // Without any schedule it loads the first one all the same.
+        clock.now().toLocalDateTime(berlin).hour in quietHours -> scheduleSync.syncIfOutdated(Duration.INFINITE)
+        else -> scheduleSync.syncIfOutdated(currentForOnMetered)
     }
 
     /** Whether a recording of the plan is still to come. Without one the server has nothing new to say. */

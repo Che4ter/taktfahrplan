@@ -14,13 +14,24 @@ import kotlin.time.Duration.Companion.seconds
 
 private val usuallyCurrentFor = 15.minutes
 
+/** The server writes the whole schedule anew every few minutes, so nearly every look at it costs a megabyte. */
+private val currentForOnMetered = 30.minutes
+
 /** Keeps the schedule current while the app is in use. */
 public class ScheduleSync(
     private val repository: ScheduleRepository,
     private val scope: CoroutineScope,
     private val clock: Clock,
+    /** Whether the visitor may pay for what is loaded now. */
+    private val isMetered: () -> Boolean = { false },
 ) {
-    /** Updates the schedule in the background if the last success is missing or older than 15 minutes. */
+    private val currentForWhileOpen: Duration
+        get() = if (isMetered()) currentForOnMetered else usuallyCurrentFor
+
+    /**
+     * Updates the schedule in the background if the last success is missing or older than 15 minutes, or than 30 on a
+     * network that may cost something.
+     */
     public fun start() {
         scope.launch { syncIfOutdated() }
     }
@@ -45,7 +56,7 @@ public class ScheduleSync(
                 repository.syncState.first { it.error == SyncError.Offline }
                 delay(1.minutes)
             }
-            age.isWithin(usuallyCurrentFor) -> delay(usuallyCurrentFor - age + 1.seconds)
+            age.isWithin(currentForWhileOpen) -> delay(currentForWhileOpen - age + 1.seconds)
             else -> delay(usuallyCurrentFor)
         }
     }
@@ -53,9 +64,9 @@ public class ScheduleSync(
     /**
      * Does what [start] does while the caller waits, and returns whether the schedule is current now.
      *
-     * @param currentFor how old the last success may be
+     * @param currentFor how old the last success may be, by default as old as for [start]
      */
-    public suspend fun syncIfOutdated(currentFor: Duration = usuallyCurrentFor): Boolean {
+    public suspend fun syncIfOutdated(currentFor: Duration = currentForWhileOpen): Boolean {
         val isCurrent = ageOfSchedule()?.isWithin(currentFor) == true
         return isCurrent || repository.sync() !is SyncResult.Failed
     }

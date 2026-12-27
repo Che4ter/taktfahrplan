@@ -95,6 +95,18 @@ class ScheduleSyncTest {
         assertEquals(3, loaded.syncCount)
     }
 
+    @Test
+    fun keepCurrent_meteredNetwork_syncsHalfAsOften() = runTest {
+        val sync = ScheduleSync(loaded, backgroundScope, clock) { true }
+        backgroundScope.launch { sync.keepCurrent() }
+
+        advanceBothBy(29.minutes)
+        start(sync)
+        assertEquals(0, loaded.syncCount)
+        advanceBothBy(2.minutes)
+        assertEquals(1, loaded.syncCount)
+    }
+
     /** What starts the app syncs already, and a server in trouble needs a pause. */
     @Test
     fun keepCurrent_syncFailed_waitsAsLong() = runTest {

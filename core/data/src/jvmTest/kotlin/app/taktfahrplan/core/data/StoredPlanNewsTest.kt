@@ -23,6 +23,7 @@ import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.setPick
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIsNot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -101,7 +102,9 @@ class StoredPlanNewsTest {
         val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, store::forget)
         val news = StoredPlanNewsRepository(store, scheduleDatabase.dao(), planDatabase.dao(), schedule, plan, clock)
 
-        suspend fun sync(vararg sessions: Session) = assertEquals(SyncResult.Updated, trySync(*sessions))
+        suspend fun sync(vararg sessions: Session) {
+            assertIsNot<SyncResult.Failed>(trySync(*sessions))
+        }
 
         suspend fun trySync(vararg sessions: Session): SyncResult {
             val rooms = listOf(fork, dive).filter { room -> sessions.any { it.roomId == room.id } }

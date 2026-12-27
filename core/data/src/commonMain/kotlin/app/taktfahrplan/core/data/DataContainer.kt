@@ -37,6 +37,7 @@ internal class StoredDataContainer(
     newsStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
     mediaFeed: MediaFeed,
+    isMetered: () -> Boolean,
     scope: CoroutineScope,
     clock: ScreenClock,
     /** Goes up with every update of the app. */
@@ -81,12 +82,12 @@ internal class StoredDataContainer(
         clock = clock,
     )
 
-    override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
+    override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock, isMetered)
 
     override val mediaSync: MediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
 
     override val backgroundSync: BackgroundSync =
-        BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
+        BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock, isMetered)
 
     override val measuredWalks: MeasuredWalks
         get() = RoomPlaces.bundled.measuredWalks

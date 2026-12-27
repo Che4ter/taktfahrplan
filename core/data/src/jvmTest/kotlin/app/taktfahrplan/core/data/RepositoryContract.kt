@@ -25,6 +25,7 @@ import app.taktfahrplan.core.testing.setPick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIsNot
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -73,7 +74,7 @@ abstract class RepositoryContract {
 
     private suspend fun Subject.load(vararg sessions: Session) {
         serve(sessions.toList())
-        assertEquals(SyncResult.Updated, schedule.sync())
+        assertIsNot<SyncResult.Failed>(schedule.sync())
     }
 
     private fun Session.planned(state: PickState) = PlannedSession(id, state, title, start, end, "fork")

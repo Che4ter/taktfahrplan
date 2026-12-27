@@ -60,6 +60,7 @@ class DataContainerTest {
             newsStore = preferencesStore(scope) { folder.root.resolve("news.preferences_pb").toOkioPath() },
             fetchSchedule = ScheduleFeed(client, server.url("/"))::fetch,
             mediaFeed = HttpMediaFeed({ client }, server.url("/streams"), server.url("/recordings")),
+            isMetered = { false },
             scope = scope,
             clock = FakeClock(),
             appVersion = 1,

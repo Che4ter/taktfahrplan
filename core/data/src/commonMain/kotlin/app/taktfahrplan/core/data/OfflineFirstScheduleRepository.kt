@@ -173,28 +173,35 @@ internal class OfflineFirstScheduleRepository(
                 seen.record(storage { scheduleDao.listedIds() }.map(::SessionId))
                 SyncResult.Unchanged
             }
-            is FeedResult.Fresh -> if (store(answer)) SyncResult.Updated else SyncResult.Failed(SyncError.Format)
+            is FeedResult.Fresh -> store(answer)
         }
     }
 
-    /** Stores [fresh], or returns `false` if it lacks too much to be true and the server has not insisted on it yet. */
-    private suspend fun store(fresh: FeedResult.Fresh): Boolean {
+    /** Stores [fresh], or fails if it lacks too much to be true and the server has not insisted on it yet. */
+    private suspend fun store(fresh: FeedResult.Fresh): SyncResult {
         val old = storage { scheduleDao.read() }
-        if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled } && !hasBeenSmallForHours()) return false
+        if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled } && !hasBeenSmallForHours()) {
+            return SyncResult.Failed(SyncError.Format)
+        }
 
         val plan = plan()
-        val rows = withContext(mapping) { fresh.toRows(old, plan) }
+        val state = ScheduleStateEntity(fresh.etag, clock.now(), appVersion)
+        val rows = withContext(mapping) { fresh.toRows(old, plan).takeUnless { it.saysTheSameAs(old) } }
         // Cancelled in between, the readers and the plan would keep the old schedule, and the server does not send this
         // one again.
         withContext(NonCancellable) {
-            remember { beforeReplace(old, rows, plan?.picks) }
-            storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, clock.now(), appVersion)) }
-            remember { afterReplace(old, rows) }
-            revision.update { it + 1 }
+            if (rows == null) {
+                storage { scheduleDao.upsertState(state) }
+            } else {
+                remember { beforeReplace(old, rows, plan?.picks) }
+                storage { scheduleDao.replace(rows, state) }
+                remember { afterReplace(old, rows) }
+                revision.update { it + 1 }
+            }
             updatePlan()
             seen.record(fresh.sessions.map { it.id })
         }
-        return true
+        return if (rows == null) SyncResult.Unchanged else SyncResult.Updated
     }
 
     /**
@@ -316,6 +323,12 @@ private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows?): Schedul
         rooms = currentRooms + oldRooms,
     )
 }
+
+/** Whether nothing differs but the order, which is another one each time that the server writes the schedule. */
+private fun ScheduleRows.saysTheSameAs(other: ScheduleRows): Boolean =
+    sessions.size == other.sessions.size && rooms.size == other.rooms.size &&
+        sessions.mapTo(HashSet()) { it.copy(position = 0) } == other.sessions.mapTo(HashSet()) { it.copy(position = 0) } &&
+        rooms.toSet() == other.rooms.toSet()
 
 private fun FeedError.toSyncError(): SyncError = when (this) {
     FeedError.Offline -> SyncError.Offline

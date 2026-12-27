@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -29,8 +30,10 @@ class BackgroundSyncTest {
     private val media = FakeMediaRepository(clock = clock)
     private val congressEnd = CongressDay.Day4.end
 
+    private var metered = false
+
     private fun TestScope.sync() =
-        BackgroundSync(ScheduleSync(schedule, backgroundScope, clock), schedule, plan, media, clock)
+        BackgroundSync(ScheduleSync(schedule, backgroundScope, clock), schedule, plan, media, clock) { metered }
 
     private fun goTo(instant: Instant) = clock.advanceBy(instant - clock.now())
 
@@ -60,6 +63,38 @@ class BackgroundSyncTest {
 
         assertTrue(sync().run())
         assertEquals(listOf(1, 1, 0), requests)
+    }
+
+    /** Runs hourly, as the system does, from noon to noon, and returns when the schedule was loaded. */
+    private suspend fun TestScope.loadsOfADay(): List<Duration> = (1..24).map { it.hours }.filter {
+        clock.advanceBy(1.hours)
+        val before = schedule.syncCount
+        assertTrue(sync().run())
+        schedule.syncCount > before
+    }
+
+    @Test
+    fun run_freeNetwork_loadsTheScheduleEveryHour() = runTest {
+        assertEquals((1..24).map { it.hours }, loadsOfADay())
+    }
+
+    /** From 03:00 to 08:00 nothing is loaded that costs. */
+    @Test
+    fun run_meteredNetwork_loadsTheScheduleLessOften() = runTest {
+        metered = true
+        // 15:00, 18:00, 21:00, midnight, 08:00 and 11:00
+        assertEquals(listOf(3, 6, 9, 12, 20, 23).map { it.hours }, loadsOfADay())
+    }
+
+    @Test
+    fun run_nightWithoutASchedule_loadsTheFirstOneAnywhere() = runTest {
+        metered = true
+        val empty = FakeScheduleRepository(clock = clock)
+        goTo(CongressDay.Day1.end - 2.hours)
+
+        BackgroundSync(ScheduleSync(empty, backgroundScope, clock), empty, plan, media, clock) { metered }.run()
+
+        assertEquals(1, empty.syncCount)
     }
 
     @Test
