@@ -2,6 +2,7 @@ package app.taktfahrplan
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -14,11 +15,13 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -38,16 +41,25 @@ class MainActivityTest {
 
     /** The system measures the start until then. */
     @Test
+    @Config(qualifiers = "w411dp-h891dp-420dpi")
     fun mainActivity_firstScheduleOnTheScreen_isFullyDrawn() {
         composeRule.waitForIdle()
+        draw()
         assertFalse(shadowOf(composeRule.activity).reportFullyDrawn)
 
         schedule.syncError = null
-        schedule.serve(listOf(session("talk")))
+        schedule.serve(listOf(session("talk", start = "27T12:10")))
         runBlocking { schedule.sync() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Session talk").fetchSemanticsNodes().isNotEmpty()
+        }
+        draw()
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { shadowOf(composeRule.activity).reportFullyDrawn }
+        assertTrue(shadowOf(composeRule.activity).reportFullyDrawn)
     }
+
+    /** The report waits for the next frame, and below Android 17 Robolectric gives a window none by itself. */
+    private fun draw() = composeRule.runOnUiThread { composeRule.activity.window.decorView.viewTreeObserver.dispatchOnDraw() }
 
     @Test
     fun mainActivity_visibleAndRotated_loadsStreamsOnce() {
