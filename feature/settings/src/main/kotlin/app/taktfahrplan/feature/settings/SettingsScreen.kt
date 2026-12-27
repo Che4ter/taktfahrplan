@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +23,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,6 +45,8 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.notifications.NotificationPage
+import app.taktfahrplan.core.notifications.NotificationState
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -54,6 +60,8 @@ internal fun SettingsScreen(
     onChooseLanguage: (AppLanguage) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
     onSetAppearance: (Appearance) -> Unit,
+    onSetReminders: (Boolean) -> Unit,
+    onOpenNotificationPage: (NotificationPage) -> Unit,
     onSaveFailedShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -89,6 +97,7 @@ internal fun SettingsScreen(
                 LanguageSection(content.language, onChooseLanguage)
                 AppearanceSection(content.appearance, onSetAppearance)
                 ColorSection(content.colorMode, onSetColorMode)
+                NotificationSection(content.reminders, content.notifications, onSetReminders, onOpenNotificationPage)
                 DataSection()
                 AboutSection(version)
             }
@@ -140,6 +149,78 @@ private fun ColorSection(selected: ColorMode, onChoose: (ColorMode) -> Unit) {
                 Choice(AnnotatedString(stringResource(name)), selected = mode == selected, onClick = { onChoose(mode) })
             }
         }
+    }
+}
+
+@Composable
+private fun NotificationSection(
+    reminders: Boolean,
+    system: NotificationState,
+    onSetReminders: (Boolean) -> Unit,
+    onOpen: (NotificationPage) -> Unit,
+) {
+    Section(R.string.settings_notifications) {
+        TwoLines(
+            title = stringResource(R.string.settings_reminders),
+            details = stringResource(R.string.settings_reminders_details),
+            modifier = Modifier.toggleable(value = reminders, role = Role.Switch, onValueChange = onSetReminders),
+        ) {
+            Switch(reminders, onCheckedChange = null)
+        }
+        // The rest is about what the system does with the reminders.
+        if (!reminders) return@Section
+        if (!system.allowed) {
+            PageLink(R.string.settings_notifications_off, R.string.settings_notifications_off_details, isProblem = true) {
+                onOpen(NotificationPage.App)
+            }
+            return@Section
+        }
+        PageLink(R.string.settings_reminder_channel, R.string.settings_reminder_channel_details) {
+            onOpen(NotificationPage.Reminders)
+        }
+        system.liveUpdates?.let { on ->
+            val details = if (on) R.string.settings_live_updates_on else R.string.settings_live_updates_off
+            PageLink(R.string.settings_live_updates, details) { onOpen(NotificationPage.LiveUpdates) }
+        }
+    }
+}
+
+/** Leads to a page in the settings of the system. */
+@Composable
+private fun PageLink(@StringRes title: Int, @StringRes details: Int, isProblem: Boolean = false, onOpen: () -> Unit) {
+    TwoLines(
+        title = stringResource(title),
+        details = stringResource(details),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
+        titleColor = if (isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+    ) {
+        Icon(painterResource(TaktfahrplanIcons.OpenInNew), contentDescription = null)
+    }
+}
+
+/** A row that is one target as a whole. What is at its [end] only shows the state. */
+@Composable
+private fun TwoLines(
+    title: String,
+    details: String,
+    modifier: Modifier,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    end: @Composable () -> Unit,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = titleColor, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = details,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        end()
     }
 }
 

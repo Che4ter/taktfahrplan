@@ -4,12 +4,17 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.net.SocketTimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.Headers.Companion.headersOf
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -17,6 +22,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 
 private const val PAGE = "https://streaming.media.ccc.de/40c3/fork"
 
@@ -219,11 +227,50 @@ class MediaFeedTest {
         assertEquals(MediaResult.Offline, offline.streams())
     }
 
+    private suspend fun streams(url: HttpUrl, limits: OkHttpClient.Builder.() -> Unit): MediaResult<*> {
+        val impatient = client.newBuilder().apply(limits).build()
+        return HttpMediaFeed({ impatient }, url, url).streams()
+    }
+
     @Test
     fun load_noAnswerInTime_isFailed() = runTest {
-        val slow = client.newBuilder().addInterceptor { throw SocketTimeoutException("timeout") }.build()
-        val url = server.url("/")
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
 
-        assertEquals(MediaResult.Failed(), HttpMediaFeed({ slow }, url, url).streams())
+        assertEquals(MediaResult.Failed(), streams(server.url("/")) { readTimeout(100.milliseconds) })
+    }
+
+    @Test
+    fun load_totalLimit_isFailed() = runTest {
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
+
+        assertEquals(MediaResult.Failed(), streams(server.url("/")) { callTimeout(500.milliseconds) })
+    }
+
+    @Test
+    fun load_noConnectionInTime_isOffline() = runTest {
+        // Nobody accepts, so the system lets further connections wait once the queue is full.
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { busy ->
+            val waiting = fill(busy)
+            try {
+                val url = "http://127.0.0.1:${busy.localPort}/".toHttpUrl()
+                assertEquals(MediaResult.Offline, streams(url) { connectTimeout(100.milliseconds) })
+            } finally {
+                waiting.forEach(Socket::close)
+            }
+        }
+    }
+
+    private fun fill(server: ServerSocket): List<Socket> {
+        val waiting = mutableListOf<Socket>()
+        while (true) {
+            val socket = Socket()
+            try {
+                socket.connect(server.localSocketAddress, 100)
+            } catch (_: SocketTimeoutException) {
+                socket.close()
+                return waiting
+            }
+            waiting += socket
+        }
     }
 }

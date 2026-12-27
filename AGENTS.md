@@ -34,5 +34,5 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 - Compose-Tests brauchen die Regeln aus `androidx.compose.ui.test.junit4.v2`. Die alten sind deprecated und brechen den Build.
 - Datenbanktests laufen als `jvmTest` mit `BundledSQLiteDriver`, nicht mit Robolectric.
 - In `:app` ersetzt `TestApplication` die echte Application (`app/src/test/resources/robolectric.properties`).
-- Robolectric lädt beim ersten Test rund 250 MB nach `~/.m2`.
+- Robolectric lädt beim ersten Test rund 600 MB nach `~/.m2`, weil die Benachrichtigungen auch auf Android 14 und 16 getestet werden.
 - Ein Screenshot ändert sich nur mit Absicht. Danach das Modul mit `recordRoborazziDebug` neu aufnehmen und das Bild ansehen.
