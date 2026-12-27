@@ -1,8 +1,8 @@
 name: Release
 
-# Never on pull_request, because the release job sees the signing key.
+# Only builds and signs. The tests, lint and the comparison of pictures run before, with ./gradlew check.
+# Never on pull_request, because the job sees the signing key.
 on:
-  workflow_dispatch:
   push:
     branches: [release]
 
@@ -21,39 +21,7 @@ env:
     -Dkotlin.compiler.execution.strategy=in-process
 
 jobs:
-  check:
-    strategy:
-      matrix:
-        part: [app, core, feature]
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      # One worker, because the tests need up to 2.5 GB beside Gradle.
-      - name: Check the modules
-        run: |
-          mapfile -t tasks < <(grep -oE '":[a-z:]+"' settings.gradle.kts | tr -d '"' | grep -E '^:${{ matrix.part }}(:|$)' | sed 's/$/:check/')
-          ((${#tasks[@]} > 0)) || { echo "::error::No modules"; exit 1; }
-          ./gradlew "${tasks[@]}" --max-workers=1
-      - if: matrix.part == 'app'
-        run: tools/release_test.sh
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reports-${{ matrix.part }}
-          path: |
-            **/build/reports/
-            **/build/outputs/roborazzi/
-          retention-days: 7
-
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
-    needs: check
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
