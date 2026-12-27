@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -55,12 +57,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -86,6 +91,7 @@ import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
 import app.taktfahrplan.core.ui.widthOf
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import app.taktfahrplan.core.ui.R as UiR
 
 /**
@@ -132,7 +138,7 @@ internal fun ScheduleHeader(
                     updateLimit()
                 },
             ) {
-                if (searchField != null) SearchBar(searchField, searchTakesFocus, onSearch, onCloseSearch)
+                if (searchField != null) SearchBar(searchField, searchTakesFocus, resultText(state), onSearch, onCloseSearch)
             }
             DaysAndViews(
                 state = state,
@@ -282,15 +288,32 @@ private fun Modifier.collapsing(state: TopAppBarState): Modifier = clipToBounds(
     layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
 }
 
+/** How many events the search has found, or `null` before there is anything to search for. */
 @Composable
-private fun SearchBar(field: TextFieldState, takesFocus: Boolean, onSearch: (String) -> Unit, onClose: () -> Unit) {
+private fun resultText(state: ScheduleUiState.Content): String? = when {
+    !state.searching -> null
+    state.counts.hits == 0 -> stringResource(R.string.nothing_found, state.filter.query.trim())
+    else -> pluralStringResource(UiR.plurals.day_hits, state.counts.hits, state.counts.hits)
+}
+
+@Composable
+private fun SearchBar(
+    field: TextFieldState,
+    takesFocus: Boolean,
+    result: String?,
+    onSearch: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val hint = stringResource(R.string.search_hint)
+    val name = "${stringResource(R.string.search)}, $hint"
+    val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     val currentOnSearch by rememberUpdatedState(onSearch)
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { currentOnSearch(it) } }
     LaunchedEffect(focus) { if (takesFocus) focus.requestFocus() }
 
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = TopAppBarDefaults.TopAppBarExpandedHeight).padding(end = 12.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = TopAppBarDefaults.TopAppBarExpandedHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClose, MorphingShapes.iconButton()) {
@@ -298,8 +321,9 @@ private fun SearchBar(field: TextFieldState, takesFocus: Boolean, onSearch: (Str
         }
         TextField(
             state = field,
-            modifier = Modifier.weight(1f).focusRequester(focus),
-            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1) },
+            // The placeholder is gone once there is a text, and then only the description says what the field is for.
+            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = name },
+            placeholder = { Text(hint, maxLines = 1) },
             trailingIcon = {
                 if (field.text.isNotEmpty()) {
                     IconButton({ field.clearText() }, MorphingShapes.iconButton()) {
@@ -308,6 +332,8 @@ private fun SearchBar(field: TextFieldState, takesFocus: Boolean, onSearch: (Str
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            // The results are there already, below the keyboard.
+            onKeyboardAction = { keyboard?.hide() },
             lineLimits = TextFieldLineLimits.SingleLine,
             shape = MaterialTheme.shapes.medium,
             colors = TextFieldDefaults.colors(
@@ -317,8 +343,28 @@ private fun SearchBar(field: TextFieldState, takesFocus: Boolean, onSearch: (Str
                 unfocusedIndicatorColor = Color.Transparent,
             ),
         )
+        SpokenResult(result ?: hint, Modifier.width(12.dp).height(48.dp))
     }
 }
+
+/** Says the [result] to a screen reader once the visitor stops typing. Everybody else sees it in the days and the list. */
+@Composable
+private fun SpokenResult(result: String, modifier: Modifier = Modifier) {
+    var spoken by remember { mutableStateOf(result) }
+    LaunchedEffect(result) {
+        delay(TYPING_PAUSE_MILLIS)
+        spoken = result
+    }
+    // There from the start, because only a change of what is already there is read out.
+    Spacer(
+        modifier.semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = spoken
+        },
+    )
+}
+
+private const val TYPING_PAUSE_MILLIS = 700L
 
 @Composable
 private fun ChipRow(

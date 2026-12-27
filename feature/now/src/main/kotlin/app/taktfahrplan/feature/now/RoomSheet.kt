@@ -24,10 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -36,10 +40,10 @@ import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.ui.ContentSheet
-import app.taktfahrplan.core.ui.R as UiR
 import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.hallName
 import app.taktfahrplan.core.ui.rememberClosableSheet
+import app.taktfahrplan.core.ui.R as UiR
 
 /** All rooms to choose from. Closes itself after a choice. */
 @Composable
@@ -60,6 +64,8 @@ internal fun RoomSheet(rooms: RoomChoice, selected: Room?, onSelect: (RoomId) ->
 @Composable
 internal fun RoomSheetContent(rooms: RoomChoice, selected: Room?, onSelect: (RoomId) -> Unit, modifier: Modifier = Modifier) {
     val search = rememberTextFieldState()
+    val name = stringResource(R.string.room_search)
+    val keyboard = LocalSoftwareKeyboardController.current
     val query = search.text.trim().toString()
     // By the name of the hall too, as signs at the venue show it.
     val halls = rooms.halls.mapNotNull { (hall, inHall) ->
@@ -72,8 +78,8 @@ internal fun RoomSheetContent(rooms: RoomChoice, selected: Room?, onSelect: (Roo
         SheetTitle(stringResource(R.string.room_unknown), Modifier.padding(horizontal = 4.dp))
         TextField(
             state = search,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            placeholder = { Text(stringResource(R.string.room_search), maxLines = 1) },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics { contentDescription = name },
+            placeholder = { Text(name, maxLines = 1) },
             leadingIcon = { Icon(painterResource(TaktfahrplanIcons.Search), contentDescription = null) },
             trailingIcon = {
                 if (search.text.isNotEmpty()) {
@@ -83,6 +89,7 @@ internal fun RoomSheetContent(rooms: RoomChoice, selected: Room?, onSelect: (Roo
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            onKeyboardAction = { keyboard?.hide() },
             lineLimits = TextFieldLineLimits.SingleLine,
             shape = MaterialTheme.shapes.medium,
             colors = TextFieldDefaults.colors(
@@ -100,7 +107,11 @@ internal fun RoomSheetContent(rooms: RoomChoice, selected: Room?, onSelect: (Roo
             halls.forEach { (name, inHall) -> roomGroup(name, inHall, selected, onSelect) { name } }
             if (halls.isEmpty()) {
                 item(key = "none") {
-                    Text(stringResource(R.string.rooms_none, query), Modifier.padding(4.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = stringResource(R.string.rooms_none, query),
+                        modifier = Modifier.padding(4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
