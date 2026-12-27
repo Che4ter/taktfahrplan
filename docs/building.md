@@ -46,6 +46,8 @@ To change the key you need the old one too. `apksigner rotate` makes a lineage t
 
 The workflow `Release` runs `./gradlew check` in parts and the tests on Android 14 to 16. At the same time it builds and signs the APK, checks its certificate and compares it with the last release. If all of that is green it creates a draft. The workflow `Checks` runs the tests alone, by hand and for any branch.
 
+`tools/check_release.sh VERSION RUN` waits for the run, checks the files in the draft and prints the command to publish it.
+
 Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
 
 The workflow needs two secrets:
