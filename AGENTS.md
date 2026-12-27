@@ -47,4 +47,7 @@ Vor jedem Commit muss `check` der geänderten Module und von `:app` mit `BUILD S
 - Datenbanktests laufen als `jvmTest` mit `BundledSQLiteDriver`, nicht mit Robolectric.
 - In `:app` ersetzt `TestApplication` die echte Application (`app/src/test/resources/robolectric.properties`).
 - Robolectric lädt beim ersten Test rund 600 MB nach `~/.m2`, weil die Benachrichtigungen auch auf Android 14 und 16 getestet werden.
-- Ein Screenshot ändert sich nur mit Absicht. Danach das Modul mit `recordRoborazziDebug` neu aufnehmen und das Bild ansehen.
+- Ein Screenshot ändert sich nur mit Absicht. Danach das Modul mit `recordRoborazziDebug` neu aufnehmen, `:app` mit `recordRoborazziGithubDebug`, und das Bild ansehen.
+- Eine echte Berührung hinterlässt im Screenshot einen Ripple. Vor einem Bild darum `performSemanticsAction(SemanticsActions.OnClick)` statt `performClick()`.
+- Eine Live Region ohne Text fällt bei der Prüfung der Barrierefreiheit durch. Sie braucht immer einen Text.
+- Der volle `check` in einem Lauf braucht mehr als 16 GB RAM. In zwei Teilen geht es, zuerst mit `-x :app:check -x :feature:schedule:check`, danach diese beiden, jeweils mit `--max-workers=2`.

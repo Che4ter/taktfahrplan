@@ -432,6 +432,11 @@ Model tier: strongest, Review über alles.
 
 **Danach:** Plan als Datei exportieren und importieren, Suche mit on-device AI (ML Kit Embeddings, heute Alpha), Orte mit Karte und Navigation.
 
+**Ideen, noch nichts entschieden:**
+- Import aus dem Hub per iCal, Einführung beim ersten Start mit Hinweis auf den Import, Wege ohne Treppen
+- F-Droid und Google Play. Für die gleiche Signatur wie auf GitHub verlangt F-Droid einen reproduzierbaren Build, ob unserer das ist, hat noch niemand geprüft.
+- Langsame Tests kürzen: `NextUpWidgetScreenshotTest`, `NowRouteTest`, `ScheduleRouteTest`, `ScheduleMotionTest`
+
 ### Task 34: Widget (nach 1.0, vor den Orten)
 
 **Ziel:** Auf dem Homescreen steht, wohin es als Nächstes geht und wann man los muss, ohne die App zu öffnen.
