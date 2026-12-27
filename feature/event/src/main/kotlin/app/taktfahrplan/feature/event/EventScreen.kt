@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -74,6 +73,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.EmptyState
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.PickReport
@@ -137,7 +137,7 @@ internal fun EventScreen(
                 is EventUiState.NotLoaded -> Centered(below.heightIn(min = SheetNoticeHeight)) {
                     FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
                 }
-                EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), below.height(SheetNoticeHeight))
+                EventUiState.NotFound -> NotFound(below.height(SheetNoticeHeight))
                 is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                     EventContent(uiState, sides, onOpenSession, below.verticalScroll(scrollState), isInSheet = true)
                 }
@@ -156,7 +156,7 @@ internal fun EventScreen(
             is EventUiState.NotLoaded -> Centered(Modifier.fillMaxSize().padding(padding)) {
                 FirstStartFailed(uiState.error, uiState.retrying, onRetry, Modifier.verticalScroll(rememberScrollState()))
             }
-            EventUiState.NotFound -> Notice(stringResource(R.string.event_not_found), Modifier.fillMaxSize().padding(padding))
+            EventUiState.NotFound -> NotFound(Modifier.fillMaxSize().padding(padding))
             is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                 EventContent(uiState, padding, onOpenSession, Modifier.fillMaxSize().padding(VerticalPadding(padding)).verticalScroll(scrollState))
             }
@@ -253,14 +253,11 @@ private fun Centered(modifier: Modifier = Modifier, content: @Composable () -> U
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
 }
 
+/** The schedule can lose a session, for example while a reminder still names it. */
 @Composable
-private fun Notice(text: String, modifier: Modifier = Modifier) {
-    Centered(modifier.padding(24.dp)) {
-        Text(
-            text = text,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+private fun NotFound(modifier: Modifier = Modifier) {
+    Centered(modifier) {
+        EmptyState(TaktfahrplanIcons.Search, stringResource(R.string.event_not_found), Modifier.verticalScroll(rememberScrollState()))
     }
 }
 

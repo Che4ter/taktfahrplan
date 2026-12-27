@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -37,10 +36,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
@@ -51,6 +48,8 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.EmptyState
+import app.taktfahrplan.core.ui.EmptyStateButton
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
@@ -274,34 +273,15 @@ internal val Vote.icon: Int
 @Composable
 private fun Done(content: ShortlistUiState.Content, onSelectTopic: (Topic) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val title = stringResource(if (content.totalCount > 0) R.string.shortlist_done else R.string.shortlist_nothing_open)
-    Box(
-        // Read out when it takes the place of the last card.
-        modifier = modifier.fillMaxSize().semantics { paneTitle = title },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(painterResource(TaktfahrplanIcons.Done), contentDescription = null, Modifier.size(48.dp))
-            Text(
-                text = title,
-                modifier = Modifier.semantics { heading() },
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.headlineSmall,
-            )
+    // Read out when it takes the place of the last card.
+    Box(modifier.fillMaxSize().semantics { paneTitle = title }, contentAlignment = Alignment.Center) {
+        EmptyState(TaktfahrplanIcons.Done, title, Modifier.verticalScroll(rememberScrollState())) {
             val next = content.nextTopic
             if (next != null) {
-                Button({ onSelectTopic(next) }, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                    Text(stringResource(R.string.shortlist_next, stringResource(topicName(next))), textAlign = TextAlign.Center)
-                }
+                val name = stringResource(R.string.shortlist_next, stringResource(topicName(next)))
+                EmptyStateButton(name, { onSelectTopic(next) }, isMain = true)
             }
-            FilledTonalButton(
-                onClick = dropUnlessResumed(block = onBack),
-                modifier = Modifier.heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.shortlist_to_plan)) }
+            EmptyStateButton(stringResource(R.string.shortlist_to_plan), dropUnlessResumed(block = onBack), isMain = next == null)
         }
     }
 }

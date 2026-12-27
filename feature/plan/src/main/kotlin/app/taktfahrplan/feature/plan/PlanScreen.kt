@@ -1,6 +1,5 @@
 package app.taktfahrplan.feature.plan
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
+import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -51,6 +50,8 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.DayTabsDefaults
+import app.taktfahrplan.core.ui.EmptyState
+import app.taktfahrplan.core.ui.EmptyStateButton
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.FirstStartFailedLine
 import app.taktfahrplan.core.ui.PickSnackbarHost
@@ -294,22 +295,9 @@ private fun ShowNowOnce(rows: List<PlanRow>, listState: LazyListState, isAllowed
 
 @Composable
 private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(if (hasOpen) R.string.plan_empty_day else R.string.plan_empty_past),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+    EmptyState(TaktfahrplanIcons.Star, stringResource(if (hasOpen) R.string.plan_empty_day else R.string.plan_empty_past)) {
         if (hasOpen) {
-            Button(
-                onClick = dropUnlessResumed(block = onOpenShortlist),
-                modifier = Modifier.heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.plan_shortlist)) }
+            EmptyStateButton(stringResource(R.string.plan_shortlist), dropUnlessResumed(block = onOpenShortlist), isMain = true)
         }
     }
 }
