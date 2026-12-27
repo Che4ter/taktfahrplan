@@ -70,7 +70,9 @@ internal fun contentOf(
     val today = congressDayOf(now)
     val day = input.day ?: nearestCongressDay(now)
     val nextTwoHours = if (day == today) nextTwoHours(now, day) else null
-    val filter = if (input.followsNow && nextTwoHours != null) input.filter.with(nextTwoHours) else input.filter
+    // Nobody could take back a hall that is no longer offered.
+    val offered = input.filter.copy(halls = input.filter.halls.intersect(schedule.halls.toSet()))
+    val filter = if (input.followsNow && nextTwoHours != null) offered.with(nextTwoHours) else offered
     val searching = filter.query.isNotBlank()
     // What still runs belongs to today, even if it started before the day did.
     fun List<Session>.listed() = if (searching) {

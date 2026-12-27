@@ -418,6 +418,17 @@ class ScheduleViewModelTest {
         assertEquals(ScheduleFilter(halls = setOf(Hall.A1)), handle.afterProcessDeath().restoreInput().filter)
     }
 
+    /** The halls with nothing but main stages stood for these. */
+    @Test
+    fun savedState_hallsFromBeforeTheStages_becomeStages() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        Screen(this, savedState = handle).act { setFilter(ScheduleFilter(halls = setOf(Hall.A1, Hall.A4, Hall.B7))) }
+        checkNotNull(handle.get<Bundle>("schedule")).remove("stageNames")
+
+        val expected = ScheduleFilter(stages = setOf("access", "distribute", "fork"), halls = setOf(Hall.A1))
+        assertEquals(expected, handle.afterProcessDeath().restoreInput().filter)
+    }
+
     @Test
     fun savedState_fromVersion002_startsWithDefaults() = runTest(dispatcher) {
         val old = SavedInput002(day = CongressDay.Day4, kinds = setOf(SessionKind.Tour), halls = setOf(Hall.B7))

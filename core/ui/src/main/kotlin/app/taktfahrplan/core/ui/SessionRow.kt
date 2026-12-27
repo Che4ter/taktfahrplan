@@ -226,7 +226,9 @@ private fun SessionTexts(state: SessionRowState, modifier: Modifier = Modifier) 
         if (state.speakers != null) {
             Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
         }
-        Detail(withStrongPlace(state.timeText + SEPARATOR + state.placeText, state.placeText))
+        val timeAndPlace = state.timeText + SEPARATOR + state.placeText
+        val spoken = spokenPlace(timeAndPlace)
+        Detail(withStrongPlace(timeAndPlace, state.placeText), Modifier.semantics { contentDescription = spoken })
         CategoryDetail(state)
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }
@@ -255,17 +257,18 @@ private fun Detail(
     iconDescription: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     weight: FontWeight? = null,
-) = Detail(AnnotatedString(text), icon, iconDescription, color, weight)
+) = Detail(AnnotatedString(text), Modifier, icon, iconDescription, color, weight)
 
 @Composable
 private fun Detail(
     text: AnnotatedString,
+    modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
     iconDescription: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     weight: FontWeight? = null,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (icon != null) {
             // Grows with the text and sits on its first line.
             val size = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }

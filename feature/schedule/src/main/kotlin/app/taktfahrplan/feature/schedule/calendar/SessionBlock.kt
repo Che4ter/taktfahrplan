@@ -40,6 +40,7 @@ import app.taktfahrplan.core.ui.pickName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.spokenPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.R
@@ -101,7 +102,7 @@ private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
     stringResource(CoreUiR.string.session_cancelled).takeIf { row.cancelled },
     row.speakers,
     time,
-    placeText(row.room, row.locationText),
+    spokenPlace(placeText(row.room, row.locationText)),
     stringResource(kindName(row.kind)),
     stringResource(CoreUiR.string.session_not_recorded).takeIf { row.notRecorded },
 ).joinToString()

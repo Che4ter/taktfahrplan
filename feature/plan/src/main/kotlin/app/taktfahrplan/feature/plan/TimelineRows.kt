@@ -61,6 +61,7 @@ import app.taktfahrplan.core.ui.hallName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.spokenPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayTimeText
 import app.taktfahrplan.core.ui.withStrongPlace
@@ -332,7 +333,8 @@ private fun Walk(walk: PlanRow.Walk, modifier: Modifier = Modifier) {
         target != null -> stringResource(R.string.plan_walk_to, walk.minutes, target)
         else -> stringResource(R.string.plan_walk, walk.minutes)
     }
-    Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp)) {
+    val spoken = spokenPlace(text)
+    Box(modifier.padding(horizontal = CardPadding, vertical = 6.dp).semantics { contentDescription = spoken }) {
         Detail(text, if (isWarning) scheme.error else scheme.onSurfaceVariant, TaktfahrplanIcons.Walk, isBold = isWarning)
     }
 }

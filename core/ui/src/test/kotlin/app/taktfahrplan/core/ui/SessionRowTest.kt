@@ -134,6 +134,13 @@ class SessionRowTest {
     }
 
     @Test
+    fun sessionRow_screenReader_hearsThePlaceWithAComma() {
+        composeRule.setContent { TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}) } }
+
+        composeRule.onNodeWithContentDescription("14:20 to 15:00, distribute, B7", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun sessionRow_noLanguage_saysSo() {
         composeRule.setContent {
             TaktfahrplanTheme { SessionRow(talk.copy(languages = emptyList()), onClick = {}, onPick = {}) }

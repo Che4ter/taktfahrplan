@@ -59,6 +59,9 @@ public fun withStrongPlace(text: String, place: String): AnnotatedString {
     return AnnotatedString(text, listOf(AnnotatedString.Range(name, start, start + place.substringBefore(SEPARATOR).length)))
 }
 
+/** A [text] with a place from [placeText] for screen readers, which would read out the dot in between. */
+public fun spokenPlace(text: String): String = text.replace(SEPARATOR, ", ")
+
 /** The name of a [hall] that stands alone, or `null` if it is unknown. */
 @StringRes
 public fun hallName(hall: Hall): Int? = when (hall) {

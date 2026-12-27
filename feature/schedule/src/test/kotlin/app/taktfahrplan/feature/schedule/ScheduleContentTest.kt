@@ -222,6 +222,16 @@ class ScheduleContentTest {
     }
 
     @Test
+    fun filter_hallThatIsNotOffered_isDropped() {
+        val filter = ScheduleFilter(halls = setOf(Hall.FoyerEast))
+
+        val content = content(listOf(session("a", "27T14:00")), input = ScheduleInput(filter = filter))
+
+        assertEquals(listOf(listOf("a")), content.ids)
+        assertEquals(ScheduleFilter(), content.filter)
+    }
+
+    @Test
     fun row_repeatedSession_namesTheNextRepeatToCome() {
         val sessions = listOf(
             session("1", "27T10:00", repeatKey = "yoga"),

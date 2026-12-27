@@ -18,9 +18,12 @@ public data class Room(val id: RoomId, val name: String, val hall: Hall, val poi
 /** The levels of the indoor navigation, by their floor above the ground. */
 private val floorsOfLevels = mapOf(2 to 0, 214 to 1, 215 to 2, 216 to 3)
 
-/** The floor above the ground, thus 0 for the ground floor, or `null` if the map does not tell. */
+/** Rooms such as `B4/1_Workshop Space 1` are named after their building and their floor. */
+private val floorInName = Regex("""^[AB]\d/(\d)_""")
+
+/** The floor above the ground, thus 0 for the ground floor, or `null` if neither the map nor the name tells it. */
 public val Room.floor: Int?
-    get() = floorsOfLevels[point?.level]
+    get() = floorsOfLevels[point?.level] ?: floorInName.find(name)?.run { groupValues[1].toInt() }
 
 /** The names of the main stages, in the order in which they are shown. */
 public val mainStageNames: List<String> = listOf("access", "distribute", "fork", "inspect", "modify")

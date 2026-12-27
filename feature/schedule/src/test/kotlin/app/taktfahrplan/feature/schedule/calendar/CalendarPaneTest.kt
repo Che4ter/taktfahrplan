@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
@@ -209,6 +210,15 @@ class CalendarPaneTest {
         blockOf(state.someBlock()).performCustomAccessibilityActionWithLabel("Maybe")
 
         assertEquals(listOf<PickState?>(PickState.Maybe), picked)
+    }
+
+    @Test
+    fun screenReader_session_hearsThePlaceWithAComma() {
+        val state = CalendarZoomState()
+        show(state)
+        val room = checkNotNull(state.someBlock().row.room)
+
+        blockOf(state.someBlock()).assertContentDescriptionContains("${room.name}, ${room.hall}", substring = true)
     }
 
     @Test
