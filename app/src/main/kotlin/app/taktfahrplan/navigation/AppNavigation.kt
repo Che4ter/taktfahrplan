@@ -19,6 +19,8 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -33,16 +35,22 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.scene.NavigationBackHandler
 import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.rememberNavigationEventState
+import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 import app.taktfahrplan.AppContainer
+import app.taktfahrplan.core.designsystem.ProvideOpenSheets
 import app.taktfahrplan.core.designsystem.detailPane
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
+import app.taktfahrplan.core.designsystem.rememberSheetStrategy
+import app.taktfahrplan.core.designsystem.sheet
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.core.navigation.NowKey
@@ -51,6 +59,8 @@ import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
 import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
+import app.taktfahrplan.core.ui.LocalPickMessages
+import app.taktfahrplan.core.ui.PickMessages
 
 /** The frame of the app: the top level destinations around the screen the [navigator] points to. */
 @Composable
@@ -151,16 +161,27 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
     val switchFade = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith
         fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())
     val predictivePop = defaultPredictivePopTransitionSpec<NavKey>()
-    NavDisplay(
+    val sceneState = rememberSceneState(
         entries = navigator.entries { destination, key -> screens(key).placedIn(destination, key) },
-        sceneStrategies = listOf(rememberListDetailStrategy()),
-        transitionSpec = switchOr(switchFade, defaultTransitionSpec()),
-        popTransitionSpec = switchOr(switchFade, defaultPopTransitionSpec()),
-        predictivePopTransitionSpec = { edge ->
-            switchOr(switchFade) { predictivePop(edge) }()
-        },
+        sceneStrategies = listOf(rememberSheetStrategy(), rememberListDetailStrategy()),
         onBack = navigator::goBack,
     )
+    val backState = rememberNavigationEventState(sceneState)
+    NavigationBackHandler(sceneState, backState, onBackCompleted = navigator::goBack)
+    val pickMessages = remember { PickMessages() }
+    CompositionLocalProvider(LocalPickMessages provides pickMessages) {
+        ProvideOpenSheets(sceneState) {
+            NavDisplay(
+                sceneState = sceneState,
+                navigationEventState = backState,
+                transitionSpec = switchOr(switchFade, defaultTransitionSpec()),
+                popTransitionSpec = switchOr(switchFade, defaultPopTransitionSpec()),
+                predictivePopTransitionSpec = { edge ->
+                    switchOr(switchFade) { predictivePop(edge) }()
+                },
+            )
+        }
+    }
 }
 
 private const val DESTINATION = "app.taktfahrplan.destination"
@@ -177,7 +198,7 @@ internal fun NavEntry<NavKey>.placedIn(destination: TopLevelDestination, key: Na
 
 private fun paneOf(key: NavKey, destination: TopLevelDestination): Map<String, Any> = when (key as TaktfahrplanKey) {
     NowKey, ScheduleKey, PlanKey, is ShortlistKey -> listPane(destination) { NoEventSelected() }
-    is EventKey -> detailPane(destination)
+    is EventKey -> detailPane(destination) + sheet()
     is ImportKey -> emptyMap()
     SettingsKey -> emptyMap()
 }

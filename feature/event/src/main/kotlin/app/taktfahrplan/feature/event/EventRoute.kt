@@ -9,7 +9,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.taktfahrplan.core.model.SessionId
 
-/** One session in detail. Without [onBack], beside a list, there is no arrow. */
+/**
+ * One session in detail, as a whole screen or within a sheet. Without [onBack], beside a list, there is no arrow, and a
+ * sheet has one only if it leads to an earlier session.
+ */
 @Composable
 fun EventRoute(
     viewModel: EventViewModel,
@@ -28,6 +31,7 @@ fun EventRoute(
         onShare = context::share,
         onBack = onBack,
         modifier = modifier,
+        report = viewModel.report,
     )
 }
 

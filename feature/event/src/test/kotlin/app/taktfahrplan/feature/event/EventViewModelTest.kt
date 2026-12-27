@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.event
 
 import androidx.compose.ui.text.AnnotatedString
+import app.taktfahrplan.core.data.KnownSession
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.PlanSnapshot
 import app.taktfahrplan.core.data.StorageException
@@ -61,6 +62,21 @@ class EventViewModelTest {
         given(talk)
 
         assertEquals(EventUiState.Loading, viewModel().uiState.value)
+    }
+
+    @Test
+    fun uiState_openedFromAListWithTheSession_showsItAtOnce() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Going)
+
+        val viewModel = viewModel(known = schedule.knownSession(talk.id))
+        assertEquals(talk, viewModel.content.session)
+        assertEquals(fork, viewModel.content.room)
+
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(PickState.Going, viewModel.content.pick)
+        assertEquals(ColorMode.Track, viewModel.content.colorMode)
     }
 
     @Test
@@ -367,12 +383,13 @@ class EventViewModelTest {
         storage = FailingPlanRepository(plan)
     }
 
-    private fun viewModel(id: String = "talk") = EventViewModel(
+    private fun viewModel(id: String = "talk", known: KnownSession? = null) = EventViewModel(
         sessionId = SessionId(id),
         scheduleRepository = schedule,
         planRepository = storage,
         settingsRepository = FakeSettingsRepository(Settings(colorMode = ColorMode.Track)),
         clock = clock,
+        known = known,
         dispatcher = dispatcher,
     )
 

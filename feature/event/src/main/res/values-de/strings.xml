@@ -2,6 +2,7 @@
 <resources>
     <string name="event_back">Zurück</string>
     <string name="event_share">Teilen</string>
+    <string name="event_loading">Programm wird geladen</string>
     <!-- Shown when a link leads to an event that is not in the schedule -->
     <string name="event_not_found">Dieses Event ist nicht im Programm.</string>
     <!-- Shown instead of the event as long as there is no schedule on the device -->

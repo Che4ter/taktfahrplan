@@ -1,6 +1,7 @@
 package app.taktfahrplan.navigation
 
 import android.os.Bundle
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
@@ -39,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import kotlin.time.Instant
 
 /** The start screen in the whole app, with the schedule of the congress. */
@@ -73,7 +75,7 @@ class NowNavigationTest {
 
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
         waitFor(hasText(title) and isHeading())
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
         waitFor(hasText("On now"))
         assertTrue(position > 0)
         assertEquals(position, scrollPosition())

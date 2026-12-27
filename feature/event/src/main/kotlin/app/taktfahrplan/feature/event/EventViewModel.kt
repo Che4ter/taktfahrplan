@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.taktfahrplan.core.data.KnownSession
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
@@ -18,7 +19,9 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.ui.PickReport
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -40,13 +43,14 @@ class EventViewModel(
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
     clock: Clock,
+    known: KnownSession? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val picks = PickEditor(planRepository)
 
     /** The session as last seen. It keeps the screen open when the session leaves the schedule or a cancelled one the plan. */
     @Volatile
-    private var lastSeen: Session? = null
+    private var lastSeen: Session? = known?.session
 
     /** The texts as last formatted, because the state is derived far more often than they change. */
     @Volatile
@@ -61,7 +65,26 @@ class EventViewModel(
         ::stateOf,
     )
         .flowOn(dispatcher)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventUiState.Loading)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), known?.let(::firstLook) ?: EventUiState.Loading)
+
+    /** Reports the last change after the screen has closed. */
+    internal val report = PickReport(picks.lastChange, undo = { picks.undo() }, onShown = picks::forget)
+
+    /** What there is to show before anything is read. The plan and the settings follow a moment later. */
+    private fun firstLook(known: KnownSession): EventUiState {
+        val texts = FormattedTexts(known.session).also { lastTexts = it }
+        return EventUiState.Content(
+            session = known.session,
+            germanTexts = texts.german,
+            englishTexts = texts.english,
+            room = known.room,
+            pick = null,
+            colorMode = Settings().colorMode,
+            overlaps = emptyList(),
+            repeats = emptyList(),
+            lastChange = null,
+        )
+    }
 
     private fun stateOf(
         schedule: Schedule,
@@ -121,7 +144,10 @@ class EventViewModel(
             settingsRepository: SettingsRepository,
             clock: Clock,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { EventViewModel(sessionId, scheduleRepository, planRepository, settingsRepository, clock) }
+            initializer {
+                val known = scheduleRepository.knownSession(sessionId)
+                EventViewModel(sessionId, scheduleRepository, planRepository, settingsRepository, clock, known)
+            }
         }
     }
 }

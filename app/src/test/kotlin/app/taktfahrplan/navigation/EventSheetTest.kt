@@ -1,0 +1,635 @@
+package app.taktfahrplan.navigation
+
+import android.os.Bundle
+import android.window.BackEvent
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentDialog
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import app.taktfahrplan.AppContainer
+import app.taktfahrplan.FakeDataContainer
+import app.taktfahrplan.MainActivity
+import app.taktfahrplan.TestApplication
+import app.taktfahrplan.core.model.LocalizedText
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.core.testing.congressRooms
+import app.taktfahrplan.core.testing.congressSessions
+import app.taktfahrplan.fork
+import app.taktfahrplan.session
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.github.takahirom.roborazzi.checkRoboAccessibility
+import kotlin.math.abs
+import kotlin.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
+
+/** On a phone an event slides over the screen it was opened from. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PORTRAIT)
+class EventSheetTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val clock = FakeClock(Instant.parse("2026-12-27T14:04:00+01:00"))
+    private var data = congress()
+    private val titles = congressSessions().mapTo(HashSet()) { it.title }
+
+    @Test
+    fun eventSheet_fromNow_coversOnlyALowerPart() {
+        launch()
+        waitFor(hasText("CDC Assemblies Intro"))
+
+        composeRule.onNodeWithText("CDC Assemblies Intro").performScrollTo().performClick()
+
+        assertSheet("CDC Assemblies Intro")
+        assertBehind("Now")
+        assertEquals(WINDOW_HEIGHT * 0.6f, visibleHeight(), tolerance = 2.dp)
+    }
+
+    @Test
+    fun eventSheet_overScrolledList_leavesItWhereItIs() {
+        launch()
+        showList()
+        list().performTouchInput { swipeUp() }
+        val position = listPosition()
+        val title = titleInTheUpperPart()
+
+        composeRule.onNode(hasText(title) and hasClickAction()).activate()
+        assertSheet(title)
+        assertEquals(position, listPosition())
+        capture()
+
+        back()
+        assertNoSheet()
+        assertTrue(position > 0)
+        assertEquals(position, listPosition())
+    }
+
+    @Test
+    fun eventSheet_overTheCalendar_leavesTimeAndZoom() {
+        launch()
+        tab("Schedule").performClick()
+        waitFor(hasContentDescription("Zoom in"))
+        composeRule.onNodeWithContentDescription("Zoom in").performClick()
+        setTimeInView(13 * 60f)
+        val time = timeInView()
+
+        val title = openBlock()
+        assertSheet(title)
+        assertBehind("Schedule")
+        assertEquals(time, timeInView())
+        capture()
+
+        tapOutside()
+        assertNoSheet()
+        assertEquals(time, timeInView())
+    }
+
+    @Test
+    @Config(qualifiers = "+de-night")
+    fun eventSheet_overTheCalendarInGermanDark_looksRight() {
+        launch(start = "Jetzt")
+        tab("Programm").performClick()
+        waitFor(hasClickAction() and hasLongClick)
+        assertSheet(openBlock())
+        capture()
+    }
+
+    @Test
+    @Config(qualifiers = "+de-w360dp-h640dp", fontScale = 2f)
+    fun eventSheet_smallPhoneAndLargeText_keepsThePickBarInView() {
+        launch(start = "Jetzt")
+        tab("Programm").performClick()
+        waitFor(hasClickAction() and hasLongClick)
+        val title = openBlock()
+        assertSheet(title)
+        composeRule.onNodeWithText("Dabei").assertIsDisplayed()
+        composeRule.onNodeWithText("Vielleicht").assertIsDisplayed()
+        capture()
+
+        expand("Vergrössern")
+        composeRule.onNodeWithText("Dabei").assertIsDisplayed()
+        composeRule.onNodeWithText("Vielleicht").assertIsDisplayed()
+        assertTrue(visibleHeight() > 600.dp)
+    }
+
+    @Test
+    fun eventSheet_fromSearch_returnsToTheHits() {
+        data = small()
+        launch()
+        tab("Schedule").performClick()
+        waitFor(hasContentDescription("Yoga #1,", substring = true))
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("yoga")
+        waitFor(hasText("Yoga #1"))
+
+        composeRule.onNodeWithText("Yoga #1").performClick()
+        assertSheet("Yoga #1")
+        back()
+
+        assertNoSheet()
+        composeRule.onNode(hasSetTextAction() and hasText("yoga")).assertIsDisplayed()
+    }
+
+    @Test
+    fun eventSheet_fromMyDay_isClosedBySwipingDown() {
+        data = small()
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+
+        composeRule.onNode(sheet).performTouchInput { swipeDown(startY = 10f, endY = bottom - 10f) }
+
+        assertNoSheet()
+        assertBehind("My day")
+    }
+
+    @Test
+    fun eventSheet_fromTheShortlist_returnsToTheCard() {
+        data = small()
+        launch()
+        tab("My day").performClick()
+        waitFor(hasContentDescription("Shortlist, ", substring = true))
+        composeRule.onNode(hasContentDescription("Shortlist, ", substring = true)).performClick()
+        waitFor(hasText("Workshop"))
+        composeRule.onNodeWithText("Workshop").performClick()
+        waitFor(hasText("Event") and hasClickAction())
+
+        composeRule.onNode(hasText("Event") and hasClickAction()).performClick()
+        assertSheet("Event")
+        assertBehind("Shortlist")
+        tapOutside()
+
+        assertNoSheet()
+        composeRule.onNode(hasText("Event") and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun eventSheet_fromAGap_takesThePlaceOfItsSheet() {
+        data = small()
+        plan("early")
+        plan("yoga1")
+        launch()
+        tab("My day").performClick()
+        waitFor(hasText("free", substring = true) and hasClickAction())
+        composeRule.onNode(hasText("free", substring = true) and hasClickAction()).performClick()
+        waitFor(inSheet and hasText("Event"))
+
+        composeRule.onNode(inSheet and hasText("Event") and hasClickAction()).performClick()
+        assertSheet("Event")
+        back()
+
+        assertNoSheet()
+        assertBehind("My day")
+    }
+
+    @Test
+    fun eventSheet_fromAFoldedHall_takesThePlaceOfItsSheet() {
+        launch()
+        tab("Schedule").performClick()
+        val hour = SemanticsMatcher("shows the events of an hour") {
+            it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show these events"
+        }
+        waitFor(hasClickAction() and hasLongClick)
+        // The folded halls lie beyond the right edge.
+        repeat(6) {
+            if (composeRule.onAllNodes(hour).fetchSemanticsNodes().any { it.boundsInRoot.width > 100 }) return@repeat
+            composeRule.onAllNodes(isRoot())[0].performTouchInput { swipeLeft() }
+            composeRule.waitForIdle()
+        }
+        val widest = composeRule.onAllNodes(hour).fetchSemanticsNodes().withIndex().maxBy { it.value.boundsInRoot.width }.index
+        composeRule.onAllNodes(hour)[widest].performClick()
+        val row = inSheet and hasClickAction() and SemanticsMatcher("names an event") { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in titles }
+        }
+        waitFor(row)
+        val title = composeRule.onAllNodes(row).fetchSemanticsNodes().first().config[SemanticsProperties.Text]
+            .first { it.text in titles }.text
+
+        composeRule.onAllNodes(row)[0].performClick()
+        assertSheet(title)
+        back()
+
+        assertNoSheet()
+        assertBehind("Schedule")
+    }
+
+    @Test
+    fun eventSheet_shortEvent_isOnlyAsHighAsItNeeds() {
+        data = small()
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+
+        assertTrue("${visibleHeight()}", visibleHeight() < WINDOW_HEIGHT * 0.55f)
+        assertBottomOfPickBarInView()
+        val collapsed = visibleHeight()
+        composeRule.onNode(sheet).performTouchInput { swipeUp() }
+        assertEquals(collapsed, visibleHeight(), tolerance = 1.dp)
+    }
+
+    @Test
+    fun eventSheet_cancelledEvent_saysSoBelowTheTitle() {
+        data = small { it.copy(cancelled = it.id.value == "yoga1") }
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+
+        val title = composeRule.onNode(inSheet and hasText("Yoga #1") and isHeading()).getBoundsInRoot()
+        val banner = composeRule.onNodeWithText("This event is cancelled").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(banner.top >= title.bottom)
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+        capture()
+    }
+
+    @Test
+    fun eventSheet_pulledUp_staysBelowTheStatusBarAndClosesFromThere() {
+        launch()
+        val title = openLongEvent()
+        composeRule.onNode(sheet).performTouchInput { swipeUp() }
+        waitUntil { visibleHeight() > WINDOW_HEIGHT * 0.9f }
+        assertBottomOfPickBarInView()
+        composeRule.onNode(hasText(title) and isHeading()).assertExists()
+
+        back()
+
+        assertNoSheet()
+        assertBehind("Now")
+    }
+
+    @Test
+    fun eventSheet_handle_expandsAndClosesForTheScreenReader() {
+        launch()
+        openLongEvent()
+
+        expand("Expand")
+        assertBottomOfPickBarInView()
+        composeRule.onNode(handle("Collapse")).performSemanticsAction(SemanticsActions.Collapse)
+        waitUntil { visibleHeight() < WINDOW_HEIGHT * 0.7f }
+        composeRule.onNode(handle("Expand")).performSemanticsAction(SemanticsActions.Dismiss)
+
+        assertNoSheet()
+    }
+
+    @Test
+    fun eventSheet_linkToARepeat_replacesTheEventUntilBack() {
+        data = small()
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+
+        composeRule.onNodeWithText("Mon 10:00").performClick()
+        waitFor(hasText("Monday, December 28, 10:00 to 11:00"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Sunday, December 27, 16:00 to 17:00").assertDoesNotExist()
+        assertEquals(1, composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitFor(hasText("Sunday, December 27, 16:00 to 17:00"))
+        assertSheet("Yoga #1")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Back").assertDoesNotExist()
+        composeRule.onNodeWithText("Mon 10:00").performClick()
+        waitFor(hasText("Monday, December 28, 10:00 to 11:00"))
+        tapOutside()
+
+        assertNoSheet()
+        assertBehind("My day")
+    }
+
+    @Test
+    fun eventSheet_rotated_becomesThePaneAndBack() {
+        val activity = launch()
+        val title = openLongEvent()
+
+        rotate(activity, LANDSCAPE)
+        waitFor(hasText(title) and isHeading())
+        assertNoSheet()
+        composeRule.onNode(hasText("Now") and isHeading()).assertIsDisplayed()
+
+        rotate(activity, PORTRAIT)
+        assertSheet(title)
+        assertBehind("Now")
+        back()
+        assertNoSheet()
+    }
+
+    @Test
+    fun eventSheet_recreatedWhilePulledUp_staysPulledUp() {
+        val activity = launch()
+        val title = openLongEvent()
+        expand("Expand")
+
+        rotate(activity, "+night")
+
+        assertSheet(title)
+        waitUntil { visibleHeight() > WINDOW_HEIGHT * 0.9f }
+    }
+
+    @Test
+    fun eventSheet_processDeath_comesBackWithTheScreenBehindIt() {
+        val activity = launch()
+        val title = openLongEvent()
+        val saved = Bundle()
+        activity.pause().stop().saveInstanceState(saved).destroy()
+
+        launch(saved)
+
+        assertSheet(title)
+        assertBehind("Now")
+        back()
+        assertNoSheet()
+    }
+
+    @Test
+    fun eventSheet_backGesture_movesItWithTheFinger() {
+        launch()
+        val title = openLongEvent()
+        val top = topOfSheet()
+
+        composeRule.runOnIdle {
+            dispatcher().dispatchOnBackStarted(backEvent(0f))
+            dispatcher().dispatchOnBackProgressed(backEvent(0.6f))
+        }
+        composeRule.waitForIdle()
+        assertTrue(topOfSheet() > top)
+
+        composeRule.runOnIdle { dispatcher().dispatchOnBackCancelled() }
+        waitUntil { abs(topOfSheet() - top) < 1f }
+        assertSheet(title)
+
+        composeRule.runOnIdle {
+            dispatcher().dispatchOnBackStarted(backEvent(0f))
+            dispatcher().dispatchOnBackProgressed(backEvent(0.6f))
+            dispatcher().onBackPressed()
+        }
+        assertNoSheet()
+    }
+
+    @Test
+    fun eventSheet_pickThenClosed_offersUndoOnTheScreenBehind() {
+        data = small()
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+        composeRule.onNode(inSheet and hasText("Maybe")).performClick()
+        waitFor(hasText("Undo"))
+        val snackbarBottom = composeRule.onNodeWithText("Undo").getBoundsInRoot().bottom
+        assertTrue(snackbarBottom <= composeRule.onNode(inSheet and hasText("Maybe")).getBoundsInRoot().top)
+
+        back()
+        assertNoSheet()
+        waitFor(hasText("Undo"))
+        composeRule.onNodeWithText("Undo").performClick()
+
+        waitUntil { pickOf("yoga1") == PickState.Going }
+    }
+
+    @Test
+    fun eventSheet_pickInTheSheet_isActiveThere() {
+        data = small()
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+
+        composeRule.onNodeWithText("Going").assertIsOn()
+    }
+
+    @Test
+    fun eventSheet_opening_showsTitleAndTimeFromTheFirstFrame() {
+        launch()
+        waitFor(hasText("CDC Assemblies Intro"))
+        composeRule.onNodeWithText("CDC Assemblies Intro").performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("CDC Assemblies Intro").performClick()
+
+        var frames = 0
+        while (composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()) {
+            check(frames++ < 10) { "No sheet after $frames frames" }
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+
+        composeRule.onNode(inSheet and hasText("CDC Assemblies Intro") and isHeading()).assertExists()
+        composeRule.onNode(inSheet and hasText("Sunday, December 27", substring = true)).assertExists()
+        composeRule.mainClock.autoAdvance = true
+    }
+
+    /** The programme, with texts that need the whole height. The test data has only their beginnings. */
+    private fun congress(): FakeDataContainer {
+        val sessions = congressSessions().map { it.copy(description = LocalizedText(it.description.de.lengthened(), it.description.en.lengthened())) }
+        return FakeDataContainer(FakeScheduleRepository(sessions, congressRooms(), clock), clock)
+    }
+
+    private fun String?.lengthened() = generateSequence { this ?: "Bring your own laptop, and come a few minutes earlier." }
+        .take(1 + 1_800 / (this?.length ?: 50).coerceAtLeast(1)).joinToString("\n\n")
+
+    private fun small(change: (Session) -> Session = { it }): FakeDataContainer {
+        val sessions = listOf(
+            session("early", "27T13:00", "27T14:10", title = "Early bird"),
+            session("6a1f", title = "Event", start = "27T14:20", end = "27T15:00"),
+            session("yoga1", "27T16:00", "27T17:00", title = "Yoga #1"),
+            session("yoga2", "28T10:00", "28T11:00", title = "Yoga #2"),
+        ).map(change)
+        return FakeDataContainer(FakeScheduleRepository(sessions, mapOf(fork.id to fork), clock), clock)
+    }
+
+    private fun plan(id: String) = runBlocking { data.planRepository.setPick(SessionId(id), PickState.Going) }
+
+    private fun pickOf(id: String) = runBlocking { data.planRepository.snapshot().plan.picks[SessionId(id)]?.state }
+
+    private fun launch(savedState: Bundle? = null, start: String = "Now"): ActivityController<MainActivity> {
+        ApplicationProvider.getApplicationContext<TestApplication>().container = AppContainer(data, clock)
+        val activity = Robolectric.buildActivity(MainActivity::class.java)
+        return (if (savedState == null) activity.setup() else activity.setup(savedState))
+            .also { waitFor(hasText(start) and isHeading()) }
+    }
+
+    private fun rotate(activity: ActivityController<MainActivity>, qualifiers: String) {
+        composeRule.waitForIdle()
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        activity.recreate()
+        composeRule.waitForIdle()
+    }
+
+    private fun showList() {
+        tab("Schedule").performClick()
+        waitFor(hasContentDescription("Show as list"))
+        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStar))
+    }
+
+    private fun list() = composeRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasStar))
+
+    private fun listPosition() = list().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    /** Above the middle of the screen, so that it stays in view. */
+    private fun titleInTheUpperPart(): String = composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        .filter { it.boundsInRoot.top > 300 }
+        .firstNotNullOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }?.find { it in titles } }
+
+    /** Opens an event that is in view in the calendar, and returns its title. */
+    private fun openBlock(): String {
+        val height = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes().first().size.height
+        val title = composeRule.onAllNodes(hasClickAction() and hasLongClick).fetchSemanticsNodes()
+            .filter { it.boundsInRoot.center.y in height * 0.3f..height * 0.8f }
+            .map { it.config[SemanticsProperties.ContentDescription].single() }
+            .firstNotNullOf { description -> titles.find { description.startsWith("$it,") } }
+        composeRule.onNode(hasClickAction() and hasLongClick and hasContentDescription("$title,", substring = true)).activate()
+        return title
+    }
+
+    private fun timeInView() = composeRule.onNodeWithContentDescription("Time of day").fetchSemanticsNode()
+        .config[SemanticsProperties.StateDescription]
+
+    private fun setTimeInView(minutes: Float) {
+        composeRule.onNodeWithContentDescription("Time of day")
+            .performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(minutes)) }
+        composeRule.waitForIdle()
+    }
+
+    /** From the start screen. */
+    private fun openLongEvent(): String {
+        val title = "CDC Assemblies Intro"
+        waitFor(hasText(title))
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        assertSheet(title)
+        return title
+    }
+
+    /** Without a finger, whose ripple would fade at its own pace in a picture. */
+    private fun SemanticsNodeInteraction.activate() = performSemanticsAction(SemanticsActions.OnClick)
+
+    private fun openYogaFromMyDay() {
+        tab("My day").performClick()
+        waitFor(hasText("Yoga #1"))
+        composeRule.onNodeWithText("Yoga #1").activate()
+        assertSheet("Yoga #1")
+    }
+
+    private fun expand(label: String) {
+        composeRule.onNode(handle(label)).performSemanticsAction(SemanticsActions.Expand)
+        composeRule.waitForIdle()
+    }
+
+    /** The handle while it has the action with this [label]. */
+    private fun handle(label: String) = SemanticsMatcher("has the action $label") {
+        it.config.getOrNull(SemanticsActions.Expand)?.label == label ||
+            it.config.getOrNull(SemanticsActions.Collapse)?.label == label
+    }
+
+    private fun assertSheet(title: String) {
+        waitFor(inSheet and hasText(title) and isHeading())
+        composeRule.onNode(inSheet and hasText(title) and isHeading()).assertIsDisplayed()
+        composeRule.onNode(sheet).assertIsDisplayed()
+    }
+
+    private fun assertNoSheet() =
+        waitUntil { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+
+    private fun assertBehind(title: String) =
+        composeRule.onNode(!inSheet and hasText(title) and isHeading()).assertIsDisplayed()
+
+    private fun assertBottomOfPickBarInView() {
+        val going = composeRule.onNodeWithText("Going").getBoundsInRoot()
+        assertTrue("$going", going.bottom <= WINDOW_HEIGHT && going.bottom > WINDOW_HEIGHT - 60.dp)
+    }
+
+    private fun topOfSheet() = composeRule.onNode(sheet).fetchSemanticsNode().boundsInRoot.top
+
+    private fun visibleHeight(): Dp = with(composeRule.density) {
+        val node = composeRule.onNode(sheet).fetchSemanticsNode()
+        val window = composeRule.onNode(isDialog()).fetchSemanticsNode().size.height
+        (window - node.boundsInRoot.top).toDp()
+    }
+
+    private fun back() {
+        composeRule.runOnIdle { dispatcher().onBackPressed() }
+    }
+
+    private fun dispatcher() = (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher
+
+    private fun backEvent(progress: Float) =
+        BackEventCompat(touchX = progress * 500, touchY = 800f, progress = progress, swipeEdge = BackEvent.EDGE_LEFT)
+
+    private fun tapOutside() {
+        composeRule.onNode(isDialog()).performTouchInput { click(Offset(centerX, height * 0.1f)) }
+    }
+
+    private fun tab(label: String) = composeRule.onNode(hasText(label) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+
+    private fun waitFor(matcher: SemanticsMatcher) =
+        waitUntil { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 5_000, condition)
+
+    private fun assertEquals(expected: Dp, actual: Dp, tolerance: Dp) =
+        assertTrue("Expected $expected, was $actual", abs(expected.value - actual.value) <= tolerance.value)
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only API that shows a dialog above its screen
+    private fun capture() {
+        composeRule.waitForIdle()
+        captureScreenRoboImage()
+        composeRule.onNode(isDialog()).checkRoboAccessibility(
+            RoborazziATFAccessibilityCheckOptions(failureLevel = CheckLevel.Warning),
+        )
+    }
+}
+
+private const val PORTRAIT = "w411dp-h891dp-port-420dpi"
+private const val LANDSCAPE = "w891dp-h411dp-land-420dpi"
+private val WINDOW_HEIGHT = 891.dp
+
+private val inSheet = hasAnyAncestor(isDialog())
+private val sheet = inSheet and SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)
+private val hasLongClick = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+private val hasStar = hasContentDescription("Plan “", substring = true)
