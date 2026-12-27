@@ -15,7 +15,7 @@
 
     <!-- Before the system asks for the permission to send notifications -->
     <string name="reminder_permission_title">Remind you to leave?</string>
-    <string name="reminder_permission_reason">Taktfahrplan can tell you when it is time to leave for the events you are going to, and needs your permission for that.</string>
+    <string name="reminder_permission_reason">Taktfahrplan can tell you when it is time to leave for the events you are going to, and needs your permission for that. You can also turn reminders on later in the settings.</string>
     <string name="reminder_permission_allow">Allow</string>
     <string name="reminder_permission_decline">Not now</string>
 </resources>

@@ -24,6 +24,10 @@ class StoredReminderMemoryTest {
 
     private val talk = Reminder(SessionId("talk"), "Talk", "Large hall", at("14:20"), leaveAt = null)
     private val late = talk.copy(sessionId = SessionId("late"), start = at("18:00"))
+    private val ways = mapOf(
+        talk.appointment to KnownWay(at("14:10"), isEstimate = false),
+        late.appointment to KnownWay(at("17:48"), isEstimate = true),
+    )
 
     @Test
     fun dismiss_newProcess_isRemembered() = runTest {
@@ -47,6 +51,23 @@ class StoredReminderMemoryTest {
     }
 
     @Test
+    fun knownWays_newProcess_areRemembered() = runTest {
+        val file = folder.root.resolve("reminders.preferences_pb")
+        inProcess(file) {
+            assertEquals(emptyMap<String, KnownWay>(), it.knownWays())
+            it.rememberWays(ways)
+            assertEquals(ways, it.knownWays())
+        }
+
+        inProcess(file) {
+            assertEquals(ways, it.knownWays())
+            it.rememberWays(emptyMap())
+        }
+
+        inProcess(file) { assertEquals(emptyMap<String, KnownWay>(), it.knownWays()) }
+    }
+
+    @Test
     fun permissionAsked_newProcess_isRemembered() = runTest {
         val file = folder.root.resolve("reminders.preferences_pb")
         inProcess(file) {
@@ -64,7 +85,9 @@ class StoredReminderMemoryTest {
         inProcess(folder.newFolder("reminders.preferences_pb")) {
             it.dismiss(talk, at("14:00"))
             it.rememberPermissionAsked()
+            it.rememberWays(ways)
 
+            assertEquals(ways, it.knownWays())
             assertEquals(setOf(talk.appointment), it.dismissed())
             assertTrue(it.permissionAsked.first())
         }

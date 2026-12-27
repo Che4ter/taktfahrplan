@@ -13,6 +13,7 @@ internal class ReminderReceiver : BroadcastReceiver() {
             when (action) {
                 ReminderAction.Remind -> onAlarm(reminder)
                 ReminderAction.Update -> onAlarm(null)
+                ReminderAction.Retry -> retry()
                 ReminderAction.Skip -> reminder?.let { skip(it.sessionId) }
                 ReminderAction.Dismissed -> reminder?.let { onDismissed(it) }
             }
@@ -23,7 +24,7 @@ internal class ReminderReceiver : BroadcastReceiver() {
 /** Sets the alarms again after what makes the system forget them or changes what time it is. */
 internal class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action in reasons) finishLater(context) { reschedule() }
+        if (intent.action in reasons) finishLater(context) { restore() }
     }
 
     private companion object {

@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
+/** Open, so that a test can start it with data in memory. */
 open class TaktfahrplanApplication : Application(), AppContainerOwner {
     /** For work that no screen owns. It ends with the process. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

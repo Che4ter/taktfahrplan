@@ -19,6 +19,7 @@ import app.taktfahrplan.core.testing.setPick
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -220,6 +221,59 @@ class LeaveRemindersTest {
         reminders.reschedule()
 
         assertEquals(mapOf("talk" to at("13:55")), alarms.times)
+    }
+
+    @Test
+    fun restore_planReadableAfterFiveSeconds_setsAlarms() = runTest {
+        val reminders = planned(talk)
+        plan.unreadable = true
+        launch {
+            delay(5.seconds)
+            plan.unreadable = false
+        }
+
+        reminders.restore()
+
+        assertEquals(mapOf("talk" to at("13:55")), alarms.times)
+        assertNull(alarms.retryAt)
+    }
+
+    @Test
+    fun restore_planNeverReadable_triesOnceMoreAFewMinutesLater() = runTest {
+        val reminders = planned(talk)
+        plan.unreadable = true
+
+        reminders.restore()
+
+        assertEquals(at("12:03"), alarms.retryAt)
+        // The system ends a receiver that takes longer than ten seconds.
+        assertTrue("Took $currentTime ms", currentTime < 9_000)
+    }
+
+    @Test
+    fun retry_planReadableByThen_setsAlarms() = runTest {
+        val reminders = planned(talk)
+        plan.unreadable = true
+        reminders.restore()
+
+        moveTo("12:03")
+        plan.unreadable = false
+        reminders.retry()
+
+        assertEquals(mapOf("talk" to at("13:55")), alarms.times)
+        assertNull(alarms.retryAt)
+    }
+
+    @Test
+    fun retry_planStillUnreadable_isTheLastOne() = runTest {
+        val reminders = planned(talk)
+        plan.unreadable = true
+        reminders.restore()
+
+        moveTo("12:03")
+        reminders.retry()
+
+        assertEquals(at("12:03"), alarms.retryAt)
     }
 
     @Test
@@ -455,6 +509,89 @@ class LeaveRemindersTest {
         assertEquals(at("14:10"), alarms.updateAt)
     }
 
+    /** Whatever the reason to look at the plan is, and also if another process than the first one does. */
+    @Test
+    fun reminder_positionExpiresBeforeTheAlarm_keepsItsLeavingTime() = runTest {
+        planned(talk).reschedule()
+        assertEquals(at("13:50"), alarms.updateAt)
+
+        position.expire()
+        moveTo("13:50")
+        reminders().onAlarm(null)
+        assertEquals(mapOf("talk" to at("13:55")), alarms.times)
+
+        moveTo("13:55")
+        reminders().onAlarm(alarms.reminders.single())
+        assertEquals(at("14:10"), notifications["talk"]?.leaveAt)
+        assertEquals(listOf("talk"), notifications.alerts)
+    }
+
+    @Test
+    fun reminder_roomChangesWithoutPosition_forgetsTheLeavingTime() = runTest {
+        val reminders = planned(talk)
+        reminders.reschedule()
+
+        position.expire()
+        schedule.serve(listOf(session("talk", "14:20", modify), late))
+        schedule.sync()
+        reminders.reschedule()
+
+        assertEquals(mapOf("talk" to at("14:10")), alarms.times)
+    }
+
+    @Test
+    fun reminder_clockSetBackWhileShown_staysAndSoundsAgainOnlyIfItWentAway() = runTest {
+        val reminders = shown(talk)
+
+        moveTo("13:00")
+        reminders.reschedule()
+        assertEquals(listOf("talk"), notifications.ids)
+        assertEquals(listOf("talk"), notifications.alerts)
+        assertEquals(at("14:10"), alarms.updateAt)
+
+        moveTo("15:00")
+        reminders.reschedule()
+        assertEquals(emptyList<String>(), notifications.ids)
+
+        moveTo("13:00")
+        reminders.reschedule()
+        assertEquals(mapOf("talk" to at("13:55")), alarms.times)
+        moveTo("13:55")
+        reminders.onAlarm(alarms.reminders.single())
+        assertEquals(listOf("talk", "talk"), notifications.alerts)
+    }
+
+    @Test
+    fun reminder_twoInTheSameMinute_showsBothAndSoundsOnceForEach() = runTest {
+        val other = session("other", "14:20")
+        schedule(talk, other)
+        val reminders = planned(talk, other)
+        reminders.reschedule()
+        val both = alarms.reminders
+        assertEquals(mapOf("talk" to at("13:55"), "other" to at("13:55")), alarms.times)
+
+        moveTo("13:55")
+        both.map { launch { reminders.onAlarm(it) } }.joinAll()
+
+        assertEquals(setOf("talk", "other"), notifications.ids.toSet())
+        assertEquals(listOf("other", "talk"), notifications.alerts.sorted())
+    }
+
+    @Test
+    fun reminder_twoInTheSameMinuteWithUnreadablePlan_showsBoth() = runTest {
+        val other = session("other", "14:20")
+        schedule(talk, other)
+        val reminders = planned(talk, other)
+        reminders.reschedule()
+        plan.unreadable = true
+
+        moveTo("13:55")
+        alarms.reminders.map { launch { reminders.onAlarm(it) } }.joinAll()
+
+        assertEquals(setOf("talk", "other"), notifications.ids.toSet())
+        assertEquals(listOf("other", "talk"), notifications.alerts.sorted())
+    }
+
     @Test
     fun reminder_visitorComesNearer_staysWithTheNewLeavingTime() = runTest {
         val reminders = shown(talk)
@@ -478,7 +615,7 @@ class LeaveRemindersTest {
     }
 
     @Test
-    fun skip_planCannotBeStored_keepsBoth() = runTest {
+    fun skip_planCannotBeStored_keepsBothAndSaysSo() = runTest {
         val reminders = shown(talk)
         plan.failing = true
 
@@ -486,6 +623,8 @@ class LeaveRemindersTest {
 
         assertEquals(setOf(talk.id), plan.plan.first().picks.keys)
         assertEquals(listOf("talk"), notifications.ids)
+        assertEquals(setOf("talk"), notifications.notSkipped)
+        assertEquals(listOf("talk"), notifications.alerts)
     }
 
     @Test

@@ -35,8 +35,12 @@ internal class SystemNotificationAccess(private val context: Context) : Notifica
     override fun current(): NotificationState = NotificationState(
         onlyRemindersOff = manager.areNotificationsEnabled() && !manager.isReminderChannelOn,
         allowed = manager.areNotificationsEnabled() && manager.isReminderChannelOn,
-        liveUpdates = if (Build.VERSION.SDK_INT >= 36) canPromote() else null,
+        liveUpdates = if (hasLiveUpdates) canPromote() else null,
     )
+
+    /** The first Android 16 has the setting for it already, but does not know the request in a notification. */
+    private val hasLiveUpdates: Boolean
+        get() = Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
 
     fun canPromote(): Boolean = NotificationManagerCompat.from(context).canPostPromotedNotifications()
 
