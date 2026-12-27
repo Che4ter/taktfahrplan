@@ -1,10 +1,12 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -25,14 +27,26 @@ public class ScheduleSync(
 
     /**
      * Does what [start] does whenever the schedule has grown old, until the caller is cancelled. It begins with a pause,
-     * because the app starts with [start], and it waits as long after a failure.
+     * because the app starts with [start], and it waits as long after a failure. Only the first schedule comes soon after
+     * the network does.
      */
     public suspend fun keepCurrent() {
         while (true) {
-            val age = ageOfSchedule()
-            delay(if (age != null && age.isWithin(usuallyCurrentFor)) usuallyCurrentFor - age + 1.seconds else usuallyCurrentFor)
+            pause()
             // In the other scope, so that a rotation does not end an update.
             scope.launch { syncIfOutdated() }.join()
+        }
+    }
+
+    private suspend fun pause() {
+        val age = ageOfSchedule()
+        when {
+            age == null -> withTimeoutOrNull(usuallyCurrentFor) {
+                repository.syncState.first { it.error == SyncError.Offline }
+                delay(1.minutes)
+            }
+            age.isWithin(usuallyCurrentFor) -> delay(usuallyCurrentFor - age + 1.seconds)
+            else -> delay(usuallyCurrentFor)
         }
     }
 
