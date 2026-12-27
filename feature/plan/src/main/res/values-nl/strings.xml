@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The plan of the visitor -->
+    <string name="plan_title">Mijn dag</string>
+    <!-- Above a list of planned events that were moved or cancelled, and the button that takes the list away -->
+    <plurals name="plan_changes">
+        <item quantity="one">%d wijziging in je plan</item>
+        <item quantity="other">%d wijzigingen in je plan</item>
+    </plurals>
+    <string name="plan_changes_seen">Begrepen</string>
+    <!-- In that list: the host has deleted the event and created it anew, and it still takes place -->
+    <string name="plan_change_entered_again">Opnieuw ingevoerd door de organisatie</string>
+    <!-- %1$s: the new title of an event. The old one is above it -->
+    <string name="plan_change_renamed">Heet nu ‘%1$s’</string>
+    <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
+    <string name="plan_shortlist">Plannen</string>
+    <plurals name="plan_conflicts">
+        <item quantity="one">Conflict</item>
+        <item quantity="other">Conflicten</item>
+    </plurals>
+    <plurals name="plan_shortlist_count">
+        <item quantity="one">Plannen, %d open event</item>
+        <item quantity="other">Plannen, %d open events</item>
+    </plurals>
+    <plurals name="plan_conflict_count">
+        <item quantity="one">%d conflict</item>
+        <item quantity="other">%d conflicten</item>
+    </plurals>
+    <plurals name="plan_watch_later_count">
+        <item quantity="one">Terugkijken, %d event</item>
+        <item quantity="other">Terugkijken, %d events</item>
+    </plurals>
+    <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
+    <string name="plan_watch_later_empty">Hier is nog niets. Events die je met ‘Terugkijken’ markeert komen hier, en geplande zodra er een opname is.</string>
+    <string name="plan_empty_day">Voor deze dag is nog niets gepland. Met ‘Plannen’ loop je de events een voor een door.</string>
+    <string name="plan_empty_past">Voor deze dag is niets gepland.</string>
+    <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->
+    <string name="plan_share_day">Dag delen</string>
+    <string name="plan_share_title">Mijn 40C3 op %1$s</string>
+    <!-- A checkbox, shown before a day with own entries is shared -->
+    <string name="plan_share_own">Eigen items ook delen</string>
+    <!-- Instead of a day, after a restore from a phone with a newer version of the app -->
+    <string name="plan_from_newer_app">Je plan komt uit een nieuwere versie van de app. Werk de app bij om het weer te zien.</string>
+    <!-- Actions on entries of the timeline -->
+    <!-- The plus in the top bar. It opens a menu with an own entry and the import. -->
+    <string name="plan_add">Toevoegen</string>
+    <string name="plan_add_own">Eigen item toevoegen</string>
+    <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
+    <string name="plan_walk">%1$s lopen</string>
+    <string name="plan_walk_to">%1$s lopen naar %2$s</string>
+    <string name="plan_walk_short">%1$s lopen, je hebt maar %2$d min</string>
+    <!-- Free time between two entries. The argument is one of the three durations. -->
+    <string name="plan_free">%1$s vrij</string>
+    <plurals name="plan_fitting">
+        <item quantity="one">%d event past</item>
+        <item quantity="other">%d events passen</item>
+    </plurals>
+    <string name="plan_fitting_none">Geen event past</string>
+    <!-- Read out by the screen reader for the line at the current time -->
+    <string name="plan_now">Nu, %1$s</string>
+    <!-- A warning above events of the plan -->
+    <string name="plan_overlap">Deze overlappen</string>
+    <!-- A title -->
+    <string name="plan_quoted">‘%1$s’</string>
+    <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
+    <string name="own_edit">Item bewerken</string>
+    <string name="own_title">Titel</string>
+    <string name="own_title_missing">Vul een titel in.</string>
+    <string name="own_start">Begin</string>
+    <string name="own_minutes">Duur in minuten</string>
+    <plurals name="own_minutes_wrong">
+        <item quantity="one">Vul %1$d tot %2$d minuut in.</item>
+        <item quantity="other">Vul %1$d tot %2$d minuten in.</item>
+    </plurals>
+    <string name="own_place">Plek</string>
+    <string name="own_no_place">Geen plek</string>
+    <string name="own_save">Opslaan</string>
+    <string name="own_delete">Verwijderen</string>
+    <string name="own_ok">OK</string>
+    <string name="own_cancel">Annuleren</string>
+    <!-- The screen that goes through the events of a day one by one. The numbers are the events still to decide about and all of them. -->
+    <string name="shortlist_title">Plannen</string>
+    <plurals name="shortlist_progress">
+        <item quantity="one">Nog %1$d van %2$d</item>
+        <item quantity="other">Nog %1$d van %2$d</item>
+    </plurals>
+    <!-- A day such as Sunday, December 27, then the progress -->
+    <string name="shortlist_day_progress">%1$s · %2$s</string>
+    <string name="shortlist_close">Sluiten</string>
+    <!-- The three answers for each event -->
+    <!-- Puts the event away without an answer. It comes again after the others -->
+    <string name="shortlist_skip">Overslaan</string>
+    <!-- Titles in quotes, joined like a list -->
+    <string name="shortlist_overlaps">Overlapt met %1$s</string>
+    <!-- The same for what the visitor marked as Maybe -->
+    <string name="shortlist_overlaps_maybe">Overlapt met %1$s, als misschien gemarkeerd</string>
+    <!-- Times such as Mon 10:00, separated by commas -->
+    <string name="shortlist_repeats">Ook %1$s</string>
+    <string name="shortlist_done">Alles gedaan</string>
+    <plurals name="shortlist_only_skipped">
+        <item quantity="one">Nog maar %d overgeslagen event</item>
+        <item quantity="other">Nog maar %d overgeslagen events</item>
+    </plurals>
+    <string name="shortlist_again">Opnieuw doorlopen</string>
+    <string name="shortlist_nothing_open">Hier staat niets open</string>
+    <!-- The argument is a kind or a track such as Workshop. -->
+    <string name="shortlist_next">Verder met %1$s</string>
+    <string name="shortlist_to_plan">Naar Mijn dag</string>
+</resources>

@@ -15,7 +15,7 @@ Spec review: fix-spec (2026-12-26, Befunde eingearbeitet, siehe «Review» am Sc
 | SDK | minSdk 34 (Android 14), targetSdk 37 (Android 17), compileSdk 37.1 (verlangt von Compose 1.13) |
 | UI | Compose, Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme.expressive()`), Navigation 3 |
 | Account | keiner, kein Tracking, kein eigener Server |
-| Sprachen | `values` Englisch (Default), `values-de` Hochdeutsch mit ss und «». Umschaltbar in der App. |
+| Sprachen | `values` Englisch (Default), `values-de` Hochdeutsch mit ss und «», dazu Französisch, Italienisch, Spanisch, Niederländisch und Polnisch. Umschaltbar in der App. |
 | DI | manuell mit Containern (agent-buenzli `di-manual`). Kleiner Graph, kein Codegen nötig. |
 | Reihenfolge | 1. Programm als Liste mit Merken (sofort nutzbar), 2. Kalender, 3. Mein Tag, 4. Jetzt und Benachrichtigungen, 5. Position aus Congress Navi, 6. Gemini. Danach on-device AI, Widget und zuletzt Orte. Der Kongress startet am 27.12., darum kommt früh eine brauchbare APK und der Rest als Update. |
 

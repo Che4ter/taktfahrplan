@@ -17,7 +17,8 @@ Android app for the 40C3. It shows the schedule, helps you plan your day and tel
 - Import your favourites from the Fahrplan app, share your day with others
 - Knows where you are and shows the way with [Congress Navi](docs/congress-navi.md), or opens c3nav
 - Links to streams and recordings
-- Light and dark, English and German, works with TalkBack and large text
+- Light and dark, works with TalkBack and large text
+- English, German, French, Italian, Spanish, Dutch and Polish
 
 Works offline once the schedule is loaded. No account, no tracking, no server of our own.
 

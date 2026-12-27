@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The product name, the same in every language. -->
+    <string name="app_name">Taktfahrplan - 40C3</string>
+
+    <!-- Name of the app in the share sheet of other apps, for saved sessions of the Fahrplan app -->
+
+    <!-- Top level destinations, short enough for the navigation bar -->
+    <string name="now">Ahora</string>
+    <string name="schedule">Programa</string>
+    <string name="my_day">Mi día</string>
+
+    <string name="no_event_selected">Elige un evento de la lista.</string>
+
+    <!-- Before the system asks for the permission to send notifications -->
+    <string name="reminder_permission_title">¿Avisarte para salir?</string>
+    <string name="reminder_permission_reason">Taktfahrplan puede decirte cuándo salir hacia los eventos a los que vas y necesita tu permiso para ello. También puedes activar los avisos más tarde en los ajustes.</string>
+    <string name="reminder_permission_allow">Permitir</string>
+    <string name="reminder_permission_decline">Ahora no</string>
+
+    <!-- Before the first way, if Congress Navi is not installed. The title is the name of that app. -->
+    <string name="navi_title">Congress Navi</string>
+    <string name="navi_reason">Congress Navi es nuestra otra app. Muestra el camino en el mapa del recinto y sabe dónde estás. Sin ella, el lugar se abre en c3nav.</string>
+    <string name="navi_download">Descargar</string>
+    <string name="navi_decline">Abrir c3nav</string>
+</resources>

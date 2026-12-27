@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Title of the screen that says what to do right now -->
+    <string name="now_title">Teraz</string>
+
+    <!-- Durations, with a space that does not break the line -->
+
+    <!-- The next event. The first argument is its start such as 14:20, the second one its place. -->
+    <string name="next_time_place">%1$s · %2$s</string>
+    <!-- The argument is a duration such as 10 min. -->
+    <string name="next_walk">%1$s pieszo</string>
+    <string name="next_here">Już tam jesteś</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="next_here_assumed">Pewnie już tam jesteś</string>
+    <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
+    <string name="next_overlap">Pokrywa się z „%1$s”</string>
+    <plurals name="next_overlaps">
+        <item quantity="one">Pokrywa się z „%2$s” i %1$d innym</item>
+        <item quantity="few">Pokrywa się z „%2$s” i %1$d innymi</item>
+        <item quantity="many">Pokrywa się z „%2$s” i %1$d innymi</item>
+        <item quantity="other">Pokrywa się z „%2$s” i %1$d innego</item>
+    </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">Trwa teraz w Twoim planie</string>
+    <string name="nothing_left">Na dziś nic więcej nie zaplanowano.</string>
+    <!-- Instead of the one above if there are events marked as Maybe. The number says how many, then follow the title and the time of the first one. -->
+    <string name="only_maybes">Nic więcej na pewno, %1$d × Może</string>
+    <string name="next_maybe">Następne to „%1$s” o %2$s.</string>
+    <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
+    <string name="planned_later">Następne w Twoim planie: „%1$s”, %2$s o %3$s.</string>
+    <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
+    <string name="to_plan">Mój dzień</string>
+    <string name="to_shortlist">Zaplanuj</string>
+    <string name="to_schedule">Program</string>
+    <!-- The argument is a date such as Sunday, December 27. -->
+    <string name="congress_before">Początek 40C3: %1$s.</string>
+    <string name="congress_after">40C3 już się skończył.</string>
+
+    <!-- The row that says where the visitor is, above the name of a room. It opens the list of rooms. -->
+    <string name="room_current">Jesteś tutaj:</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="room_assumed">Prawdopodobnie tutaj:</string>
+    <string name="room_unknown">Gdzie jesteś?</string>
+    <string name="room_unknown_hint">Wybierz swoją salę, aby zobaczyć czas dojścia.</string>
+    <string name="room_change">Wybierz swoją salę</string>
+    <string name="room_search">Szukaj sal</string>
+    <string name="room_search_clear">Wyczyść wyszukiwanie</string>
+    <string name="rooms_recent">Ostatnio wybrane</string>
+    <!-- Below the name of a room to which there are no walking times -->
+    <string name="room_no_walks">Czas dojścia nieznany</string>
+    <!-- The argument is what was searched for. -->
+    <string name="rooms_none">Żadna sala nie pasuje do „%1$s”.</string>
+
+    <!-- How long the visitor has time. The four choices follow, the last one means until the next thing in the plan. -->
+    <string name="free_for">Mam czas na</string>
+    <string name="free_half_hour">30 min</string>
+    <string name="free_hour">1 h</string>
+    <string name="free_two_hours">2 h</string>
+    <string name="free_until_next">Do następnego wydarzenia</string>
+
+    <string name="starting_soon">Wkrótce</string>
+    <string name="running">Trwa teraz</string>
+    <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
+    <string name="row_left">Jeszcze %1$s</string>
+    <string name="row_with_walk">%1$s, %2$s pieszo</string>
+    <plurals name="show_more">
+        <item quantity="one">Jeszcze %1$d</item>
+        <item quantity="few">Jeszcze %1$d</item>
+        <item quantity="many">Jeszcze %1$d</item>
+        <item quantity="other">Jeszcze %1$d</item>
+    </plurals>
+
+    <!-- Why a list is empty and what to do about it. The first one is above a button. -->
+    <string name="empty_kinds">Teraz nie ma nic tego rodzaju.</string>
+    <string name="empty_kinds_reset">Pokaż wszystkie rodzaje</string>
+    <string name="empty_free_time">W tym czasie nic się nie zmieści. Wybierz powyżej więcej czasu.</string>
+    <string name="empty_plan">Do następnego wydarzenia nie starczy czasu na nic innego.</string>
+    <string name="empty_too_far">Na nic, co wkrótce się zaczyna, nie zdążysz. Czy Twoja sala się zgadza?</string>
+    <!-- Times such as 10:30, in the second one after a weekday such as Mon -->
+    <string name="empty_next_at">Następne wydarzenie zaczyna się o %1$s.</string>
+    <string name="empty_next_on">Następne wydarzenie: %1$s o %2$s.</string>
+    <string name="empty_over">Nie ma już więcej wydarzeń.</string>
+    <string name="empty_running">Na nic, co teraz trwa, nie warto już iść.</string>
+</resources>

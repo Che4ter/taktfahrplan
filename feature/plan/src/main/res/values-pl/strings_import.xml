@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_title">Importuj ulubione</string>
+    <string name="import_back">Wstecz</string>
+    <plurals name="import_found">
+        <item quantity="one">Znaleziono %d wydarzenie</item>
+        <item quantity="few">Znaleziono %d wydarzenia</item>
+        <item quantity="many">Znaleziono %d wydarzeń</item>
+        <item quantity="other">Znaleziono %d wydarzenia</item>
+    </plurals>
+    <!-- Label above the choice between Going, Maybe and Watch later -->
+    <string name="import_as">Importuj jako</string>
+    <!-- Below that choice -->
+    <string name="import_reminders">Przypomnienia dostajesz tylko dla „Idę”.</string>
+    <!-- Below that choice while it is Watch later. Maybe is the name of another choice. -->
+    <plurals name="import_without_recording">
+        <item quantity="one">%d wydarzenie nie będzie nagrane, więc zostanie zaimportowane jako „Może”.</item>
+        <item quantity="few">%d wydarzenia nie będą nagrane, więc zostaną zaimportowane jako „Może”.</item>
+        <item quantity="many">%d wydarzeń nie będzie nagranych, więc zostaną zaimportowane jako „Może”.</item>
+        <item quantity="other">%d wydarzenia nie będzie nagrane, więc zostanie zaimportowane jako „Może”.</item>
+    </plurals>
+    <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
+    <string name="import_when_and_where">%1$s · %2$s</string>
+    <!-- The argument is how it is planned, such as Going. -->
+    <string name="import_already_planned">Już w Twoim planie jako „%1$s”</string>
+    <!-- Button that puts the selected events into the plan -->
+    <plurals name="import_confirm">
+        <item quantity="one">Importuj %d</item>
+        <item quantity="few">Importuj %d</item>
+        <item quantity="many">Importuj %d</item>
+        <item quantity="other">Importuj %d</item>
+    </plurals>
+    <!-- Heading above the entries that the schedule does not have -->
+    <plurals name="import_missing">
+        <item quantity="one">Nie znaleziono: %d</item>
+        <item quantity="few">Nie znaleziono: %d</item>
+        <item quantity="many">Nie znaleziono: %d</item>
+        <item quantity="other">Nie znaleziono: %d</item>
+    </plurals>
+    <string name="import_missing_note">Tych wydarzeń nie ma w aktualnym programie i nie zostaną zaimportowane.</string>
+    <plurals name="import_omitted">
+        <item quantity="one">Pominięto jeszcze %d wydarzenie, bo naraz można zaimportować najwyżej 500.</item>
+        <item quantity="few">Pominięto jeszcze %d wydarzenia, bo naraz można zaimportować najwyżej 500.</item>
+        <item quantity="many">Pominięto jeszcze %d wydarzeń, bo naraz można zaimportować najwyżej 500.</item>
+        <item quantity="other">Pominięto jeszcze %d wydarzenia, bo naraz można zaimportować najwyżej 500.</item>
+    </plurals>
+    <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
+    <string name="import_nothing_shared">Nie ma tu wydarzeń z 40C3. W aplikacji Fahrplan otwórz ulubione, dotknij ikony udostępniania i wybierz „Udostępnij jako tekst”.</string>
+    <string name="import_too_long">To jest za długie. Naraz można zaimportować najwyżej 500 wydarzeń.</string>
+    <string name="import_understood">Jasne</string>
+    <string name="import_needs_schedule">Wydarzenia są wyszukiwane w programie, a jego nie ma jeszcze na tym urządzeniu.</string>
+    <!-- Shown for a few seconds after the import, with a button to undo it -->
+    <plurals name="import_done">
+        <item quantity="one">Zaimportowano %d wydarzenie</item>
+        <item quantity="few">Zaimportowano %d wydarzenia</item>
+        <item quantity="many">Zaimportowano %d wydarzeń</item>
+        <item quantity="other">Zaimportowano %d wydarzenia</item>
+    </plurals>
+    <string name="import_source_share">Udostępnij z aplikacji Fahrplan</string>
+    <string name="import_source_open">1. Otwórz tam ulubione.</string>
+    <string name="import_source_as_text">2. Dotknij ikony udostępniania i wybierz „Udostępnij jako tekst”.</string>
+    <string name="import_source_choose">3. Na liście aplikacji wybierz „%1$s”.</string>
+    <string name="import_source_or_paste">Albo wklej tekst</string>
+    <string name="import_source_what">Skopiowane ulubione albo dzień, który ktoś udostępnił z Taktfahrplan.</string>
+    <string name="import_source_text">Skopiowany tekst</string>
+    <string name="import_source_paste">Wklej</string>
+    <string name="import_source_continue">Dalej</string>
+    <string name="import_source_empty_clipboard">W schowku nie ma tekstu.</string>
+    <string name="import_source_nothing_found">Ten tekst nie zawiera wydarzeń z 40C3.</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The argument is a version number such as 1.0.0. -->
+    <string name="update_available">Nuova versione %1$s disponibile</string>
+    <string name="update_start">Aggiorna</string>
+    <!-- Hides the notice until there is another version. -->
+    <string name="update_later">Più tardi</string>
+    <string name="update_cancel">Annulla</string>
+    <string name="update_retry">Riprova</string>
+    <string name="update_close">Chiudi</string>
+
+    <!-- Before the app leads to the system settings, where Android lets the visitor allow this -->
+    <string name="update_needs_permission">Android permette a questa app di installare il suo aggiornamento solo dopo il tuo consenso nelle impostazioni di sistema.</string>
+    <string name="update_open_settings">Apri impostazioni</string>
+
+    <!-- The argument is a size such as 12 MB. -->
+    <string name="update_metered">Sei su una rete a consumo e il download è di %1$s.</string>
+    <string name="update_load_anyway">Scarica comunque</string>
+
+    <!-- Both arguments are sizes such as 12 MB. -->
+    <string name="update_downloading">Scaricati %1$s di %2$s</string>
+    <string name="update_verifying">Verifica del file</string>
+    <string name="update_ready">Pronto da installare. L’app si chiude, poi puoi riaprirla.</string>
+    <string name="update_install">Installa</string>
+    <string name="update_confirm">Android chiede se vuoi aggiornare l’app.</string>
+    <string name="update_continue">Continua</string>
+    <string name="update_installing">Installazione. L’app si chiude tra un attimo.</string>
+
+    <string name="update_failed_offline">La connessione è caduta. La tua app funziona come prima.</string>
+    <string name="update_failed_intercepted">Questa rete non lascia passare l’app verso GitHub. Forse devi prima accedere alla rete nel browser.</string>
+    <string name="update_failed_server">Al momento GitHub non fornisce il file. Riprova più tardi.</string>
+    <string name="update_failed_storage">Non c’è abbastanza spazio sul telefono. Libera spazio e riprova.</string>
+    <string name="update_failed_damaged">Il file è arrivato danneggiato ed è stato eliminato.</string>
+    <string name="update_failed_untrusted">Il file non corrisponde all’app installata ed è stato eliminato. La tua app resta com’è.</string>
+    <string name="update_failed_declined">Non aggiornata. La tua app resta com’è.</string>
+    <string name="update_failed_blocked">Questo telefono non permette l’installazione.</string>
+    <string name="update_failed_installation">Android non ha potuto installare l’aggiornamento. La tua app resta com’è.</string>
+
+    <string name="update_search">Cerca aggiornamenti</string>
+    <string name="update_search_hint">Quando apri l’app, chiede a github.com la versione più recente, al massimo ogni 15 minuti. GitHub vede il tuo indirizzo IP e la versione di questa app.</string>
+    <!-- A button that looks for a new version at once, and what it says then. -->
+    <string name="update_search_now">Cerca ora</string>
+    <string name="update_searching">Ricerca in corso</string>
+    <string name="update_up_to_date">Hai la versione più recente.</string>
+    <string name="update_search_failed">GitHub non risponde. Riprova più tardi.</string>
+</resources>

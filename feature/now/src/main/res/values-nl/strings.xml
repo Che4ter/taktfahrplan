@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Title of the screen that says what to do right now -->
+    <string name="now_title">Nu</string>
+
+    <!-- Durations, with a space that does not break the line -->
+
+    <!-- The next event. The first argument is its start such as 14:20, the second one its place. -->
+    <string name="next_time_place">%1$s · %2$s</string>
+    <!-- The argument is a duration such as 10 min. -->
+    <string name="next_walk">%1$s lopen</string>
+    <string name="next_here">Je bent er al</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="next_here_assumed">Je bent er waarschijnlijk al</string>
+    <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
+    <string name="next_overlap">Overlapt met ‘%1$s’</string>
+    <plurals name="next_overlaps">
+        <item quantity="one">Overlapt met ‘%2$s’ en nog %1$d</item>
+        <item quantity="other">Overlapt met ‘%2$s’ en nog %1$d</item>
+    </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">Nu bezig in je plan</string>
+    <string name="nothing_left">Voor vandaag staat niets meer gepland.</string>
+    <!-- Instead of the one above if there are events marked as Maybe. The number says how many, then follow the title and the time of the first one. -->
+    <string name="only_maybes">Niets meer vast gepland, %1$d × Misschien</string>
+    <string name="next_maybe">Het volgende is ‘%1$s’ om %2$s.</string>
+    <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
+    <string name="planned_later">Hierna in je plan: ‘%1$s’ op %2$s om %3$s.</string>
+    <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
+    <string name="to_plan">Mijn dag</string>
+    <string name="to_shortlist">Plannen</string>
+    <string name="to_schedule">Programma</string>
+    <!-- The argument is a date such as Sunday, December 27. -->
+    <string name="congress_before">40C3 begint op %1$s.</string>
+    <string name="congress_after">40C3 is voorbij.</string>
+
+    <!-- The row that says where the visitor is, above the name of a room. It opens the list of rooms. -->
+    <string name="room_current">Je bent bij</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="room_assumed">Waarschijnlijk bij</string>
+    <string name="room_unknown">Waar ben je?</string>
+    <string name="room_unknown_hint">Kies je ruimte om te zien hoelang je loopt.</string>
+    <string name="room_change">Kies je ruimte</string>
+    <string name="room_search">Ruimtes zoeken</string>
+    <string name="room_search_clear">Zoekopdracht wissen</string>
+    <string name="rooms_recent">Onlangs gekozen</string>
+    <!-- Below the name of a room to which there are no walking times -->
+    <string name="room_no_walks">Looptijden onbekend</string>
+    <!-- The argument is what was searched for. -->
+    <string name="rooms_none">Geen ruimte past bij ‘%1$s’.</string>
+
+    <!-- How long the visitor has time. The four choices follow, the last one means until the next thing in the plan. -->
+    <string name="free_for">Ik heb tijd voor</string>
+    <string name="free_half_hour">30 min</string>
+    <string name="free_hour">1 h</string>
+    <string name="free_two_hours">2 h</string>
+    <string name="free_until_next">Tot mijn volgende event</string>
+
+    <string name="starting_soon">Begint zo</string>
+    <string name="running">Nu bezig</string>
+    <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
+    <string name="row_left">Nog %1$s</string>
+    <string name="row_with_walk">%1$s, %2$s lopen</string>
+    <plurals name="show_more">
+        <item quantity="one">Nog %1$d</item>
+        <item quantity="other">Nog %1$d</item>
+    </plurals>
+
+    <!-- Why a list is empty and what to do about it. The first one is above a button. -->
+    <string name="empty_kinds">Van deze soort is er nu niets.</string>
+    <string name="empty_kinds_reset">Alle soorten tonen</string>
+    <string name="empty_free_time">In deze tijd past niets. Kies hierboven meer tijd.</string>
+    <string name="empty_plan">Je volgende event laat geen tijd voor iets anders.</string>
+    <string name="empty_too_far">Wat zo begint, haal je niet meer op tijd. Klopt je ruimte nog?</string>
+    <!-- Times such as 10:30, in the second one after a weekday such as Mon -->
+    <string name="empty_next_at">Het volgende event begint om %1$s.</string>
+    <string name="empty_next_on">Het volgende event begint op %1$s om %2$s.</string>
+    <string name="empty_over">Er zijn geen events meer.</string>
+    <string name="empty_running">Er is nu niets bezig wat nog de moeite waard is.</string>
+</resources>

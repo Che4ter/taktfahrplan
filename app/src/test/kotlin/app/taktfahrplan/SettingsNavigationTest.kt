@@ -2,12 +2,9 @@ package app.taktfahrplan
 
 import android.app.LocaleManager
 import androidx.compose.ui.test.SemanticsMatcher
-import app.taktfahrplan.core.testing.FakeClock
-import app.taktfahrplan.core.testing.FakeScheduleRepository
-import app.taktfahrplan.feature.settings.licenses
-import org.robolectric.android.controller.ActivityController
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -17,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeScheduleRepository
+import app.taktfahrplan.feature.settings.licenses
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -76,7 +77,8 @@ class SettingsNavigationTest {
         val activity = launch()
         val first = activity.get()
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        waitFor(hasText("Deutsch"))
+        waitFor(hasText("App language"))
+        composeRule.onNodeWithText("App language").performClick()
         composeRule.onNodeWithText("Deutsch").performClick()
         val chosen = application.getSystemService(LocaleManager::class.java).applicationLocales
         assertEquals("de", chosen.toLanguageTags())
@@ -88,7 +90,7 @@ class SettingsNavigationTest {
 
         assertEquals(true, first.isDestroyed)
         composeRule.onNode(isScreen("Einstellungen")).assertIsDisplayed()
-        composeRule.onNodeWithText("Deutsch").assertIsSelected()
+        composeRule.onNodeWithText("Sprache der App").assertTextContains("Deutsch")
         composeRule.onNodeWithContentDescription("Zurück").performClick()
         composeRule.onNode(isScreen("Jetzt")).assertIsDisplayed()
     }

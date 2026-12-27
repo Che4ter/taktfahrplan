@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Réglages</string>
+    <string name="settings_back">Retour</string>
+
+    <string name="settings_language">Langue de l’appli</string>
+    <string name="settings_language_system">Comme le système</string>
+
+    <string name="settings_appearance">Apparence</string>
+    <string name="settings_appearance_system">Comme le système</string>
+    <string name="settings_appearance_light">Clair</string>
+    <string name="settings_appearance_dark">Sombre</string>
+
+    <!-- What the colour of a session stands for -->
+    <string name="settings_colors">Couleurs</string>
+    <string name="settings_colors_kind">Par type</string>
+    <string name="settings_colors_track">Par track</string>
+
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_reminders">Me rappeler de partir</string>
+    <string name="settings_reminders_details">15 minutes avant de devoir partir. Sans ta salle, 10 minutes avant le début.</string>
+    <string name="settings_notifications_off">Les notifications sont désactivées</string>
+    <string name="settings_notifications_off_details">Android n’affiche aucun rappel de cette appli tant que tu ne les autorises pas.</string>
+    <!-- If the visitor allows the other notifications of the app -->
+    <string name="settings_reminders_off">Les rappels sont désactivés</string>
+    <string name="settings_reminders_off_details">Android n’affiche aucun rappel tant que tu ne les actives pas pour cette appli.</string>
+    <string name="settings_reminder_channel">Son et affichage</string>
+    <string name="settings_reminder_channel_details">Ce que fait Android quand un rappel arrive</string>
+    <!-- The name Android uses for this kind of notification. -->
+    <string name="settings_live_updates">Notifications en direct</string>
+    <string name="settings_live_updates_on">Le compte à rebours apparaît aussi dans la barre d’état et sur l’écran de verrouillage.</string>
+    <string name="settings_live_updates_off">Désactivées, les rappels arrivent donc comme des notifications normales</string>
+
+    <!-- Which app opens a link to an event. The texts below say what to do in the system settings, where a tap leads. -->
+    <string name="settings_links">Liens vers des événements</string>
+    <string name="settings_links_here">Ils s’ouvrent dans cette appli</string>
+    <string name="settings_links_here_details">Les liens vers events.ccc.de qu’on partage avec toi</string>
+    <!-- “Add link” is what Android calls it. -->
+    <string name="settings_links_browser">Ils s’ouvrent dans le navigateur</string>
+    <string name="settings_links_browser_details">Pour les ouvrir ici, touche cette ligne, puis «\u00A0Ajouter un lien\u00A0», et choisis events.ccc.de.</string>
+    <!-- The Fahrplan app is another app. -->
+    <string name="settings_links_fahrplan">Ils s’ouvrent dans l’appli Fahrplan</string>
+    <string name="settings_links_fahrplan_details">Android ne les donne qu’à une seule appli. Pour les ouvrir ici, touche cette ligne et désactive les liens de l’appli Fahrplan. Reviens ensuite pour la deuxième étape.</string>
+
+    <!-- Only if the launcher takes widgets from an app -->
+    <string name="settings_widget">Écran d’accueil</string>
+    <string name="settings_widget_add">Ajouter le widget</string>
+    <string name="settings_widget_add_details">Montre où tu vas ensuite et quand partir</string>
+
+    <string name="settings_data">Tes données</string>
+    <string name="settings_import_details">Favoris de l’appli Fahrplan</string>
+    <string name="settings_data_private">Pas de compte, pas de pistage. L’appli télécharge le programme, les streams et les enregistrements, tous publics, et n’envoie rien sur toi.</string>
+    <string name="settings_data_transfer">La sauvegarde d’Android enregistre ton plan et tes réglages dans le cloud environ une fois par jour, chiffrés, si elle est activée et que le téléphone a un verrouillage d’écran. Le transfert d’appareil les emporte directement sur un nouveau téléphone.</string>
+    <!-- Congress Navi is another app. A tap opens it. -->
+    <string name="settings_navi">Position de Congress Navi</string>
+    <string name="settings_navi_details">Si Congress Navi sait où tu es, les temps de marche partent de là. Cela reste sur ce téléphone et n’est pas enregistré.</string>
+    <string name="settings_navi_missing">Congress Navi n’est pas installé</string>
+    <string name="settings_navi_download">Télécharger</string>
+
+    <string name="settings_updates">Mises à jour</string>
+
+    <string name="settings_about">À propos</string>
+    <!-- The argument is a version number such as 1.0.0. -->
+    <string name="settings_version">Taktfahrplan - 40C3, version %1$s</string>
+    <string name="settings_unofficial">Appli non officielle pour le 40C3, pas faite par le CCC.</string>
+    <string name="settings_download">Page de téléchargement et toutes les versions</string>
+    <string name="settings_source_schedule">Programme de fahrplan.events.ccc.de</string>
+    <string name="settings_source_media">Streams et enregistrements de media.ccc.de</string>
+    <string name="settings_source_rooms">Chemins et salles avec des données de c3nav</string>
+    <string name="settings_licenses">Licences des bibliothèques</string>
+</resources>

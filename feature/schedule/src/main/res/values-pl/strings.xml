@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="schedule">Program</string>
+    <string name="search">Szukaj</string>
+    <!-- Shown in the empty search field: what the search looks at -->
+    <string name="search_hint">Tytuł, osoba, miejsce</string>
+    <string name="search_close">Zamknij wyszukiwanie</string>
+    <string name="search_clear">Wyczyść wyszukiwanie</string>
+
+    <!-- Button that opens the filters, and the title above them -->
+    <string name="filter">Filtry</string>
+    <!-- Read out for the same button: how many filters are in use -->
+    <plurals name="filter_active">
+        <item quantity="one">Filtry, %1$d aktywny</item>
+        <item quantity="few">Filtry, %1$d aktywne</item>
+        <item quantity="many">Filtry, %1$d aktywnych</item>
+        <item quantity="other">Filtry, %1$d aktywnego</item>
+    </plurals>
+    <!-- Button that jumps to the sessions running at this moment -->
+    <string name="now">Teraz</string>
+    <!-- Read out for the same button, which would otherwise sound like the Now tab of the app -->
+    <string name="now_description">Teraz, przejdź do trwających wydarzeń</string>
+    <!-- Read out for a chip: the kind or track, then the number of its sessions -->
+    <plurals name="topic_count">
+        <item quantity="one">%1$s, %2$d wydarzenie</item>
+        <item quantity="few">%1$s, %2$d wydarzenia</item>
+        <item quantity="many">%1$s, %2$d wydarzeń</item>
+        <item quantity="other">%1$s, %2$d wydarzenia</item>
+    </plurals>
+
+    <!-- Title of the group with the sessions that are on at this moment -->
+    <string name="running_now">Trwa teraz</string>
+    <!-- Read out for the number beside the title of a group -->
+    <plurals name="group_count">
+        <item quantity="one">%1$d wydarzenie</item>
+        <item quantity="few">%1$d wydarzenia</item>
+        <item quantity="many">%1$d wydarzeń</item>
+        <item quantity="other">%1$d wydarzenia</item>
+    </plurals>
+    <!-- Button above the list, for the sessions that are over -->
+    <plurals name="earlier_show">
+        <item quantity="one">Pokaż %1$d wcześniejsze wydarzenie</item>
+        <item quantity="few">Pokaż %1$d wcześniejsze wydarzenia</item>
+        <item quantity="many">Pokaż %1$d wcześniejszych wydarzeń</item>
+        <item quantity="other">Pokaż %1$d wcześniejszego wydarzenia</item>
+    </plurals>
+    <string name="earlier_hide">Ukryj wcześniejsze wydarzenia</string>
+    <!-- Button below a group: the number of its hidden sessions and the time they start at -->
+    <plurals name="more_at">
+        <item quantity="one">Jeszcze %1$d o %2$s</item>
+        <item quantity="few">Jeszcze %1$d o %2$s</item>
+        <item quantity="many">Jeszcze %1$d o %2$s</item>
+        <item quantity="other">Jeszcze %1$d o %2$s</item>
+    </plurals>
+    <!-- The same below the group of running sessions -->
+    <plurals name="more_running">
+        <item quantity="one">Trwa jeszcze %1$d</item>
+        <item quantity="few">Trwają jeszcze %1$d</item>
+        <item quantity="many">Trwa jeszcze %1$d</item>
+        <item quantity="other">Trwa jeszcze %1$d</item>
+    </plurals>
+    <!-- When a session runs again, such as Mon 13:00 -->
+    <string name="repeats_at">Ponownie %1$s</string>
+
+    <!-- How old the schedule is, with a time such as 14:05 or Mon 14:05 -->
+    <string name="schedule_as_of">Stan: %1$s</string>
+    <string name="old_schedule_offline">Stan: %1$s, offline</string>
+    <string name="old_schedule_failed">Stan: %1$s, aktualizacja nieudana</string>
+    <string name="nothing_filtered">Nic nie pasuje do tych filtrów.</string>
+    <string name="nothing_found">Nic nie znaleziono dla „%1$s”.</string>
+    <string name="nothing_planned">Tego dnia nic się nie dzieje.</string>
+    <!-- Above buttons for the other days, if the filters leave nothing on the shown one -->
+    <string name="something_on_days">W te dni coś się dzieje.</string>
+    <string name="reset_filters">Wyczyść filtry</string>
+
+    <!-- Two times such as 12:00 and 18:00 -->
+    <string name="starts_between">Początek między %1$s a %2$s</string>
+    <string name="starts_any_time">Początek o dowolnej porze</string>
+    <!-- Read out for the two handles of the slider, followed by a time -->
+    <string name="earliest_start">Najwcześniejszy początek</string>
+    <string name="latest_start">Najpóźniejszy początek</string>
+    <string name="next_two_hours">Najbliższe 2 h</string>
+    <string name="afternoon">Popołudnie</string>
+    <string name="evening">Wieczór</string>
+    <string name="night">Noc</string>
+    <string name="fits_plan">Pasuje do mojego planu</string>
+    <string name="fits_plan_hint">Ukrywa to, co pokrywa się z pewnymi wpisami</string>
+    <string name="not_recorded">Tylko bez nagrania</string>
+    <string name="not_recorded_hint">Czego z programu głównego nie obejrzysz później</string>
+    <string name="only_signed">Z niemieckim językiem migowym</string>
+    <string name="only_signed_hint">Tylko to, co obiecuje opis</string>
+    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
+    <string name="only_new">Tylko nowe (%1$d)</string>
+    <!-- The visitor turned these sessions down. The argument is their number. -->
+    <string name="show_dismissed">Pokaż odrzucone (%1$d)</string>
+    <string name="kind">Rodzaj</string>
+    <string name="track">Track programu głównego</string>
+    <string name="language">Język</string>
+    <string name="language_de">Niemiecki</string>
+    <string name="language_en">Angielski</string>
+    <!-- One of the five big halls, by the name of its stage. Below it are the other rooms and their buildings. -->
+    <string name="stage">Scena</string>
+    <!-- Unfolds the rooms that are no big hall. The argument is their number. -->
+    <string name="all_rooms">Wszystkie sale (%1$d)</string>
+    <string name="hall">Hala</string>
+    <string name="reset">Wyczyść</string>
+    <!-- Closes the filters. The number is what the list will show. The label has to fit into half the width of a phone. -->
+    <plurals name="show_hits">
+        <item quantity="one">Pokaż %1$d</item>
+        <item quantity="few">Pokaż %1$d</item>
+        <item quantity="many">Pokaż %1$d</item>
+        <item quantity="other">Pokaż %1$d</item>
+    </plurals>
+    <!-- What the screen reader says for the same button -->
+    <plurals name="show_hits_spoken">
+        <item quantity="one">Pokaż %1$d wydarzenie</item>
+        <item quantity="few">Pokaż %1$d wydarzenia</item>
+        <item quantity="many">Pokaż %1$d wydarzeń</item>
+        <item quantity="other">Pokaż %1$d wydarzenia</item>
+    </plurals>
+
+    <!-- Buttons that switch between the two views of the schedule -->
+    <string name="show_list">Pokaż jako listę</string>
+    <string name="show_calendar">Pokaż jako kalendarz</string>
+    <!-- Shown on the same buttons if there is room -->
+    <string name="view_calendar">Kalendarz</string>
+    <string name="view_list">Lista</string>
+    <string name="refresh">Odśwież</string>
+    <!-- Header above the five big stages, and a shorter word for narrow columns -->
+    <string name="calendar_main_stages">Główne sceny</string>
+    <string name="calendar_main_stages_short">Sceny</string>
+    <!-- Header above events without a room, which may still say where they are -->
+    <string name="calendar_no_room">Bez sali</string>
+    <!-- Short for Foyer East and for Central Entrance, at most four letters -->
+    <string name="calendar_foyer_short">Wsch</string>
+    <string name="calendar_entrance_short">Wej</string>
+    <!-- One letter for the same two, for columns too narrow for four -->
+    <string name="calendar_foyer_shortest">F</string>
+    <string name="calendar_entrance_shortest">W</string>
+    <!-- Short for the conference rooms on the upper floor of hall A4, at most four letters -->
+    <string name="calendar_conference_short">Conf</string>
+    <!-- One sign each for the other rooms and for events without a room -->
+    <string name="calendar_other_rooms_short">+</string>
+    <string name="calendar_no_room_short">\?</string>
+    <plurals name="calendar_rooms">
+        <item quantity="one">%1$d sala</item>
+        <item quantity="few">%1$d sale</item>
+        <item quantity="many">%1$d sal</item>
+        <item quantity="other">%1$d sali</item>
+    </plurals>
+    <!-- Read out for the header of a hall, as what a tap does -->
+    <string name="calendar_unfold">Pokaż wszystkie sale</string>
+    <string name="calendar_fold">Zwiń sale</string>
+    <!-- Read out for one hour of a folded hall. The hour and the hall come before it. -->
+    <plurals name="calendar_starting">
+        <item quantity="one">Zaczyna się %1$d wydarzenie</item>
+        <item quantity="few">Zaczynają się %1$d wydarzenia</item>
+        <item quantity="many">Zaczyna się %1$d wydarzeń</item>
+        <item quantity="other">Zaczyna się %1$d wydarzenia</item>
+    </plurals>
+    <!-- Below the titles of one hour, for the events that do not fit -->
+    <plurals name="calendar_more">
+        <item quantity="one">+ jeszcze %1$d</item>
+        <item quantity="few">+ jeszcze %1$d</item>
+        <item quantity="many">+ jeszcze %1$d</item>
+        <item quantity="other">+ jeszcze %1$d</item>
+    </plurals>
+    <string name="calendar_show_hour">Pokaż te wydarzenia</string>
+    <!-- Title of the events of one hour: a hall, then a time such as 14:00 -->
+    <string name="calendar_hour_title">%1$s od %2$s</string>
+    <!-- Title above events that started before the hour and are still on -->
+    <string name="calendar_already_running">Już trwa</string>
+    <string name="calendar_all_rooms">Pokaż wszystkie sale w kalendarzu</string>
+    <!-- Read out after the title of the event that the visitor has to leave for next -->
+    <string name="calendar_next">Twoje następne wydarzenie</string>
+    <string name="calendar_over">Zakończone</string>
+    <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
+    <string name="calendar_level_overview">cały dzień</string>
+    <string name="calendar_level_titles">tytuły</string>
+    <string name="calendar_level_details">szczegóły</string>
+    <string name="calendar_rooms_left">Sale po lewej</string>
+    <string name="calendar_rooms_right">Sale po prawej</string>
+    <string name="calendar_zoom_in">Powiększ</string>
+    <string name="calendar_zoom_out">Pomniejsz</string>
+    <!-- Read out for the strip that shows the whole day, followed by the times in view -->
+    <string name="calendar_time">Pora dnia</string>
+    <!-- Shown once: how to plan a session from the list and from the calendar. Going and Maybe are the names of the choices. -->
+    <string name="hint_swipe">Przesuń w prawo lub w lewo, aby zaplanować</string>
+    <string name="hint_long_press">Przytrzymaj wydarzenie, aby je zaplanować</string>
+</resources>

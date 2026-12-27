@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The argument is a version number such as 1.0.0. -->
+    <string name="update_available">Nieuwe versie %1$s beschikbaar</string>
+    <string name="update_start">Bijwerken</string>
+    <!-- Hides the notice until there is another version. -->
+    <string name="update_later">Later</string>
+    <string name="update_cancel">Annuleren</string>
+    <string name="update_retry">Opnieuw proberen</string>
+    <string name="update_close">Sluiten</string>
+
+    <!-- Before the app leads to the system settings, where Android lets the visitor allow this -->
+    <string name="update_needs_permission">Android laat deze app zijn update pas installeren als je dat in de systeeminstellingen toestaat.</string>
+    <string name="update_open_settings">Instellingen openen</string>
+
+    <!-- The argument is a size such as 12 MB. -->
+    <string name="update_metered">Je zit op een netwerk met datalimiet en de download is %1$s.</string>
+    <string name="update_load_anyway">Toch downloaden</string>
+
+    <!-- Both arguments are sizes such as 12 MB. -->
+    <string name="update_downloading">%1$s van %2$s gedownload</string>
+    <string name="update_verifying">Bestand wordt gecontroleerd</string>
+    <string name="update_ready">Klaar om te installeren. De app sluit daarvoor, daarna kun je hem weer openen.</string>
+    <string name="update_install">Installeren</string>
+    <string name="update_confirm">Android vraagt of je de app wilt bijwerken.</string>
+    <string name="update_continue">Doorgaan</string>
+    <string name="update_installing">Wordt geïnstalleerd. De app sluit zo.</string>
+
+    <string name="update_failed_offline">De verbinding is verbroken. Je app werkt nog zoals eerst.</string>
+    <string name="update_failed_intercepted">Dit netwerk laat de app niet door naar GitHub. Misschien moet je eerst in de browser inloggen op het netwerk.</string>
+    <string name="update_failed_server">GitHub levert het bestand nu niet. Probeer het later opnieuw.</string>
+    <string name="update_failed_storage">Er is te weinig ruimte op de telefoon. Maak ruimte vrij en probeer het opnieuw.</string>
+    <string name="update_failed_damaged">Het bestand kwam beschadigd aan en is verwijderd.</string>
+    <string name="update_failed_untrusted">Het bestand past niet bij de geïnstalleerde app en is verwijderd. Je app blijft zoals hij is.</string>
+    <string name="update_failed_declined">Niet bijgewerkt. Je app blijft zoals hij is.</string>
+    <string name="update_failed_blocked">Deze telefoon staat de installatie niet toe.</string>
+    <string name="update_failed_installation">Android kon de update niet installeren. Je app blijft zoals hij is.</string>
+
+    <string name="update_search">Naar updates zoeken</string>
+    <string name="update_search_hint">Als je de app opent, vraagt hij github.com naar de nieuwste versie, hooguit elke 15 minuten. GitHub ziet je IP-adres en de versie van deze app.</string>
+    <!-- A button that looks for a new version at once, and what it says then. -->
+    <string name="update_search_now">Nu zoeken</string>
+    <string name="update_searching">Zoeken</string>
+    <string name="update_up_to_date">Je hebt de nieuwste versie.</string>
+    <string name="update_search_failed">GitHub antwoordt niet. Probeer het later opnieuw.</string>
+</resources>

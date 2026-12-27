@@ -15,7 +15,7 @@ Vor jedem Commit muss `check` der geänderten Module und von `:app` mit `BUILD S
 - Navigation-Keys stehen in `:core:navigation`, damit Features einander öffnen können, ohne voneinander abzuhängen.
 - Farben, Radien und Icons kommen aus `:core:designsystem`. Rohe Farbwerte stehen nur dort.
 - DAOs, Entities und DTOs sind `internal`. In `:core:*` gilt `explicitApi()`, öffentliche Deklarationen haben KDoc.
-- Jeder sichtbare Text steht in `values` (Englisch) und `values-de` (Hochdeutsch mit ss und «»).
+- Jeder sichtbare Text steht in `values` (Englisch) und `values-de` (Hochdeutsch mit ss und «»), dazu in `values-es`, `-fr`, `-it`, `-nl` und `-pl` (alle per Du). Fehlt einer, bricht Lint den Build ab.
 - Tests heissen `unit_state_result` und nutzen Fakes aus `:core:testing`.
 
 ## Wörter

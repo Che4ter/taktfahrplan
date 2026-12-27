@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The plan of the visitor -->
+    <string name="plan_title">La mia giornata</string>
+    <!-- Above a list of planned events that were moved or cancelled, and the button that takes the list away -->
+    <plurals name="plan_changes">
+        <item quantity="one">%d modifica nel tuo piano</item>
+        <item quantity="many">%d modifiche nel tuo piano</item>
+        <item quantity="other">%d modifiche nel tuo piano</item>
+    </plurals>
+    <string name="plan_changes_seen">Ho capito</string>
+    <!-- In that list: the host has deleted the event and created it anew, and it still takes place -->
+    <string name="plan_change_entered_again">Reinserito da chi organizza</string>
+    <!-- %1$s: the new title of an event. The old one is above it -->
+    <string name="plan_change_renamed">Ora si chiama «%1$s»</string>
+    <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
+    <string name="plan_shortlist">Pianifica</string>
+    <plurals name="plan_conflicts">
+        <item quantity="one">Conflitto</item>
+        <item quantity="many">Conflitti</item>
+        <item quantity="other">Conflitti</item>
+    </plurals>
+    <plurals name="plan_shortlist_count">
+        <item quantity="one">Pianifica, %d evento aperto</item>
+        <item quantity="many">Pianifica, %d eventi aperti</item>
+        <item quantity="other">Pianifica, %d eventi aperti</item>
+    </plurals>
+    <plurals name="plan_conflict_count">
+        <item quantity="one">%d conflitto</item>
+        <item quantity="many">%d conflitti</item>
+        <item quantity="other">%d conflitti</item>
+    </plurals>
+    <plurals name="plan_watch_later_count">
+        <item quantity="one">Da rivedere, %d evento</item>
+        <item quantity="many">Da rivedere, %d eventi</item>
+        <item quantity="other">Da rivedere, %d eventi</item>
+    </plurals>
+    <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
+    <string name="plan_watch_later_empty">Qui non c’è ancora nulla. Ci arrivano gli eventi che segni con «Da rivedere» e quelli del tuo piano appena c’è una registrazione.</string>
+    <string name="plan_empty_day">Per questo giorno non c’è ancora nulla in piano. Con «Pianifica» passi in rassegna gli eventi uno per uno.</string>
+    <string name="plan_empty_past">Per questo giorno non c’è nulla in piano.</string>
+    <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->
+    <string name="plan_share_day">Condividi il giorno</string>
+    <string name="plan_share_title">Il mio 40C3, %1$s</string>
+    <!-- A checkbox, shown before a day with own entries is shared -->
+    <string name="plan_share_own">Condividi anche le voci personali</string>
+    <!-- Instead of a day, after a restore from a phone with a newer version of the app -->
+    <string name="plan_from_newer_app">Il tuo piano viene da una versione più recente dell’app. Aggiorna l’app per rivederlo.</string>
+    <!-- Actions on entries of the timeline -->
+    <!-- The plus in the top bar. It opens a menu with an own entry and the import. -->
+    <string name="plan_add">Aggiungi</string>
+    <string name="plan_add_own">Aggiungi voce personale</string>
+    <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
+    <string name="plan_walk">%1$s a piedi</string>
+    <string name="plan_walk_to">%1$s a piedi fino a %2$s</string>
+    <string name="plan_walk_short">%1$s a piedi, hai solo %2$d min</string>
+    <!-- Free time between two entries. The argument is one of the three durations. -->
+    <string name="plan_free">%1$s liberi</string>
+    <plurals name="plan_fitting">
+        <item quantity="one">Ci sta %d evento</item>
+        <item quantity="many">Ci stanno %d eventi</item>
+        <item quantity="other">Ci stanno %d eventi</item>
+    </plurals>
+    <string name="plan_fitting_none">Non ci sta nessun evento</string>
+    <!-- Read out by the screen reader for the line at the current time -->
+    <string name="plan_now">Ora, %1$s</string>
+    <!-- A warning above events of the plan -->
+    <string name="plan_overlap">Si sovrappongono</string>
+    <!-- A title -->
+    <string name="plan_quoted">«%1$s»</string>
+    <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
+    <string name="own_edit">Modifica voce</string>
+    <string name="own_title">Titolo</string>
+    <string name="own_title_missing">Inserisci un titolo.</string>
+    <string name="own_start">Inizio</string>
+    <string name="own_minutes">Durata in minuti</string>
+    <plurals name="own_minutes_wrong">
+        <item quantity="one">Inserisci da %1$d a %2$d minuto.</item>
+        <item quantity="many">Inserisci da %1$d a %2$d minuti.</item>
+        <item quantity="other">Inserisci da %1$d a %2$d minuti.</item>
+    </plurals>
+    <string name="own_place">Luogo</string>
+    <string name="own_no_place">Nessun luogo</string>
+    <string name="own_save">Salva</string>
+    <string name="own_delete">Elimina</string>
+    <string name="own_ok">OK</string>
+    <string name="own_cancel">Annulla</string>
+    <!-- The screen that goes through the events of a day one by one. The numbers are the events still to decide about and all of them. -->
+    <string name="shortlist_title">Pianifica</string>
+    <plurals name="shortlist_progress">
+        <item quantity="one">Ancora %1$d di %2$d</item>
+        <item quantity="many">Ancora %1$d di %2$d</item>
+        <item quantity="other">Ancora %1$d di %2$d</item>
+    </plurals>
+    <!-- A day such as Sunday, December 27, then the progress -->
+    <string name="shortlist_day_progress">%1$s · %2$s</string>
+    <string name="shortlist_close">Chiudi</string>
+    <!-- The three answers for each event -->
+    <!-- Puts the event away without an answer. It comes again after the others -->
+    <string name="shortlist_skip">Salta</string>
+    <!-- Titles in quotes, joined like a list -->
+    <string name="shortlist_overlaps">Si sovrappone a %1$s</string>
+    <!-- The same for what the visitor marked as Maybe -->
+    <string name="shortlist_overlaps_maybe">Si sovrappone a %1$s, segnato come forse</string>
+    <!-- Times such as Mon 10:00, separated by commas -->
+    <string name="shortlist_repeats">Anche %1$s</string>
+    <string name="shortlist_done">Tutto fatto</string>
+    <plurals name="shortlist_only_skipped">
+        <item quantity="one">Resta solo %d evento saltato</item>
+        <item quantity="many">Restano solo %d eventi saltati</item>
+        <item quantity="other">Restano solo %d eventi saltati</item>
+    </plurals>
+    <string name="shortlist_again">Ripassali</string>
+    <string name="shortlist_nothing_open">Qui non c’è nulla di aperto</string>
+    <!-- The argument is a kind or a track such as Workshop. -->
+    <string name="shortlist_next">Ora tocca a %1$s</string>
+    <string name="shortlist_to_plan">Vai a La mia giornata</string>
+</resources>

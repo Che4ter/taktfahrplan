@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Title of the screen that says what to do right now -->
+    <string name="now_title">Maintenant</string>
+
+    <!-- Durations, with a space that does not break the line -->
+
+    <!-- The next event. The first argument is its start such as 14:20, the second one its place. -->
+    <string name="next_time_place">%1$s · %2$s</string>
+    <!-- The argument is a duration such as 10 min. -->
+    <string name="next_walk">%1$s à pied</string>
+    <string name="next_here">Tu y es déjà</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="next_here_assumed">Tu y es sans doute déjà</string>
+    <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
+    <string name="next_overlap">En même temps que «\u00A0%1$s\u00A0»</string>
+    <plurals name="next_overlaps">
+        <item quantity="one">En même temps que «\u00A0%2$s\u00A0» et %1$d autre</item>
+        <item quantity="many">En même temps que «\u00A0%2$s\u00A0» et %1$d autres</item>
+        <item quantity="other">En même temps que «\u00A0%2$s\u00A0» et %1$d autres</item>
+    </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">En cours dans ton plan</string>
+    <string name="nothing_left">Plus rien de prévu aujourd’hui.</string>
+    <!-- Instead of the one above if there are events marked as Maybe. The number says how many, then follow the title and the time of the first one. -->
+    <string name="only_maybes">Plus rien de fixe, %1$d × Peut-être</string>
+    <string name="next_maybe">Le prochain est «\u00A0%1$s\u00A0» à %2$s.</string>
+    <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
+    <string name="planned_later">Ensuite dans ton plan\u00A0: «\u00A0%1$s\u00A0», %2$s à %3$s.</string>
+    <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
+    <string name="to_plan">Ma journée</string>
+    <string name="to_shortlist">Planifier</string>
+    <string name="to_schedule">Programme</string>
+    <!-- The argument is a date such as Sunday, December 27. -->
+    <string name="congress_before">Le 40C3 commence le %1$s.</string>
+    <string name="congress_after">Le 40C3 est terminé.</string>
+
+    <!-- The row that says where the visitor is, above the name of a room. It opens the list of rooms. -->
+    <string name="room_current">Tu es à</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="room_assumed">Sans doute à</string>
+    <string name="room_unknown">Où es-tu\u00A0?</string>
+    <string name="room_unknown_hint">Choisis ta salle pour voir ton temps de marche.</string>
+    <string name="room_change">Choisir ta salle</string>
+    <string name="room_search">Chercher une salle</string>
+    <string name="room_search_clear">Effacer la recherche</string>
+    <string name="rooms_recent">Choisies récemment</string>
+    <!-- Below the name of a room to which there are no walking times -->
+    <string name="room_no_walks">Temps de marche inconnus</string>
+    <!-- The argument is what was searched for. -->
+    <string name="rooms_none">Aucune salle ne correspond à «\u00A0%1$s\u00A0».</string>
+
+    <!-- How long the visitor has time. The four choices follow, the last one means until the next thing in the plan. -->
+    <string name="free_for">J’ai du temps pour</string>
+    <string name="free_half_hour">30 min</string>
+    <string name="free_hour">1 h</string>
+    <string name="free_two_hours">2 h</string>
+    <string name="free_until_next">Jusqu’à mon prochain événement</string>
+
+    <string name="starting_soon">Bientôt</string>
+    <string name="running">En cours</string>
+    <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
+    <string name="row_left">Encore %1$s</string>
+    <string name="row_with_walk">%1$s, %2$s à pied</string>
+    <plurals name="show_more">
+        <item quantity="one">%1$d autre</item>
+        <item quantity="many">%1$d autres</item>
+        <item quantity="other">%1$d autres</item>
+    </plurals>
+
+    <!-- Why a list is empty and what to do about it. The first one is above a button. -->
+    <string name="empty_kinds">Rien de ce type en ce moment.</string>
+    <string name="empty_kinds_reset">Afficher tous les types</string>
+    <string name="empty_free_time">Rien ne tient dans ce temps. Choisis plus de temps ci-dessus.</string>
+    <string name="empty_plan">Ton prochain événement ne laisse pas de temps pour autre chose.</string>
+    <string name="empty_too_far">Tu ne peux arriver à temps à rien de ce qui commence bientôt. Ta salle est-elle toujours la bonne\u00A0?</string>
+    <!-- Times such as 10:30, in the second one after a weekday such as Mon -->
+    <string name="empty_next_at">Le prochain événement commence à %1$s.</string>
+    <string name="empty_next_on">Le prochain événement commence %1$s à %2$s.</string>
+    <string name="empty_over">Il n’y a plus d’événements.</string>
+    <string name="empty_running">Rien en cours ne vaut encore le détour.</string>
+</resources>

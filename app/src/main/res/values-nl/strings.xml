@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The product name, the same in every language. -->
+    <string name="app_name">Taktfahrplan - 40C3</string>
+
+    <!-- Name of the app in the share sheet of other apps, for saved sessions of the Fahrplan app -->
+
+    <!-- Top level destinations, short enough for the navigation bar -->
+    <string name="now">Nu</string>
+    <string name="schedule">Programma</string>
+    <string name="my_day">Mijn dag</string>
+
+    <string name="no_event_selected">Kies een event uit de lijst.</string>
+
+    <!-- Before the system asks for the permission to send notifications -->
+    <string name="reminder_permission_title">Herinneren om te vertrekken?</string>
+    <string name="reminder_permission_reason">Taktfahrplan kan je zeggen wanneer je moet vertrekken naar de events waar je heen gaat en heeft daarvoor je toestemming nodig. Je kunt herinneringen ook later in de instellingen aanzetten.</string>
+    <string name="reminder_permission_allow">Toestaan</string>
+    <string name="reminder_permission_decline">Niet nu</string>
+
+    <!-- Before the first way, if Congress Navi is not installed. The title is the name of that app. -->
+    <string name="navi_title">Congress Navi</string>
+    <string name="navi_reason">Congress Navi is onze andere app. Die toont de weg op de kaart en weet waar je bent. Zonder die app opent de plek in c3nav.</string>
+    <string name="navi_download">Downloaden</string>
+    <string name="navi_decline">c3nav openen</string>
+</resources>

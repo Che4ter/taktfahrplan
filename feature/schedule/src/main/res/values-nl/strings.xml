@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="schedule">Programma</string>
+    <string name="search">Zoeken</string>
+    <!-- Shown in the empty search field: what the search looks at -->
+    <string name="search_hint">Titel, persoon, plek</string>
+    <string name="search_close">Zoeken sluiten</string>
+    <string name="search_clear">Zoekopdracht wissen</string>
+
+    <!-- Button that opens the filters, and the title above them -->
+    <string name="filter">Filter</string>
+    <!-- Read out for the same button: how many filters are in use -->
+    <plurals name="filter_active">
+        <item quantity="one">Filter, %1$d actief</item>
+        <item quantity="other">Filter, %1$d actief</item>
+    </plurals>
+    <!-- Button that jumps to the sessions running at this moment -->
+    <string name="now">Nu</string>
+    <!-- Read out for the same button, which would otherwise sound like the Now tab of the app -->
+    <string name="now_description">Nu, ga naar de lopende events</string>
+    <!-- Read out for a chip: the kind or track, then the number of its sessions -->
+    <plurals name="topic_count">
+        <item quantity="one">%1$s, %2$d event</item>
+        <item quantity="other">%1$s, %2$d events</item>
+    </plurals>
+
+    <!-- Title of the group with the sessions that are on at this moment -->
+    <string name="running_now">Nu bezig</string>
+    <!-- Read out for the number beside the title of a group -->
+    <plurals name="group_count">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <!-- Button above the list, for the sessions that are over -->
+    <plurals name="earlier_show">
+        <item quantity="one">%1$d eerder event tonen</item>
+        <item quantity="other">%1$d eerdere events tonen</item>
+    </plurals>
+    <string name="earlier_hide">Eerdere events verbergen</string>
+    <!-- Button below a group: the number of its hidden sessions and the time they start at -->
+    <plurals name="more_at">
+        <item quantity="one">Nog %1$d om %2$s</item>
+        <item quantity="other">Nog %1$d om %2$s</item>
+    </plurals>
+    <!-- The same below the group of running sessions -->
+    <plurals name="more_running">
+        <item quantity="one">Nog %1$d bezig</item>
+        <item quantity="other">Nog %1$d bezig</item>
+    </plurals>
+    <!-- When a session runs again, such as Mon 13:00 -->
+    <string name="repeats_at">Nog eens %1$s</string>
+
+    <!-- How old the schedule is, with a time such as 14:05 or Mon 14:05 -->
+    <string name="schedule_as_of">Stand %1$s</string>
+    <string name="old_schedule_offline">Stand %1$s, offline</string>
+    <string name="old_schedule_failed">Stand %1$s, bijwerken mislukt</string>
+    <string name="nothing_filtered">Niets past bij deze filters.</string>
+    <string name="nothing_found">Niets gevonden voor ‘%1$s’.</string>
+    <string name="nothing_planned">Op deze dag is er niets.</string>
+    <!-- Above buttons for the other days, if the filters leave nothing on the shown one -->
+    <string name="something_on_days">Op deze dagen is er wel iets.</string>
+    <string name="reset_filters">Filters wissen</string>
+
+    <!-- Two times such as 12:00 and 18:00 -->
+    <string name="starts_between">Begint tussen %1$s en %2$s</string>
+    <string name="starts_any_time">Begint op elk moment</string>
+    <!-- Read out for the two handles of the slider, followed by a time -->
+    <string name="earliest_start">Vroegste begin</string>
+    <string name="latest_start">Laatste begin</string>
+    <string name="next_two_hours">Komende 2 h</string>
+    <string name="afternoon">Middag</string>
+    <string name="evening">Avond</string>
+    <string name="night">Nacht</string>
+    <string name="fits_plan">Past in mijn plan</string>
+    <string name="fits_plan_hint">Verbergt wat met vaste items overlapt</string>
+    <string name="not_recorded">Alleen zonder opname</string>
+    <string name="not_recorded_hint">Wat je van het hoofdprogramma niet kunt terugkijken</string>
+    <string name="only_signed">Met Duitse Gebarentaal</string>
+    <string name="only_signed_hint">Alleen wat de beschrijving belooft</string>
+    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
+    <string name="only_new">Alleen nieuwe (%1$d)</string>
+    <!-- The visitor turned these sessions down. The argument is their number. -->
+    <string name="show_dismissed">Afgewezen tonen (%1$d)</string>
+    <string name="kind">Soort</string>
+    <string name="track">Track van het hoofdprogramma</string>
+    <string name="language">Taal</string>
+    <string name="language_de">Duits</string>
+    <string name="language_en">Engels</string>
+    <!-- One of the five big halls, by the name of its stage. Below it are the other rooms and their buildings. -->
+    <string name="stage">Podium</string>
+    <!-- Unfolds the rooms that are no big hall. The argument is their number. -->
+    <string name="all_rooms">Alle ruimtes (%1$d)</string>
+    <string name="hall">Hal</string>
+    <string name="reset">Wissen</string>
+    <!-- Closes the filters. The number is what the list will show. The label has to fit into half the width of a phone. -->
+    <plurals name="show_hits">
+        <item quantity="one">%1$d tonen</item>
+        <item quantity="other">%1$d tonen</item>
+    </plurals>
+    <!-- What the screen reader says for the same button -->
+    <plurals name="show_hits_spoken">
+        <item quantity="one">%1$d event tonen</item>
+        <item quantity="other">%1$d events tonen</item>
+    </plurals>
+
+    <!-- Buttons that switch between the two views of the schedule -->
+    <string name="show_list">Als lijst tonen</string>
+    <string name="show_calendar">Als agenda tonen</string>
+    <!-- Shown on the same buttons if there is room -->
+    <string name="view_calendar">Agenda</string>
+    <string name="view_list">Lijst</string>
+    <string name="refresh">Vernieuwen</string>
+    <!-- Header above the five big stages, and a shorter word for narrow columns -->
+    <string name="calendar_main_stages">Hoofdpodia</string>
+    <string name="calendar_main_stages_short">Hoofd</string>
+    <!-- Header above events without a room, which may still say where they are -->
+    <string name="calendar_no_room">Geen ruimte</string>
+    <!-- Short for Foyer East and for Central Entrance, at most four letters -->
+    <string name="calendar_foyer_short">Oost</string>
+    <string name="calendar_entrance_short">Ing</string>
+    <!-- One letter for the same two, for columns too narrow for four -->
+    <string name="calendar_foyer_shortest">F</string>
+    <string name="calendar_entrance_shortest">I</string>
+    <!-- Short for the conference rooms on the upper floor of hall A4, at most four letters -->
+    <string name="calendar_conference_short">Conf</string>
+    <!-- One sign each for the other rooms and for events without a room -->
+    <string name="calendar_other_rooms_short">+</string>
+    <string name="calendar_no_room_short">\?</string>
+    <plurals name="calendar_rooms">
+        <item quantity="one">%1$d ruimte</item>
+        <item quantity="other">%1$d ruimtes</item>
+    </plurals>
+    <!-- Read out for the header of a hall, as what a tap does -->
+    <string name="calendar_unfold">Alle ruimtes tonen</string>
+    <string name="calendar_fold">Ruimtes samenvouwen</string>
+    <!-- Read out for one hour of a folded hall. The hour and the hall come before it. -->
+    <plurals name="calendar_starting">
+        <item quantity="one">%1$d event begint</item>
+        <item quantity="other">%1$d events beginnen</item>
+    </plurals>
+    <!-- Below the titles of one hour, for the events that do not fit -->
+    <plurals name="calendar_more">
+        <item quantity="one">+ nog %1$d</item>
+        <item quantity="other">+ nog %1$d</item>
+    </plurals>
+    <string name="calendar_show_hour">Deze events tonen</string>
+    <!-- Title of the events of one hour: a hall, then a time such as 14:00 -->
+    <string name="calendar_hour_title">%1$s vanaf %2$s</string>
+    <!-- Title above events that started before the hour and are still on -->
+    <string name="calendar_already_running">Al bezig</string>
+    <string name="calendar_all_rooms">Alle ruimtes in de agenda tonen</string>
+    <!-- Read out after the title of the event that the visitor has to leave for next -->
+    <string name="calendar_next">Je volgende event</string>
+    <string name="calendar_over">Voorbij</string>
+    <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
+    <string name="calendar_level_overview">de hele dag</string>
+    <string name="calendar_level_titles">titels</string>
+    <string name="calendar_level_details">details</string>
+    <string name="calendar_rooms_left">Ruimtes links</string>
+    <string name="calendar_rooms_right">Ruimtes rechts</string>
+    <string name="calendar_zoom_in">Inzoomen</string>
+    <string name="calendar_zoom_out">Uitzoomen</string>
+    <!-- Read out for the strip that shows the whole day, followed by the times in view -->
+    <string name="calendar_time">Tijd van de dag</string>
+    <!-- Shown once: how to plan a session from the list and from the calendar. Going and Maybe are the names of the choices. -->
+    <string name="hint_swipe">Veeg naar rechts of links om te plannen</string>
+    <string name="hint_long_press">Houd een event ingedrukt om het te plannen</string>
+</resources>

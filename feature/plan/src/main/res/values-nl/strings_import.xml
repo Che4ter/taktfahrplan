@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_title">Favorieten importeren</string>
+    <string name="import_back">Terug</string>
+    <plurals name="import_found">
+        <item quantity="one">%d event gevonden</item>
+        <item quantity="other">%d events gevonden</item>
+    </plurals>
+    <!-- Label above the choice between Going, Maybe and Watch later -->
+    <string name="import_as">Importeren als</string>
+    <!-- Below that choice -->
+    <string name="import_reminders">Je krijgt alleen herinneringen voor ‘Ik ga’.</string>
+    <!-- Below that choice while it is Watch later. Maybe is the name of another choice. -->
+    <plurals name="import_without_recording">
+        <item quantity="one">%d event wordt niet opgenomen en daarom als ‘Misschien’ geïmporteerd.</item>
+        <item quantity="other">%d events worden niet opgenomen en daarom als ‘Misschien’ geïmporteerd.</item>
+    </plurals>
+    <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
+    <string name="import_when_and_where">%1$s · %2$s</string>
+    <!-- The argument is how it is planned, such as Going. -->
+    <string name="import_already_planned">Al in je plan als ‘%1$s’</string>
+    <!-- Button that puts the selected events into the plan -->
+    <plurals name="import_confirm">
+        <item quantity="one">%d importeren</item>
+        <item quantity="other">%d importeren</item>
+    </plurals>
+    <!-- Heading above the entries that the schedule does not have -->
+    <plurals name="import_missing">
+        <item quantity="one">%d niet gevonden</item>
+        <item quantity="other">%d niet gevonden</item>
+    </plurals>
+    <string name="import_missing_note">Deze events staan niet in het huidige programma en worden niet geïmporteerd.</string>
+    <plurals name="import_omitted">
+        <item quantity="one">Nog %d event is weggelaten, omdat er hooguit 500 tegelijk kunnen.</item>
+        <item quantity="other">Nog %d events zijn weggelaten, omdat er hooguit 500 tegelijk kunnen.</item>
+    </plurals>
+    <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
+    <string name="import_nothing_shared">Hierin staan geen events van 40C3. Open in de Fahrplan-app je favorieten, tik op het deelicoon en kies ‘Deel als tekst’.</string>
+    <string name="import_too_long">Dit is te lang om te importeren. Er kunnen hooguit 500 events tegelijk.</string>
+    <string name="import_understood">Begrepen</string>
+    <string name="import_needs_schedule">De events worden in het programma opgezocht, en dat staat nog niet op dit apparaat.</string>
+    <!-- Shown for a few seconds after the import, with a button to undo it -->
+    <plurals name="import_done">
+        <item quantity="one">%d event geïmporteerd</item>
+        <item quantity="other">%d events geïmporteerd</item>
+    </plurals>
+    <string name="import_source_share">Vanuit de Fahrplan-app delen</string>
+    <string name="import_source_open">1. Open daar je favorieten.</string>
+    <string name="import_source_as_text">2. Tik op het deelicoon en kies ‘Deel als tekst’.</string>
+    <string name="import_source_choose">3. Kies in de lijst met apps ‘%1$s’.</string>
+    <string name="import_source_or_paste">Of een tekst plakken</string>
+    <string name="import_source_what">Je gekopieerde favorieten, of een dag die iemand vanuit Taktfahrplan heeft gedeeld.</string>
+    <string name="import_source_text">Gekopieerde tekst</string>
+    <string name="import_source_paste">Plakken</string>
+    <string name="import_source_continue">Doorgaan</string>
+    <string name="import_source_empty_clipboard">Er staat geen tekst op het klembord.</string>
+    <string name="import_source_nothing_found">Deze tekst bevat geen events van 40C3.</string>
+</resources>

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kinds of sessions. The main stage kind covers the curated programme of the five big halls. -->
+    <string name="kind_main_stage">Program główny</string>
+    <string name="kind_workshop">Warsztat</string>
+    <string name="kind_self_organized">Oddolne</string>
+    <string name="kind_community">Społeczność</string>
+    <string name="kind_tour">Zwiedzanie</string>
+    <!-- Tracks of the main stage programme -->
+    <string name="track_security">Bezpieczeństwo</string>
+    <string name="track_hardware">Sprzęt</string>
+    <string name="track_science">Nauka</string>
+    <string name="track_society">Społeczeństwo</string>
+    <string name="track_community">Społeczność CCC</string>
+    <string name="track_art">Sztuka</string>
+    <string name="track_entertainment">Rozrywka</string>
+    <!-- Both arguments are times such as 14:20. -->
+    <string name="time_range">%1$s do %2$s</string>
+    <string name="time_until">do %1$s</string>
+    <!-- Before a time that is only an estimate, such as 9 min -->
+    <string name="about">ok. %1$s</string>
+    <!-- A weekday such as Mon, then a time such as 13:00 or a time range such as 14:20 to 15:00 -->
+    <string name="weekday_time">%1$s %2$s</string>
+    <!-- The arguments are a date such as Sunday, December 27 and a time range such as 14:20 to 15:00. -->
+    <string name="day_and_time">%1$s, %2$s</string>
+    <!-- Results of a search on one day, shown in the tab of that day -->
+    <plurals name="day_hits">
+        <item quantity="one">%1$d wynik</item>
+        <item quantity="few">%1$d wyniki</item>
+        <item quantity="many">%1$d wyników</item>
+        <item quantity="other">%1$d wyniku</item>
+    </plurals>
+    <!-- Read out for the tab of a day while searching: the date, then the text of day_hits -->
+    <string name="day_with_hits">%1$s, %2$s</string>
+    <!-- Read out for the tab of a day on which the visitor plans something, after its date -->
+    <string name="day_with_plan">%1$s, z zaplanowanymi wydarzeniami</string>
+    <!-- Halls of the venue -->
+    <!-- Buildings as the map of the venue calls them -->
+    <string name="hall_a1">Hala A1</string>
+    <string name="hall_a2">Hala A2</string>
+    <string name="hall_a4">Hala A4</string>
+    <string name="hall_a4_upper">A4 Conference</string>
+    <string name="hall_b1">Hala B1</string>
+    <string name="hall_b2">Hala B2</string>
+    <string name="hall_b3">Hala B3</string>
+    <string name="hall_b4">Hala B4</string>
+    <string name="hall_b7">Hala B7</string>
+    <string name="hall_foyer_east">Foyer wschodnie</string>
+    <string name="hall_entrance">Wejście główne</string>
+    <!-- Behind the name of a building, such as B4. The number is for the floors above the first one. -->
+    <string name="floor_ground">parter</string>
+    <string name="floor_upper">piętro</string>
+    <string name="floor_number">piętro %1$d</string>
+    <string name="place_not_set">Miejsce nieustalone</string>
+    <!-- Heading above rooms whose hall is not known, or that are not one of the big halls -->
+    <string name="other_rooms">Inne sale</string>
+    <!-- What the visitor entered into the plan themselves. Stands where events have a place, and above the form for a new one. -->
+    <string name="own_entry">Własny wpis</string>
+    <string name="language_not_set">Język nieustalony</string>
+    <!-- Read out by the screen reader as the action of a row -->
+    <string name="session_open">Pokaż szczegóły</string>
+    <!-- Short mark beside the title of an event that joined the schedule lately -->
+    <string name="session_new">Nowe</string>
+    <string name="session_cancelled">Odwołane</string>
+    <!-- The visitor turned it down, and it is shown all the same -->
+    <string name="session_dismissed">Odrzucone</string>
+    <string name="session_not_recorded">Bez nagrania</string>
+    <string name="session_recorded">Będzie nagranie</string>
+    <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
+    <string name="session_pick">Zaplanuj „%1$s”</string>
+    <string name="pick_going">Idę</string>
+    <string name="pick_maybe">Może</string>
+    <string name="pick_watch_later">Na później</string>
+    <string name="pick_none">Niezaplanowane</string>
+    <string name="pick_remove">Usuń z planu</string>
+    <!-- In the menu of a session: turns it down, so that the schedule hides it and its repeats -->
+    <string name="pick_no">Nie</string>
+    <!-- In the menu of a session that was turned down -->
+    <string name="pick_show_again">Pokaż ponownie</string>
+    <!-- In the menu, for sessions that will be recorded -->
+    <string name="pick_menu_watch_later">Obejrzę później</string>
+    <!-- Behind a row that is swiped to the state it already has -->
+    <string name="pick_already_going">Już idziesz</string>
+    <string name="pick_already_maybe">Już jako może</string>
+    <!-- Read out for the star of a session, as what a tap does -->
+    <string name="pick_action_plan">Dodaj do planu</string>
+    <string name="pick_action_choose">Pokaż opcje</string>
+    <!-- What changed for a planned session. The new time and place stand beside it. The old time is a range such as
+         14:20 to 15:00, the old place is a room or a text. -->
+    <string name="change_moved">Przeniesione, było %1$s</string>
+    <string name="change_moved_place">Przeniesione, było %1$s, %2$s</string>
+    <string name="change_place">Inne miejsce</string>
+    <string name="change_place_from">Inne miejsce, było %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <string name="change_moved_back">Znowu o %1$s</string>
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <string name="change_end_back">Znowu kończy się o %1$s</string>
+    <string name="change_place_back">Znowu w starym miejscu</string>
+    <!-- The session was cancelled for a while -->
+    <string name="change_reinstated">Znowu w programie</string>
+    <!-- %1$s: the old title of an event -->
+    <string name="change_renamed">Wcześniej „%1$s”</string>
+    <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
+    <string name="stream_watch">Obejrzyj stream</string>
+    <string name="stream_from">Stream od %1$s</string>
+    <string name="recording_watch">Obejrzyj nagranie</string>
+    <!-- The session is over and will have a recording, but it is not out yet -->
+    <string name="recording_pending">Nagranie wkrótce</string>
+    <!-- Shown for a few seconds, usually because the device has no browser -->
+    <string name="no_app_for_link">Żadna aplikacja nie otworzy tego linku</string>
+    <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
+    <string name="way_show">Pokaż drogę</string>
+    <!-- The same on a small button beside the place -->
+    <string name="way">Droga</string>
+    <string name="share">Udostępnij</string>
+    <!-- An action in the share sheet of Android, for social media -->
+    <string name="share_as_picture">Udostępnij jako obraz</string>
+    <!-- Behind a date or a time in a shared text, if the phone is in another time zone. The congress is in Hamburg. -->
+    <string name="share_congress_zone">%1$s (czas w Hamburgu)</string>
+    <!-- Read out for the shared picture. The arguments are a title, a date with a time range, and a place. -->
+    <string name="share_picture_description">Obraz „%1$s”, %2$s, %3$s</string>
+    <string name="open_settings">Ustawienia</string>
+    <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
+    <string name="pick_changed_going">Dodano do planu</string>
+    <string name="pick_changed_maybe">Oznaczono jako może</string>
+    <string name="pick_changed_watch_later">Zapisano na później</string>
+    <string name="pick_changed_none">Usunięto z planu</string>
+    <!-- The same for a session the visitor does not want to see, and for an entry of their own -->
+    <string name="plan_shown_again">Znowu widoczne</string>
+    <string name="plan_own_saved">Wpis zapisany</string>
+    <string name="plan_own_deleted">Wpis usunięty</string>
+    <!-- Shown instead when the device could not store the change, for example because it is full -->
+    <string name="pick_not_saved">Nie udało się zapisać</string>
+    <string name="undo">Cofnij</string>
+    <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
+    <string name="first_start_loading">Ładowanie programu</string>
+    <string name="first_start_offline">Brak połączenia</string>
+    <string name="first_start_slow">Połączenie jest zbyt wolne</string>
+    <string name="first_start_server">Serwer nie odpowiada</string>
+    <string name="first_start_format">Nie udało się odczytać programu</string>
+    <string name="first_start_storage">Nie udało się zapisać programu na tym urządzeniu</string>
+    <string name="first_start_hint">Po załadowaniu program działa też offline.</string>
+    <string name="first_start_retry">Spróbuj ponownie</string>
+
+    <!-- The badge with the countdown to the next event has three short lines, such as "leave in", "6", "min".
+         The middle one is a number of minutes, or hours and minutes such as 3 h 05. -->
+    <string name="badge_leave_before">wyjdź za</string>
+    <!-- Instead of the one before if the walking time is only an estimate -->
+    <string name="badge_leave_about_before">wyjdź za\nokoło</string>
+    <string name="badge_leave_after">min</string>
+    <string name="badge_leave_now">Wyjdź\nteraz</string>
+    <string name="badge_start_before">start za</string>
+    <string name="badge_start_after">min</string>
+    <string name="badge_start_now">Start\nteraz</string>
+    <string name="badge_running_before">trwa od</string>
+    <string name="badge_running_after">min</string>
+    <string name="badge_hours_minutes">%1$d h %2$02d</string>
+    <string name="duration_minutes">%1$d\u00A0min</string>
+    <string name="duration_hours">%1$d\u00A0h</string>
+    <string name="duration_hours_minutes">%1$d\u00A0h %2$d\u00A0min</string>
+    <!-- What the screen reader says for the badge, and the first three also in the lists. The argument is a duration in full words, such as 6 minutes. -->
+    <string name="leave_in">Wyjdź za %1$s</string>
+    <string name="leave_now">Wyjdź teraz</string>
+    <string name="starts_in">Start za %1$s</string>
+    <string name="spoken_starts_now">Zaczyna się teraz</string>
+    <string name="spoken_running">Trwa od %1$s</string>
+    <!-- How to get favourites from another app, whose name is Fahrplan. Shown in the settings and on a day without a plan. -->
+    <string name="import_shared">Importuj do Taktfahrplan</string>
+    <string name="import_events">Importuj wydarzenia</string>
+</resources>

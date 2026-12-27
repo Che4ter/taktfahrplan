@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_channel">Ora di partire</string>
+    <string name="reminder_channel_description">Dice quando partire per gli eventi a cui vai</string>
+
+    <string name="reminder_leave_at">Parti alle %1$s</string>
+    <!-- If the way is only an estimate -->
+    <string name="reminder_leave_at_about">Parti verso le %1$s</string>
+    <string name="reminder_leave_now_starts_at">Parti ora · inizia alle %1$s</string>
+    <string name="reminder_starts_at">Inizia alle %1$s</string>
+    <string name="reminder_walk">%1$d min a piedi</string>
+    <string name="reminder_walk_about">circa %1$d min a piedi</string>
+    <!-- When the schedule was loaded, if that is long ago: a time such as 09:40, or a day and a time. -->
+    <string name="reminder_schedule_from">stato: %1$s</string>
+    <string name="reminder_skip">Salta</string>
+    <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
+    <string name="reminder_skip_failed">Modifica non salvata</string>
+    <!-- Instead of the title on a locked screen. -->
+    <string name="reminder_public_title">Un evento nel tuo piano</string>
+
+    <!-- Beside the clock, so at most 6 characters. -->
+    <string name="reminder_chip_leave_now">Vai!</string>
+    <!-- Each label at most 10 characters. -->
+    <string name="reminder_metric_leave_in">Parti tra</string>
+    <string name="reminder_metric_starts_in">Inizia tra</string>
+    <string name="reminder_metric_room">Sala</string>
+
+    <string name="changes_channel">Modifiche al tuo piano</string>
+    <string name="changes_channel_description">Dice quando un evento nel tuo piano viene spostato o annullato</string>
+    <plurals name="changes_title">
+        <item quantity="one">%d modifica nel tuo piano</item>
+        <item quantity="many">%d modifiche nel tuo piano</item>
+        <item quantity="other">%d modifiche nel tuo piano</item>
+    </plurals>
+    <!-- What changed for one session. Its title stands beside it. -->
+    <!-- The argument is a time and a place, such as 15:00, fork. -->
+    <string name="changes_moved">Ora %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <!-- The same, back from another day. The arguments are a day and a time, such as Sun and 14:00. -->
+    <string name="changes_moved_back_day">Di nuovo %1$s alle %2$s</string>
+    <!-- From the start to the end. -->
+    <string name="changes_place_now">Altro luogo, ora %1$s</string>
+    <!-- These two can have the time or the place after a comma. -->
+    <!-- %1$s: the new title of an event. The old one is beside it -->
+    <string name="changes_renamed">Ora si chiama «%1$s»</string>
+
+    <string name="recordings_channel">Registrazioni</string>
+    <string name="recordings_channel_description">Dice al massimo una volta al giorno che puoi guardare eventi del tuo piano</string>
+    <plurals name="recordings_title">
+        <item quantity="one">%d registrazione è disponibile</item>
+        <item quantity="many">%d registrazioni sono disponibili</item>
+        <item quantity="other">%d registrazioni sono disponibili</item>
+    </plurals>
+</resources>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_channel">Tijd om te vertrekken</string>
+    <string name="reminder_channel_description">Zegt wanneer je moet vertrekken naar de events waar je heen gaat</string>
+
+    <string name="reminder_leave_at">Vertrek om %1$s</string>
+    <!-- If the way is only an estimate -->
+    <string name="reminder_leave_at_about">Vertrek rond %1$s</string>
+    <string name="reminder_leave_now_starts_at">Vertrek nu · begint om %1$s</string>
+    <string name="reminder_starts_at">Begint om %1$s</string>
+    <string name="reminder_walk">%1$d min lopen</string>
+    <string name="reminder_walk_about">ongeveer %1$d min lopen</string>
+    <!-- When the schedule was loaded, if that is long ago: a time such as 09:40, or a day and a time. -->
+    <string name="reminder_schedule_from">stand %1$s</string>
+    <string name="reminder_skip">Overslaan</string>
+    <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
+    <string name="reminder_skip_failed">Overslaan niet opgeslagen</string>
+    <!-- Instead of the title on a locked screen. -->
+    <string name="reminder_public_title">Een event in je plan</string>
+
+    <!-- Beside the clock, so at most 6 characters. -->
+    <string name="reminder_chip_leave_now">Ga nu</string>
+    <!-- Each label at most 10 characters. -->
+    <string name="reminder_metric_leave_in">Weg over</string>
+    <string name="reminder_metric_starts_in">Start over</string>
+    <string name="reminder_metric_room">Ruimte</string>
+
+    <string name="changes_channel">Wijzigingen in je plan</string>
+    <string name="changes_channel_description">Zegt wanneer een event in je plan wordt verplaatst of geannuleerd</string>
+    <plurals name="changes_title">
+        <item quantity="one">%d wijziging in je plan</item>
+        <item quantity="other">%d wijzigingen in je plan</item>
+    </plurals>
+    <!-- What changed for one session. Its title stands beside it. -->
+    <!-- The argument is a time and a place, such as 15:00, fork. -->
+    <string name="changes_moved">Nu %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <!-- The same, back from another day. The arguments are a day and a time, such as Sun and 14:00. -->
+    <string name="changes_moved_back_day">Weer op %1$s om %2$s</string>
+    <!-- From the start to the end. -->
+    <string name="changes_place_now">Andere plek, nu %1$s</string>
+    <!-- These two can have the time or the place after a comma. -->
+    <!-- %1$s: the new title of an event. The old one is beside it -->
+    <string name="changes_renamed">Heet nu ‘%1$s’</string>
+
+    <string name="recordings_channel">Opnames</string>
+    <string name="recordings_channel_description">Zegt hooguit één keer per dag dat je events uit je plan kunt terugkijken</string>
+    <plurals name="recordings_title">
+        <item quantity="one">%d opname staat online</item>
+        <item quantity="other">%d opnames staan online</item>
+    </plurals>
+</resources>

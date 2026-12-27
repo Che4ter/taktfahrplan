@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_title">Importer des favoris</string>
+    <string name="import_back">Retour</string>
+    <plurals name="import_found">
+        <item quantity="one">%d événement trouvé</item>
+        <item quantity="many">%d événements trouvés</item>
+        <item quantity="other">%d événements trouvés</item>
+    </plurals>
+    <!-- Label above the choice between Going, Maybe and Watch later -->
+    <string name="import_as">Importer comme</string>
+    <!-- Below that choice -->
+    <string name="import_reminders">Tu ne reçois un rappel que pour «\u00A0J’y vais\u00A0».</string>
+    <!-- Below that choice while it is Watch later. Maybe is the name of another choice. -->
+    <plurals name="import_without_recording">
+        <item quantity="one">%d événement n’est pas enregistré et est donc importé comme «\u00A0Peut-être\u00A0».</item>
+        <item quantity="many">%d événements ne sont pas enregistrés et sont donc importés comme «\u00A0Peut-être\u00A0».</item>
+        <item quantity="other">%d événements ne sont pas enregistrés et sont donc importés comme «\u00A0Peut-être\u00A0».</item>
+    </plurals>
+    <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
+    <string name="import_when_and_where">%1$s · %2$s</string>
+    <!-- The argument is how it is planned, such as Going. -->
+    <string name="import_already_planned">Déjà dans ton plan comme «\u00A0%1$s\u00A0»</string>
+    <!-- Button that puts the selected events into the plan -->
+    <plurals name="import_confirm">
+        <item quantity="one">Importer %d</item>
+        <item quantity="many">Importer %d</item>
+        <item quantity="other">Importer %d</item>
+    </plurals>
+    <!-- Heading above the entries that the schedule does not have -->
+    <plurals name="import_missing">
+        <item quantity="one">%d introuvable</item>
+        <item quantity="many">%d introuvables</item>
+        <item quantity="other">%d introuvables</item>
+    </plurals>
+    <string name="import_missing_note">Ces événements ne sont pas au programme actuel et ne sont pas importés.</string>
+    <plurals name="import_omitted">
+        <item quantity="one">%d autre événement a été laissé de côté, car un import en prend 500 au plus.</item>
+        <item quantity="many">%d autres événements ont été laissés de côté, car un import en prend 500 au plus.</item>
+        <item quantity="other">%d autres événements ont été laissés de côté, car un import en prend 500 au plus.</item>
+    </plurals>
+    <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
+    <string name="import_nothing_shared">Ceci ne contient aucun événement du 40C3. Dans l’appli Fahrplan, ouvre tes favoris, touche l’icône de partage et choisis «\u00A0Partager en tant que texte\u00A0».</string>
+    <string name="import_too_long">C’est trop long à importer. Un import prend 500 événements au plus.</string>
+    <string name="import_understood">Compris</string>
+    <string name="import_needs_schedule">Les événements sont cherchés dans le programme, qui n’est pas encore sur cet appareil.</string>
+    <!-- Shown for a few seconds after the import, with a button to undo it -->
+    <plurals name="import_done">
+        <item quantity="one">%d événement importé</item>
+        <item quantity="many">%d événements importés</item>
+        <item quantity="other">%d événements importés</item>
+    </plurals>
+    <string name="import_source_share">Partager depuis l’appli Fahrplan</string>
+    <string name="import_source_open">1. Ouvre tes favoris là-bas.</string>
+    <string name="import_source_as_text">2. Touche l’icône de partage et choisis «\u00A0Partager en tant que texte\u00A0».</string>
+    <string name="import_source_choose">3. Dans la liste des applis, choisis «\u00A0%1$s\u00A0».</string>
+    <string name="import_source_or_paste">Ou coller un texte</string>
+    <string name="import_source_what">Tes favoris copiés, ou une journée que quelqu’un a partagée depuis Taktfahrplan.</string>
+    <string name="import_source_text">Texte copié</string>
+    <string name="import_source_paste">Coller</string>
+    <string name="import_source_continue">Continuer</string>
+    <string name="import_source_empty_clipboard">Le presse-papiers ne contient pas de texte.</string>
+    <string name="import_source_nothing_found">Ce texte ne contient aucun événement du 40C3.</string>
+</resources>

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -45,6 +46,7 @@ import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
+import java.net.URI
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,7 +55,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.net.URI
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -95,10 +96,13 @@ class SettingsScreenTest {
     fun settingsScreen_choices_areRadioButtonsOfAtLeast48dp() {
         show(content.copy(language = AppLanguage.German, colorMode = ColorMode.Track))
 
-        listOf(choice("System default", beside = "English"), choice("English"), choice("By kind")).forEach {
-            it.assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+        choice("By kind").assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+        choice("By track").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        openLanguages()
+        listOf("English", "Español", "Français", "Italiano", "Nederlands", "Polski").forEach {
+            choice(it).performScrollTo().assertIsNotSelected().assertHeightIsAtLeast(48.dp)
         }
-        listOf("Deutsch", "By track").forEach { choice(it).assertIsSelected().assertHeightIsAtLeast(48.dp) }
+        choice("Deutsch", beside = "English").performScrollTo().assertIsSelected().assertHeightIsAtLeast(48.dp)
     }
 
     @Test
@@ -107,12 +111,14 @@ class SettingsScreenTest {
         val colorModes = mutableListOf<ColorMode>()
         show(content, onChooseLanguage = languages::add, onSetColorMode = colorModes::add)
 
-        choice("Deutsch").performClick()
-        choice("English").performClick()
-        choice("System default", beside = "English").performClick()
+        listOf("Deutsch", "Polski", "System default").forEach {
+            openLanguages()
+            choice(it, beside = "English").performScrollTo().performClick()
+            composeRule.onNode(isDialog()).assertDoesNotExist()
+        }
         choice("By track").performScrollTo().performClick()
 
-        assertEquals(listOf(AppLanguage.German, AppLanguage.English, AppLanguage.System), languages)
+        assertEquals(listOf(AppLanguage.German, AppLanguage.Polish, AppLanguage.System), languages)
         assertEquals(listOf(ColorMode.Track), colorModes)
     }
 
@@ -377,6 +383,10 @@ class SettingsScreenTest {
     }
 
     /** The language and the appearance both have a system default, which needs the name of a choice [beside] it. */
+    private fun openLanguages() {
+        composeRule.onNodeWithText("App language").performClick()
+    }
+
     private fun choice(text: String, beside: String? = null): SemanticsNodeInteraction {
         val name = hasText(text)
         return composeRule.onNode(if (beside == null) name else name and hasAnySibling(hasText(beside)))

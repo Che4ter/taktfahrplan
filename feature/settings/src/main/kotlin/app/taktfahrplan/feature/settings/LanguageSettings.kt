@@ -4,12 +4,17 @@ import android.app.LocaleManager
 import android.content.Context
 import android.os.LocaleList
 
-/** The languages the app can be set to. */
+/** The languages the app can be set to, by their own names. */
 enum class AppLanguage(internal val tag: String?) {
     /** The app follows the language of the device. */
     System(null),
     German("de"),
     English("en"),
+    Spanish("es"),
+    French("fr"),
+    Italian("it"),
+    Dutch("nl"),
+    Polish("pl"),
 }
 
 /** The language of this app as the system keeps it. The app stores no copy of its own. */

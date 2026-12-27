@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_back">Indietro</string>
+
+    <string name="settings_language">Lingua dell’app</string>
+    <string name="settings_language_system">Come il sistema</string>
+
+    <string name="settings_appearance">Aspetto</string>
+    <string name="settings_appearance_system">Come il sistema</string>
+    <string name="settings_appearance_light">Chiaro</string>
+    <string name="settings_appearance_dark">Scuro</string>
+
+    <!-- What the colour of a session stands for -->
+    <string name="settings_colors">Colori</string>
+    <string name="settings_colors_kind">Per tipo</string>
+    <string name="settings_colors_track">Per track</string>
+
+    <string name="settings_notifications">Notifiche</string>
+    <string name="settings_reminders">Ricordami di partire</string>
+    <string name="settings_reminders_details">15 minuti prima di dover partire. Senza la tua sala, 10 minuti prima dell’inizio.</string>
+    <string name="settings_notifications_off">Le notifiche sono disattivate</string>
+    <string name="settings_notifications_off_details">Android non mostra promemoria di questa app finché non li consenti.</string>
+    <!-- If the visitor allows the other notifications of the app -->
+    <string name="settings_reminders_off">I promemoria sono disattivati</string>
+    <string name="settings_reminders_off_details">Android non mostra promemoria finché non li attivi per questa app.</string>
+    <string name="settings_reminder_channel">Suono e visualizzazione</string>
+    <string name="settings_reminder_channel_details">Cosa fa Android quando arriva un promemoria</string>
+    <!-- The name Android uses for this kind of notification. -->
+    <string name="settings_live_updates">Notifiche in tempo reale</string>
+    <string name="settings_live_updates_on">Il conto alla rovescia appare anche nella barra di stato e nella schermata di blocco.</string>
+    <string name="settings_live_updates_off">Disattivate, quindi i promemoria arrivano come notifiche normali</string>
+
+    <!-- Which app opens a link to an event. The texts below say what to do in the system settings, where a tap leads. -->
+    <string name="settings_links">Link agli eventi</string>
+    <string name="settings_links_here">Si aprono in questa app</string>
+    <string name="settings_links_here_details">Link a events.ccc.de che qualcuno condivide con te</string>
+    <!-- “Add link” is what Android calls it. -->
+    <string name="settings_links_browser">Si aprono nel browser</string>
+    <string name="settings_links_browser_details">Per aprirli qui, tocca questa riga, poi «Aggiungi link», e scegli events.ccc.de.</string>
+    <!-- The Fahrplan app is another app. -->
+    <string name="settings_links_fahrplan">Si aprono nell’app Fahrplan</string>
+    <string name="settings_links_fahrplan_details">Android li affida a una sola app. Per aprirli qui, tocca questa riga e disattiva i link per l’app Fahrplan. Poi torna per il secondo passo.</string>
+
+    <!-- Only if the launcher takes widgets from an app -->
+    <string name="settings_widget">Schermata Home</string>
+    <string name="settings_widget_add">Aggiungi widget</string>
+    <string name="settings_widget_add_details">Mostra dove vai dopo e quando partire</string>
+
+    <string name="settings_data">I tuoi dati</string>
+    <string name="settings_import_details">Preferiti dall’app Fahrplan</string>
+    <string name="settings_data_private">Nessun account, nessun tracciamento. L’app scarica programma, stream e registrazioni, tutti pubblici, e non invia nulla su di te.</string>
+    <string name="settings_data_transfer">Il backup di Android salva il tuo piano e le impostazioni nel cloud circa una volta al giorno, in forma cifrata, se è attivo e il telefono ha un blocco schermo. Il trasferimento del dispositivo li porta direttamente su un nuovo telefono.</string>
+    <!-- Congress Navi is another app. A tap opens it. -->
+    <string name="settings_navi">Posizione da Congress Navi</string>
+    <string name="settings_navi_details">Se Congress Navi sa dove sei, i tempi a piedi partono da lì. Resta su questo telefono e non viene salvato.</string>
+    <string name="settings_navi_missing">Congress Navi non è installato</string>
+    <string name="settings_navi_download">Scarica</string>
+
+    <string name="settings_updates">Aggiornamenti</string>
+
+    <string name="settings_about">Informazioni</string>
+    <!-- The argument is a version number such as 1.0.0. -->
+    <string name="settings_version">Taktfahrplan - 40C3, versione %1$s</string>
+    <string name="settings_unofficial">App non ufficiale per il 40C3, non fatta dal CCC.</string>
+    <string name="settings_download">Pagina di download e tutte le versioni</string>
+    <string name="settings_source_schedule">Programma da fahrplan.events.ccc.de</string>
+    <string name="settings_source_media">Stream e registrazioni da media.ccc.de</string>
+    <string name="settings_source_rooms">Percorsi e sale con dati di c3nav</string>
+    <string name="settings_licenses">Licenze delle librerie</string>
+</resources>

@@ -2,9 +2,7 @@ package app.taktfahrplan.feature.settings
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasAnySibling
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,22 +30,23 @@ class SettingsRouteTest {
     fun settingsRoute_tap_asksTheSystemForTheLanguage() {
         showRoute()
 
+        composeRule.onNodeWithText("App language").performClick()
         composeRule.onNodeWithText("Deutsch").performClick()
 
-        composeRule.onNodeWithText("Deutsch").assertIsSelected()
+        composeRule.onNodeWithText("App language").assertTextContains("Deutsch")
         assertEquals(listOf(AppLanguage.German), system.chosen)
     }
 
     @Test
     fun settingsRoute_returnAfterChangeInSystemSettings_showsTheNewLanguage() {
         showRoute()
-        composeRule.onNode(hasText("System default") and hasAnySibling(hasText("English"))).assertIsSelected()
+        composeRule.onNodeWithText("App language").assertTextContains("System default")
 
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         system.language = AppLanguage.English
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
 
-        composeRule.onNodeWithText("English").assertIsSelected()
+        composeRule.onNodeWithText("App language").assertTextContains("English")
     }
 
     @Test

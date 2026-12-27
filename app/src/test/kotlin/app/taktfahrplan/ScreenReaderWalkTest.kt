@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.model.PickState
@@ -106,6 +108,20 @@ class ScreenReaderWalkTest {
     }
 
     @Test
+    fun search_withHits_isAccessible() {
+        search("yoga")
+        waitFor(hasContentDescription("2 hits"))
+        walk()
+    }
+
+    @Test
+    fun search_withoutHits_isAccessible() {
+        search("knitting")
+        waitFor(hasContentDescription("Nothing found for “knitting”."))
+        walk()
+    }
+
+    @Test
     fun filter_isAccessible() {
         openSchedule()
         composeRule.onNodeWithContentDescription("Filter").performClick()
@@ -124,6 +140,44 @@ class ScreenReaderWalkTest {
     @Test
     fun myDay_isAccessible() {
         openMyDay()
+        walk()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun myDay_onItsSide_isAccessible() {
+        openMyDay()
+        walk()
+    }
+
+    @Test
+    fun watchLater_isAccessible() {
+        openMyDay()
+        composeRule.onNode(hasContentDescription("Watch later", substring = true) and hasClickAction()).performClick()
+        walk()
+    }
+
+    @Test
+    fun addMenu_isAccessible() {
+        openMyDay()
+        composeRule.onNodeWithContentDescription("Add").performClick()
+        waitFor(hasText("Add own entry"))
+        walk()
+    }
+
+    @Test
+    fun roomSheet_typed_isAccessible() {
+        composeRule.onNodeWithText("Where are you?").performScrollTo().performClick()
+        waitFor(isDialog())
+        composeRule.onNode(hasSetTextAction()).performTextInput("for")
+        walk()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun calendar_onItsSide_isAccessible() {
+        composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
+        waitFor(hasContentDescription("Calendar"))
         walk()
     }
 
@@ -147,7 +201,16 @@ class ScreenReaderWalkTest {
     @Test
     fun settings_isAccessible() {
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        waitFor(hasText("Deutsch"))
+        waitFor(hasText("App language"))
+        walk()
+    }
+
+    @Test
+    fun languages_areAccessible() {
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        waitFor(hasText("App language"))
+        composeRule.onNodeWithText("App language").performClick()
+        waitFor(isDialog())
         walk()
     }
 
@@ -167,6 +230,12 @@ class ScreenReaderWalkTest {
         composeRule.onNodeWithText("Licences of the libraries").performScrollTo().performClick()
         waitFor(hasText("Apache License 2.0"))
         walk()
+    }
+
+    private fun search(text: String) {
+        openSchedule()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput(text)
     }
 
     private fun openSchedule() {
@@ -216,7 +285,10 @@ class ScreenReaderWalkTest {
     private val SemanticsNode.hasRole: Boolean
         get() = name in setOf("Close sheet", "Drag handle") || SemanticsProperties.Role in config || SemanticsActions.SetText in config || SemanticsProperties.ProgressBarRangeInfo in config
 
-    /** What someone would say who sees a control and speaks to it, if its description replaces that by something else. */
+    /**
+     * What someone would say who sees a control and speaks to it, if its description replaces that by something else. Word by
+     * word, because a day shows "Sun 27" and is called "Sunday, December 27".
+     */
     private fun unspokenTexts(window: SemanticsMatcher): List<String> =
         composeRule.onAllNodes(window, useUnmergedTree = true).fetchSemanticsNodes().last().withDescendants()
             .filter { it.isControl && SemanticsProperties.ContentDescription in it.config }
@@ -224,7 +296,7 @@ class ScreenReaderWalkTest {
                 val name = control.config[SemanticsProperties.ContentDescription].joinToString() +
                     control.config.getOrNull(SemanticsProperties.StateDescription).orEmpty()
                 control.withDescendants().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
-                    .filterNot { name.contains(it.text, ignoreCase = true) }
+                    .filterNot { text -> text.text.split(' ').all { name.contains(it, ignoreCase = true) } }
                     .map { "Shows ${it.text}, which its name lacks: $name" }
             }.toList()
 

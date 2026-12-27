@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kinds of sessions. The main stage kind covers the curated programme of the five big halls. -->
+    <string name="kind_main_stage">Programma principale</string>
+    <string name="kind_workshop">Workshop</string>
+    <string name="kind_self_organized">Autogestito</string>
+    <string name="kind_community">Community</string>
+    <string name="kind_tour">Visita</string>
+    <!-- Tracks of the main stage programme -->
+    <string name="track_security">Sicurezza</string>
+    <string name="track_hardware">Hardware</string>
+    <string name="track_science">Scienza</string>
+    <string name="track_society">Società</string>
+    <string name="track_community">Community CCC</string>
+    <string name="track_art">Arte</string>
+    <string name="track_entertainment">Intrattenimento</string>
+    <!-- Both arguments are times such as 14:20. -->
+    <string name="time_range">%1$s–%2$s</string>
+    <string name="time_until">fino alle %1$s</string>
+    <!-- Before a time that is only an estimate, such as 9 min -->
+    <string name="about">circa %1$s</string>
+    <!-- A weekday such as Mon, then a time such as 13:00 or a time range such as 14:20 to 15:00 -->
+    <string name="weekday_time">%1$s %2$s</string>
+    <!-- The arguments are a date such as Sunday, December 27 and a time range such as 14:20 to 15:00. -->
+    <string name="day_and_time">%1$s, %2$s</string>
+    <!-- Results of a search on one day, shown in the tab of that day -->
+    <plurals name="day_hits">
+        <item quantity="one">%1$d risultato</item>
+        <item quantity="many">%1$d risultati</item>
+        <item quantity="other">%1$d risultati</item>
+    </plurals>
+    <!-- Read out for the tab of a day while searching: the date, then the text of day_hits -->
+    <string name="day_with_hits">%1$s, %2$s</string>
+    <!-- Read out for the tab of a day on which the visitor plans something, after its date -->
+    <string name="day_with_plan">%1$s, con eventi in programma</string>
+    <!-- Halls of the venue -->
+    <!-- Buildings as the map of the venue calls them -->
+    <string name="hall_a1">Padiglione A1</string>
+    <string name="hall_a2">Padiglione A2</string>
+    <string name="hall_a4">Padiglione A4</string>
+    <string name="hall_a4_upper">A4 Conference</string>
+    <string name="hall_b1">Padiglione B1</string>
+    <string name="hall_b2">Padiglione B2</string>
+    <string name="hall_b3">Padiglione B3</string>
+    <string name="hall_b4">Padiglione B4</string>
+    <string name="hall_b7">Padiglione B7</string>
+    <string name="hall_foyer_east">Foyer Est</string>
+    <string name="hall_entrance">Ingresso centrale</string>
+    <!-- Behind the name of a building, such as B4. The number is for the floors above the first one. -->
+    <string name="floor_ground">piano terra</string>
+    <string name="floor_upper">piano superiore</string>
+    <string name="floor_number">piano %1$d</string>
+    <string name="place_not_set">Luogo da definire</string>
+    <!-- Heading above rooms whose hall is not known, or that are not one of the big halls -->
+    <string name="other_rooms">Altre sale</string>
+    <!-- What the visitor entered into the plan themselves. Stands where events have a place, and above the form for a new one. -->
+    <string name="own_entry">Voce personale</string>
+    <string name="language_not_set">Lingua da definire</string>
+    <!-- Read out by the screen reader as the action of a row -->
+    <string name="session_open">Mostra dettagli</string>
+    <!-- Short mark beside the title of an event that joined the schedule lately -->
+    <string name="session_new">Nuovo</string>
+    <string name="session_cancelled">Annullato</string>
+    <!-- The visitor turned it down, and it is shown all the same -->
+    <string name="session_dismissed">Scartato</string>
+    <string name="session_not_recorded">Non registrato</string>
+    <string name="session_recorded">Sarà registrato</string>
+    <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
+    <string name="session_pick">Pianifica «%1$s»</string>
+    <string name="pick_going">Ci vado</string>
+    <string name="pick_maybe">Forse</string>
+    <string name="pick_watch_later">Da rivedere</string>
+    <string name="pick_none">Non pianificato</string>
+    <string name="pick_remove">Togli dal piano</string>
+    <!-- In the menu of a session: turns it down, so that the schedule hides it and its repeats -->
+    <string name="pick_no">No</string>
+    <!-- In the menu of a session that was turned down -->
+    <string name="pick_show_again">Mostra di nuovo</string>
+    <!-- In the menu, for sessions that will be recorded -->
+    <string name="pick_menu_watch_later">Guarda più tardi</string>
+    <!-- Behind a row that is swiped to the state it already has -->
+    <string name="pick_already_going">Ci vai già</string>
+    <string name="pick_already_maybe">Già tra i forse</string>
+    <!-- Read out for the star of a session, as what a tap does -->
+    <string name="pick_action_plan">Aggiungi al piano</string>
+    <string name="pick_action_choose">Mostra le scelte</string>
+    <!-- What changed for a planned session. The new time and place stand beside it. The old time is a range such as
+         14:20 to 15:00, the old place is a room or a text. -->
+    <string name="change_moved">Spostato, prima %1$s</string>
+    <string name="change_moved_place">Spostato, prima %1$s, %2$s</string>
+    <string name="change_place">Altro luogo</string>
+    <string name="change_place_from">Altro luogo, prima %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <string name="change_moved_back">Di nuovo alle %1$s</string>
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <string name="change_end_back">Finisce di nuovo alle %1$s</string>
+    <string name="change_place_back">Di nuovo nel luogo di prima</string>
+    <!-- The session was cancelled for a while -->
+    <string name="change_reinstated">Di nuovo in programma</string>
+    <!-- %1$s: the old title of an event -->
+    <string name="change_renamed">Si chiamava «%1$s»</string>
+    <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
+    <string name="stream_watch">Guarda lo stream</string>
+    <string name="stream_from">Stream dalle %1$s</string>
+    <string name="recording_watch">Guarda la registrazione</string>
+    <!-- The session is over and will have a recording, but it is not out yet -->
+    <string name="recording_pending">Registrazione in arrivo</string>
+    <!-- Shown for a few seconds, usually because the device has no browser -->
+    <string name="no_app_for_link">Nessuna app può aprire questo link</string>
+    <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
+    <string name="way_show">Mostra percorso</string>
+    <!-- The same on a small button beside the place -->
+    <string name="way">Percorso</string>
+    <string name="share">Condividi</string>
+    <!-- An action in the share sheet of Android, for social media -->
+    <string name="share_as_picture">Condividi come immagine</string>
+    <!-- Behind a date or a time in a shared text, if the phone is in another time zone. The congress is in Hamburg. -->
+    <string name="share_congress_zone">%1$s (ora di Amburgo)</string>
+    <!-- Read out for the shared picture. The arguments are a title, a date with a time range, and a place. -->
+    <string name="share_picture_description">Immagine di «%1$s», %2$s, %3$s</string>
+    <string name="open_settings">Impostazioni</string>
+    <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
+    <string name="pick_changed_going">Aggiunto al tuo piano</string>
+    <string name="pick_changed_maybe">Segnato come forse</string>
+    <string name="pick_changed_watch_later">Salvato da rivedere</string>
+    <string name="pick_changed_none">Tolto dal tuo piano</string>
+    <!-- The same for a session the visitor does not want to see, and for an entry of their own -->
+    <string name="plan_shown_again">Di nuovo visibile</string>
+    <string name="plan_own_saved">Voce salvata</string>
+    <string name="plan_own_deleted">Voce eliminata</string>
+    <!-- Shown instead when the device could not store the change, for example because it is full -->
+    <string name="pick_not_saved">Impossibile salvare</string>
+    <string name="undo">Annulla</string>
+    <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
+    <string name="first_start_loading">Caricamento del programma</string>
+    <string name="first_start_offline">Nessuna connessione</string>
+    <string name="first_start_slow">La connessione è troppo lenta</string>
+    <string name="first_start_server">Il server non risponde</string>
+    <string name="first_start_format">Il programma non è leggibile</string>
+    <string name="first_start_storage">Impossibile salvare il programma su questo dispositivo</string>
+    <string name="first_start_hint">Una volta caricato, il programma funziona anche offline.</string>
+    <string name="first_start_retry">Riprova</string>
+
+    <!-- The badge with the countdown to the next event has three short lines, such as "leave in", "6", "min".
+         The middle one is a number of minutes, or hours and minutes such as 3 h 05. -->
+    <string name="badge_leave_before">parti tra</string>
+    <!-- Instead of the one before if the walking time is only an estimate -->
+    <string name="badge_leave_about_before">parti tra\ncirca</string>
+    <string name="badge_leave_after">min</string>
+    <string name="badge_leave_now">Parti\nora</string>
+    <string name="badge_start_before">inizia tra</string>
+    <string name="badge_start_after">min</string>
+    <string name="badge_start_now">Inizia\nora</string>
+    <string name="badge_running_before">in corso da</string>
+    <string name="badge_running_after">min</string>
+    <string name="badge_hours_minutes">%1$d h %2$02d</string>
+    <string name="duration_minutes">%1$d\u00A0min</string>
+    <string name="duration_hours">%1$d\u00A0h</string>
+    <string name="duration_hours_minutes">%1$d\u00A0h %2$d\u00A0min</string>
+    <!-- What the screen reader says for the badge, and the first three also in the lists. The argument is a duration in full words, such as 6 minutes. -->
+    <string name="leave_in">Parti tra %1$s</string>
+    <string name="leave_now">Parti ora</string>
+    <string name="starts_in">Inizia tra %1$s</string>
+    <string name="spoken_starts_now">Inizia ora</string>
+    <string name="spoken_running">Iniziato %1$s fa</string>
+    <!-- How to get favourites from another app, whose name is Fahrplan. Shown in the settings and on a day without a plan. -->
+    <string name="import_shared">Importa in Taktfahrplan</string>
+    <string name="import_events">Importa eventi</string>
+</resources>

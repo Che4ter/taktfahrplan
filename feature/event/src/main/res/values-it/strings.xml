@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_back">Indietro</string>
+    <!-- Shown when a link leads to an event that is not in the schedule -->
+    <string name="event_not_found">Questo evento non è in programma.</string>
+    <string name="event_cancelled">Questo evento è annullato</string>
+    <!-- The argument is a list of languages such as German, English. -->
+    <string name="event_interpretation">Interpretato in %1$s</string>
+    <string name="event_signed">Interpretato nella lingua dei segni tedesca, secondo la descrizione</string>
+    <!-- Followed by buttons with weekday and time such as Mon 13:00 -->
+    <string name="event_repeats">Si ripete</string>
+    <!-- Followed by what the visitor has planned at the same time, one entry per line -->
+    <string name="event_overlaps">Si sovrappone al tuo piano</string>
+    <!-- The same for what they marked as Maybe -->
+    <string name="event_overlaps_maybe">Segnato come forse alla stessa ora</string>
+    <!-- The Hub is the website of the congress. -->
+    <string name="event_open_in_hub">Apri nell’Hub</string>
+</resources>

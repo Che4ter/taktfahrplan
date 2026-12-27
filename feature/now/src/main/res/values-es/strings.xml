@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Title of the screen that says what to do right now -->
+    <string name="now_title">Ahora</string>
+
+    <!-- Durations, with a space that does not break the line -->
+
+    <!-- The next event. The first argument is its start such as 14:20, the second one its place. -->
+    <string name="next_time_place">%1$s · %2$s</string>
+    <!-- The argument is a duration such as 10 min. -->
+    <string name="next_walk">%1$s a pie</string>
+    <string name="next_here">Ya estás ahí</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="next_here_assumed">Probablemente ya estás ahí</string>
+    <!-- Something else is planned at the same time. The argument is its title, or the number of further events and one title. -->
+    <string name="next_overlap">Coincide con «%1$s»</string>
+    <plurals name="next_overlaps">
+        <item quantity="one">Coincide con «%2$s» y %1$d más</item>
+        <item quantity="many">Coincide con «%2$s» y %1$d más</item>
+        <item quantity="other">Coincide con «%2$s» y %1$d más</item>
+    </plurals>
+    <!-- Stands above the title of a planned event that is on now and has a stream -->
+    <string name="live_in_plan">En curso en tu plan</string>
+    <string name="nothing_left">Para hoy no hay nada más planeado.</string>
+    <!-- Instead of the one above if there are events marked as Maybe. The number says how many, then follow the title and the time of the first one. -->
+    <string name="only_maybes">Nada más fijo, %1$d × Quizás</string>
+    <string name="next_maybe">Lo próximo es «%1$s» a las %2$s.</string>
+    <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
+    <string name="planned_later">Lo próximo en tu plan es «%1$s», el %2$s a las %3$s.</string>
+    <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
+    <string name="to_plan">Mi día</string>
+    <string name="to_shortlist">Planear</string>
+    <string name="to_schedule">Programa</string>
+    <!-- The argument is a date such as Sunday, December 27. -->
+    <string name="congress_before">El 40C3 empieza el %1$s.</string>
+    <string name="congress_after">El 40C3 ha terminado.</string>
+
+    <!-- The row that says where the visitor is, above the name of a room. It opens the list of rooms. -->
+    <string name="room_current">Estás en</string>
+    <!-- Instead of the one before if nobody has said so, and it only follows from the plan -->
+    <string name="room_assumed">Probablemente en</string>
+    <string name="room_unknown">¿Dónde estás?</string>
+    <string name="room_unknown_hint">Elige tu sala para ver cuánto caminas.</string>
+    <string name="room_change">Elegir tu sala</string>
+    <string name="room_search">Buscar salas</string>
+    <string name="room_search_clear">Borrar búsqueda</string>
+    <string name="rooms_recent">Elegidas hace poco</string>
+    <!-- Below the name of a room to which there are no walking times -->
+    <string name="room_no_walks">Tiempos a pie desconocidos</string>
+    <!-- The argument is what was searched for. -->
+    <string name="rooms_none">Ninguna sala coincide con «%1$s».</string>
+
+    <!-- How long the visitor has time. The four choices follow, the last one means until the next thing in the plan. -->
+    <string name="free_for">Tengo tiempo para</string>
+    <string name="free_half_hour">30 min</string>
+    <string name="free_hour">1 h</string>
+    <string name="free_two_hours">2 h</string>
+    <string name="free_until_next">Hasta mi próximo evento</string>
+
+    <string name="starting_soon">Empieza pronto</string>
+    <string name="running">En curso</string>
+    <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
+    <string name="row_left">Quedan %1$s</string>
+    <string name="row_with_walk">%1$s, %2$s a pie</string>
+    <plurals name="show_more">
+        <item quantity="one">%1$d más</item>
+        <item quantity="many">%1$d más</item>
+        <item quantity="other">%1$d más</item>
+    </plurals>
+
+    <!-- Why a list is empty and what to do about it. The first one is above a button. -->
+    <string name="empty_kinds">Ahora mismo no hay nada de este tipo.</string>
+    <string name="empty_kinds_reset">Mostrar todos los tipos</string>
+    <string name="empty_free_time">En este tiempo no cabe nada. Elige más tiempo arriba.</string>
+    <string name="empty_plan">Tu próximo evento no deja tiempo para nada más.</string>
+    <string name="empty_too_far">No llegas a tiempo a nada de lo que empieza pronto. ¿Sigue siendo correcta tu sala?</string>
+    <!-- Times such as 10:30, in the second one after a weekday such as Mon -->
+    <string name="empty_next_at">El próximo evento empieza a las %1$s.</string>
+    <string name="empty_next_on">El próximo evento empieza el %1$s a las %2$s.</string>
+    <string name="empty_over">No hay más eventos.</string>
+    <string name="empty_running">Nada de lo que está en curso merece ya la pena.</string>
+</resources>

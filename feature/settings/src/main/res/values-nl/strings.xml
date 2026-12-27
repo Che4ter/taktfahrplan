@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Instellingen</string>
+    <string name="settings_back">Terug</string>
+
+    <string name="settings_language">Taal van de app</string>
+    <string name="settings_language_system">Zoals het systeem</string>
+
+    <string name="settings_appearance">Weergave</string>
+    <string name="settings_appearance_system">Zoals het systeem</string>
+    <string name="settings_appearance_light">Licht</string>
+    <string name="settings_appearance_dark">Donker</string>
+
+    <!-- What the colour of a session stands for -->
+    <string name="settings_colors">Kleuren</string>
+    <string name="settings_colors_kind">Op soort</string>
+    <string name="settings_colors_track">Op track</string>
+
+    <string name="settings_notifications">Meldingen</string>
+    <string name="settings_reminders">Herinner me om te vertrekken</string>
+    <string name="settings_reminders_details">15 minuten voor je moet gaan. Zonder je ruimte 10 minuten voor het begin.</string>
+    <string name="settings_notifications_off">Meldingen staan uit</string>
+    <string name="settings_notifications_off_details">Android toont geen herinneringen van deze app tot je ze toestaat.</string>
+    <!-- If the visitor allows the other notifications of the app -->
+    <string name="settings_reminders_off">Herinneringen staan uit</string>
+    <string name="settings_reminders_off_details">Android toont geen herinneringen tot je ze voor deze app aanzet.</string>
+    <string name="settings_reminder_channel">Geluid en weergave</string>
+    <string name="settings_reminder_channel_details">Wat Android doet als er een herinnering komt</string>
+    <!-- The name Android uses for this kind of notification. -->
+    <string name="settings_live_updates">Live meldingen</string>
+    <string name="settings_live_updates_on">De countdown staat ook in de statusbalk en op het vergrendelscherm.</string>
+    <string name="settings_live_updates_off">Uit, dus herinneringen komen als normale meldingen</string>
+
+    <!-- Which app opens a link to an event. The texts below say what to do in the system settings, where a tap leads. -->
+    <string name="settings_links">Links naar events</string>
+    <string name="settings_links_here">Ze openen in deze app</string>
+    <string name="settings_links_here_details">Links naar events.ccc.de die iemand met je deelt</string>
+    <!-- “Add link” is what Android calls it. -->
+    <string name="settings_links_browser">Ze openen in de browser</string>
+    <string name="settings_links_browser_details">Om ze hier te openen, tik hier, dan op ‘Link toevoegen’, en kies events.ccc.de.</string>
+    <!-- The Fahrplan app is another app. -->
+    <string name="settings_links_fahrplan">Ze openen in de Fahrplan-app</string>
+    <string name="settings_links_fahrplan_details">Android geeft ze maar aan één app. Om ze hier te openen, tik hier en zet links voor de Fahrplan-app uit. Kom dan terug voor de tweede stap.</string>
+
+    <!-- Only if the launcher takes widgets from an app -->
+    <string name="settings_widget">Startscherm</string>
+    <string name="settings_widget_add">Widget toevoegen</string>
+    <string name="settings_widget_add_details">Toont waar je hierna heen gaat en wanneer je moet vertrekken</string>
+
+    <string name="settings_data">Je gegevens</string>
+    <string name="settings_import_details">Favorieten uit de Fahrplan-app</string>
+    <string name="settings_data_private">Geen account, geen tracking. De app downloadt programma, streams en opnames, allemaal openbaar, en verstuurt niets over jou.</string>
+    <string name="settings_data_transfer">De back-up van Android bewaart je plan en instellingen ongeveer één keer per dag versleuteld in de cloud, als die aanstaat en de telefoon een schermvergrendeling heeft. Apparaatoverdracht neemt ze direct mee naar een nieuwe telefoon.</string>
+    <!-- Congress Navi is another app. A tap opens it. -->
+    <string name="settings_navi">Positie uit Congress Navi</string>
+    <string name="settings_navi_details">Als Congress Navi weet waar je bent, beginnen de looptijden daar. Dat blijft op deze telefoon en wordt niet opgeslagen.</string>
+    <string name="settings_navi_missing">Congress Navi is niet geïnstalleerd</string>
+    <string name="settings_navi_download">Downloaden</string>
+
+    <string name="settings_updates">Updates</string>
+
+    <string name="settings_about">Over de app</string>
+    <!-- The argument is a version number such as 1.0.0. -->
+    <string name="settings_version">Taktfahrplan - 40C3, versie %1$s</string>
+    <string name="settings_unofficial">Onofficiële app voor 40C3, niet gemaakt door de CCC.</string>
+    <string name="settings_download">Downloadpagina en alle versies</string>
+    <string name="settings_source_schedule">Programma van fahrplan.events.ccc.de</string>
+    <string name="settings_source_media">Streams en opnames van media.ccc.de</string>
+    <string name="settings_source_rooms">Routes en ruimtes met gegevens van c3nav</string>
+    <string name="settings_licenses">Licenties van de bibliotheken</string>
+</resources>

@@ -8,6 +8,11 @@
     <!-- Each language is named in itself, so that its speakers find it. -->
     <string name="settings_language_german" translatable="false">Deutsch</string>
     <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_spanish" translatable="false">Español</string>
+    <string name="settings_language_french" translatable="false">Français</string>
+    <string name="settings_language_italian" translatable="false">Italiano</string>
+    <string name="settings_language_dutch" translatable="false">Nederlands</string>
+    <string name="settings_language_polish" translatable="false">Polski</string>
 
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_system">System default</string>

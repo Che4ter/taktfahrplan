@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_title">Importa preferiti</string>
+    <string name="import_back">Indietro</string>
+    <plurals name="import_found">
+        <item quantity="one">%d evento trovato</item>
+        <item quantity="many">%d eventi trovati</item>
+        <item quantity="other">%d eventi trovati</item>
+    </plurals>
+    <!-- Label above the choice between Going, Maybe and Watch later -->
+    <string name="import_as">Importa come</string>
+    <!-- Below that choice -->
+    <string name="import_reminders">Ricevi un promemoria solo per «Ci vado».</string>
+    <!-- Below that choice while it is Watch later. Maybe is the name of another choice. -->
+    <plurals name="import_without_recording">
+        <item quantity="one">%d evento non viene registrato, quindi è importato come «Forse».</item>
+        <item quantity="many">%d eventi non vengono registrati, quindi sono importati come «Forse».</item>
+        <item quantity="other">%d eventi non vengono registrati, quindi sono importati come «Forse».</item>
+    </plurals>
+    <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
+    <string name="import_when_and_where">%1$s · %2$s</string>
+    <!-- The argument is how it is planned, such as Going. -->
+    <string name="import_already_planned">Già nel tuo piano come «%1$s»</string>
+    <!-- Button that puts the selected events into the plan -->
+    <plurals name="import_confirm">
+        <item quantity="one">Importa %d</item>
+        <item quantity="many">Importa %d</item>
+        <item quantity="other">Importa %d</item>
+    </plurals>
+    <!-- Heading above the entries that the schedule does not have -->
+    <plurals name="import_missing">
+        <item quantity="one">%d non trovato</item>
+        <item quantity="many">%d non trovati</item>
+        <item quantity="other">%d non trovati</item>
+    </plurals>
+    <string name="import_missing_note">Questi eventi non sono nel programma attuale e non vengono importati.</string>
+    <plurals name="import_omitted">
+        <item quantity="one">%d altro evento è rimasto fuori, perché un’importazione ne prende al massimo 500.</item>
+        <item quantity="many">Altri %d eventi sono rimasti fuori, perché un’importazione ne prende al massimo 500.</item>
+        <item quantity="other">Altri %d eventi sono rimasti fuori, perché un’importazione ne prende al massimo 500.</item>
+    </plurals>
+    <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
+    <string name="import_nothing_shared">Qui non ci sono eventi del 40C3. Nell’app Fahrplan apri i tuoi preferiti, tocca l’icona di condivisione e scegli «Condividi come testo».</string>
+    <string name="import_too_long">È troppo lungo da importare. Un’importazione prende al massimo 500 eventi.</string>
+    <string name="import_understood">Ho capito</string>
+    <string name="import_needs_schedule">Gli eventi vengono cercati nel programma, che non è ancora su questo dispositivo.</string>
+    <!-- Shown for a few seconds after the import, with a button to undo it -->
+    <plurals name="import_done">
+        <item quantity="one">%d evento importato</item>
+        <item quantity="many">%d eventi importati</item>
+        <item quantity="other">%d eventi importati</item>
+    </plurals>
+    <string name="import_source_share">Condividi dall’app Fahrplan</string>
+    <string name="import_source_open">1. Apri lì i tuoi preferiti.</string>
+    <string name="import_source_as_text">2. Tocca l’icona di condivisione e scegli «Condividi come testo».</string>
+    <string name="import_source_choose">3. Nell’elenco delle app scegli «%1$s».</string>
+    <string name="import_source_or_paste">Oppure incolla un testo</string>
+    <string name="import_source_what">I tuoi preferiti copiati, o una giornata che qualcuno ha condiviso da Taktfahrplan.</string>
+    <string name="import_source_text">Testo copiato</string>
+    <string name="import_source_paste">Incolla</string>
+    <string name="import_source_continue">Continua</string>
+    <string name="import_source_empty_clipboard">Negli appunti non c’è testo.</string>
+    <string name="import_source_nothing_found">Questo testo non contiene eventi del 40C3.</string>
+</resources>

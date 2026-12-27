@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-27)
+
+- Also in French, Italian, Spanish, Dutch and Polish. Tell us if a text sounds wrong
+- The reminder always has “Show the way” beside “Skip”, also when the app thinks you are already there
+- Screen readers say how many events a search found, and what the search field is for
+- The search key on the keyboard closes the keyboard
+
 ## 0.2.0 (2026-12-27)
 
 - Folded halls in the calendar show the titles instead of just a number. Tap an hour for the list, tap the hall for all its rooms

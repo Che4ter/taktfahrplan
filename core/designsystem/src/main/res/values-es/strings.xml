@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Read out by the screen reader for a sheet over the lower part of the screen: its handle and what it can do -->
+    <string name="sheet_handle">Controlador de arrastre</string>
+    <string name="sheet_expand">Expandir</string>
+    <string name="sheet_collapse">Contraer</string>
+    <string name="sheet_close">Cerrar</string>
+</resources>

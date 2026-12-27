@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,13 +27,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -113,7 +118,7 @@ internal fun SettingsScreen(
                     .widthIn(max = MaxContentWidth)
                     .padding(bottom = 16.dp),
             ) {
-                LanguageSection(content.language, onChooseLanguage)
+                LanguageRow(content.language, onChooseLanguage)
                 AppearanceSection(content.appearance, onSetAppearance)
                 ColorSection(content.colorMode, onSetColorMode)
                 NotificationSection(content.reminders, content.notifications, onSetReminders, onOpenNotificationPage)
@@ -143,29 +148,57 @@ internal fun BackButton(onBack: () -> Unit) {
     }
 }
 
+/** One row, because all the languages would push everything else out of view. */
 @Composable
-private fun LanguageSection(selected: AppLanguage, onChoose: (AppLanguage) -> Unit) {
-    Section(R.string.settings_language) {
-        Column(Modifier.selectableGroup()) {
-            AppLanguage.entries.forEach { language ->
-                val name = stringResource(nameOf(language))
-                // A screen reader pronounces the name of a language in that language.
-                Choice(
-                    text = AnnotatedString(name).inLanguage(language.tag),
-                    selected = language == selected,
-                    onClick = { onChoose(language) },
-                    topic = stringResource(R.string.settings_language).takeIf { language == AppLanguage.System },
-                )
-            }
-        }
+private fun LanguageRow(selected: AppLanguage, onChoose: (AppLanguage) -> Unit) {
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
+    TwoLines(
+        title = AnnotatedString(stringResource(R.string.settings_language)),
+        details = nameOf(selected),
+        modifier = Modifier.clickable(role = Role.Button) { isChoosing = true },
+    )
+    if (isChoosing) {
+        LanguageDialog(
+            selected = selected,
+            onChoose = {
+                isChoosing = false
+                onChoose(it)
+            },
+            onDismiss = { isChoosing = false },
+        )
     }
 }
 
-@StringRes
-private fun nameOf(language: AppLanguage): Int = when (language) {
-    AppLanguage.System -> R.string.settings_language_system
-    AppLanguage.German -> R.string.settings_language_german
-    AppLanguage.English -> R.string.settings_language_english
+@Composable
+private fun LanguageDialog(selected: AppLanguage, onChoose: (AppLanguage) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        title = { Text(stringResource(R.string.settings_language)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                AppLanguage.entries.forEach { language ->
+                    Choice(nameOf(language), selected = language == selected, onClick = { onChoose(language) })
+                }
+            }
+        },
+    )
+}
+
+/** A screen reader pronounces the name of a language in that language. */
+@Composable
+private fun nameOf(language: AppLanguage): AnnotatedString {
+    val name = when (language) {
+        AppLanguage.System -> R.string.settings_language_system
+        AppLanguage.German -> R.string.settings_language_german
+        AppLanguage.English -> R.string.settings_language_english
+        AppLanguage.Spanish -> R.string.settings_language_spanish
+        AppLanguage.French -> R.string.settings_language_french
+        AppLanguage.Italian -> R.string.settings_language_italian
+        AppLanguage.Dutch -> R.string.settings_language_dutch
+        AppLanguage.Polish -> R.string.settings_language_polish
+    }
+    return AnnotatedString(stringResource(name)).inLanguage(language.tag)
 }
 
 @Composable
@@ -260,7 +293,6 @@ private fun PageLink(@StringRes title: Int, @StringRes details: Int, isProblem: 
     }
 }
 
-/** A row that is one target as a whole. What is at its [end] only shows the state. */
 @Composable
 private fun TwoLines(
     title: String,
@@ -268,6 +300,16 @@ private fun TwoLines(
     modifier: Modifier,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     end: @Composable () -> Unit,
+) = TwoLines(AnnotatedString(title), AnnotatedString(details), modifier, titleColor, end)
+
+/** A row that is one target as a whole. What is at its [end] only shows the state. */
+@Composable
+private fun TwoLines(
+    title: AnnotatedString,
+    details: AnnotatedString,
+    modifier: Modifier,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    end: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
