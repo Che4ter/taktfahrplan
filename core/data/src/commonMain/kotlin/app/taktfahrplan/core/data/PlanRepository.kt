@@ -35,6 +35,9 @@ public sealed interface PlanState {
     /** The device could not read the plan yet. Nobody knows whether there is anything in it. */
     public data object Unreadable : PlanState
 
+    /** A newer version of the app has written the plan, which stays as it is until this one is updated. */
+    public data object FromNewerApp : PlanState
+
     /** The plan as last read. */
     public data class Readable(val plan: Plan) : PlanState
 }

@@ -113,6 +113,17 @@ internal fun PlanScreen(
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { ScheduleLoading() }
             return@Scaffold
         }
+        // Nothing could be saved, so nothing is offered.
+        if (content.isPlanFromNewerApp) {
+            Box(Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.plan_from_newer_app),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            return@Scaffold
+        }
         CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbarHostState)) {
             Day(
                 content = content,

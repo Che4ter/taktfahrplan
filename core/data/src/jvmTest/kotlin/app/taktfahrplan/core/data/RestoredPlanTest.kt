@@ -71,7 +71,7 @@ class RestoredPlanTest {
         val version = file.changeVersion(99)
 
         val restored = open(file)
-        assertEquals(PlanState.Unreadable, restored.planState.first())
+        assertEquals(PlanState.FromNewerApp, restored.planState.first())
         assertEquals(emptyMap(), restored.plan.first().picks)
         assertFailsWith<StorageException> { restored.saveOwn(PlanItem.Own(0, "Breakfast", noon, noon + 1.hours)) }
 

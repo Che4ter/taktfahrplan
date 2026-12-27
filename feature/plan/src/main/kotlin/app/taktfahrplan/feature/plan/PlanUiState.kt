@@ -39,6 +39,8 @@ sealed interface PlanUiState {
         val lastChange: PickChange?,
         /** Set as long as there has never been a schedule on this device. */
         val noSchedule: NoSchedule? = null,
+        /** The plan is there, but only an update of the app can show it. */
+        val isPlanFromNewerApp: Boolean = false,
     ) : PlanUiState
 }
 

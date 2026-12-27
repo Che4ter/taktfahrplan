@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /** Keeps the plan in memory. Sessions to pick come from [schedule]. */
 public class FakePlanRepository(private val schedule: FakeScheduleRepository = FakeScheduleRepository()) : PlanRepository {
     private val state = schedule.plan
-    private val readable = MutableStateFlow(true)
+    private val hindrance = MutableStateFlow<PlanState?>(null)
     private var lastOwnId = 0L
 
     /** Lets every [change] fail with a [StorageException]. */
@@ -26,16 +26,20 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
 
     /** Lets [planState] say that the plan could not be read yet. */
     public var unreadable: Boolean
-        get() = !readable.value
+        get() = hindrance.value == PlanState.Unreadable
         set(value) {
-            readable.value = !value
+            hindrance.value = if (value) PlanState.Unreadable else null
         }
+
+    /** Lets [planState] say that a newer version of the app has written the plan. */
+    public fun comeFromNewerApp() {
+        hindrance.value = PlanState.FromNewerApp
+    }
 
     override val plan: Flow<Plan> = state.asStateFlow()
 
     override val planState: Flow<PlanState> =
-        combine(state, readable) { plan, readable -> if (readable) PlanState.Readable(plan) else PlanState.Unreadable }
-            .distinctUntilChanged()
+        combine(state, hindrance) { plan, hindrance -> hindrance ?: PlanState.Readable(plan) }.distinctUntilChanged()
 
     override suspend fun change(
         known: Collection<PlannedSession>,

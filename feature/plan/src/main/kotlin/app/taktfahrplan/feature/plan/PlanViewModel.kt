@@ -11,6 +11,7 @@ import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.PlanState
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
@@ -69,7 +70,7 @@ class PlanViewModel(
             scheduleRepository.firstLoad(),
             ::Schedule,
         ),
-        combine(planRepository.plan, planNews.changes, ::Pair),
+        combine(planRepository.planState, planNews.changes, ::Pair),
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::Pair),
         savedState.getStateFlow<CongressDay?>(DAY, null),
         clock.everyMinute(),
@@ -80,14 +81,15 @@ class PlanViewModel(
 
     private fun contentOf(
         schedule: Schedule,
-        planWithChanges: Pair<Plan, List<UnseenChange>>,
+        planWithChanges: Pair<PlanState, List<UnseenChange>>,
         screen: Pair<ColorMode, PickChange?>,
         selectedDay: CongressDay?,
         now: Instant,
     ): PlanUiState.Content {
         val sessions = schedule.sessions
         val rooms = schedule.rooms
-        val (plan, changes) = planWithChanges
+        val (planState, changes) = planWithChanges
+        val plan = (planState as? PlanState.Readable)?.plan ?: Plan(emptyMap(), emptyList(), emptySet())
         val changesById = changes.associateBy { it.id }
         val (colorMode, lastChange) = screen
         val day = selectedDay ?: nearestCongressDay(now)
@@ -109,6 +111,7 @@ class PlanViewModel(
             colorMode = colorMode,
             lastChange = lastChange,
             noSchedule = schedule.missing,
+            isPlanFromNewerApp = planState == PlanState.FromNewerApp,
         )
     }
 

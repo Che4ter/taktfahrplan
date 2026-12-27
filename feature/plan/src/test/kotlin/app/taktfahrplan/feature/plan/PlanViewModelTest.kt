@@ -41,6 +41,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -74,6 +75,15 @@ class PlanViewModelTest {
         assertEquals(CongressDay.Day1, content.day)
         assertEquals(2, content.openCount)
         assertEquals(0, content.conflictCount)
+    }
+
+    @Test
+    fun uiState_planFromANewerApp_saysSoInsteadOfBeingEmpty() = runTest {
+        given(session("a"))
+        assertFalse(open().content.isPlanFromNewerApp)
+
+        plan.comeFromNewerApp()
+        assertTrue(open().content.isPlanFromNewerApp)
     }
 
     @Test

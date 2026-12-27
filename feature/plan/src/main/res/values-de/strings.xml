@@ -35,6 +35,8 @@
     <string name="plan_share_title">Mein 40C3 am %1$s</string>
     <!-- A checkbox, shown before a day with own entries is shared -->
     <string name="plan_share_own">Eigene Einträge auch teilen</string>
+    <!-- Instead of a day, after a restore from a phone with a newer version of the app -->
+    <string name="plan_from_newer_app">Dein Plan stammt aus einer neueren Version der App. Aktualisiere sie, dann siehst du ihn wieder.</string>
     <!-- Actions on entries of the timeline -->
     <string name="plan_add_own">Eigenen Eintrag hinzufügen</string>
     <string name="plan_edit_own">Eintrag bearbeiten</string>

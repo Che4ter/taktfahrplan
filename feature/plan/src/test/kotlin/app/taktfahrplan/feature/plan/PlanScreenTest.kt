@@ -468,6 +468,16 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_planFromANewerApp_offersNothingThatCannotBeSaved() {
+        show(contentOf(emptyMap(), emptyList()).copy(isPlanFromNewerApp = true))
+
+        composeRule.onNodeWithText("Your plan comes from a newer version of the app. Update the app to see it again.").assertIsDisplayed()
+        composeRule.onNodeWithText("Add your own entry").assertDoesNotExist()
+        composeRule.onNodeWithText("Shortlist").assertDoesNotExist()
+        composeRule.capture()
+    }
+
+    @Test
     fun planScreen_openGapIsFilledElsewhere_staysClosedWhenThatIsUndone() {
         show(content)
         composeRule.onNodeWithText("1 event fits").performClick()
