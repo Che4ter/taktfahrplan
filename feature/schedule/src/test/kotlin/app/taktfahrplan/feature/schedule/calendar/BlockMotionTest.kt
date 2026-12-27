@@ -89,4 +89,27 @@ class BlockMotionTest {
         assertEquals(0f, fade.shareNow(fits = null), 0f)
         assertEquals(1f, fade.shareNow(fits = true), 0f)
     }
+
+    @Test
+    fun fade_zoomEndsItHalfway_blockStaysACard() {
+        val fades = CardFades()
+        val fade = CardFade(fades)
+        val shares = mutableListOf<Float>()
+        runBlocking {
+            assertEquals(0f, fade.shareNow(fits = false), 0f)
+            assertEquals(0f, fade.shareNow(fits = true), 0f)
+            // The visitor zooms out to bars in the middle of the fade and in again.
+            val frames = ImmediateFrames {
+                val isHalfway = shares.lastOrNull().let { it != null && it > 0.3f }
+                shares += fade.shareNow(fits = if (isHalfway) null else true)
+            }
+            val running = launch(frames, CoroutineStart.UNDISPATCHED) { fades.run(tween(150)) }
+            while (shares.none { it > 0.3f }) yield()
+            running.cancel()
+        }
+
+        assertEquals(0f, fade.shareNow(fits = null), 0f)
+        assertEquals(1f, fade.shareNow(fits = true), 0f)
+        assertEquals("in the next frame", 1f, fade.shareNow(fits = true), 0f)
+    }
 }
