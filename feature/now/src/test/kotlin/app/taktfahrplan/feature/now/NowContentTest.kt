@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.now
 
+import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
@@ -83,7 +84,7 @@ class NowContentTest {
 
         val content = contentAt("27T14:04", listOf(begun, next, open), planOf(begun, next), room = null)
 
-        assertEquals(access, content.spontaneous?.room)
+        assertEquals(Place(access, isEstimate = true), content.spontaneous?.place)
         assertEquals(10.minutes to true, content.next?.let { it.walk to it.isWalkEstimate })
         assertEquals(listOf(10.minutes to true), content.spontaneous?.startingSoon?.rows?.map { it.walk to it.isWalkEstimate })
     }
@@ -270,7 +271,7 @@ class NowContentTest {
     fun room_thatLeftTheSchedule_isUnknown() {
         val gone = Room(RoomId("gone"), "Gone", Hall.A1, point = null)
 
-        assertNull(contentAt("27T14:00", listOf(talk), planOf(), room = gone).spontaneous?.room)
+        assertNull(contentAt("27T14:00", listOf(talk), planOf(), room = gone).spontaneous?.place?.room)
     }
 
     private fun contentAt(

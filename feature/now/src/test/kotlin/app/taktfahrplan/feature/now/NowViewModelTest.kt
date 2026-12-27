@@ -136,7 +136,7 @@ class NowViewModelTest {
         screen.act { setRoom(fork.id) }
 
         assertEquals(listOf("fork", "access"), screen.soon)
-        assertEquals(fork, screen.spontaneous.room)
+        assertEquals(fork, screen.spontaneous.place?.room)
         assertEquals(listOf(fork, access), screen.spontaneous.rooms.recent)
     }
 
@@ -196,7 +196,7 @@ class NowViewModelTest {
         assertEquals(at("27T14:54"), viewModel.content.now)
         assertEquals(Departure.StartsIn(66.minutes), viewModel.content.next?.departure)
         // The room was never there at the new time, not even in between.
-        val rooms = states.filterIsInstance<NowUiState.Content>().filter { it.now == viewModel.content.now }.map { it.spontaneous?.room }
+        val rooms = states.filterIsInstance<NowUiState.Content>().filter { it.now == viewModel.content.now }.map { it.spontaneous?.place?.room }
         assertEquals(setOf(null), rooms.toSet())
 
         again.cancel()
@@ -222,7 +222,7 @@ class NowViewModelTest {
         screen.position.expire()
         runCurrent()
 
-        assertNull(screen.spontaneous.room)
+        assertNull(screen.spontaneous.place?.room)
         assertEquals(Departure.StartsIn(116.minutes), screen.content.next?.departure)
         assertEquals(listOf(access), screen.spontaneous.rooms.recent)
     }
@@ -234,7 +234,7 @@ class NowViewModelTest {
 
         screen.act { setRoom(fork.id) }
         assertTrue(screen.content.roomNotSaved)
-        assertEquals(access, screen.spontaneous.room)
+        assertEquals(access, screen.spontaneous.place?.room)
 
         screen.act { onRoomNotSavedShown() }
         assertEquals(false, screen.content.roomNotSaved)

@@ -58,7 +58,7 @@ internal fun contentOf(
         spontaneous = today?.let {
             val search = Search(outlook, moment.place, changes, now, input)
             Spontaneous(
-                room = moment.place?.room,
+                place = moment.place,
                 rooms = RoomChoice(recent = recentRooms.mapNotNull(outlook.rooms::get), halls = outlook.rooms.values.byHall()),
                 freeTime = input.freeTime,
                 kinds = input.kinds,

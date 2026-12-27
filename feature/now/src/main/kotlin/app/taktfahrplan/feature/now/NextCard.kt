@@ -180,7 +180,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
         if (next.walk != null) {
             Text(
                 text = if (next.walk == Duration.ZERO) {
-                    stringResource(R.string.next_here)
+                    stringResource(if (next.isWalkEstimate) R.string.next_here_assumed else R.string.next_here)
                 } else {
                     stringResource(R.string.next_walk, walkText(next.walk, next.isWalkEstimate))
                 },
