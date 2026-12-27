@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -40,6 +41,7 @@ import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
+import app.taktfahrplan.feature.schedule.at
 import app.taktfahrplan.feature.schedule.clockAt
 import app.taktfahrplan.feature.schedule.session
 import kotlinx.coroutines.Dispatchers
@@ -176,6 +178,51 @@ class CalendarRouteTest {
         composeRule.onNodeWithContentDescription("Tuesday, December 29").performClick()
 
         assertEquals(time.take(5), composeRule.runOnIdle { timeInView() }.take(5))
+    }
+
+    /** The calendar is far below ten in the morning, which is the time after it. */
+    private fun scrollIntoTheEvening() {
+        repeat(2) { composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 700f)) } }
+        composeRule.runOnIdle { assertTrue(timeInView(), timeInView().take(5) !in "06:00".."16:00") }
+        clock.advanceBy(at("29T10:00") - clock.now())
+    }
+
+    private fun assertStartsAtTen() {
+        composeRule.onNodeWithContentDescription("Tuesday, December 29").assertIsSelected()
+        composeRule.runOnIdle { assertTrue(timeInView(), timeInView().take(5) in "09:00".."10:00") }
+    }
+
+    @Test
+    fun nextCongressDay_scrolledTheEveningBefore_startsAtNow() {
+        composeRule.setContent { Screen() }
+        scrollIntoTheEvening()
+
+        clock.onAppVisible()
+
+        assertStartsAtTen()
+    }
+
+    @Test
+    fun nextCongressDay_afterProcessDeath_startsAtNow() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Screen() }
+        scrollIntoTheEvening()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertStartsAtTen()
+    }
+
+    /** The day stays the same, but now it is today. */
+    @Test
+    fun nextCongressDay_lookedAtTheEveningBefore_startsAtNow() {
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithContentDescription("Tuesday, December 29").performClick()
+        scrollIntoTheEvening()
+
+        clock.onAppVisible()
+
+        assertStartsAtTen()
     }
 
     @Test

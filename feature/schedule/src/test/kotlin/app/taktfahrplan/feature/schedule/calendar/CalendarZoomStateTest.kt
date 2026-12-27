@@ -215,9 +215,9 @@ class CalendarZoomStateTest {
     @Test
     fun day_changesWhileZoomingIn_getsWhereTheZoomGoes() {
         val before = stateFor(zoom = 0f)
-        val states = CalendarZoomStates(before, CongressDay.Day2)
+        val states = CalendarZoomStates(before, CongressDay.Day2, today = CongressDay.Day2)
 
-        interruptZoomIn(before, zoom = 0.4f) { states.show(CongressDay.Day3).show(congressDay()) }
+        interruptZoomIn(before, zoom = 0.4f) { states.show(CongressDay.Day3, today = CongressDay.Day2).show(congressDay()) }
 
         val after = states[CongressDay.Day3]
         assertEquals(1f, before.zoom, 0f)

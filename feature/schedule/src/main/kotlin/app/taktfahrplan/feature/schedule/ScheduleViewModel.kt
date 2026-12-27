@@ -31,6 +31,7 @@ import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.chosenAt
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.dayAt
+import app.taktfahrplan.core.model.nextDayChange
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -112,8 +113,6 @@ class ScheduleViewModel(
         change { it.withoutStartWindow().run { copy(day = null, filter = filter.copy(query = "")) } }
     }
 
-    private fun ScheduleInput.withoutStartWindow() = copy(filter = filter.with(StartWindow.Any), followsNow = false)
-
     internal fun search(query: String) = change { it.copy(filter = it.filter.copy(query = query)) }
 
     internal fun toggleKind(kind: SessionKind) =
@@ -125,7 +124,11 @@ class ScheduleViewModel(
     /** Takes everything from [filter] except the query. With [followsNow] the start window is always the next two hours. */
     internal fun setFilter(filter: ScheduleFilter, followsNow: Boolean = false) = change {
         val window = if (followsNow) StartWindow.Any else filter.startWindow
-        it.copy(filter = filter.with(window).copy(query = it.filter.query), followsNow = followsNow)
+        it.copy(
+            filter = filter.with(window).copy(query = it.filter.query),
+            followsNow = followsNow,
+            startWindowUntil = nextDayChange(clock.now()).takeIf { followsNow || window != StartWindow.Any },
+        )
     }
 
     internal fun resetFilter() = setFilter(ScheduleFilter())
@@ -184,7 +187,8 @@ class ScheduleViewModel(
 
     internal fun onChangeShown(change: PickChange) = picks.forget(change)
 
-    private fun change(edit: (ScheduleInput) -> ScheduleInput) = savedStateHandle.save(input.updateAndGet(edit))
+    private fun change(edit: (ScheduleInput) -> ScheduleInput) =
+        savedStateHandle.save(input.updateAndGet { edit(it.at(clock.now())) })
 
     companion object {
         /** Builds the ViewModel with the saved state of its navigation entry. */
@@ -227,7 +231,7 @@ private class Sources(
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
-            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, plan, settings, sync, now, input)
+            sync.lastSuccess != null && schedule.sessions.isNotEmpty() -> contentOf(schedule, plan, settings, sync, now, input.at(now))
             error != null -> ScheduleUiState.Offline(error, retrying = sync.running)
             else -> ScheduleUiState.Loading
         }

@@ -106,7 +106,7 @@ internal fun ScheduleScreen(
             val listState = lists.of(uiState)
             val dayInView = rememberDayInView(uiState, listState)
             val calendars = rememberCalendarZoomStates()
-            val calendarState = calendars.show(uiState.day)
+            val calendarState = calendars.show(uiState.day, uiState.today)
             val timeInView = remember(lists, calendars) { TimeInView(lists, calendars) }
             SideEffect { timeInView.arrive(uiState, onShowEarlier = onToggleEarlier) }
             val scope = rememberCoroutineScope()

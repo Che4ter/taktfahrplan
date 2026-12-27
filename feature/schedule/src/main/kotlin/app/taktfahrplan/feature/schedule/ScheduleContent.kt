@@ -40,11 +40,18 @@ internal data class ScheduleInput(
     val filter: ScheduleFilter = ScheduleFilter(),
     /** Whether [filter] gets the next two hours as its start window for as long as the current day is shown. */
     val followsNow: Boolean = false,
+    /** When the congress day is over for which the start window of [filter] or [followsNow] was chosen. */
+    val startWindowUntil: Instant? = null,
     val expandedGroups: Set<String> = emptySet(),
     val showEarlier: Boolean = false,
     /** The halls that the visitor unfolded in the calendar. */
     val unfolded: Set<CalendarGroup> = emptySet(),
-)
+) {
+    fun withoutStartWindow() = copy(filter = filter.with(StartWindow.Any), followsNow = false, startWindowUntil = null)
+
+    /** What still counts at [now]. */
+    fun at(now: Instant) = if (startWindowUntil == null || now < startWindowUntil) this else withoutStartWindow()
+}
 
 /** The whole schedule with what the list looks up in it. */
 internal class Schedule(

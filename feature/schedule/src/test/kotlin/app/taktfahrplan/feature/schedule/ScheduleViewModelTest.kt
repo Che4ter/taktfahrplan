@@ -206,6 +206,38 @@ class ScheduleViewModelTest {
     }
 
     @Test
+    fun startWindow_nextCongressDay_isGoneWithoutTheRestOfTheFilter() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val screen = Screen(this, clockAt("28T20:00"), savedState = handle)
+        val evening = ScheduleFilter(kinds = setOf(SessionKind.Workshop), startFrom = LocalTime(18, 0), startUntil = LocalTime(22, 0))
+        screen.act { setFilter(evening) }
+
+        screen.sleep(9.hours + 59.minutes)
+        assertEquals(evening, screen.content.filter)
+        assertEquals(evening, Screen(this, screen.clock, savedState = handle.afterProcessDeath()).content.filter)
+
+        screen.sleep(1.minutes)
+        assertEquals(CongressDay.Day3, screen.content.day)
+        assertEquals(evening.with(StartWindow.Any), screen.content.filter)
+        val restored = Screen(this, screen.clock, savedState = handle.afterProcessDeath())
+        assertEquals(evening.with(StartWindow.Any), restored.content.filter)
+
+        restored.act { toggleKind(SessionKind.Tour) }
+        assertEquals(StartWindow.Any, restored.content.filter.startWindow)
+    }
+
+    @Test
+    fun nextTwoHours_nextCongressDay_areGone() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("28T23:00"))
+        screen.act { setFilter(ScheduleFilter(), followsNow = true) }
+
+        screen.sleep(11.hours)
+
+        assertEquals(ScheduleFilter(), screen.content.filter)
+        assertEquals(false, screen.content.followsNow)
+    }
+
+    @Test
     fun showNow_outsideTheCongress_isNotOffered() = runTest(dispatcher) {
         val screen = Screen(this, clockAt("26T12:00"))
 

@@ -46,6 +46,8 @@ private class SavedInput(
     val stageNames: Set<String>? = null,
     val startFrom: LocalTime?,
     val startUntil: LocalTime?,
+    /** In milliseconds, `null` for the same reasons as [dayUntil]. */
+    val startWindowUntil: Long? = null,
     val onlyWithoutRecording: Boolean,
     val onlyFittingPlan: Boolean,
     val showDismissed: Boolean,
@@ -68,6 +70,7 @@ private class SavedInput(
         stageNames = input.filter.stages,
         startFrom = input.filter.startFrom,
         startUntil = input.filter.startUntil,
+        startWindowUntil = input.startWindowUntil?.toEpochMilliseconds(),
         onlyWithoutRecording = input.filter.onlyWithoutRecording,
         onlyFittingPlan = input.filter.onlyFittingPlan,
         showDismissed = input.filter.showDismissed,
@@ -104,9 +107,10 @@ private class SavedInput(
         expandedGroups = expandedGroups,
         showEarlier = showEarlier,
         followsNow = followsNow,
+        startWindowUntil = startWindowUntil?.let(Instant::fromEpochMilliseconds),
         unfolded = Hall.entries.named(unfoldedHallNames).map { CalendarGroup.InHall(it) }.toSet<CalendarGroup>() +
             setOfNotNull(CalendarGroup.NoRoom.takeIf { unfoldedNoRoom }),
-    )
+    ).let { if (startWindowUntil == null) it.withoutStartWindow() else it }
 }
 
 /** The halls that had nothing but main stages to choose, before these could be chosen themselves. */
