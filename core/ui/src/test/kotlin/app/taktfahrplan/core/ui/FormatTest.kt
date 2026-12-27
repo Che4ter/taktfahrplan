@@ -59,7 +59,7 @@ class FormatTest {
 
     @Test
     fun shortBuildingText_buildingWithFloors_keepsTheFloor() {
-        assertEquals("B4 L1", textOf { shortBuildingText(room(Hall.B4, FIRST_FLOOR)).orEmpty() })
+        assertEquals("B4 upper floor", textOf { shortBuildingText(room(Hall.B4, FIRST_FLOOR)).orEmpty() })
     }
 
     @Test

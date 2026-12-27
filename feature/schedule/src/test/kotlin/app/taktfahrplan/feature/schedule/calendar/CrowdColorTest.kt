@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -19,6 +20,9 @@ import org.robolectric.annotation.Config
 
 private const val READABLE = 4.5f
 
+/** For shapes without text. */
+private const val VISIBLE = 3f
+
 @RunWith(RobolectricTestRunner::class)
 class CrowdColorTest {
     @get:Rule
@@ -31,23 +35,30 @@ class CrowdColorTest {
     @Config(qualifiers = "night")
     fun number_everyTopicInTheDark_isReadable() = checkContrast()
 
-    private fun checkContrast() {
+    @Test
+    fun bar_everyTopicInTheLight_standsOut() = checkBars()
+
+    @Test
+    @Config(qualifiers = "night")
+    fun bar_everyTopicInTheDark_standsOut() = checkBars()
+
+    private fun checkBars() = check { scheme, accent -> contrastOf(barColor(accent, scheme), scheme.surface).takeIf { it < VISIBLE } }
+
+    private fun checkContrast() = check { scheme, accent ->
+        listOf(1, 4, 30).flatMap { count -> listOf(false, true).map { CrowdColors(accent, count, isPast = it, scheme) } }
+            .minOf { minOf(contrastOf(it.number, it.bar), contrastOf(scheme.onSurfaceVariant, it.card)) }
+            .takeIf { it < READABLE }
+    }
+
+    /** Runs [problem] for the accent of every kind and track. It returns a contrast that is too low. */
+    private fun check(problem: (ColorScheme, Color) -> Float?) {
         val failures = mutableListOf<String>()
         composeRule.setContent {
             TaktfahrplanTheme {
                 val scheme = MaterialTheme.colorScheme
                 val accents = SessionKind.entries.associate { it.name to sessionColors(it, null, ColorMode.Kind).accent } +
                     (Track.entries + null).associate { "track $it" to sessionColors(SessionKind.MainStage, it, ColorMode.Track).accent }
-                accents.forEach { (name, accent) ->
-                    listOf(1, 4, 30).forEach { count ->
-                        val now = CrowdColors(accent, count, isPast = false, scheme)
-                        val past = CrowdColors(accent, count, isPast = true, scheme)
-                        listOf(now, past).forEach {
-                            val contrast = minOf(contrastOf(it.number, it.bar), contrastOf(scheme.onSurfaceVariant, it.card))
-                            if (contrast < READABLE) failures += "$name with $count: $contrast"
-                        }
-                    }
-                }
+                accents.forEach { (name, accent) -> problem(scheme, accent)?.let { failures += "$name: $it" } }
             }
         }
         composeRule.waitForIdle()

@@ -35,7 +35,7 @@ public fun buildingText(room: Room): String? = buildingName(room.hall)?.let { wi
 @ReadOnlyComposable
 public fun shortBuildingText(room: Room): String? {
     val building = if (room.hall == Hall.A4Upper) Hall.A4.name else buildingName(room.hall)
-    return building?.let { withFloor(it, room, shortFloorText(room.floor)) }
+    return building?.let { withFloor(it, room, floorText(room.floor)) }
 }
 
 @Composable
@@ -57,15 +57,6 @@ private fun floorText(floor: Int?): String? = when (floor) {
     0 -> stringResource(R.string.floor_ground)
     1 -> stringResource(R.string.floor_upper)
     else -> stringResource(R.string.floor_number, floor)
-}
-
-@Composable
-@ReadOnlyComposable
-private fun shortFloorText(floor: Int?): String? = when (floor) {
-    null -> null
-    0 -> stringResource(R.string.floor_ground_short)
-    1 -> stringResource(R.string.floor_upper_short)
-    else -> stringResource(R.string.floor_number_short, floor)
 }
 
 /**

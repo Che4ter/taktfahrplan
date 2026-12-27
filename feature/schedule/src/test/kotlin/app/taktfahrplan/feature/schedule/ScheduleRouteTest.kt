@@ -5,7 +5,10 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties.IsTraversalGroup
+import androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -352,6 +356,32 @@ class ScheduleRouteTest {
 
         composeRule.onNodeWithText("Next 2 h").performClick()
         composeRule.onNodeWithText("Starts at any time").assertIsDisplayed()
+    }
+
+    @Test
+    fun filterSheet_refresh_loadsTheSchedule() {
+        val schedule = FakeScheduleRepository(congressSessions(), congressRooms(), clock)
+        show(schedule)
+        clock.advanceBy(30.minutes)
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.onNodeWithText("As of 14:05").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText("Refresh").performClick()
+
+        composeRule.onNodeWithText("As of 14:35").assertIsDisplayed()
+    }
+
+    @Test
+    fun toolbar_forScreenReaders_isBetweenHeaderAndContent() {
+        show()
+
+        val toolbar = composeRule.onNodeWithText("Now").fetchSemanticsNode()
+        val groups = generateSequence(toolbar.parent) { it.parent }.filter { it.config.getOrNull(IsTraversalGroup) == true }.toList()
+
+        val (own, content) = groups
+        assertEquals(-1f, own.config[TraversalIndex])
+        val days = composeRule.onNodeWithContentDescription("Sunday, December 27").fetchSemanticsNode()
+        assertTrue("The days are outside of the group", generateSequence(days.parent) { it.parent }.none { it.id == content.id })
     }
 
     @Test

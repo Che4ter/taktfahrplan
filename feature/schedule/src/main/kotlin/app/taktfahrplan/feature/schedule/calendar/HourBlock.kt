@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
@@ -42,13 +43,12 @@ internal fun HourBlock(
     modifier: Modifier = Modifier,
 ) {
     val kinds = item.kinds.map { KindLine(it.kind, stringResource(kindName(it.kind)), it.count, sessionColors(it.kind, null, ColorMode.Kind)) }
-    val accent = sessionColors(item.kinds.first().kind, item.mainTrack, colorMode).accent
+    val accent = sessionColors(item.mainKind, item.mainTrack, colorMode).accent
     val painter = remember(item, kinds, accent, style) {
-        HourPainter(item, kinds, CrowdColors(accent, item.starting.size, item.isPast, style.scheme), style)
+        HourPainter(item, kinds, CrowdColors(accent, item.count, item.isPast, style.scheme), style)
     }
-    val starting = pluralStringResource(R.plurals.calendar_starting, item.starting.size, item.starting.size)
-    val description = listOf(formatTime(item.start), groupName(item.group), starting).joinToString() +
-        kinds.joinToString(prefix = ", ") { "${it.count} ${it.name}" }
+    val starting = pluralStringResource(R.plurals.calendar_starting, item.count, item.count)
+    val description = (listOf(formatTime(item.start), groupName(item.group), starting) + kinds.map { "${it.count} ${it.name}" }).joinToString()
     Spacer(
         modifier
             .clickable(onClickLabel = stringResource(R.string.calendar_show_hour), role = Role.Button, onClick = onClick)
@@ -66,7 +66,7 @@ internal fun groupName(group: CalendarGroup): String = when (group) {
         stringResource(hallName(group.hall) ?: R.string.calendar_other_rooms)
 }
 
-private data class KindLine(val kind: SessionKind, val name: String, val count: Int, val colors: SessionColors)
+internal data class KindLine(val kind: SessionKind, val name: String, val count: Int, val colors: SessionColors)
 
 /** The colours of an hour. They are those of its most frequent topic, which has [accent], and stronger with a larger [count]. */
 internal class CrowdColors(accent: Color, count: Int, isPast: Boolean, scheme: ColorScheme) {
@@ -88,35 +88,45 @@ internal class CrowdColors(accent: Color, count: Int, isPast: Boolean, scheme: C
     }
 }
 
-private class HourPainter(
+internal class HourPainter(
     private val item: HourItem,
     private val kinds: List<KindLine>,
     private val colors: CrowdColors,
     private val style: CalendarStyle,
 ) {
-    private val total = style.measure(item.starting.size.toString(), style.count)
+    private val total = style.measure(item.count.toString(), style.count)
     private val counts = kinds.map { style.measure(it.count.toString(), style.body) }
     private var names: List<TextLayoutResult> = emptyList()
     private var width = 0
-    private val totalOfBar = style.narrow.map { style.measure(item.starting.size.toString(), it) }
+    private val totalOfBar = style.narrow.map { style.measure(item.count.toString(), it) }
 
     fun DrawScope.draw(cardness: Float) {
-        drawRoundRect(lerp(colors.bar, colors.card, cardness), cornerRadius = CornerRadius(style.radius))
-        if (cardness < 1f) drawTotalOfBar(1 - cardness)
-        if (cardness > 0f) drawTexts(cardness)
+        // In a wide pane the columns are as wide as cards while the hours are still as low as bars.
+        val asCard = if (fitsCard(size, cardness)) cardness else 0f
+        drawRoundRect(lerp(colors.bar, colors.card, asCard), cornerRadius = CornerRadius(style.radius))
+        // Only cancelled sessions are not worth a number.
+        if (item.count == 0) return
+        if (asCard < 1f) drawTotalOfBar(cardness, 1 - asCard)
+        if (asCard > 0f) drawTexts(cardness)
     }
 
-    /** In the middle of what no pick covers. */
-    private fun DrawScope.drawTotalOfBar(alpha: Float) {
-        val width = if (item.isCovered) size.width * OVERLAY_START else size.width
-        val text = totalOfBar.firstOrNull { it.size.width <= width && it.size.height * SHARE_OF_DIGITS <= size.height } ?: return
-        drawText(text, colors.number, Offset((width - text.size.width) / 2, (size.height - text.size.height) / 2), alpha)
+    /** What picks leave free in a cell of [size]. */
+    private fun freeWidth(size: Size, cardness: Float) = if (item.isCovered) size.width * overlayStart(cardness) else size.width
+
+    internal fun fitsCard(size: Size, cardness: Float): Boolean =
+        total.size.width <= freeWidth(size, cardness) - 2 * style.padding.x && total.size.height + style.padding.y <= size.height
+
+    /** The number that stands alone in a cell of [size] which is no card. `null` if even the smallest one is too large. */
+    internal fun totalOfBar(size: Size, cardness: Float): TextLayoutResult? =
+        totalOfBar.firstOrNull { it.size.width <= freeWidth(size, cardness) + style.metrics.gap && it.size.height * SHARE_OF_DIGITS <= size.height }
+
+    private fun DrawScope.drawTotalOfBar(cardness: Float, alpha: Float) {
+        val text = totalOfBar(size, cardness) ?: return
+        drawText(text, colors.number, Offset((freeWidth(size, cardness) - text.size.width) / 2, (size.height - text.size.height) / 2), alpha)
     }
 
     private fun DrawScope.drawTexts(alpha: Float) {
-        // Picks lie on the other part of the cell.
-        val inner = (if (item.isCovered) size.width * OVERLAY_START else size.width) - 2 * style.padding.x
-        if (total.size.width > inner || total.size.height + style.padding.y > size.height) return
+        val inner = freeWidth(size, alpha) - 2 * style.padding.x
         drawText(total, colors.number, style.padding, alpha)
         val gap = 4.dp.toPx()
         val nameWidth = style.steppedWidth(inner - style.iconSize - 2 * gap - counts.maxOf { it.size.width })

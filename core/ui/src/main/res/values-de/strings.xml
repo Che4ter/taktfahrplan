@@ -45,10 +45,6 @@
     <string name="floor_ground">EG</string>
     <string name="floor_upper">OG</string>
     <string name="floor_number">%1$d. OG</string>
-    <!-- The same in the narrow columns of the calendar, at most six characters -->
-    <string name="floor_ground_short">EG</string>
-    <string name="floor_upper_short">OG</string>
-    <string name="floor_number_short">%1$d. OG</string>
     <string name="place_not_set">Ort offen</string>
     <string name="language_not_set">Sprache offen</string>
     <!-- Read out by the screen reader as the action of a row -->

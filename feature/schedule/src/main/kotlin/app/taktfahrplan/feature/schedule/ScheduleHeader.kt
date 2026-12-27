@@ -134,7 +134,7 @@ internal fun ScheduleHeader(
                     ChipRow(state, onToggleKind, onToggleTrack, onSetColorMode, Modifier.weight(1f))
                     SettingsButton(onOpenSettings, Modifier.padding(end = 4.dp))
                 }
-                state.sync?.let { OldScheduleLine(it, isRefreshing = state.refreshing, onRefresh) }
+                state.lastUpdate?.takeIf { it.error != null }?.let { LastUpdateLine(it, isRefreshing = state.refreshing, onRefresh) }
             }
         }
     }
@@ -155,7 +155,7 @@ private fun DaysAndViews(
             onSelect = onSelectDay,
             modifier = modifier,
             hits = if (state.searching) state.counts.hitsPerDay else null,
-            marked = state.daysWithPicks,
+            marked = state.plannedDays,
         )
     }
     val view = if (state.calendar == null) ScheduleView.List else ScheduleView.Calendar
@@ -426,10 +426,14 @@ private fun ChipIcon(@DrawableRes icon: Int, tint: Color = LocalContentColor.cur
 
 /** With a button, because only the list can be pulled down for a new try. In the calendar that would be in the way. */
 @Composable
-private fun OldScheduleLine(schedule: OldSchedule, isRefreshing: Boolean, onRefresh: () -> Unit) {
-    val time = if (schedule.isToday) formatTime(schedule.lastSuccess) else weekdayTimeText(schedule.lastSuccess)
-    val text = if (schedule.error == SyncError.Offline) R.string.old_schedule_offline else R.string.old_schedule_failed
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun LastUpdateLine(update: LastUpdate, isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+    val time = if (update.isToday) formatTime(update.time) else weekdayTimeText(update.time)
+    val text = when (update.error) {
+        null -> R.string.schedule_as_of
+        SyncError.Offline -> R.string.old_schedule_offline
+        else -> R.string.old_schedule_failed
+    }
+    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = stringResource(text, time),
             modifier = Modifier.weight(1f),

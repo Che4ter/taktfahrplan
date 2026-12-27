@@ -5,16 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.ExperimentalComposeRuntimeApi
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.RecomposeScope
-import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.tooling.CompositionObserver
-import androidx.compose.runtime.tooling.CompositionRegistrationObserver
-import androidx.compose.runtime.tooling.ObservableComposition
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -60,6 +54,7 @@ import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.ScheduleToolbar
 import app.taktfahrplan.feature.schedule.ScheduleUiState
+import app.taktfahrplan.feature.schedule.ScopeCounter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
@@ -714,33 +709,4 @@ class CalendarPaneTest {
 
     private fun hasClickLabel(label: String) =
         SemanticsMatcher("click does $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
-}
-
-@OptIn(ExperimentalComposeRuntimeApi::class) // reason: the only way to count what is composed
-private class ScopeCounter : CompositionRegistrationObserver, CompositionObserver {
-    val entered = mutableListOf<RecomposeScope>()
-
-    fun start() = Recomposer.runningRecomposers.value.forEach { it.observe(this) }
-
-    override fun onCompositionRegistered(composition: ObservableComposition) {
-        composition.setObserver(this)
-    }
-
-    override fun onCompositionUnregistered(composition: ObservableComposition) = Unit
-
-    override fun onBeginComposition(composition: ObservableComposition) = Unit
-
-    override fun onScopeEnter(scope: RecomposeScope) {
-        entered += scope
-    }
-
-    override fun onReadInScope(scope: RecomposeScope, value: Any) = Unit
-
-    override fun onScopeExit(scope: RecomposeScope) = Unit
-
-    override fun onEndComposition(composition: ObservableComposition) = Unit
-
-    override fun onScopeInvalidated(scope: RecomposeScope, value: Any?) = Unit
-
-    override fun onScopeDisposed(scope: RecomposeScope) = Unit
 }

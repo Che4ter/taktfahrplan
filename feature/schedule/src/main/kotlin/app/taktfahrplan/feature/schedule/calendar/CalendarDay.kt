@@ -12,6 +12,7 @@ import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.layoutCalendar
 import app.taktfahrplan.feature.schedule.ScheduleRow
@@ -99,8 +100,17 @@ internal data class HourItem(
     /** Whether picks lie on top of it. */
     val isCovered: Boolean,
 ) : CalendarItem {
-    /** The most frequent track of [starting], or `null` if most of them have none. */
-    val mainTrack: Track? = starting.groupingBy { it.track }.eachCount().entries
+    private val onSchedule = starting.filter { !it.cancelled }
+
+    /** How many of [starting] take place. */
+    val count: Int
+        get() = onSchedule.size
+
+    val mainKind: SessionKind
+        get() = kinds.firstOrNull()?.kind ?: starting.first().kind
+
+    /** The most frequent track, or `null` if most sessions have none. */
+    val mainTrack: Track? = onSchedule.groupingBy { it.track }.eachCount().entries
         .sortedWith(compareByDescending<Map.Entry<Track?, Int>> { it.value }.thenBy(nullsLast()) { it.key })
         .firstOrNull()?.key
 
