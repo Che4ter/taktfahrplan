@@ -30,6 +30,7 @@ import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -86,6 +88,7 @@ class ScheduleViewModel(
         // While one state is built, only the latest sources wait.
         .conflate()
         .map { it.toUiState() }
+        .reusingCalendar()
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<ScheduleUiState> =
@@ -203,6 +206,21 @@ class ScheduleViewModel(
                     createSavedStateHandle(),
                 )
             }
+        }
+    }
+}
+
+/** Most of the calendar stays the same from one state to the next, and whoever sees the same instance need not look at it. */
+private fun Flow<ScheduleUiState>.reusingCalendar(): Flow<ScheduleUiState> = flow {
+    var last: CalendarDay? = null
+    collect { state ->
+        val calendar = (state as? ScheduleUiState.Content)?.calendar
+        if (calendar == null) {
+            emit(state)
+        } else {
+            val reused = calendar.reusing(last)
+            last = reused
+            emit(state.copy(calendar = reused))
         }
     }
 }
