@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -55,17 +56,20 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesCheck
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
+import org.hamcrest.CoreMatchers.allOf
 import org.hamcrest.CoreMatchers.anything
 import org.hamcrest.CoreMatchers.not
+import org.hamcrest.Description
 import org.hamcrest.Matcher
+import org.hamcrest.TypeSafeMatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.math.roundToInt
 
 private const val DARK = "de-w411dp-h891dp-night-420dpi"
 
@@ -221,7 +225,7 @@ class CalendarScreenshotTest {
     @Config(qualifiers = "w1000dp-h700dp")
     fun calendar_expandedWidth_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
 
-    /** Cancelled, not recorded, only noted for later, too short for its title, and with a message above the strip. */
+    /** Cancelled, not recorded with and without a pick, only noted for later, too short for its title, and with a message above the strip. */
     @Test
     fun calendar_everyState() = capture(except = shortSession) { TestScreen(everyState()) }
 
@@ -233,13 +237,27 @@ class CalendarScreenshotTest {
     }
 
     // A finger that taps one of them zooms in. Only screen readers use them as buttons.
-    private val smallBars = TouchTargetSizeCheck::class.java
+    private val smallBars: () -> Matcher<in AccessibilityViewCheckResult> = { matchesCheck(TouchTargetSizeCheck::class.java) }
 
     // Five minutes stay shorter than a finger, or they would cover what comes next.
-    private val shortSession = TouchTargetSizeCheck::class.java
+    private val shortSession = smallBars
 
-    // Only the part above the toolbar counts, but the block can be scrolled out from behind it.
-    private val behindTheToolbar = TouchTargetSizeCheck::class.java
+    // The check only sees the part above the toolbar, but the block is tall enough and can be scrolled out from behind it.
+    private val behindTheToolbar: () -> Matcher<in AccessibilityViewCheckResult> = {
+        val toolbarTop = composeRule.onNode(hasContentDescription("Filter")).fetchSemanticsNode().boundsInRoot.top
+        val covered = composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+            .filter { it.positionInRoot.y < toolbarTop && it.positionInRoot.y + it.size.height > toolbarTop && it.size.height >= TOUCH_TARGET * it.layoutInfo.density.density }
+            .map { listOf(it.positionInRoot.x, it.positionInRoot.y, it.positionInRoot.x + it.size.width).map(Float::roundToInt) }
+        val isCovered = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
+            override fun matchesSafely(result: AccessibilityViewCheckResult) =
+                result.element?.boundsInScreen?.let { listOf(it.left, it.top, it.right) in covered } == true
+
+            override fun describeTo(description: Description) {
+                description.appendText("is a block behind the toolbar")
+            }
+        }
+        allOf(matchesCheck(TouchTargetSizeCheck::class.java), isCovered)
+    }
 
     private val hallB1 = CalendarGroup.InHall(Hall.B1)
     private val everyHall = Hall.entries.map { CalendarGroup.InHall(it) }.toSet() + CalendarGroup.NoRoom
@@ -257,6 +275,8 @@ class CalendarScreenshotTest {
         val live = session("live", "27T14:10", title = "Only here and never again", kind = SessionKind.MainStage, room = fork)
             .copy(recordingPlanned = false)
         val later = session("later", "27T14:00", title = "One for the way home", kind = SessionKind.MainStage, room = access)
+        val going = session("going", "27T16:00", "27T16:40", title = "Going and not recorded", kind = SessionKind.MainStage, room = access)
+            .copy(recordingPlanned = false)
         val sessions = listOf(
             live,
             later,
@@ -264,9 +284,10 @@ class CalendarScreenshotTest {
             session("off", "27T15:20", title = "This one does not take place", room = fork, cancelled = true),
             session("short", "27T15:10", "27T15:15", title = "Five minutes", room = access),
             session("next", "27T15:30", "27T15:50", title = "Twenty minutes with a long title", room = access),
+            going,
         )
         val sync = SyncState(now, running = false, error = null)
-        return contentOf(Schedule(sessions, rooms), planOf(later to PickState.WatchLater), Settings(), sync, now, ScheduleInput())
+        return contentOf(Schedule(sessions, rooms), planOf(later to PickState.WatchLater, going to PickState.Going), Settings(), sync, now, ScheduleInput())
             .copy(lastChange = PickChange.Saved(1, PickState.WatchLater))
     }
 
@@ -296,11 +317,9 @@ class CalendarScreenshotTest {
     private fun capture(
         zoomSteps: Int = 0,
         before: () -> Unit = {},
-        except: Class<out AccessibilityHierarchyCheck>? = null,
+        except: () -> Matcher<in AccessibilityViewCheckResult> = { not(anything()) },
         content: @Composable () -> Unit,
     ) {
-        val suppressed: Matcher<in AccessibilityViewCheckResult> =
-            if (except == null) not(anything()) else matchesCheck(except)
         composeRule.setContent { TaktfahrplanTheme { content() } }
         repeat(zoomSteps) { press("Zoom in", "Hineinzoomen") }
         repeat(-zoomSteps) { press("Zoom out", "Herauszoomen") }
@@ -311,7 +330,7 @@ class CalendarScreenshotTest {
             RoborazziATFAccessibilityCheckOptions(
                 checker = RoborazziATFAccessibilityChecker(
                     preset = AccessibilityCheckPreset.LATEST,
-                    suppressions = suppressed,
+                    suppressions = except(),
                 ),
                 failureLevel = CheckLevel.Warning,
             ),
@@ -325,5 +344,8 @@ class CalendarScreenshotTest {
 
     private companion object {
         const val NOW = "28T14:05"
+
+        /** In dp. */
+        const val TOUCH_TARGET = 48
     }
 }

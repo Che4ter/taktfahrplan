@@ -84,8 +84,7 @@ internal fun SessionBlock(
     val time = timeRangeText(row.start, row.end)
     val kind = stringResource(row.track?.takeIf { colorMode == ColorMode.Track }?.let(::trackName) ?: kindName(row.kind))
     val place = if (row.room == null) placeText(row.room, row.locationText) else null
-    // The header already says so for the columns of the main stages.
-    val icon = sessionIcon(row.kind, row.track, colorMode).takeIf { colorMode == ColorMode.Track || !row.isOnMainStage }
+    val icon = row.iconIn(colorMode)
     val painter = remember(row, item.isPast, item.overlay, item.isNext, colors, style, time, kind, place, icon) {
         SessionPainter(row, item.isPast, colors, icon, time, kind, place, style, item.overlay, item.isNext)
     }
@@ -93,7 +92,7 @@ internal fun SessionBlock(
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
     val pickMotion = rememberPickMotion(row.pick, painter.look)
     val fade = remember(state) { CardFade(state.fades) }
-    val description = spokenText(row, time)
+    val description = spokenText(row, time, colorMode)
     val pick = stringResource(pickName(row.pick))
     val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown)
     Spacer(
@@ -114,15 +113,18 @@ internal fun SessionBlock(
     )
 }
 
-private val ScheduleRow.isOnMainStage: Boolean
-    get() = kind == SessionKind.MainStage && room?.isMainStage == true
+/** The icon for the kind or track, or `null` if the header already says it for the whole column. */
+internal fun ScheduleRow.iconIn(colorMode: ColorMode): Int? {
+    val isOnMainStage = kind == SessionKind.MainStage && room?.isMainStage == true
+    return sessionIcon(kind, track, colorMode).takeIf { colorMode == ColorMode.Track || !isOnMainStage }
+}
 
 internal val ScheduleRow.pickMenuState: PickMenuState
     get() = PickMenuState(pick, cancelled, hasRecording = recordingPlanned, turnedDown)
 
 @Composable
 @ReadOnlyComposable
-private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
+private fun spokenText(row: ScheduleRow, time: String, colorMode: ColorMode): String = listOfNotNull(
     row.title,
     stringResource(CoreUiR.string.session_cancelled).takeIf { row.cancelled },
     stringResource(CoreUiR.string.session_dismissed).takeIf { row.turnedDown },
@@ -130,6 +132,7 @@ private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
     time,
     spokenPlace(placeText(row.room, row.locationText)),
     stringResource(kindName(row.kind)),
+    row.track?.takeIf { colorMode == ColorMode.Track }?.let { stringResource(trackName(it)) },
     stringResource(CoreUiR.string.session_not_recorded).takeIf { canOnlyBeSeenLive(row.kind, row.recordingPlanned) },
 ).joinToString()
 
@@ -306,10 +309,10 @@ internal class SessionPainter(
     private var width = 0
     private var shownMarks: List<Int> = emptyList()
 
-    /** The title with as many lines as it needs, until the width changes. */
-    private var wholeTitle: WholeTitle? = null
+    /** The last title over the whole width. It stays until the width changes or it needs other lines. */
+    private var fullTitle: FullTitle? = null
 
-    private class WholeTitle(val width: Int, val marks: Int, val text: TextLayoutResult)
+    private class FullTitle(val width: Int, val marks: Int, val maxLines: Int, val text: TextLayoutResult)
 
     /** The laid out texts in the order from top to bottom. */
     internal var lines: List<TextLayoutResult> = emptyList()
@@ -322,6 +325,7 @@ internal class SessionPainter(
     /** Of all lines, with the one for the icon. */
     private var textHeight = 0
     private var iconTop = 0
+    private var hasIcon = false
     private var iconIsAtStart = false
 
     /** Whether the icon has a line of its own. */
@@ -443,7 +447,7 @@ internal class SessionPainter(
         } else {
             blockText(
                 lines = height,
-                titleNeeds = wholeTitle(inner, newMarks.size).lineCount,
+                titleNeeds = if (height == 1) 1 else fullTitle(inner, newMarks.size, height).lineCount,
                 isWide = inner >= style.lineHeight * WIDE_IN_LINES,
                 hasSpeakers = row.speakers != null,
                 hasPlace = place != null,
@@ -460,7 +464,9 @@ internal class SessionPainter(
             time.takeIf { newPlan.time },
             kind.takeIf { newPlan.kind },
         )
-        placeIcon(0)
+        iconTop = 0
+        hasIcon = false
+        iconIsBelow = false
         lines = when {
             newPlan.isEmpty -> emptyList()
             others.isEmpty() && icon != null -> listOf(titleAndIcon(newPlan, inner, besideIcon))
@@ -476,20 +482,31 @@ internal class SessionPainter(
         textHeight = max(lines.sumOf { it.size.height }, iconTop + if (iconIsBelow) style.lineHeight.toInt() else 0)
     }
 
-    private fun wholeTitle(width: Int, marks: Int): TextLayoutResult {
-        val known = wholeTitle?.takeIf { it.width == width && it.marks == marks }
-        return (known ?: WholeTitle(width, marks, style.measure(title, titleStyles[marks], width, Int.MAX_VALUE)).also { wholeTitle = it }).text
+    private fun fullTitle(width: Int, marks: Int, maxLines: Int): TextLayoutResult {
+        fullTitle?.takeIf { it.width == width && it.marks == marks }?.let {
+            if (it.maxLines == maxLines || !it.text.isCut && it.text.lineCount <= maxLines) return it.text
+        }
+        return style.measure(title, titleStyles[marks], width, maxLines).also { fullTitle = FullTitle(width, marks, maxLines, it) }
     }
+
+    private val TextLayoutResult.isCut: Boolean
+        get() = isLineEllipsized(lineCount - 1)
 
     private fun measureTitle(width: Int, maxLines: Int): TextLayoutResult {
         val marksWidth = shownMarks.size * markWidth
         titleLeft = if (maxLines == 1) marksWidth else 0f
         if (maxLines == 1) return style.measure(title, singleLineStyle, ceil(width - marksWidth).toInt(), 1)
-        return wholeTitle?.takeIf { it.width == width && it.marks == shownMarks.size && it.text.lineCount <= maxLines }?.text
-            ?: style.measure(title, titleStyles[shownMarks.size], width, maxLines)
+        return if (width == this.width) {
+            fullTitle(width, shownMarks.size, maxLines)
+        } else {
+            style.measure(title, titleStyles[shownMarks.size], width, maxLines)
+        }
     }
 
-    /** Lays out a title that is alone in its block, and finds a place for the icon that it does not cover. */
+    /**
+     * Lays out a title that is alone in its block, and finds a place for the icon that it does not cover. If only the icon
+     * would cut the title, there is none.
+     */
     private fun titleAndIcon(plan: BlockText, inner: Int, besideIcon: Int): TextLayoutResult {
         val whole = measureTitle(inner, plan.titleLines)
         val last = whole.lineCount - 1
@@ -497,22 +514,26 @@ internal class SessionPainter(
         return when {
             titleLeft + whole.getLineRight(last) <= besideIcon -> whole.also { placeIcon(it.getLineTop(last).toInt()) }
             plan.hasSpareLine -> whole.also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
-            isNarrow && plan.titleLines > 1 -> measureTitle(inner, plan.titleLines - 1)
+            isNarrow && plan.titleLines > 1 && whole.isCut -> measureTitle(inner, plan.titleLines - 1)
                 .also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
-            else -> measureTitle(besideIcon, plan.titleLines)
-                .also { placeIcon(it.getLineTop(it.lineCount - 1).toInt()) }
+            isNarrow && plan.titleLines > 1 -> whole
+            else -> {
+                val besideIt = measureTitle(besideIcon, plan.titleLines)
+                if (besideIt.isCut && !whole.isCut) whole else besideIt.also { placeIcon(it.getLineTop(it.lineCount - 1).toInt()) }
+            }
         }
     }
 
     private fun placeIcon(top: Int, isAtStart: Boolean = false, isBelow: Boolean = false) {
+        hasIcon = true
         iconTop = top
         iconIsAtStart = isAtStart
         iconIsBelow = isBelow
     }
 
-    /** Where the icon for the kind or track is in a block of [size], below and right of its padding. */
+    /** Where the icon for the kind or track is in a block of [size], below and right of its padding. `null` if there is none. */
     internal fun iconSpot(size: Size): Offset? {
-        if (lines.isEmpty()) return null
+        if (!hasIcon) return null
         return Offset(if (iconIsAtStart) 0f else size.width - 2 * style.padding.x - style.iconSize, iconTop.toFloat())
     }
 

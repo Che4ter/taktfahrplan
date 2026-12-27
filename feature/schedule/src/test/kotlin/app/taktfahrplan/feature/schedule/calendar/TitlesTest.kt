@@ -5,9 +5,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.ui.sessionColors
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +38,7 @@ class TitlesTest {
                 val titles = day.items.filterIsInstance<SessionItem>().filter { it.row.room?.isMainStage == true }.map { item ->
                     val row = item.row
                     val colors = sessionColors(row.kind, row.track, ColorMode.Kind)
-                    val painter = SessionPainter(row, isPast = false, colors, icon = null, "14:20 to 15:00", "Main stage", place = null, style)
+                    val painter = SessionPainter(row, isPast = false, colors, row.iconIn(ColorMode.Kind), "14:20 to 15:00", "Main stage", place = null, style)
                     painter.layOut(state.boundsOf(item).size)
                     painter.lines.first()
                 }
@@ -51,8 +54,43 @@ class TitlesTest {
     @Test
     fun titles_atTheMiddleZoom_areMostlyWhole() {
         val share = cutOff(ZoomLevel.Titles)
-        assertTrue("$share", share < 0.5f)
+        assertTrue("$share", share < 0.33f)
     }
+
+    /** The names of all events that only end in an ellipsis because of their icon. */
+    private fun cutByTheIcon(zoom: ZoomLevel, colorMode: ColorMode, day: CalendarDay): List<String> {
+        val cut = mutableListOf<String>()
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                val style = rememberCalendarStyle()
+                val state = CalendarZoomState(zoom.zoom())
+                state.show(day)
+                state.measured(with(LocalDensity.current) { Size(411.dp.toPx(), 720.dp.toPx()) }, style.metrics)
+                day.items.filterIsInstance<SessionItem>().forEach { item ->
+                    val row = item.row
+                    val colors = sessionColors(row.kind, row.track, colorMode)
+                    fun isCut(icon: Int?): Boolean? {
+                        val painter = SessionPainter(row, isPast = false, colors, icon, "14:20 to 15:00", "Workshop", place = null, style)
+                        painter.layOut(state.boundsOf(item).size)
+                        return painter.lines.firstOrNull()?.let { it.isLineEllipsized(it.lineCount - 1) }
+                    }
+                    if (isCut(row.iconIn(colorMode)) == true && isCut(icon = null) == false) cut += row.title
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        return cut
+    }
+
+    @Test
+    fun title_thatFitsWithoutTheIcon_isNotCutInAHall() {
+        val halls = Hall.entries.map { CalendarGroup.InHall(it) } + CalendarGroup.NoRoom
+        assertEquals(emptyList<String>(), cutByTheIcon(ZoomLevel.Titles, ColorMode.Kind, congressDay(*halls.toTypedArray())))
+    }
+
+    @Test
+    fun title_thatFitsWithoutTheIcon_isNotCutByTrack() =
+        assertEquals(emptyList<String>(), cutByTheIcon(ZoomLevel.Titles, ColorMode.Track, congressDay()))
 
     @Test
     fun titles_atTheClosestZoom_areWhole() {

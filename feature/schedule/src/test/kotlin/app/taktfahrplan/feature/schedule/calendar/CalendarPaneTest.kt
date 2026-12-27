@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -40,6 +42,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
+import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
@@ -53,6 +56,7 @@ import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
+import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.ScheduleInput
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.ScheduleToolbar
@@ -62,6 +66,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -543,6 +548,16 @@ class CalendarPaneTest {
     }
 
     @Test
+    fun screenReader_coloursByTrack_hearsTheTrack() {
+        val state = CalendarZoomState()
+        show(state, mutableStateOf(congressContent(colorMode = ColorMode.Track)))
+
+        val item = composeRule.runOnIdle { state.someBlock() }
+        val track = ApplicationProvider.getApplicationContext<Context>().getString(trackName(checkNotNull(item.row.track)))
+        blockOf(item).assert(hasContentDescription(", Main stage, $track", substring = true))
+    }
+
+    @Test
     fun sessionsWithoutARoom_sayWhereTheyAre() {
         val state = CalendarZoomState()
         show(state)
@@ -566,7 +581,8 @@ class CalendarPaneTest {
         val painted = painterFor(place = null) { it.row.speakers == null && it.row.title.length > 60 }
 
         composeRule.runOnIdle {
-            for (lines in listOf(1.2f, 2.2f, 4.3f)) {
+            // With more lines the title fits, but not beside the icon.
+            for (lines in listOf(1.2f, 2.2f, 3.3f)) {
                 val size = painted.sizeOf(lines)
                 painted.painter.layOut(size)
                 val title = painted.painter.lines.single()
@@ -601,8 +617,12 @@ class CalendarPaneTest {
                 val size = painted.sizeOf(lines = 1.2f, widthInLines = width.toFloat())
                 painted.painter.layOut(size)
                 val title = painted.painter.lines.singleOrNull() ?: continue
-                val icon = checkNotNull(painted.painter.iconSpot(size))
-                assertTrue("covers the icon at $width", painted.painter.titleLeft + title.getLineRight(0) <= icon.x)
+                val icon = painted.painter.iconSpot(size)
+                if (icon == null) {
+                    assertFalse("no icon at $width, and cut all the same", title.isLineEllipsized(0))
+                } else {
+                    assertTrue("covers the icon at $width", painted.painter.titleLeft + title.getLineRight(0) <= icon.x)
+                }
                 assertTrue("covers the mark at $width", painted.painter.titleLeft >= painted.lineHeight)
             }
             assertEquals(1, painted.painter.lines.size)
