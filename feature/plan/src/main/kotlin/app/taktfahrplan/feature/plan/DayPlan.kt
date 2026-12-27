@@ -2,6 +2,8 @@ package app.taktfahrplan.feature.plan
 
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
+import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -18,6 +20,7 @@ import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.model.suggest
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -176,11 +179,18 @@ internal fun shortlistOf(
         .map { ShortlistItem(it, isOpen = it.repeatKey !in plan.dismissed && it.repeatKey !in picked) }
 }
 
-/** What to watch later, from all days. */
-internal fun watchLaterOf(sessions: List<Session>, rooms: Map<RoomId, Room>, plan: Plan): List<PlannedEvent> = sessions
-    .filter { plan.picks[it.id]?.state == PickState.WatchLater }
+/** What the visitor wants to watch later, and everything else they planned that has a recording by now, from all days. */
+internal fun watchLaterOf(
+    sessions: List<Session>,
+    rooms: Map<RoomId, Room>,
+    plan: Plan,
+    media: Media,
+    now: Instant,
+): List<WatchLaterEvent> = sessions
+    .filter { it.id in plan.picks }
     .sortedWith(bySchedule)
-    .map { PlannedEvent(it, rooms[it.roomId], PickState.WatchLater) }
+    .map { WatchLaterEvent(PlannedEvent(it, rooms[it.roomId], plan.picks[it.id]?.state), media.stateOf(it, now)) }
+    .filter { it.event.pick == PickState.WatchLater || it.media is MediaState.Recorded }
 
 private val HALF_HOUR = 30.minutes
 private val EVENING = 12.hours

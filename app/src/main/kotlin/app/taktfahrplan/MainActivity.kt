@@ -8,7 +8,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.navigation.ImportKey
 import app.taktfahrplan.navigation.AppNavigation
@@ -29,6 +31,9 @@ class MainActivity : ComponentActivity() {
         val container = (application as AppContainerOwner).container
         val uiModeManager = getSystemService(UiModeManager::class.java)
         lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { container.data.mediaSync.keepCurrent() }
+        }
         setContent {
             val navigator = rememberNavigator()
             val shared = shareInbox.shared

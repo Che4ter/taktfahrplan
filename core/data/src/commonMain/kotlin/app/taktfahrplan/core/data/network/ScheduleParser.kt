@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-private val feedJson = Json { ignoreUnknownKeys = true }
+internal val feedJson = Json { ignoreUnknownKeys = true }
 
 /** The rooms and events of a feed, without the malformed ones. */
 internal class ParsedSchedule(
@@ -37,7 +37,7 @@ internal fun parseSchedule(json: String): ParsedSchedule {
     )
 }
 
-private fun <T : Any> JsonElement.decodeOrNull(serializer: KSerializer<T>): T? = try {
+internal fun <T : Any> JsonElement.decodeOrNull(serializer: KSerializer<T>): T? = try {
     feedJson.decodeFromJsonElement(serializer, this)
 } catch (_: IllegalArgumentException) {
     // A missing field, a wrong type or an invalid time. One bad entry must not cost the whole schedule.

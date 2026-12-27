@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.now
 
+import android.content.Intent
 import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -37,10 +40,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
+import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -60,6 +66,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -78,6 +85,7 @@ class NowRouteTest {
     private val sessions = soon + planned + running
     private val opened = mutableListOf<Any>()
     private val position = FakePositionRepository()
+    private val media = FakeMediaRepository()
     private var planColor = Color.Unspecified
 
     private fun show(
@@ -88,7 +96,7 @@ class NowRouteTest {
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel = NowViewModel(
-            schedule, plan, position, FakeSettingsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            schedule, plan, position, FakeSettingsRepository(), media, { walking }, clock, SavedStateHandle(), dispatcher,
         )
         setContent {
             TaktfahrplanTheme {
@@ -133,6 +141,22 @@ class NowRouteTest {
         card.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
         card.performClick()
         assertEquals(listOf<Any>(planned.id), opened)
+    }
+
+    @Test
+    fun runningSessionOfThePlan_offersItsStream() {
+        val page = "https://streaming.media.ccc.de/40c3/fork"
+        media.serve(Media(mapOf(fork.id to StreamRoom(page, isStreaming = true, onAir = null)), streamsLoaded = null, emptyMap()))
+        runBlocking { media.refreshStreams() }
+        showPlanned(clockAt("27T15:00"))
+
+        // The card at the top already shows the session, so there is no second one for the stream.
+        composeRule.onAllNodesWithText("Planned talk").assertCountEquals(1)
+        composeRule.onNodeWithContentDescription("Watch stream, Planned talk").performClick()
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(page, intent.dataString)
+        assertEquals(emptyList<Any>(), opened)
     }
 
     /** A new state takes a moment. Until then nothing is there, instead of a time that has passed. */
