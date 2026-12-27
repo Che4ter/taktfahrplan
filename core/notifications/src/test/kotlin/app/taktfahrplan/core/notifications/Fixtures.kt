@@ -8,6 +8,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -118,6 +119,10 @@ internal class FakeReminderMemory : ReminderMemory {
     }
 
     override suspend fun knownWays(): Map<String, KnownWay> = ways
+
+    var offset: Duration = Duration.ZERO
+
+    override suspend fun refreshOffset(): Duration = offset
 
     override suspend fun rememberWays(ways: Map<String, KnownWay>) {
         this.ways = ways

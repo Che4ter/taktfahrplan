@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,16 +16,28 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import java.io.IOException
+import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private val dismissedKey = stringSetPreferencesKey("dismissed")
 private val waysKey = stringSetPreferencesKey("ways")
+private val offsetKey = intPreferencesKey("refresh_offset_seconds")
 private val askedKey = booleanPreferencesKey("permission_asked")
 
+/** Added to the five minutes, this stays below the time for which a loaded schedule counts as current. */
+private val maxRefreshOffset = 4.minutes
+
 /** Keeps it in a preferences file, and until the process ends also what that file could not take. */
-internal class StoredReminderMemory(private val store: DataStore<Preferences>) : ReminderMemory {
+internal class StoredReminderMemory(
+    private val store: DataStore<Preferences>,
+    private val random: Random = Random,
+) : ReminderMemory {
     private val unsaved = MutableStateFlow(emptySet<String>())
     private val waysNow = MutableStateFlow<Map<String, KnownWay>?>(null)
+    private val newOffset by lazy { random.nextInt(maxRefreshOffset.inWholeSeconds.toInt() + 1) }
     private val askedNow = MutableStateFlow(false)
 
     private val preferences: Flow<Preferences> =
@@ -55,6 +68,12 @@ internal class StoredReminderMemory(private val store: DataStore<Preferences>) :
         if (ways == knownWays()) return
         waysNow.value = ways
         save { it[waysKey] = ways.mapTo(HashSet()) { (appointment, way) -> way.toText(appointment) } }
+    }
+
+    override suspend fun refreshOffset(): Duration {
+        preferences.first()[offsetKey]?.let { return it.seconds }
+        save { it[offsetKey] = newOffset }
+        return newOffset.seconds
     }
 
     private suspend fun save(change: (MutablePreferences) -> Unit) {
