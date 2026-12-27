@@ -153,7 +153,7 @@ class ScheduleFeedTest {
         server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
 
         assertEquals(FeedResult.Failed(FeedError.Slow), fetch(etag = null, impatient))
-        assertEquals(30_000, client.readTimeoutMillis)
+        assertEquals(90_000, client.readTimeoutMillis)
     }
 
     @Test

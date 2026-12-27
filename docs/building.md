@@ -40,9 +40,10 @@ To change the key you need the old one too. `apksigner rotate` makes a lineage t
 ## Releasing
 
 1. Raise the version in `gradle/libs.versions.toml`.
-2. Add a section for it to `CHANGELOG.md`. The app shows it with the update.
-3. Run `./gradlew check`, the workflow does not.
-4. Push `main` to the branch `release`, `git push origin main:release`.
+2. Refresh the schedule that comes with the app, `python3 -I tools/make_schedule.py FEED OUTPUT`, see its header.
+3. Add a section for it to `CHANGELOG.md`. The app shows it with the update.
+4. Run `./gradlew check`, the workflow does not.
+5. Push `main` to the branch `release`, `git push origin main:release`.
 
 The workflow builds and signs the APK, checks its certificate, compares it with the last release and creates a draft. Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
 

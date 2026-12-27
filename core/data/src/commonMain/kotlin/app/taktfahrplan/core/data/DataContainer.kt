@@ -42,6 +42,7 @@ internal class StoredDataContainer(
     clock: ScreenClock,
     /** Goes up with every update of the app. */
     appVersion: Long,
+    bundledSchedule: () -> BundledSchedule?,
 ) : DataContainer {
     /** Held while session data is copied from the schedule to the plan. */
     private val copying = Mutex()
@@ -69,6 +70,7 @@ internal class StoredDataContainer(
         news = newsMemory,
         onPlanUpdated = storedPlan::refresh,
         recorded = mediaRepository.media.map { it.recordings.keys },
+        bundled = bundledSchedule,
     )
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)

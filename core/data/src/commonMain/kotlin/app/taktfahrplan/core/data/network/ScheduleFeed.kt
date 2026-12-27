@@ -21,7 +21,10 @@ internal val scheduleFeedUrl: HttpUrl =
 /** A client that says nothing about the visitor except the app [version]. */
 internal fun feedClient(version: String): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15.seconds)
-    .readTimeout(30.seconds)
+    // While everybody loads the schedule, the server has needed most of a minute for the first byte.
+    .readTimeout(90.seconds)
+    // Finds out sooner than that if the network is gone.
+    .pingInterval(15.seconds)
     // The feed has several megabytes, and the network at the congress is busy. The first schedule has no such limit.
     .callTimeout(2.minutes)
     .addInterceptor { chain ->
@@ -58,9 +61,7 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
             if (programme == null) {
                 FeedResult.Failed(FeedError.Format)
             } else {
-                FeedResult.Fresh(
-                    programme.sessions, programme.rooms, programme.skipped, programme.unlistedRooms, header("ETag"),
-                )
+                programme.toFresh(header("ETag"))
             }
         } catch (_: SerializationException) {
             FeedResult.Failed(FeedError.Format)
@@ -70,6 +71,8 @@ internal class ScheduleFeed(private val client: OkHttpClient, private val url: H
         }
     }
 }
+
+internal fun Programme.toFresh(etag: String?): FeedResult.Fresh = FeedResult.Fresh(sessions, rooms, skipped, unlistedRooms, etag)
 
 /** The outcome of one request for the schedule. */
 internal sealed interface FeedResult {

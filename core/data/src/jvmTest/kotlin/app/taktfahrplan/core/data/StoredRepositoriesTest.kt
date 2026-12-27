@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.IOException
@@ -101,6 +102,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         var answer: FeedResult = FeedResult.Failed(FeedError.Offline)
         var answerAfter = Duration.ZERO
         val sentEtags = mutableListOf<String?>()
+        var bundled: BundledSchedule? = null
         private val copying = Mutex()
 
         override val plan = LocalPlanRepository(planDatabase, scheduleDao, copying, scope.backgroundScope)
@@ -119,6 +121,7 @@ class StoredRepositoriesTest : RepositoryContract() {
             appVersion = appVersion,
             mapping = StandardTestDispatcher(scope.testScheduler),
             onPlanUpdated = plan::refresh,
+            bundled = { bundled },
         )
         override val requests get() = sentEtags.size
 
@@ -604,6 +607,62 @@ class StoredRepositoriesTest : RepositoryContract() {
     @Test
     fun sync_notModifiedWithoutSchedule_isServerError() = runTest {
         assertEquals(SyncResult.Failed(SyncError.Server), stored().sync(FeedResult.NotModified))
+    }
+
+    @Test
+    fun firstSync_slowServer_showsTheBundledScheduleWithItsTime() = runTest {
+        val stored = stored()
+        stored.bundled = BundledSchedule(fresh(listOf(a)), from = noon - 2.hours)
+        stored.serve(listOf(a, b), listOf(fork), duration = 1.minutes)
+
+        val sync = backgroundScope.launch { stored.schedule.sync() }
+        advanceTimeBy(1.seconds)
+
+        assertEquals(listOf(a), stored.schedule.sessions.first())
+        assertEquals(SyncState(noon - 2.hours, running = true, error = null), stored.schedule.syncState.first())
+
+        sync.join()
+        assertEquals(listOf(a, b), stored.schedule.sessions.first())
+        assertEquals(listOf<String?>(null), stored.sentEtags)
+        // The visitor did not know the bundled one, so nothing has joined it.
+        assertEquals(emptySet(), stored.schedule.newSessions.first())
+    }
+
+    @Test
+    fun firstSync_offline_keepsTheBundledSchedule() = runTest {
+        val stored = stored()
+        stored.bundled = BundledSchedule(fresh(listOf(a)), from = noon - 2.hours)
+
+        assertEquals(SyncResult.Failed(SyncError.Offline), stored.sync(FeedResult.Failed(FeedError.Offline)))
+
+        assertEquals(listOf(a), stored.schedule.sessions.first())
+        assertEquals(SyncState(noon - 2.hours, running = false, SyncError.Offline), stored.schedule.syncState.first())
+    }
+
+    @Test
+    fun sync_withASchedule_ignoresTheBundledOne() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(b)))
+        stored.bundled = BundledSchedule(fresh(listOf(a)), from = noon - 2.hours)
+
+        stored.sync(FeedResult.Failed(FeedError.Offline))
+
+        assertEquals(listOf(b), stored.schedule.sessions.first())
+    }
+
+    /** As after a backup was restored. The plan knows newer times than an old app does. */
+    @Test
+    fun firstSync_planWithPicks_waitsForTheServer() = runTest {
+        val old = stored()
+        old.sync(fresh(listOf(a, b)))
+        old.plan.setPick(b.id, PickState.Going)
+
+        val restored = stored(planDatabase = old.planDatabase)
+        restored.bundled = BundledSchedule(fresh(listOf(a, b.copy(start = noon))), from = noon - 2.hours)
+        restored.sync(FeedResult.Failed(FeedError.Offline))
+
+        assertEquals(mapOf(b.id to plannedB), restored.plan.plan.first().picks)
+        assertEquals(null, restored.schedule.syncState.first().lastSuccess)
     }
 
     @Test

@@ -81,6 +81,8 @@ internal class OfflineFirstScheduleRepository(
     private val onPlanUpdated: suspend () -> Unit = {},
     /** The sessions whose recording is out. Not all of them were announced in the schedule. */
     recorded: Flow<Set<SessionId>> = flowOf(emptySet()),
+    /** What to show on a new device until the first answer. */
+    private val bundled: () -> BundledSchedule? = { null },
 ) : ScheduleRepository {
     /** Goes up with every stored schedule, and to read again. */
     private val revision = MutableStateFlow(0)
@@ -173,6 +175,7 @@ internal class OfflineFirstScheduleRepository(
 
     private suspend fun fetchAndStore(): SyncResult {
         val state = storage { scheduleDao.state() }
+        if (state == null) storeBundled()
         // Another version of the app can translate the feed in another way, so it needs the whole feed once.
         val etag = state?.etag?.takeIf { state.appVersion == appVersion }
         return when (val answer = fetch(etag)) {
@@ -188,6 +191,18 @@ internal class OfflineFirstScheduleRepository(
             }
             is FeedResult.Fresh -> store(answer)
         }
+    }
+
+    /**
+     * Stores the schedule that came with the app, with its own time, so that it counts as an old one. A plan from a backup
+     * can know more than that already, so then the first schedule is the one of the server.
+     */
+    private suspend fun storeBundled() {
+        val plan = plan()?.takeIf { it.picks.isEmpty() } ?: return
+        val bundle = withContext(mapping) { bundled() } ?: return
+        val rows = withContext(mapping) { bundle.schedule.toRows(ScheduleRows(emptyList(), emptyList()), plan) }
+        storage { scheduleDao.replace(rows, ScheduleStateEntity(etag = null, lastSuccess = bundle.from, appVersion)) }
+        revision.update { it + 1 }
     }
 
     /** Stores [fresh], or fails if it lacks too much to be true and the server has not insisted on it yet. */

@@ -52,6 +52,7 @@ public fun DataContainer(context: Context, scope: CoroutineScope, clock: ScreenC
         scope = scope,
         clock = clock,
         appVersion = app.packageInfo().longVersionCode,
+        bundledSchedule = ::readBundledSchedule,
     )
 }
 

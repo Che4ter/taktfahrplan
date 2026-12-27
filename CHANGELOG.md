@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Next up as a widget on the home screen, also from the settings
+- The first start shows the schedule at once and updates it in the background, however slow the server is
+- Reminders only vibrate, a sound can be turned on in the system settings
 - Takes your position and pace from Congress Navi, if you have it, for walking times and reminders
 - Shows the way to an event in Congress Navi, or its place on c3nav in the browser, also from a reminder
 - Other apps can open an event or what takes place in a room

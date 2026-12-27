@@ -69,6 +69,7 @@ class DataContainerTest {
             scope = scope,
             clock = FakeClock(),
             appVersion = 1,
+            bundledSchedule = { null },
         )
     }
 
