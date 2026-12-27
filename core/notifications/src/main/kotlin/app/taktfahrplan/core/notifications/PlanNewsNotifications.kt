@@ -9,11 +9,11 @@ import android.service.notification.StatusBarNotification
 import androidx.annotation.DrawableRes
 import androidx.annotation.PluralsRes
 import androidx.core.app.NotificationCompat
+import app.taktfahrplan.core.data.ChangeToTell
 import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.RecordingNews
 import app.taktfahrplan.core.data.StorageException
-import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,13 +32,13 @@ private enum class News(
     Changes("changes", CHANGES_CHANNEL, R.drawable.ic_notification_schedule, R.plurals.changes_title),
 
     /** Has one notification for each session, which takes the place of its reminder and is as loud. */
-    Cancelled("cancelled", REMINDER_CHANNEL, R.drawable.ic_notification_schedule, R.plurals.changes_title),
+    Urgent("urgent", REMINDER_CHANNEL, R.drawable.ic_notification_schedule, R.plurals.changes_title),
     Recordings("recordings", RECORDINGS_CHANNEL, R.drawable.ic_notification_play, R.plurals.recordings_title),
 }
 
 /**
- * Tells the visitor what has changed about their plan, and which recordings of it are out. It does so quietly, unless a
- * session is cancelled that they were just reminded of.
+ * Tells the visitor what has changed about their plan, and which recordings of it are out. It does so quietly, unless they
+ * may be on the way to a session that does not begin then, see [LeaveReminders.takeUrgent].
  */
 public class PlanNewsNotifications internal constructor(
     private val context: Context,
@@ -51,6 +51,9 @@ public class PlanNewsNotifications internal constructor(
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val oneAtATime = Mutex()
 
+    /** What was said aloud, until the device has stored that the visitor was told. */
+    private val saidAloud = mutableSetOf<NewsLine>()
+
     /**
      * Shows what the visitor was not told about yet. When it returns, all of it is shown.
      *
@@ -59,7 +62,10 @@ public class PlanNewsNotifications internal constructor(
      * up to date before.
      */
     public suspend fun announce(): Unit = oneAtATime.withLock {
-        tell { planNews.tellNew { changes -> showChanges(changes.map { it.toLine(context) }) } }
+        tell {
+            planNews.tellNew(::showChanges)
+            saidAloud.clear()
+        }
         announceRecordings()
     }
 
@@ -69,17 +75,19 @@ public class PlanNewsNotifications internal constructor(
     }
 
     /** Returns the sessions whose change the visitor can see now. */
-    private suspend fun showChanges(lines: List<NewsLine>): Set<SessionId> {
-        val cancelled = lines.filter { it.isCancelled }.mapTo(HashSet()) { it.id }
-        val reminded = if (manager.canShow(News.Cancelled.channel)) reminders.takeCancelled(cancelled) else emptySet()
-        val onTheirOwn = active(News.Cancelled).flatMap { it.notification.newsLines() }.mapTo(HashSet()) { it.id }
-        val (loud, quiet) = lines.partition { it.id in reminded }
-        loud.forEach { show(News.Cancelled, listOf(it), it.id.value.hashCode()) }
-        // The reminder would be gone without a word, so this comes also if the visitor wants no news about changes.
-        if (!manager.canShow(News.Changes.channel)) return reminded
+    private suspend fun showChanges(changes: List<ChangeToTell>): Set<SessionId> {
+        val lines = changes.map { it.unseen.toLine(context) }
+        val urgent = if (manager.canShow(News.Urgent.channel)) reminders.takeUrgent(changes) else emptySet()
+        removeOutdated(lines)
+        val onTheirOwn = active(News.Urgent).flatMap { it.notification.newsLines() }.mapTo(HashSet()) { it.id }
+        val (loud, quiet) = lines.partition { it.id in urgent && it !in saidAloud }
+        loud.forEach { show(News.Urgent, listOf(it), it.id.value.hashCode()) }
+        saidAloud += loud
+        // The visitor would go for nothing, so the loud ones come also if they want no news about changes.
+        if (!manager.canShow(News.Changes.channel)) return urgent
 
         reminders.withShown { onScreen ->
-            show(News.Changes, quiet.filter { if (it.isCancelled) it.id !in onTheirOwn else it.id !in onScreen })
+            show(News.Changes, quiet.filter { it.id !in onTheirOwn && (it.isCancelled || it.id !in onScreen) })
         }
         return lines.mapTo(HashSet()) { it.id }
     }
@@ -91,7 +99,11 @@ public class PlanNewsNotifications internal constructor(
     }
 
     /** Takes the sessions that now have a reminder out of the changes on screen. */
-    internal fun onReminded(ids: Set<SessionId>) = keepChanges { it.isCancelled || it.id !in ids }
+    internal fun onReminded(ids: Set<SessionId>) {
+        val isNews = { line: NewsLine -> line.isCancelled || line.id !in ids }
+        keepChanges(isNews)
+        keepUrgent(isNews)
+    }
 
     /** Announces everything that is new in this process, and takes back what the visitor has read in the app. */
     internal fun start(scope: CoroutineScope) {
@@ -99,7 +111,7 @@ public class PlanNewsNotifications internal constructor(
             planNews.changes.collect { changes ->
                 val ids = changes.mapTo(HashSet()) { it.id }
                 keepChanges { it.id in ids }
-                keepCancelled(changes.filter { it.change is PlanChange.Cancelled }.mapTo(HashSet()) { it.id })
+                removeOutdated(changes.map { it.toLine(context) })
                 if (ids.isNotEmpty()) {
                     // The reminders first, because they decide which changes are left to tell.
                     reminders.reschedule()
@@ -128,9 +140,11 @@ public class PlanNewsNotifications internal constructor(
         if (kept.size < shown.size) show(News.Changes, kept)
     }
 
-    /** Removes the notifications about cancelled sessions that are not among these [ids]. */
-    private fun keepCancelled(ids: Set<SessionId>) = active(News.Cancelled)
-        .filter { shown -> shown.notification.newsLines().none { it.id in ids } }
+    /** Removes the loud notifications that say something else than the [current] lines. */
+    private fun removeOutdated(current: List<NewsLine>) = keepUrgent { it in current }
+
+    private fun keepUrgent(isNews: (NewsLine) -> Boolean) = active(News.Urgent)
+        .filter { shown -> shown.notification.newsLines().none(isNews) }
         .forEach { manager.cancel(it.tag, it.id) }
 
     private fun active(news: News): List<StatusBarNotification> = manager.activeNotifications.filter { it.tag == news.tag }

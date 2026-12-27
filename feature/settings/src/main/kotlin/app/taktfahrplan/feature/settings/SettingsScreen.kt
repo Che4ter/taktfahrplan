@@ -243,6 +243,7 @@ private fun TwoLines(
 private fun DataSection() {
     Section(R.string.settings_data) {
         Paragraphs(
+            stringResource(UiR.string.import_how),
             stringResource(R.string.settings_data_private),
             stringResource(R.string.settings_data_transfer),
         )

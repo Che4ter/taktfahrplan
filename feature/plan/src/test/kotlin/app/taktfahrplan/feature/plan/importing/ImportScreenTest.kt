@@ -124,6 +124,13 @@ class ImportScreenTest {
     }
 
     @Test
+    fun importScreen_choice_saysWhatRemindersAreFor() {
+        show(content)
+
+        composeRule.onNodeWithText("You are only reminded of what you mark as “Going”.").assertIsDisplayed()
+    }
+
+    @Test
     fun importScreen_stateAndConfirm_areReported() {
         val states = mutableListOf<PickState>()
         var imports = 0

@@ -65,6 +65,7 @@ internal fun contentOf(
     val planned = nextUp(schedule.sessions, now, room?.id, plan, walking)
     // Early in the morning it can be time to leave for the next day while this one is not over yet.
     val next = planned?.takeIf { it.leaveAt < endOfDay }
+    val maybes = today?.takeIf { next == null }?.maybesLeft(schedule.sessions, plan, now)
 
     return NowUiState.Content(
         now = now,
@@ -75,7 +76,8 @@ internal fun contentOf(
         },
         next = next?.toNextEvent(now, schedule),
         later = planned?.takeIf { next == null }?.let { LaterEvent(it.item.title, it.item.start) },
-        dayToSort = today?.takeIf { next == null && it.isToSort(schedule.sessions, plan, now) },
+        maybes = maybes,
+        dayToSort = today?.takeIf { next == null && maybes == null && it.isToSort(schedule.sessions, plan, now) },
         spontaneous = today?.let {
             val search = Search(schedule, now, room, plan, walking, input)
             Spontaneous(
@@ -101,6 +103,14 @@ private fun endOfDay(now: Instant): Instant =
 private fun CongressDay.isToSort(sessions: List<Session>, plan: Plan, now: Instant): Boolean {
     val starts = plan.picks.values.filter { it.state == PickState.Going }.map { it.start } + plan.own.map { it.start }
     return starts.none { it >= start && it < end } && sessions.any { !it.cancelled && it.start > now && it.start < end }
+}
+
+private fun CongressDay.maybesLeft(sessions: List<Session>, plan: Plan, now: Instant): MaybesLeft? {
+    val left = sessions.filter {
+        !it.cancelled && it.start > now && it.start < end && plan.picks[it.id]?.state == PickState.Maybe
+    }
+    val first = left.minWithOrNull(compareBy({ it.start }, { it.id.value })) ?: return null
+    return MaybesLeft(left.size, first.title, first.start)
 }
 
 private fun NextUp.toNextEvent(now: Instant, schedule: Schedule): NextEvent {

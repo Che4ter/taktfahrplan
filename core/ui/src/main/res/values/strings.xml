@@ -120,9 +120,13 @@
     <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
     <string name="first_start_loading">Loading the schedule</string>
     <string name="first_start_offline">No connection</string>
+    <string name="first_start_slow">The connection is too slow</string>
     <string name="first_start_server">The server does not answer</string>
     <string name="first_start_format">The schedule could not be read</string>
     <string name="first_start_storage">The schedule could not be stored on this device</string>
     <string name="first_start_hint">Once loaded, the schedule also works offline.</string>
     <string name="first_start_retry">Try again</string>
+
+    <!-- How to get favourites from another app, whose name is Fahrplan. Shown in the settings and on a day without a plan. -->
+    <string name="import_how">To import favourites from the Fahrplan app, share them there as text with Taktfahrplan.</string>
 </resources>

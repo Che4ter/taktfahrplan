@@ -327,6 +327,7 @@ private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows?): Schedul
 
 private fun FeedError.toSyncError(): SyncError = when (this) {
     FeedError.Offline -> SyncError.Offline
+    FeedError.Slow -> SyncError.Slow
     FeedError.Server -> SyncError.Server
     FeedError.Format -> SyncError.Format
 }

@@ -74,8 +74,8 @@ internal fun session(
 internal fun own(title: String, start: String, end: String, room: Room? = null) =
     PlanItem.Own(id = 0, title, at(start), at(end), room?.id)
 
-internal fun planOf(vararg picks: Session, own: List<PlanItem.Own> = emptyList()) = Plan(
-    picks = picks.associate { it.id to PlannedSession(it.id, PickState.Going, it.title, it.start, it.end, place = null) },
+internal fun planOf(vararg picks: Session, own: List<PlanItem.Own> = emptyList(), state: PickState = PickState.Going) = Plan(
+    picks = picks.associate { it.id to PlannedSession(it.id, state, it.title, it.start, it.end, place = null) },
     own = own,
     dismissed = emptySet(),
 )

@@ -76,9 +76,11 @@ internal fun NextUpSection(
                 onClick = onOpenSchedule,
             )
             Phase.During -> if (state.next == null) {
+                val maybes = state.maybes
+                val nextMaybe = maybes?.let { stringResource(R.string.next_maybe, it.title, formatTime(it.start)) }
                 Message(
-                    text = stringResource(R.string.nothing_left),
-                    detail = later,
+                    text = if (maybes == null) stringResource(R.string.nothing_left) else stringResource(R.string.only_maybes, maybes.count),
+                    detail = listOfNotNull(nextMaybe, later).joinToString("\n").ifEmpty { null },
                     button = stringResource(if (state.dayToSort == null) R.string.to_plan else R.string.to_shortlist),
                     onClick = { state.dayToSort?.let(onOpenShortlist) ?: onOpenPlan() },
                 )

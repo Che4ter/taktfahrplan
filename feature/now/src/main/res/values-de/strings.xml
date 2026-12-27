@@ -42,6 +42,9 @@
     <!-- Stands above the title of a planned event that is on now and has a stream -->
     <string name="live_in_plan">Läuft gerade in deinem Plan</string>
     <string name="nothing_left">Für heute ist nichts mehr geplant.</string>
+    <!-- Instead of the one above if there are events marked as Maybe. The number says how many, then follow the title and the time of the first one. -->
+    <string name="only_maybes">Nichts fest geplant, %1$d × Vielleicht</string>
+    <string name="next_maybe">Das nächste ist «%1$s» um %2$s.</string>
     <!-- A title, a weekday such as Mon, and a time such as 11:00 -->
     <string name="planned_later">Als Nächstes geplant ist «%1$s» am %2$s um %3$s.</string>
     <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->

@@ -58,6 +58,7 @@ import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
+import app.taktfahrplan.core.ui.R as UiR
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -310,6 +311,12 @@ private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit) {
                 modifier = Modifier.heightIn(min = 48.dp),
                 shape = MaterialTheme.shapes.medium,
             ) { Text(stringResource(R.string.plan_shortlist)) }
+            Text(
+                text = stringResource(UiR.string.import_how),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
