@@ -12,6 +12,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressSessions
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -44,20 +45,34 @@ class ScheduleSyncWorkerTest {
     private val interval: Duration?
         get() = works.single().periodicityInfo?.repeatIntervalMillis?.milliseconds
 
+    private fun scheduleSync(now: Instant = clock.now(), version: Long = 1) = runBlocking { application.scheduleSync(now, version) }
+
     private fun run(attempt: Int = 0): Result = runBlocking {
         TestListenableWorkerBuilder<ScheduleSyncWorker>(application, runAttemptCount = attempt).build().doWork()
     }
 
     @Test
     fun scheduleSync_everyStart_keepsOneHourlyWork() {
-        workManager.scheduleSync(clock.now())
+        scheduleSync()
         val first = works.single()
-        workManager.scheduleSync(clock.now() + 10.minutes)
+        scheduleSync(clock.now() + 10.minutes)
 
         assertEquals(first.id, works.single().id)
+        assertEquals(0, works.single().generation)
         assertEquals(1.hours, interval)
         assertEquals(1.hours, first.initialDelayMillis.milliseconds)
         assertEquals(NetworkType.CONNECTED, first.constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun scheduleSync_updatedApp_replacesTheWorkOnce() {
+        scheduleSync(version = 1)
+        val id = works.single().id
+
+        repeat(2) { scheduleSync(version = 2) }
+
+        assertEquals(id, works.single().id)
+        assertEquals(1, works.single().generation)
     }
 
     @Test
@@ -77,7 +92,7 @@ class ScheduleSyncWorkerTest {
 
     @Test
     fun worker_afterTheCongress_runsDailyAndThenNeverAgain() {
-        workManager.scheduleSync(clock.now())
+        scheduleSync()
         val id = works.single().id
         clock.advanceBy(CongressDay.Day4.end - clock.now())
 
@@ -90,7 +105,7 @@ class ScheduleSyncWorkerTest {
         run()
         assertEquals(emptyList<WorkInfo>(), works)
 
-        workManager.scheduleSync(clock.now())
+        scheduleSync()
         assertEquals(emptyList<WorkInfo>(), works)
     }
 }

@@ -2,6 +2,12 @@ package app.taktfahrplan.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.sqlite.throwSQLiteException
+import app.taktfahrplan.core.data.db.PlanDao
+import app.taktfahrplan.core.data.db.PlanRows
+import app.taktfahrplan.core.data.db.ScheduleDao
+import app.taktfahrplan.core.data.db.ScheduleRows
+import app.taktfahrplan.core.data.db.ScheduleStateEntity
 import app.taktfahrplan.core.data.network.FeedResult
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
@@ -11,6 +17,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionPlace
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
@@ -48,6 +55,25 @@ class StoredPlanNewsTest {
     @AfterTest
     fun closeDatabases() = databases.close()
 
+    /** Can fail as if the device was full. */
+    private class FullScheduleDao(private val dao: ScheduleDao) : ScheduleDao by dao {
+        var isFull = false
+
+        override suspend fun replace(rows: ScheduleRows, state: ScheduleStateEntity) {
+            if (isFull) throwSQLiteException(13, "database or disk is full")
+            dao.replace(rows, state)
+        }
+    }
+
+    private class LockedPlanDao(private val dao: PlanDao) : PlanDao by dao {
+        var isLocked = false
+
+        override suspend fun read(): PlanRows {
+            if (isLocked) throwSQLiteException(5, "database is locked")
+            return dao.read()
+        }
+    }
+
     private inner class App(private val test: TestScope, private val job: Job = Job(test.backgroundScope.coroutineContext[Job])) {
         private val scope = CoroutineScope(StandardTestDispatcher(test.testScheduler) + job)
         private val scheduleDatabase = with(databases) { test.scheduleDatabase(folder.root.resolve("schedule.db")) }
@@ -57,23 +83,29 @@ class StoredPlanNewsTest {
         private val store = PlanNewsStore(file, clock)
         private val copying = Mutex()
         private var answer: FeedResult = FeedResult.NotModified
+        val scheduleDao = FullScheduleDao(scheduleDatabase.dao())
+        val planDao = LockedPlanDao(planDatabase.dao())
         val schedule = OfflineFirstScheduleRepository(
             fetch = { answer },
-            scheduleDao = scheduleDatabase.dao(),
-            planDao = planDatabase.dao(),
+            scheduleDao = scheduleDao,
+            planDao = planDao,
             copying = copying,
             scope = scope,
             clock = clock,
             mapping = StandardTestDispatcher(test.testScheduler),
-            beforeReplace = store::beforeReplace,
+            news = store,
         )
-        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, store::forget)
         val news = StoredPlanNewsRepository(store, scheduleDatabase.dao(), planDatabase.dao(), schedule, plan, clock)
 
-        suspend fun sync(vararg sessions: Session) {
+        suspend fun sync(vararg sessions: Session) = assertEquals(SyncResult.Updated, trySync(*sessions))
+
+        suspend fun trySync(vararg sessions: Session): SyncResult {
             val rooms = listOf(fork, dive).filter { room -> sessions.any { it.roomId == room.id } }
-            answer = FeedResult.Fresh(sessions.toList(), rooms.associateBy { it.id }, skipped = emptySet(), unlistedRooms = emptySet(), etag = null)
-            assertEquals(SyncResult.Updated, schedule.sync())
+            answer = FeedResult.Fresh(
+                sessions.toList(), rooms.associateBy { it.id }, skipped = emptySet(), unlistedRooms = emptySet(), etag = null,
+            )
+            return schedule.sync()
         }
 
         suspend fun changes() = news.changes.first()
@@ -166,6 +198,88 @@ class StoredPlanNewsTest {
         app.sync(a, b, other)
 
         assertEquals(emptyList(), app.changes())
+        assertEquals(emptyList(), app.news.takeUnannounced())
+    }
+
+    @Test
+    fun changes_shownThenTakenBack_areNews() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.news.markShown(app.changes())
+        assertEquals(listOf(a.movedTo(moved)), app.changes())
+
+        app.sync(a, b, other)
+
+        assertEquals(listOf(moved.movedTo(a)), app.changes())
+        assertEquals(listOf(moved.movedTo(a)), app.news.takeUnannounced())
+        assertEquals(emptyList(), app.news.takeUnannounced())
+    }
+
+    @Test
+    fun changes_cancellationShownThenTakenBack_isBackAgain() = runTest {
+        val app = app()
+        app.sync(b, other)
+        app.news.markShown(app.changes())
+
+        app.sync(a, b, other)
+
+        assertEquals(PlanChange.Reinstated::class, app.changes().single().change::class)
+    }
+
+    @Test
+    fun changes_shownThenUnnoticedThenTakenBack_startFromWhatWasShown() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.news.markShown(app.changes())
+        app.sync(a.copy(start = a.start + 3.hours, end = a.end + 3.hours), b, other)
+
+        app.sync(a, b, other)
+
+        assertEquals(listOf(moved.movedTo(a)), app.changes())
+    }
+
+    @Test
+    fun changes_takenBackButNotStored_stay() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.scheduleDao.isFull = true
+
+        assertEquals(SyncResult.Failed(SyncError.Storage), app.trySync(a, b, other))
+
+        assertEquals(listOf(a.movedTo(moved)), app.changes())
+    }
+
+    @Test
+    fun changes_pickedAgain_startFromNow() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+
+        app.plan.setPick(a.id, null)
+        app.plan.setPick(a.id, PickState.Going)
+
+        assertEquals(emptyList(), app.changes())
+    }
+
+    @Test
+    fun changes_otherPickState_stay() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+
+        app.plan.setPick(a.id, PickState.Maybe)
+
+        assertEquals(listOf(a.movedTo(moved)), app.changes())
+    }
+
+    @Test
+    fun sync_planUnreadable_losesNeitherChangesNorRooms() = runTest {
+        val app = app()
+        app.sync(a, b, other.copy(roomId = dive.id))
+        app.planDao.isLocked = true
+        app.sync(moved, b, other)
+        app.planDao.isLocked = false
+
+        assertEquals(listOf(a.movedTo(moved)), app.changes())
+        assertEquals(setOf(fork.id, dive.id), app.schedule.rooms.first().keys)
     }
 
     @Test

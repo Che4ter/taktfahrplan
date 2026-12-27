@@ -4,6 +4,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
+import java.net.SocketTimeoutException
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
@@ -216,5 +217,13 @@ class MediaFeedTest {
         server.close()
 
         assertEquals(MediaResult.Offline, offline.streams())
+    }
+
+    @Test
+    fun load_noAnswerInTime_isFailed() = runTest {
+        val slow = client.newBuilder().addInterceptor { throw SocketTimeoutException("timeout") }.build()
+        val url = server.url("/")
+
+        assertEquals(MediaResult.Failed(), HttpMediaFeed({ slow }, url, url).streams())
     }
 }

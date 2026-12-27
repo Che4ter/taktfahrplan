@@ -1,6 +1,7 @@
 package app.taktfahrplan
 
 import android.content.Context
+import android.content.pm.PackageManager.PackageInfoFlags
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -13,6 +14,7 @@ import app.taktfahrplan.core.data.BackgroundPhase
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.toJavaDuration
+import kotlinx.coroutines.flow.first
 
 private const val NAME = "schedule-sync"
 
@@ -28,30 +30,35 @@ class ScheduleSyncWorker(context: Context, parameters: WorkerParameters) : Corou
     override suspend fun doWork(): Result {
         val container = (applicationContext as AppContainerOwner).container
         val isCurrent = container.data.backgroundSync.run()
-
-        val now = container.clock.now()
-        if (BackgroundPhase.at(now) != BackgroundPhase.Congress) {
-            // A new rhythm, or none any more.
-            WorkManager.getInstance(applicationContext).scheduleSync(now, ExistingPeriodicWorkPolicy.UPDATE)
-        }
+        // It can be time for another rhythm, or for none any more.
+        applicationContext.scheduleSync(container.clock.now())
         return if (isCurrent || runAttemptCount >= MAX_RETRIES) Result.success() else Result.retry()
     }
 }
 
-/** Lets [ScheduleSyncWorker] run as often as there can be something new at [now]. The app itself does the first sync. */
-internal fun WorkManager.scheduleSync(
-    now: Instant,
-    policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP,
-) {
-    val interval = BackgroundPhase.at(now).interval?.toJavaDuration()
+/**
+ * Lets [ScheduleSyncWorker] run as often as there can be something new at [now]. The app itself does the first sync.
+ *
+ * Work that is there already stays as it is, unless it comes from another [version] of the app or has another rhythm.
+ */
+internal suspend fun Context.scheduleSync(now: Instant, version: Long = versionCode()) {
+    val workManager = WorkManager.getInstance(this)
+    val interval = BackgroundPhase.at(now).interval
     if (interval == null) {
-        cancelUniqueWork(NAME)
+        workManager.cancelUniqueWork(NAME)
         return
     }
-    val request = PeriodicWorkRequest.Builder(ScheduleSyncWorker::class, interval)
-        .setInitialDelay(interval)
+    val tag = "version $version every $interval"
+    val works = workManager.getWorkInfosForUniqueWorkFlow(NAME).first()
+    if (works.any { tag in it.tags && !it.state.isFinished }) return
+
+    val request = PeriodicWorkRequest.Builder(ScheduleSyncWorker::class, interval.toJavaDuration())
+        .addTag(tag)
+        .setInitialDelay(interval.toJavaDuration())
         .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10.minutes.toJavaDuration())
         .build()
-    enqueueUniquePeriodicWork(NAME, policy, request)
+    workManager.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
 }
+
+private fun Context.versionCode() = packageManager.getPackageInfo(packageName, PackageInfoFlags.of(0)).longVersionCode

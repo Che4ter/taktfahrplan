@@ -50,10 +50,11 @@ internal class StoredDataContainer(
         copying = copying,
         scope = scope,
         clock = clock,
-        beforeReplace = newsMemory::beforeReplace,
+        news = newsMemory,
     )
 
-    override val planRepository: PlanRepository = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
+    override val planRepository: PlanRepository =
+        LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, newsMemory::forget)
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
 

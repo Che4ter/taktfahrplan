@@ -8,6 +8,7 @@ import app.taktfahrplan.core.data.network.dto.StreamRoomDto
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
+import java.net.SocketTimeoutException
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlinx.serialization.SerializationException
@@ -73,6 +74,9 @@ internal class HttpMediaFeed(
                 else -> response.textOrNull()?.let { MediaResult.Fresh(parse(it), response.header("ETag")) } ?: MediaResult.Failed()
             }
         }
+    } catch (_: SocketTimeoutException) {
+        // Something was there, but too slow. More requests do not help a server under load.
+        MediaResult.Failed()
     } catch (_: IOException) {
         MediaResult.Offline
     } catch (_: SerializationException) {

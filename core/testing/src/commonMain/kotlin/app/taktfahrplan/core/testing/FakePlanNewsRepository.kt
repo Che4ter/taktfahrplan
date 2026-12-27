@@ -16,6 +16,10 @@ public class FakePlanNewsRepository(changes: List<UnseenChange> = emptyList()) :
     /** Lets every edit fail with a [StorageException]. */
     public var failing: Boolean = false
 
+    /** What was on a screen so far. */
+    public var shown: Set<UnseenChange> = emptySet()
+        private set
+
     override val changes: Flow<List<UnseenChange>> = state.asStateFlow()
 
     /** Replaces everything the visitor has not seen. */
@@ -26,6 +30,11 @@ public class FakePlanNewsRepository(changes: List<UnseenChange> = emptyList()) :
     override suspend fun markSeen(changes: List<UnseenChange>) {
         failIfAsked()
         state.update { it - changes.toSet() }
+    }
+
+    override suspend fun markShown(changes: List<UnseenChange>) {
+        failIfAsked()
+        shown = shown + changes
     }
 
     override suspend fun takeUnannounced(): List<UnseenChange> {

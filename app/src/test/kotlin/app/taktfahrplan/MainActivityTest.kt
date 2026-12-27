@@ -2,8 +2,14 @@ package app.taktfahrplan
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
+import app.taktfahrplan.core.model.PlanChange
+import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -58,4 +64,38 @@ class MainActivityTest {
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         assertEquals(3, schedule.syncCount)
     }
+
+    @Test
+    fun mainActivity_backInTheApp_letsTheMediaTryAgain() {
+        val media = data.mediaRepository as FakeMediaRepository
+        assertEquals(1, media.openings)
+
+        composeRule.activityRule.scenario.recreate()
+        assertEquals(1, media.openings)
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertEquals(2, media.openings)
+    }
+
+    @Test
+    fun mainActivity_changeOnTheScreen_countsAsShown() {
+        val news = data.planNews as FakePlanNewsRepository
+        val onScreen = cancelled("a")
+        news.report(listOf(onScreen))
+        composeRule.waitUntil(timeoutMillis = 5_000) { news.shown == setOf(onScreen) }
+
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.waitForIdle()
+        val hidden = cancelled("b")
+        news.report(listOf(onScreen, hidden))
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.waitForIdle()
+        assertEquals(setOf(onScreen), news.shown)
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { news.shown == setOf(onScreen, hidden) }
+    }
+
+    private fun cancelled(id: String) = UnseenChange(PlanChange.Cancelled(SessionId(id), "Title of $id"), oldRoom = null)
 }

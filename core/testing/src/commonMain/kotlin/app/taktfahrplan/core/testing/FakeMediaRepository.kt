@@ -45,8 +45,14 @@ public class FakeMediaRepository(
         served = media
     }
 
+    /** How many times the visitor opened the app. */
+    public var openings: Int = 0
+        private set
+
     /** It never waits after a failure, so there is nothing to forget. */
-    override fun onAppOpened(): Unit = Unit
+    override fun onAppOpened() {
+        openings++
+    }
 
     override suspend fun refreshStreams(maxAge: Duration): Boolean = oneAtATime.withLock {
         if (isCurrent(streamsLoaded, maxAge)) return true

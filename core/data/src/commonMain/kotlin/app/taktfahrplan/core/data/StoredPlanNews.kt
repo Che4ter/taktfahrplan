@@ -46,27 +46,44 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
     /**
      * Has to be called before [new] replaces [old], because afterwards nobody knows any more what was true before. Until
      * then the additional entries say nothing new.
+     *
+     * [picks] is `null` if the plan cannot be read. Then every session can be in it.
      */
-    suspend fun beforeReplace(old: ScheduleRows, new: ScheduleRows, picks: List<PickEntity>) {
+    suspend fun beforeReplace(old: ScheduleRows, new: ScheduleRows, picks: List<PickEntity>?) {
         val before = old.sessions.associateBy { it.id }
         val after = new.sessions.associateBy { it.id }
-        val roomNames = old.rooms.associate { it.id to it.name }
-        val newRoomNames = new.rooms.associate { it.id to it.name }
+        val roomNames = old.roomNames()
+        val newRoomNames = new.roomNames()
+        val picksById = picks?.associateBy { it.id }
         edit { known ->
-            val byId = known.associateBy { it.id }
-            // The plan can also have been unreadable just now, so the others wait for their end.
-            val others = known.filter { entry -> !isOver(entry, entry) && picks.none { it.id == entry.id } }
-            others + picks.mapNotNull { pick ->
-                val current = after[pick.id]?.toKnown(newRoomNames) ?: return@mapNotNull byId[pick.id]
-                val previous = before[pick.id]?.toKnown(roomNames) ?: pick.toKnown(current, newRoomNames[current.roomId])
-                val remembered = byId[pick.id]
-                val wasTakenBack = remembered?.announced != null && remembered.saysTheSameAs(current)
-                // A change that the visitor was told about does not just disappear.
-                val baseline = if (remembered == null || wasTakenBack) previous else remembered
-                baseline.takeUnless { it.saysTheSameAs(current) || isOver(it, current) }
+            val changed = (picksById ?: before).keys - known.mapTo(HashSet()) { it.id }
+            known + changed.mapNotNull { id ->
+                val current = after[id]?.toKnown(newRoomNames) ?: return@mapNotNull null
+                val previous = before[id]?.toKnown(roomNames)
+                    ?: picksById?.getValue(id)?.toKnown(current, newRoomNames[current.roomId])
+                previous?.takeUnless { it.saysTheSameAs(current) || isOver(it, current) }
             }
         }
     }
+
+    /** Has to be called once [new] has replaced [old], and drops what the visitor does not have to hear any more. */
+    suspend fun afterReplace(old: ScheduleRows, new: ScheduleRows, picks: List<PickEntity>?) {
+        val after = new.sessions.associateBy { it.id }
+        val roomNames = old.roomNames()
+        val newRoomNames = new.roomNames()
+        val picked = picks?.mapTo(HashSet()) { it.id }
+        edit { known ->
+            known.filter { picked == null || it.id in picked }.mapNotNull { entry ->
+                val current = after[entry.id]?.toKnown(newRoomNames) ?: return@mapNotNull entry.takeUnless { isOver(it, it) }
+                // A change that the visitor was told about does not just disappear when it is taken back.
+                val baseline = if (entry.saysTheSameAs(current)) entry.told?.let { it.copy(roomName = roomNames[it.roomId]) } else entry
+                baseline?.takeUnless { it.saysTheSameAs(current) || isOver(it, current) }
+            }
+        }
+    }
+
+    /** Whoever plans a session sees its current state, so what changed before is no news. */
+    suspend fun forget(sessions: Set<SessionId>): Unit = edit { known -> known.filter { SessionId(it.id) !in sessions } }
 
     suspend fun edit(change: (List<KnownSession>) -> List<KnownSession>) {
         try {
@@ -85,6 +102,8 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
     fun isOver(oldEnd: Instant, newEnd: Instant): Boolean = maxOf(oldEnd, newEnd) <= clock.now()
 }
 
+private fun ScheduleRows.roomNames() = rooms.associate { it.id to it.name }
+
 private fun Preferences.known(): List<KnownSession> = try {
     this[knownKey]?.let { Json.decodeFromString<List<KnownSession>>(it) }.orEmpty()
 } catch (_: SerializationException) {
@@ -102,15 +121,18 @@ internal data class KnownSession(
     val roomName: String?,
     val locationText: String?,
     val cancelled: Boolean,
-    /** What [announcement] returned for the state that the visitor was told about, or `null` if they were not. */
+    /** What [announcement] returned for the state that a notification was about, or `null` without one. */
     val announced: String? = null,
+    /** What the visitor last heard, from a screen or a notification, or `null` if there was nothing after this. */
+    val told: KnownSession? = null,
 ) {
     /** Tells one new state of a session from another. */
     fun announcement(): String = if (cancelled) "cancelled" else "$start $end ${roomId ?: locationText?.trim()}"
 
     fun saysTheSameAs(other: KnownSession): Boolean =
-        copy(roomName = null, announced = null) == other.copy(roomName = null, announced = null) ||
-            cancelled && other.cancelled
+        onlyState() == other.onlyState() || cancelled && other.cancelled
+
+    private fun onlyState() = copy(roomName = null, announced = null, told = null)
 }
 
 private fun SessionEntity.toKnown(roomNames: Map<String, String>) =
@@ -159,6 +181,11 @@ internal class StoredPlanNewsRepository(
         store.edit { known -> known.map { it.after(seen[it.id] ?: return@map it) } }
     }
 
+    override suspend fun markShown(changes: List<UnseenChange>) {
+        val shown = changes.associate { it.id.value to it.change }
+        store.edit { known -> known.map { it.copy(told = it.after(shown[it.id] ?: return@map it)) } }
+    }
+
     override suspend fun takeUnannounced(): List<UnseenChange> {
         // Straight from the databases, because the flows can still show the time before an update.
         val rows = storage { scheduleDao.read() }
@@ -169,10 +196,13 @@ internal class StoredPlanNewsRepository(
         var unannounced = emptyList<UnseenChange>()
         store.edit { known ->
             val changes = changesOf(known, sessions, roomsOf(rows), Plan(picks, own = emptyList(), dismissed = emptySet()))
-            val changed = changes.mapTo(HashSet()) { it.id.value }
+            val changed = changes.associate { it.id.value to it.change }
             val isNews = known.any { it.id in changed && it.announced != current[it.id] }
             unannounced = if (isNews) changes else emptyList()
-            known.map { if (it.id in changed) it.copy(announced = current[it.id]) else it }
+            known.map { entry ->
+                val change = changed[entry.id] ?: return@map entry
+                entry.copy(announced = current[entry.id], told = entry.after(change))
+            }
         }
         return unannounced
     }
@@ -212,7 +242,7 @@ private fun KnownSession.after(change: PlanChange): KnownSession = when (change)
     is PlanChange.Moved -> copy(start = change.newStart, end = change.newEnd).at(change.place?.new)
     is PlanChange.RoomChanged -> at(change.place.new)
     is PlanChange.Reinstated -> copy(cancelled = false, start = change.start, end = change.end).at(change.place)
-}.copy(announced = null)
+}.copy(announced = null, told = null)
 
 private fun KnownSession.at(place: SessionPlace?): KnownSession =
     if (place == null) this else copy(roomId = place.roomId?.value, roomName = null, locationText = place.locationText)

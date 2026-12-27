@@ -15,6 +15,12 @@ public interface PlanNewsRepository {
     public suspend fun markSeen(changes: List<UnseenChange>)
 
     /**
+     * Remembers that the [changes] were on a screen. If the schedule takes one back before the visitor has confirmed it,
+     * that is news of its own. What was never shown nor announced disappears with it.
+     */
+    public suspend fun markShown(changes: List<UnseenChange>)
+
+    /**
      * All [changes], or none if every one of them was already returned by this once. So whoever asks first can tell the
      * visitor, and nobody else does it again, not even after a restart.
      */
