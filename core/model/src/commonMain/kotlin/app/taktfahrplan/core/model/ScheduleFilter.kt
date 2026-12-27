@@ -25,6 +25,8 @@ public data class ScheduleFilter(
     /** Hides what overlaps a Going pick or an own entry. */
     val onlyFittingPlan: Boolean = false,
     val showDismissed: Boolean = false,
+    /** Keeps only what joined the schedule lately. */
+    val onlyNew: Boolean = false,
     /** Words that all have to occur, ignoring case and diacritics. */
     val query: String = "",
 )
@@ -39,14 +41,22 @@ public val ScheduleFilter.activeCount: Int
         onlyWithoutRecording,
         onlyFittingPlan,
         showDismissed,
+        onlyNew,
     ).count { it }
 
 /**
  * The sessions that pass [filter], in the same order. Picked sessions are never hidden by [plan] itself.
  * Call it on the whole schedule: [ScheduleFilter.onlyFittingPlan] reads the current times of the picks from it, and a
  * pick it no longer lists blocks nothing.
+ *
+ * @param new the sessions that [ScheduleFilter.onlyNew] keeps
  */
-public fun List<Session>.filteredBy(filter: ScheduleFilter, plan: Plan, rooms: Map<RoomId, Room>): List<Session> {
+public fun List<Session>.filteredBy(
+    filter: ScheduleFilter,
+    plan: Plan,
+    rooms: Map<RoomId, Room>,
+    new: Set<SessionId> = emptySet(),
+): List<Session> {
     val words = filter.query.folded().split(whitespace).filter { it.isNotEmpty() }
     val showDismissed = filter.showDismissed || filter.query.isNotBlank()
     val startsInWindow = if (filter.hasTimeWindow) startWindow(filter.startFrom, filter.startUntil) else null
@@ -57,6 +67,7 @@ public fun List<Session>.filteredBy(filter: ScheduleFilter, plan: Plan, rooms: M
     val result = filter { session ->
         val picked = session.id in plan.picks
         (showDismissed || picked || session.repeatKey !in plan.dismissed) &&
+            (!filter.onlyNew || session.id in new) &&
             filter.matchesTopic(session) &&
             (filter.languages.isEmpty() || session.languages.isEmpty() ||
                 session.languages.any { it in filter.languages }) &&

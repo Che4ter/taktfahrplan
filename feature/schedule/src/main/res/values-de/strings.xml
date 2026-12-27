@@ -35,6 +35,11 @@
         <item quantity="one">%1$d Event</item>
         <item quantity="other">%1$d Events</item>
     </plurals>
+    <!-- Chip above the schedule, for the events that joined it lately. It leaves only those. -->
+    <plurals name="new_sessions">
+        <item quantity="one">%1$d neues</item>
+        <item quantity="other">%1$d neue</item>
+    </plurals>
     <!-- Button above the list, for the sessions that are over -->
     <plurals name="earlier_show">
         <item quantity="one">%1$d früheres anzeigen</item>
@@ -84,6 +89,8 @@
     <string name="fits_plan_hint">Blendet aus, was mit fixen Einträgen kollidiert</string>
     <string name="not_recorded">Nur ohne Aufzeichnung</string>
     <string name="not_recorded_hint">Was du im Hauptprogramm später nicht nachschauen kannst</string>
+    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
+    <string name="only_new">Nur neue (%1$d)</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Aussortierte anzeigen (%1$d)</string>
     <string name="kind">Art</string>

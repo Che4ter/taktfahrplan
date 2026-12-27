@@ -75,6 +75,8 @@ public data class SessionRowState(
     /** When the session runs again. */
     val repeatHint: String?,
     val cancelled: Boolean,
+    /** Whether it joined the schedule lately and the visitor has not opened it. */
+    val isNew: Boolean = false,
 )
 
 /**
@@ -197,11 +199,15 @@ private fun CategoryTile(state: SessionRowState) {
 @Composable
 private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = state.title,
-            style = MaterialTheme.typography.titleSmall,
-            textDecoration = if (state.cancelled) TextDecoration.LineThrough else null,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = state.title,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.titleSmall,
+                textDecoration = if (state.cancelled) TextDecoration.LineThrough else null,
+            )
+            if (state.isNew) NewMark()
+        }
         if (state.cancelled) {
             Detail(
                 text = stringResource(R.string.session_cancelled),
@@ -218,6 +224,18 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
         CategoryDetail(state)
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }
+}
+
+@Composable
+private fun NewMark() {
+    Text(
+        text = stringResource(R.string.session_new),
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        style = MaterialTheme.typography.labelSmall,
+    )
 }
 
 @Composable

@@ -277,6 +277,53 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun newSessions_onlyThoseAfterTheFirstSchedule() = runTest {
+        val subject = loaded(a, b)
+        assertEquals(emptySet(), subject.schedule.newSessions.first())
+
+        subject.load(a, b, c)
+        assertEquals(setOf(c.id), subject.schedule.newSessions.first())
+
+        subject.schedule.sync()
+        assertEquals(setOf(c.id), subject.schedule.newSessions.first())
+    }
+
+    @Test
+    fun newSessions_openedOne_isNoLongerNew() = runTest {
+        val subject = loaded(a)
+        subject.load(a, b, c)
+
+        subject.schedule.markOpened(b.id)
+        subject.schedule.markOpened(a.id)
+
+        assertEquals(setOf(c.id), subject.schedule.newSessions.first())
+        clock.advanceBy(1.hours)
+        subject.schedule.sync()
+        assertEquals(setOf(c.id), subject.schedule.newSessions.first())
+    }
+
+    @Test
+    fun newSessions_afterADay_areNoLongerNew() = runTest {
+        val subject = loaded(a)
+        subject.load(a, b)
+        clock.advanceBy(23.hours + 59.minutes)
+        subject.load(a, b, c)
+        assertEquals(setOf(b.id, c.id), subject.schedule.newSessions.first())
+
+        clock.advanceBy(1.minutes)
+        assertEquals(setOf(c.id), subject.schedule.newSessions.first())
+    }
+
+    @Test
+    fun newSessions_returningSession_isNotNew() = runTest {
+        val subject = loaded(a, b, c)
+        subject.load(a, b)
+        subject.load(a, b, c)
+
+        assertEquals(emptySet(), subject.schedule.newSessions.first())
+    }
+
+    @Test
     fun setPick_states_areStoredWithSessionData() = runTest {
         val subject = loaded(a, b)
 

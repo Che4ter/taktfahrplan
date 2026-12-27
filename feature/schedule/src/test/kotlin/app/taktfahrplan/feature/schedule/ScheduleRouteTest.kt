@@ -13,9 +13,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -36,6 +38,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -52,6 +55,8 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -63,8 +68,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.TimeUnit
-import kotlin.time.Duration.Companion.minutes
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -136,6 +139,51 @@ class ScheduleRouteTest {
     private fun lastOfDay(sessions: List<Session>) = sessions
         .filter { it.start < at("28T06:00") }
         .maxBy { it.start }
+
+    /** A schedule that has two more events than the first one. */
+    private fun grown() = FakeScheduleRepository(sessions, rooms, clock).also {
+        val added = listOf(session("new1", "27T19:00", title = "New talk"), session("new2", "27T20:00", title = "Other new talk"))
+        it.serve(sessions + added, rooms)
+        runBlocking { it.sync() }
+    }
+
+    @Test
+    fun newChip_inTheList_leavesOnlyTheNewOnes() {
+        show(grown())
+        composeRule.onNode(hasText("New talk") and hasText("New")).assertExists()
+        composeRule.onNodeWithText("2 new").assertIsNotSelected().assertTouchHeightIsEqualTo(48.dp).performClick()
+
+        composeRule.onNodeWithText("Later tour").assertDoesNotExist()
+        composeRule.onNodeWithText("Other new talk").assertIsDisplayed()
+        composeRule.onNodeWithText("2 new").assertIsSelected().performClick()
+        composeRule.onNodeWithText("Later tour").assertIsDisplayed()
+    }
+
+    @Test
+    fun newChip_inTheCalendar_isThereToo() {
+        show(grown(), view = ScheduleView.Calendar)
+
+        composeRule.onNodeWithText("2 new").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("2 new").assertIsSelected()
+    }
+
+    @Test
+    fun newChip_nothingNewThatDay_isNotThere() {
+        show(grown())
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+
+        composeRule.onNodeWithText("Tomorrow talk").assertIsDisplayed()
+        composeRule.onNode(hasText(" new", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun filterSheet_onlyNew_hasTheCount() {
+        show(grown())
+        inFilterSheet("Only new (2)")
+
+        composeRule.onNodeWithText("New talk").assertIsDisplayed()
+        composeRule.onNodeWithText("Later tour").assertDoesNotExist()
+    }
 
     @Test
     fun star_thenUndo_leavesThePlanAsItWas() {

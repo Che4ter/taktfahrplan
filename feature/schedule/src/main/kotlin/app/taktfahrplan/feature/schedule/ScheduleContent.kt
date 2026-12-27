@@ -10,6 +10,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
@@ -42,7 +43,11 @@ internal data class ScheduleInput(
 )
 
 /** The whole schedule with what the list looks up in it. */
-internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
+internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>, newSessions: Set<SessionId> = emptySet()) {
+    /** What joined the schedule lately and is still in it. */
+    val new: Set<SessionId> =
+        if (newSessions.isEmpty()) emptySet() else sessions.filter { !it.cancelled && it.id in newSessions }.mapTo(HashSet()) { it.id }
+
     val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
 
     /** Where the other rooms are. */
@@ -81,8 +86,8 @@ internal fun contentOf(
     }
 
     val anyTopic = filter.copy(kinds = emptySet(), tracks = emptySet())
-    val hitsOfAnyTopic = schedule.sessions.filteredBy(anyTopic, plan, schedule.rooms)
-    val hits = if (filter == anyTopic) hitsOfAnyTopic else schedule.sessions.filteredBy(filter, plan, schedule.rooms)
+    val hitsOfAnyTopic = schedule.sessions.filteredBy(anyTopic, plan, schedule.rooms, schedule.new)
+    val hits = if (filter == anyTopic) hitsOfAnyTopic else schedule.sessions.filteredBy(filter, plan, schedule.rooms, schedule.new)
     val listed = hits.listed()
     val listedOfAnyTopic = hitsOfAnyTopic.listed()
 
@@ -107,6 +112,7 @@ internal fun contentOf(
             kinds = listedOfAnyTopic.groupingBy { it.kind }.eachCount(),
             tracks = listedOfAnyTopic.mapNotNull { it.track }.groupingBy { it }.eachCount(),
             dismissed = schedule.sessions.listed().count { it.repeatKey in plan.dismissed && it.id !in plan.picks },
+            new = listed.count { it.id in schedule.new },
         ),
         filter = filter,
         nextTwoHours = nextTwoHours,
@@ -180,6 +186,7 @@ private class Grouping(
         notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
+        isNew = session.id in schedule.new,
     )
 
     private companion object {

@@ -51,6 +51,8 @@
     <string name="language_not_set">Language not set</string>
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Show details</string>
+    <!-- Short mark beside the title of an event that joined the schedule lately -->
+    <string name="session_new">New</string>
     <string name="session_cancelled">Cancelled</string>
     <string name="session_not_recorded">Not recorded</string>
     <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->

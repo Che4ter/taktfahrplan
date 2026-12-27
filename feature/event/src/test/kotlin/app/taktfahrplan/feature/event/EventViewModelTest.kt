@@ -79,6 +79,18 @@ class EventViewModelTest {
     }
 
     @Test
+    fun open_newSession_isNoLongerNew() = runTest {
+        given(talk)
+        val added = listOf("one", "two").map { talk.copy(id = SessionId(it)) }
+        schedule.serve(added + talk)
+        schedule.sync()
+
+        open("one")
+
+        assertEquals(setOf(SessionId("two")), schedule.newSessions.first())
+    }
+
+    @Test
     fun uiState_unknownId_showsNotFound() = runTest {
         given(talk)
 

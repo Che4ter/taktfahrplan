@@ -62,6 +62,10 @@ class EventViewModel(
         .flowOn(dispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventUiState.Loading)
 
+    init {
+        viewModelScope.launch { scheduleRepository.markOpened(sessionId) }
+    }
+
     private fun stateOf(
         schedule: Schedule,
         plan: Plan,

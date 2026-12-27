@@ -27,6 +27,7 @@ internal class StoredDataContainer(
     planDatabase: PlanDatabase,
     settingsStore: DataStore<Preferences>,
     positionStore: DataStore<Preferences>,
+    seenStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
     scope: CoroutineScope,
     clock: ScreenClock,
@@ -39,6 +40,7 @@ internal class StoredDataContainer(
         scheduleDao = scheduleDatabase.dao(),
         planDao = planDatabase.dao(),
         copying = copying,
+        seen = SeenSessions(seenStore, clock),
         scope = scope,
         clock = clock,
     )

@@ -1,5 +1,7 @@
 package app.taktfahrplan.core.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.PickEntity
 import app.taktfahrplan.core.data.db.PlanDao
@@ -31,9 +33,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,16 +47,24 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okio.IOException
+import okio.Path.Companion.toOkioPath
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 
 /** The repositories on real databases, with a made-up feed. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
 class StoredRepositoriesTest : RepositoryContract() {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val databases = TestDatabases()
 
     @AfterTest
@@ -63,7 +75,14 @@ class StoredRepositoriesTest : RepositoryContract() {
     private fun TestScope.stored(
         scheduleDatabase: ScheduleDatabase = with(databases) { scheduleDatabase() },
         planDatabase: PlanDatabase = with(databases) { planDatabase() },
-    ) = Stored(this, scheduleDatabase, planDatabase)
+        seenStore: DataStore<Preferences> = seenStore(),
+    ) = Stored(this, scheduleDatabase, planDatabase, seenStore = seenStore)
+
+    /** Each one a file of its own. */
+    private fun TestScope.seenStore(): DataStore<Preferences> {
+        val file = folder.newFolder().resolve("seen.preferences_pb").toOkioPath()
+        return preferencesStore(CoroutineScope(StandardTestDispatcher(testScheduler) + Job(backgroundScope.coroutineContext[Job]))) { file }
+    }
 
     private inner class Stored(
         scope: TestScope,
@@ -71,6 +90,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         val planDatabase: PlanDatabase,
         scheduleDao: ScheduleDao = scheduleDatabase.dao(),
         planDao: PlanDao = planDatabase.dao(),
+        seenStore: DataStore<Preferences> = with(scope) { seenStore() },
     ) : Subject {
         var answer: FeedResult = FeedResult.Failed(FeedError.Offline)
         var answerAfter = Duration.ZERO
@@ -86,6 +106,7 @@ class StoredRepositoriesTest : RepositoryContract() {
             scheduleDao = scheduleDao,
             planDao = planDao,
             copying = copying,
+            seen = SeenSessions(seenStore, clock),
             scope = scope.backgroundScope,
             clock = clock,
             mapping = StandardTestDispatcher(scope.testScheduler),
@@ -475,6 +496,80 @@ class StoredRepositoriesTest : RepositoryContract() {
 
         rebuilt.plan.setPick(b.id, PickState.Maybe)
         assertEquals(mapOf(b.id to plannedB.copy(state = PickState.Maybe)), rebuilt.plan.plan.first().picks)
+    }
+
+    @Test
+    fun newSessions_scheduleCacheRebuilt_areTheSame() = runTest {
+        val seenStore = seenStore()
+        val old = stored(seenStore = seenStore)
+        old.sync(fresh(listOf(a)))
+        old.sync(fresh(listOf(a, b)))
+
+        val rebuilt = stored(seenStore = seenStore)
+        rebuilt.sync(fresh(listOf(a, b, session("c"))))
+
+        assertEquals(setOf(b.id, SessionId("c")), rebuilt.schedule.newSessions.first())
+    }
+
+    /** As after an update from a version of the app that did not remember them. */
+    @Test
+    fun newSessions_nothingRememberedButASchedule_areNone() = runTest {
+        val old = stored()
+        old.sync(fresh(listOf(a, b)))
+
+        val updated = stored(old.scheduleDatabase, old.planDatabase)
+        updated.sync(FeedResult.NotModified)
+        assertEquals(emptySet(), updated.schedule.newSessions.first())
+
+        updated.sync(fresh(listOf(a, b, session("c"))))
+        assertEquals(setOf(SessionId("c")), updated.schedule.newSessions.first())
+    }
+
+    /** The app was closed after the schedule was stored, and before the sessions were remembered. */
+    @Test
+    fun newSessions_missedByTheLastUpdate_areFoundByTheNext() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a)))
+        val other = stored(stored.scheduleDatabase, stored.planDatabase)
+        other.sync(fresh(listOf(a, b)))
+
+        stored.sync(FeedResult.NotModified)
+
+        assertEquals(setOf(b.id), stored.schedule.newSessions.first())
+    }
+
+    @Test
+    fun newSessions_whileCollected_endByThemselves() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a)))
+        stored.sync(fresh(listOf(a, b)))
+        val seen = mutableListOf<Set<SessionId>>()
+        backgroundScope.launch { stored.schedule.newSessions.toList(seen) }
+        runCurrent()
+
+        clock.advanceBy(24.hours)
+        delay(1.minutes)
+        runCurrent()
+
+        assertEquals(listOf(setOf(b.id), emptySet()), seen)
+    }
+
+    @Test
+    fun sync_seenSessionsCannotBeStored_stillShowsTheSchedule() = runTest {
+        val stored = stored(seenStore = BrokenStore)
+
+        assertEquals(SyncResult.Updated, stored.sync(fresh(listOf(a))))
+        stored.schedule.markOpened(a.id)
+
+        assertEquals(listOf(a), stored.schedule.sessions.first())
+        assertEquals(emptySet(), stored.schedule.newSessions.first())
+    }
+
+    private object BrokenStore : DataStore<Preferences> {
+        override val data: Flow<Preferences> = flow { throw IOException("The test asked for it") }
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            throw IOException("The test asked for it")
     }
 
     @Test

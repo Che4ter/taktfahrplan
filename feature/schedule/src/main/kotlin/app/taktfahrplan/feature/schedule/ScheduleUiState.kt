@@ -85,6 +85,8 @@ internal data class ScheduleRow(
     /** The next start of a repetition. */
     val nextRepeat: Instant?,
     val cancelled: Boolean,
+    /** Whether it joined the schedule lately and the visitor has not opened it. */
+    val isNew: Boolean,
 )
 
 internal data class Earlier(val count: Int, val shown: Boolean)
@@ -98,6 +100,8 @@ internal data class ScheduleCounts(
     val tracks: Map<Track, Int>,
     /** Sessions that the visitor turned down. */
     val dismissed: Int,
+    /** The new sessions under the rest of the filter. */
+    val new: Int,
 )
 
 /** How old the schedule is. */

@@ -44,6 +44,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 
@@ -75,6 +76,7 @@ class StorageFailureTest {
         scheduleDao = dao,
         planDao = plan.dao(),
         copying = copying,
+        seen = SeenSessions(folder.newFolder().let { preferencesStore(scope) { it.resolve("seen.preferences_pb").toOkioPath() } }, clock),
         scope = scope,
         clock = clock,
         mapping = StandardTestDispatcher(testScheduler),

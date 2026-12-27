@@ -74,6 +74,7 @@ class SessionRowTest {
         ),
         talk.copy(
             title = "3D-Wackelkarten & Moiré zum Selbermachen",
+            isNew = true,
             speakers = null,
             placeText = "B4/1_Workshop Space 2 · East foyer",
             languages = listOf("de", "en"),
@@ -84,6 +85,7 @@ class SessionRowTest {
         ),
         talk.copy(
             title = "CDC Assemblies Intro",
+            isNew = true,
             speakers = null,
             placeText = "CDC Square · A1",
             kind = SessionKind.Community,
@@ -146,6 +148,16 @@ class SessionRowTest {
 
         val texts = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
         assertEquals(listOf(talk.title, talk.speakers, "Leave in 6 min"), texts.take(3))
+    }
+
+    @Test
+    fun sessionRow_new_saysSoAfterTheTitle() {
+        composeRule.setContent {
+            TaktfahrplanTheme { SessionRow(talk.copy(isNew = true), onClick = {}, onPick = {}) }
+        }
+
+        val texts = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertEquals(listOf(talk.title, "New"), texts.take(2))
     }
 
     @Test

@@ -3,6 +3,7 @@ package app.taktfahrplan.feature.schedule
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +48,7 @@ import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.weekdayTimeText
 
-private enum class ItemType { Earlier, Header, Session, More, Empty }
+private enum class ItemType { Top, Header, Session, More, Empty }
 
 @Composable
 internal fun ScheduleListPane(
@@ -59,6 +60,7 @@ internal fun ScheduleListPane(
     onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
     onResetFilter: () -> Unit,
+    onSetOnlyNew: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -67,8 +69,17 @@ internal fun ScheduleListPane(
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = ToolbarClearance),
     ) {
         // Changes here have to match itemCount and firstGroupIndex below.
-        if (state.earlier != null) {
-            item(key = "earlier", contentType = ItemType.Earlier) { EarlierButton(state.earlier, onToggleEarlier) }
+        if (state.hasTopRow) {
+            item(key = "top", contentType = ItemType.Top) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (state.counts.new > 0) NewChip(state, onSetOnlyNew)
+                    if (state.earlier != null) EarlierButton(state.earlier, onToggleEarlier)
+                }
+            }
         }
         state.listGroups.forEach { group ->
             group(group, state, onOpenSession, onExpandGroup, onTogglePick, onSetPick)
@@ -112,7 +123,10 @@ private val SessionGroup.itemCount: Int
     get() = 1 + rows.size + if (hiddenCount > 0) 1 else 0
 
 private val ScheduleUiState.Content.firstGroupIndex: Int
-    get() = if (earlier == null) 0 else 1
+    get() = if (hasTopRow) 1 else 0
+
+private val ScheduleUiState.Content.hasTopRow: Boolean
+    get() = earlier != null || counts.new > 0
 
 private fun ScheduleUiState.Content.indexOf(groupIndex: Int): Int =
     firstGroupIndex + listGroups.take(groupIndex).sumOf { it.itemCount }
@@ -156,6 +170,7 @@ internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean
     notRecorded = row.notRecorded,
     repeatHint = row.nextRepeat?.let { stringResource(R.string.repeats_at, weekdayTimeText(it)) },
     cancelled = row.cancelled,
+    isNew = row.isNew,
 )
 
 @Composable
@@ -195,18 +210,27 @@ private fun GroupHeader(group: SessionGroup, showDay: Boolean) {
 
 @Composable
 private fun EarlierButton(earlier: Earlier, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-        FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-            Text(
-                text = if (earlier.shown) {
-                    stringResource(R.string.earlier_hide)
-                } else {
-                    pluralStringResource(R.plurals.earlier_show, earlier.count, earlier.count)
-                },
-                textAlign = TextAlign.Center,
-            )
-        }
+    FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+        Text(
+            text = if (earlier.shown) {
+                stringResource(R.string.earlier_hide)
+            } else {
+                pluralStringResource(R.plurals.earlier_show, earlier.count, earlier.count)
+            },
+            textAlign = TextAlign.Center,
+        )
     }
+}
+
+/** How many sessions are new. It leaves only those, or shows the others again. */
+@Composable
+internal fun NewChip(state: ScheduleUiState.Content, onSetOnlyNew: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    ChoiceChip(
+        label = pluralStringResource(R.plurals.new_sessions, state.counts.new, state.counts.new),
+        selected = state.filter.onlyNew,
+        onClick = { onSetOnlyNew(!state.filter.onlyNew) },
+        modifier = modifier,
+    )
 }
 
 @Composable

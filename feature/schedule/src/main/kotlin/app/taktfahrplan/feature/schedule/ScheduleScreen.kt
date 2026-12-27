@@ -178,19 +178,24 @@ internal fun ScheduleScreen(
                     )
                 },
             ) { padding ->
+                val setOnlyNew = { onlyNew: Boolean -> onSetFilter(uiState.filter.copy(onlyNew = onlyNew), uiState.followsNow) }
                 // A group, so that a screen reader reads the toolbar before the content, but not before the header.
                 Box(Modifier.fillMaxSize().padding(padding).semantics { isTraversalGroup = true }) {
                     if (uiState.calendar != null) {
-                        CalendarPane(
-                            state = uiState,
-                            day = uiState.calendar,
-                            zoomState = calendarState,
-                            onOpenSession = onOpenSession,
-                            onTogglePick = onTogglePick,
-                            onSetPick = onSetPick,
-                            onToggleHall = onToggleHall,
-                            onResetFilter = onResetFilter,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (uiState.counts.new > 0) NewChip(uiState, setOnlyNew)
+                            CalendarPane(
+                                state = uiState,
+                                day = uiState.calendar,
+                                zoomState = calendarState,
+                                onOpenSession = onOpenSession,
+                                onTogglePick = onTogglePick,
+                                onSetPick = onSetPick,
+                                onToggleHall = onToggleHall,
+                                onResetFilter = onResetFilter,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     } else {
                         PullToRefreshBox(uiState.refreshing, onRefresh, Modifier.fillMaxSize()) {
                             ScheduleListPane(
@@ -202,6 +207,7 @@ internal fun ScheduleScreen(
                                 onTogglePick = onTogglePick,
                                 onSetPick = onSetPick,
                                 onResetFilter = onResetFilter,
+                                onSetOnlyNew = setOnlyNew,
                                 modifier = Modifier.nestedScroll(dayInView),
                             )
                         }

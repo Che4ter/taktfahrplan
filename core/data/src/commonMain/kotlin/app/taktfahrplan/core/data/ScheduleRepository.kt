@@ -28,8 +28,17 @@ public interface ScheduleRepository {
     /** How current the schedule is. The first success shows up only once [sessions] has its schedule. */
     public val syncState: Flow<SyncState>
 
+    /**
+     * The sessions that joined the schedule on this device within the last 24 hours and that the visitor has not opened
+     * yet. The first schedule on a device has nothing new.
+     */
+    public val newSessions: Flow<Set<SessionId>>
+
     /** The session with this [id] out of [sessions], or `null` while there is none. */
     public fun session(id: SessionId): Flow<Session?>
+
+    /** Takes the session with this [id] out of [newSessions]. If the device cannot store that, it stays there. */
+    public suspend fun markOpened(id: SessionId)
 
     /**
      * Loads the current schedule. When it returns, [sessions] and [rooms] show the result.

@@ -35,6 +35,11 @@
         <item quantity="one">%1$d event</item>
         <item quantity="other">%1$d events</item>
     </plurals>
+    <!-- Chip above the schedule, for the events that joined it lately. It leaves only those. -->
+    <plurals name="new_sessions">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
     <!-- Button above the list, for the sessions that are over -->
     <plurals name="earlier_show">
         <item quantity="one">Show %1$d earlier event</item>
@@ -84,6 +89,8 @@
     <string name="fits_plan_hint">Hides what overlaps with fixed entries</string>
     <string name="not_recorded">Only without recording</string>
     <string name="not_recorded_hint">Main stage talks you cannot watch later</string>
+    <!-- Leaves only the events that joined the schedule lately. The argument is their number. -->
+    <string name="only_new">Only new (%1$d)</string>
     <!-- The visitor turned these sessions down. The argument is their number. -->
     <string name="show_dismissed">Show dismissed (%1$d)</string>
     <string name="kind">Kind</string>
