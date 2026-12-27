@@ -84,6 +84,7 @@ import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.math.roundToInt
+import app.taktfahrplan.core.ui.R as UiR
 
 /** Below this width the days and the buttons beside them would be too small for a finger. */
 private val NarrowestSharedRow = 360.dp
@@ -105,6 +106,7 @@ internal fun ScheduleHeader(
     onSetView: (ScheduleView) -> Unit,
     onRefresh: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
+    onToggleNew: () -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
@@ -132,7 +134,7 @@ internal fun ScheduleHeader(
                 },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ChipRow(state, onToggleKind, onToggleTrack, onSetColorMode, Modifier.weight(1f))
+                    ChipRow(state, onToggleNew, onToggleKind, onToggleTrack, onSetColorMode, Modifier.weight(1f))
                     SettingsButton(onOpenSettings, Modifier.padding(end = 4.dp))
                 }
                 state.lastUpdate?.takeIf { it.error != null }?.let { LastUpdateLine(it, isRefreshing = state.refreshing, onRefresh) }
@@ -301,6 +303,7 @@ private fun SearchBar(query: String, onSearch: (String) -> Unit, onClose: () -> 
 @Composable
 private fun ChipRow(
     state: ScheduleUiState.Content,
+    onToggleNew: () -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
@@ -312,7 +315,14 @@ private fun ChipRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        item(key = "colors") { ColorModeButton(state.colorMode, onSetColorMode) }
+        // Together, because the row stays at its first item and would hide a chip that comes before it.
+        item(key = "start") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Also with 0, so that the way back is where the way in was.
+                if (state.counts.new > 0 || state.filter.onlyNew) NewChip(state.counts.new, state.filter.onlyNew, onToggleNew)
+                ColorModeButton(state.colorMode, onSetColorMode)
+            }
+        }
         when (state.colorMode) {
             ColorMode.Kind -> items(SessionKind.entries, key = { it.name }) { kind ->
                 KindChip(kind, kind in state.filter.kinds, { onToggleKind(kind) }, count = state.counts.kinds[kind] ?: 0)
@@ -322,6 +332,20 @@ private fun ChipRow(
             }
         }
     }
+}
+
+/** Leaves only what joined the schedule lately. */
+@Composable
+private fun NewChip(count: Int, selected: Boolean, onClick: () -> Unit) {
+    val name = stringResource(UiR.string.session_new)
+    val description = pluralStringResource(R.plurals.topic_count, count, name, count)
+    ChoiceChip(
+        label = name,
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = description },
+        trailingIcon = { Text(count.toString(), Modifier.clearAndSetSemantics {}) },
+    )
 }
 
 @Composable

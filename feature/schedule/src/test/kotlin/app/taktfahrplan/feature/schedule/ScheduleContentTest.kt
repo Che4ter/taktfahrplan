@@ -8,6 +8,7 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
@@ -28,7 +29,8 @@ class ScheduleContentTest {
         input: ScheduleInput = ScheduleInput(),
         plan: Plan = Plan(emptyMap(), emptyList(), emptySet()),
         sync: SyncState = synced,
-    ) = contentOf(Schedule(sessions, rooms), plan, Settings(), sync, at(now), input)
+        new: Set<String> = emptySet(),
+    ) = contentOf(Schedule(sessions, rooms, added = new.mapTo(HashSet(), ::SessionId)), plan, Settings(), sync, at(now), input)
 
     private fun planOf(vararg picks: Pair<Session, PickState>, dismissed: Set<String> = emptySet()) = Plan(
         picks = picks.associate { (it, state) -> it.id to PlannedSession(it.id, state, it.title, it.start, it.end, null) },
@@ -228,6 +230,66 @@ class ScheduleContentTest {
         assertEquals(mapOf(SessionKind.MainStage to 1, SessionKind.Workshop to 1), content.counts.kinds)
         assertEquals(mapOf(Track.Security to 1), content.counts.tracks)
         assertEquals(1, content.counts.hits)
+    }
+
+    @Test
+    fun counts_new_areThoseOfTheDayUnderTheRestOfTheFilter() {
+        val sessions = listOf(
+            session("talk", "27T14:00", kind = SessionKind.MainStage, track = Track.Security, room = fork),
+            session("workshop", "27T14:00", room = access),
+            session("old", "27T14:00"),
+            session("gone", "27T14:00", cancelled = true),
+            session("tomorrow", "28T14:00"),
+        )
+        val new = setOf("talk", "workshop", "gone", "tomorrow", "never listed")
+        fun counted(filter: ScheduleFilter = ScheduleFilter()) = content(sessions, input = ScheduleInput(filter = filter), new = new)
+
+        assertEquals(2, counted().counts.new)
+        assertEquals(1, counted(ScheduleFilter(kinds = setOf(SessionKind.Workshop))).counts.new)
+        assertEquals(1, counted(ScheduleFilter(tracks = setOf(Track.Security))).counts.new)
+        assertEquals(1, counted(ScheduleFilter(stages = setOf("access"))).counts.new)
+        assertEquals(0, counted(ScheduleFilter(tracks = setOf(Track.Art))).counts.new)
+        assertEquals(3, counted(ScheduleFilter(query = "session")).counts.new)
+        assertEquals(0, content(sessions).counts.new)
+    }
+
+    /** Nobody can go there any more. */
+    @Test
+    fun new_onceItIsOver_isNotNew() {
+        val sessions = listOf(session("over", "27T12:00"), session("runs", "27T13:30"), session("next", "27T15:00"))
+        val new = setOf("over", "runs", "next")
+        fun at(now: String, onlyNew: Boolean = false) =
+            content(sessions, now, ScheduleInput(filter = ScheduleFilter(onlyNew = onlyNew), showEarlier = true), new = new)
+
+        assertEquals(3, at("27T11:00").counts.new)
+        assertEquals(2, at("27T14:05").counts.new)
+        assertEquals(listOf("runs", "next"), at("27T14:05", onlyNew = true).ids.flatten())
+        val marked = at("27T14:05").listGroups.flatMap { it.rows }.filter { it.isNew }
+        assertEquals(listOf("runs", "next"), marked.map { it.id.value })
+    }
+
+    @Test
+    fun onlyNew_leavesTheNewOnesAndTheirCounts() {
+        val sessions = listOf(
+            session("talk", "27T14:00", kind = SessionKind.MainStage, track = Track.Security),
+            session("workshop", "27T14:00"),
+            session("old", "27T14:00"),
+            session("tomorrow", "28T14:00"),
+        )
+        val input = ScheduleInput(filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop), onlyNew = true))
+        val content = content(sessions, input = input, new = setOf("talk", "workshop", "tomorrow"))
+
+        assertEquals(listOf(listOf("workshop")), content.ids)
+        assertEquals(1, content.counts.new)
+        assertEquals(mapOf(SessionKind.MainStage to 1, SessionKind.Workshop to 1), content.counts.kinds)
+        assertEquals(mapOf(CongressDay.Day1 to 1, CongressDay.Day2 to 1), content.counts.hitsPerDay)
+    }
+
+    @Test
+    fun row_new_saysSo() {
+        val content = content(listOf(session("a", "27T14:00"), session("b", "27T14:00")), new = setOf("b"))
+
+        assertEquals(listOf("a" to false, "b" to true), content.listGroups.single().rows.map { it.id.value to it.isNew })
     }
 
     @Test

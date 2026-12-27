@@ -8,11 +8,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
+import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanNewsRepository
@@ -21,6 +25,8 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -42,17 +48,19 @@ class PlanRouteTest {
 
     private fun viewModelWithConflict(clock: FakeClock = FakeClock()): PlanViewModel {
         runBlocking { listOf(talk, film).forEach { plan.setPick(it.id, PickState.Going) } }
-        return PlanViewModel(
-            savedState = SavedStateHandle(),
-            scheduleRepository = schedule,
-            planRepository = plan,
-            settingsRepository = FakeSettingsRepository(),
-            mediaRepository = FakeMediaRepository(),
-            planNews = FakePlanNewsRepository(),
-            measuredWalks = { MeasuredWalks(emptyMap()) },
-            clock = clock,
-        )
+        return viewModel(schedule, plan, clock)
     }
+
+    private fun viewModel(schedule: ScheduleRepository, plan: PlanRepository, clock: FakeClock = FakeClock()) = PlanViewModel(
+        savedState = SavedStateHandle(),
+        scheduleRepository = schedule,
+        planRepository = plan,
+        settingsRepository = FakeSettingsRepository(),
+        mediaRepository = FakeMediaRepository(),
+        planNews = FakePlanNewsRepository(),
+        measuredWalks = { MeasuredWalks(emptyMap()) },
+        clock = clock,
+    )
 
     @Test
     fun planRoute_undoFails_canBeTriedAgain() {
@@ -114,6 +122,35 @@ class PlanRouteTest {
 
         composeRule.waitUntil { own().isNotEmpty() }
         assertEquals("Night shift" to berlin("28T05:30"), own().single().run { title to start })
+    }
+
+    @Test
+    fun planRoute_firstScheduleArrivesWhileAnOwnEntryIsWritten_keepsTheText() {
+        val fake = FakeScheduleRepository().apply { syncError = SyncError.Offline }
+        runBlocking { fake.sync() }
+        val loaded = MutableStateFlow(emptyList<Session>())
+        val late = object : ScheduleRepository by fake {
+            override val sessions: Flow<List<Session>> = loaded
+        }
+        val viewModel = viewModel(late, FakePlanRepository(fake))
+        fun missing() = (viewModel.uiState.value as? PlanUiState.Content)?.noSchedule
+        composeRule.setContent {
+            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}) }
+        }
+        waitForText("Add your own entry", isThere = true)
+        composeRule.onNodeWithText("Add your own entry").performScrollTo().performClick()
+        composeRule.onNodeWithText("Title").performTextInput("Night shift")
+
+        // The success arrives before the sessions.
+        fake.syncError = null
+        fake.serve(listOf(talk), mapOf(fork.id to fork))
+        runBlocking { fake.sync() }
+        composeRule.waitUntil { missing() == NoSchedule.Loading }
+        composeRule.onNodeWithText("Night shift").assertExists()
+
+        loaded.value = listOf(talk)
+        composeRule.waitUntil { missing() == null }
+        composeRule.onNodeWithText("Night shift").assertExists()
     }
 
     private fun own() = runBlocking { plan.plan.first().own }

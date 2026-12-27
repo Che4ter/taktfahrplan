@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -82,6 +83,8 @@ public data class SessionRowState(
     /** When the session runs again. */
     val repeatHint: String?,
     val cancelled: Boolean,
+    /** Whether it joined the schedule lately and the visitor has not opened it. */
+    val isNew: Boolean = false,
     /** Whether the visitor turned the session down and it is not in the plan either, but the list shows it all the same. */
     val turnedDown: Boolean = false,
     /** What the visitor does not know yet about their plan. */
@@ -216,11 +219,19 @@ private fun CategoryTile(state: SessionRowState) {
 @Composable
 private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = state.title,
-            style = MaterialTheme.typography.titleSmall,
-            textDecoration = if (state.cancelled) TextDecoration.LineThrough else null,
-        )
+        // A long title keeps the whole width, and the mark comes below it.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = state.title,
+                style = MaterialTheme.typography.titleSmall,
+                textDecoration = if (state.cancelled) TextDecoration.LineThrough else null,
+            )
+            if (state.isNew) NewMark()
+        }
         if (state.cancelled) {
             Detail(
                 text = stringResource(R.string.session_cancelled),
@@ -255,6 +266,18 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
         CategoryDetail(state)
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }
+}
+
+@Composable
+private fun NewMark() {
+    Text(
+        text = stringResource(R.string.session_new),
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        style = MaterialTheme.typography.labelSmall,
+    )
 }
 
 @Composable

@@ -48,8 +48,11 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-/** How long the server has to send a much smaller schedule until the app believes it. */
-private val believedAfter = 3.hours
+/**
+ * How long the server has to send a much smaller schedule until the app believes it. A server that is partly down does the
+ * same, and then the planned sessions must not look cancelled.
+ */
+private val believedAfter = 6.hours
 
 /**
  * Reads the schedule from the database and replaces it there with what [fetch] returns.
@@ -62,6 +65,7 @@ internal class OfflineFirstScheduleRepository(
     private val scheduleDao: ScheduleDao,
     private val planDao: PlanDao,
     private val copying: Mutex,
+    private val seen: SeenSessions,
     scope: CoroutineScope,
     private val clock: Clock,
     /** Goes up with every update of the app. */
@@ -97,6 +101,8 @@ internal class OfflineFirstScheduleRepository(
     override val rooms: Flow<Map<RoomId, Room>> =
         stored.filterNotNull().map { it.schedule.rooms }.distinctUntilChanged()
 
+    override val newSessions: Flow<Set<SessionId>> = seen.new
+
     override val syncState: Flow<SyncState> =
         combine(
             scheduleDao.observeState().retryStorage(null),
@@ -111,6 +117,8 @@ internal class OfflineFirstScheduleRepository(
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
+
+    override suspend fun markOpened(id: SessionId): Unit = seen.markOpened(id)
 
     override fun knownSession(id: SessionId): SessionWithRoom? {
         val session = shown.replayCache.lastOrNull()?.sessions?.find { it.id == id } ?: return null
@@ -161,6 +169,8 @@ internal class OfflineFirstScheduleRepository(
             FeedResult.NotModified -> {
                 storage { scheduleDao.setLastSuccess(clock.now()) }
                 updatePlan()
+                // The last update can have stored its schedule and then been cut off.
+                seen.record(storage { scheduleDao.listedIds() }.map(::SessionId))
                 SyncResult.Unchanged
             }
             is FeedResult.Fresh -> if (store(answer)) SyncResult.Updated else SyncResult.Failed(SyncError.Format)
@@ -170,10 +180,7 @@ internal class OfflineFirstScheduleRepository(
     /** Stores [fresh], or returns `false` if it lacks too much to be true and the server has not insisted on it yet. */
     private suspend fun store(fresh: FeedResult.Fresh): Boolean {
         val old = storage { scheduleDao.read() }
-        val now = clock.now()
-        if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled } && !hasBeenThisSmall(fresh.sessions.size, now)) {
-            return false
-        }
+        if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled } && !hasBeenSmallForHours()) return false
 
         val plan = plan()
         val rows = withContext(mapping) { fresh.toRows(old, plan) }
@@ -185,18 +192,21 @@ internal class OfflineFirstScheduleRepository(
             remember { afterReplace(old, rows) }
             revision.update { it + 1 }
             updatePlan()
+            seen.record(fresh.sessions.map { it.id })
         }
         return true
     }
 
     /**
-     * Whether the server has answered with [size] sessions for hours. Then it means it, for example because it had listed
-     * every session twice before. Otherwise this remembers when that began.
+     * Whether every answer of the last hours was as small as this one. Then the server means it, for example because it had
+     * listed every session twice before. Their numbers can differ, because the schedule changes all the time. For the first
+     * of them this remembers when it came.
      */
-    private suspend fun hasBeenThisSmall(size: Int, now: Instant): Boolean {
-        val state = storage { scheduleDao.state() }
-        val since = state?.smallerSince?.takeIf { state.smallerSize == size && it <= now }
-        if (since == null) storage { scheduleDao.setSmaller(since = now, size) }
+    private suspend fun hasBeenSmallForHours(): Boolean {
+        val now = clock.now()
+        // A later time means that the clock was set back.
+        val since = storage { scheduleDao.state() }?.smallerSince?.takeIf { it <= now }
+        if (since == null) storage { scheduleDao.setSmallerSince(now) }
         return since != null && now - since >= believedAfter
     }
 

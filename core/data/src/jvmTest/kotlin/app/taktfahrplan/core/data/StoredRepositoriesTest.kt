@@ -1,5 +1,8 @@
 package app.taktfahrplan.core.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import app.taktfahrplan.core.data.db.DismissedEntity
 import app.taktfahrplan.core.data.db.PickEntity
 import app.taktfahrplan.core.data.db.PlanDao
@@ -24,16 +27,9 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.setPick
-import kotlin.coroutines.CoroutineContext
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -43,7 +39,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -51,10 +49,26 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okio.IOException
+import okio.Path.Companion.toOkioPath
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import kotlin.coroutines.CoroutineContext
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** The repositories on real databases, with a made-up feed. */
 @OptIn(ExperimentalCoroutinesApi::class) // reason: runCurrent of the test scheduler
 class StoredRepositoriesTest : RepositoryContract() {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val databases = TestDatabases()
 
     @AfterTest
@@ -65,8 +79,15 @@ class StoredRepositoriesTest : RepositoryContract() {
     private fun TestScope.stored(
         scheduleDatabase: ScheduleDatabase = with(databases) { scheduleDatabase() },
         planDatabase: PlanDatabase = with(databases) { planDatabase() },
+        seenStore: DataStore<Preferences> = seenStore(),
         appVersion: Long = 1,
-    ) = Stored(this, scheduleDatabase, planDatabase, appVersion = appVersion)
+    ) = Stored(this, scheduleDatabase, planDatabase, seenStore = seenStore, appVersion = appVersion)
+
+    /** Each one a file of its own. */
+    private fun TestScope.seenStore(): DataStore<Preferences> {
+        val file = folder.newFolder().resolve("seen.preferences_pb").toOkioPath()
+        return preferencesStore(CoroutineScope(StandardTestDispatcher(testScheduler) + Job(backgroundScope.coroutineContext[Job]))) { file }
+    }
 
     private inner class Stored(
         scope: TestScope,
@@ -74,6 +95,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         val planDatabase: PlanDatabase,
         scheduleDao: ScheduleDao = scheduleDatabase.dao(),
         planDao: PlanDao = planDatabase.dao(),
+        seenStore: DataStore<Preferences> = with(scope) { seenStore() },
         appVersion: Long = 1,
     ) : Subject {
         var answer: FeedResult = FeedResult.Failed(FeedError.Offline)
@@ -90,6 +112,7 @@ class StoredRepositoriesTest : RepositoryContract() {
             scheduleDao = scheduleDao,
             planDao = planDao,
             copying = copying,
+            seen = SeenSessions(seenStore, clock),
             scope = scope.backgroundScope,
             clock = clock,
             appVersion = appVersion,
@@ -145,7 +168,12 @@ class StoredRepositoriesTest : RepositoryContract() {
     /** Whoever syncs acts on the sessions next, also while a screen already shows the old ones. */
     @Test
     fun sync_whileSomeoneReads_returnsOnceTheSessionsAreNew() = runTest {
-        val stored = stored()
+        val database = with(databases) { scheduleDatabase() }
+        // At once, because waiting for the real database would give the readers time to catch up.
+        val dao = object : ScheduleDao by database.dao() {
+            override suspend fun state() = ScheduleStateEntity(etag = null, lastSuccess = clock.now())
+        }
+        val stored = Stored(this, database, with(databases) { planDatabase() }, dao)
         stored.sync(fresh(listOf(a)))
         backgroundScope.launch { stored.schedule.sessions.collect {} }
         runCurrent()
@@ -433,38 +461,38 @@ class StoredRepositoriesTest : RepositoryContract() {
     @Test
     fun sync_smallScheduleForHours_isAccepted() = runTest {
         val stored = stored()
-        stored.sync(fresh(listOf(a, b, session("c")), etag = "one"))
+        val all = (1..7).map { session("$it") }
+        stored.sync(fresh(all, etag = "one"))
 
-        val small = fresh(listOf(a), etag = "two")
-        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
-        clock.advanceBy(2.hours)
-        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
-        clock.advanceBy(1.hours)
+        // The number of sessions changes all the time.
+        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(fresh(all.take(2), etag = "two")))
+        clock.advanceBy(6.hours - 1.seconds)
+        assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(fresh(all.take(1), etag = "three")))
+        clock.advanceBy(1.seconds)
 
         val restarted = stored(stored.scheduleDatabase, stored.planDatabase)
-        assertEquals(SyncResult.Updated, restarted.sync(small))
-        assertEquals(listOf(a), restarted.schedule.sessions.first())
+        assertEquals(SyncResult.Updated, restarted.sync(fresh(all.take(3), etag = "four")))
+        assertEquals(all.take(3), restarted.schedule.sessions.first())
         assertEquals(listOf<String?>("one"), restarted.sentEtags)
     }
 
     @Test
     fun sync_smallScheduleWithBreaks_startsOver() = runTest {
         val stored = stored()
-        val others = (1..5).map { session("c$it") }
-        val whole = fresh(listOf(a, b) + others, etag = "one")
-        val small = fresh(listOf(a, b), etag = "two")
-        val smaller = fresh(listOf(a), etag = "three")
+        val all = (1..7).map { session("$it") }
+        val whole = fresh(all, etag = "one")
+        val small = fresh(all.take(2), etag = "two")
         stored.sync(whole)
 
-        for (between in listOf(whole, FeedResult.NotModified, smaller)) {
+        for (between in listOf(whole, FeedResult.NotModified)) {
             stored.sync(small)
-            clock.advanceBy(2.hours)
+            clock.advanceBy(4.hours)
             stored.sync(between)
-            clock.advanceBy(2.hours)
+            clock.advanceBy(4.hours)
             assertEquals(SyncResult.Failed(SyncError.Format), stored.sync(small))
             stored.sync(whole)
         }
-        assertEquals(7, stored.schedule.sessions.first().size)
+        assertEquals(all, stored.schedule.sessions.first())
     }
 
     @Test
@@ -576,6 +604,103 @@ class StoredRepositoriesTest : RepositoryContract() {
 
         rebuilt.plan.setPick(b.id, PickState.Maybe)
         assertEquals(mapOf(b.id to plannedB.copy(state = PickState.Maybe)), rebuilt.plan.plan.first().picks)
+    }
+
+    @Test
+    fun newSessions_scheduleCacheRebuilt_areTheSame() = runTest {
+        val seenStore = seenStore()
+        val old = stored(seenStore = seenStore)
+        old.sync(fresh(listOf(a)))
+        old.sync(fresh(listOf(a, b)))
+
+        val rebuilt = stored(seenStore = seenStore)
+        rebuilt.sync(fresh(listOf(a, b, session("c"))))
+
+        assertEquals(setOf(b.id, SessionId("c")), rebuilt.schedule.newSessions.first())
+    }
+
+    /** As after an update from a version of the app that did not remember them. */
+    @Test
+    fun newSessions_nothingRememberedButASchedule_areNone() = runTest {
+        val old = stored()
+        old.sync(fresh(listOf(a, b)))
+
+        val updated = stored(old.scheduleDatabase, old.planDatabase)
+        updated.sync(FeedResult.NotModified)
+        assertEquals(emptySet(), updated.schedule.newSessions.first())
+
+        updated.sync(fresh(listOf(a, b, session("c"))))
+        assertEquals(setOf(SessionId("c")), updated.schedule.newSessions.first())
+    }
+
+    /** The app was closed after the schedule was stored, and before the sessions were remembered. */
+    @Test
+    fun newSessions_missedByTheLastUpdate_areFoundByTheNext() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a)))
+        val other = stored(stored.scheduleDatabase, stored.planDatabase)
+        other.sync(fresh(listOf(a, b)))
+
+        stored.sync(FeedResult.NotModified)
+
+        assertEquals(setOf(b.id), stored.schedule.newSessions.first())
+    }
+
+    @Test
+    fun newSessions_whileCollected_endByThemselves() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a)))
+        stored.sync(fresh(listOf(a, b)))
+        val seen = mutableListOf<Set<SessionId>>()
+        backgroundScope.launch { stored.schedule.newSessions.toList(seen) }
+        runCurrent()
+
+        clock.advanceBy(24.hours)
+        delay(1.minutes)
+        runCurrent()
+
+        assertEquals(listOf(setOf(b.id), emptySet()), seen)
+    }
+
+    @Test
+    fun sync_seenSessionsCannotBeStored_stillShowsTheSchedule() = runTest {
+        val stored = stored(seenStore = BrokenStore)
+
+        assertEquals(SyncResult.Updated, stored.sync(fresh(listOf(a))))
+        stored.schedule.markOpened(a.id)
+
+        assertEquals(listOf(a), stored.schedule.sessions.first())
+        assertEquals(emptySet(), stored.schedule.newSessions.first())
+    }
+
+    @Test
+    fun sync_seenSessionsTakeLongToStore_showsTheScheduleBefore() = runTest {
+        val stored = stored(seenStore = SlowStore)
+        val shown = mutableListOf<List<Session>>()
+        backgroundScope.launch { stored.schedule.sessions.toList(shown) }
+        runCurrent()
+        stored.serve(listOf(a), listOf(fork), Duration.ZERO)
+        val sync = backgroundScope.launch { stored.schedule.sync() }
+        delay(1.minutes)
+
+        assertEquals(listOf(a), shown.last())
+        assertTrue(sync.isActive)
+    }
+
+    private object SlowStore : DataStore<Preferences> {
+        override val data: Flow<Preferences> = flowOf(emptyPreferences())
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            delay(1.hours)
+            return transform(emptyPreferences())
+        }
+    }
+
+    private object BrokenStore : DataStore<Preferences> {
+        override val data: Flow<Preferences> = flow { throw IOException("The test asked for it") }
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            throw IOException("The test asked for it")
     }
 
     @Test

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -151,6 +152,82 @@ class ScheduleRouteTest {
     private fun lastOfDay(sessions: List<Session>) = sessions
         .filter { it.start < at("28T06:00") }
         .maxBy { it.start }
+
+    /** A schedule that has two more events than the first one. */
+    private fun grown() = FakeScheduleRepository(sessions, rooms, clock).also {
+        val added = listOf(session("new1", "27T19:00", title = "New talk"), session("new2", "27T20:00", title = "Other new talk"))
+        it.serve(sessions + added, rooms)
+        runBlocking { it.sync() }
+    }
+
+    private fun newChip(count: Int) = composeRule.onNodeWithContentDescription("New, $count events")
+
+    @Test
+    fun newChip_inTheList_leavesOnlyTheNewOnes() {
+        show(grown())
+        composeRule.onNode(hasText("New talk") and hasText("New")).assertExists()
+        newChip(2).assertIsNotSelected().assertIsDisplayed().performClick()
+
+        composeRule.onNodeWithText("Later tour").assertDoesNotExist()
+        composeRule.onNodeWithText("Other new talk").assertIsDisplayed()
+        newChip(2).assertIsSelected().performClick()
+        composeRule.onNodeWithText("Later tour").assertIsDisplayed()
+    }
+
+    @Test
+    fun newChip_moreEventsWhileTheScreenIsOpen_isInView() {
+        show()
+        composeRule.onNode(hasContentDescription("New, ", substring = true)).assertDoesNotExist()
+
+        schedule.serve(sessions + session("new", "27T19:00"), rooms)
+        composeRule.runOnIdle { runBlocking { schedule.sync() } }
+
+        composeRule.onNodeWithContentDescription("New, 1 event").assertIsDisplayed()
+    }
+
+    @Test
+    fun newChip_onWithNothingNew_isTheWayBack() {
+        show(grown())
+        newChip(2).performClick()
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+
+        composeRule.onNodeWithText("Tomorrow talk").assertDoesNotExist()
+        newChip(0).assertIsSelected().performClick()
+
+        composeRule.onNodeWithText("Tomorrow talk").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("New, ", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun emptyDay_otherDaysHaveSomething_leadsThere() {
+        show(grown())
+        newChip(2).performClick()
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+
+        composeRule.onNodeWithText("Sun 27, 2 hits").performClick()
+
+        composeRule.onNodeWithText("New talk").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyDay_inTheCalendar_leadsToTheOtherDaysToo() {
+        show(grown(), view = ScheduleView.Calendar)
+        newChip(2).performClick()
+        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+
+        composeRule.onNodeWithText("Sun 27, 2 hits").performClick()
+
+        composeRule.onNodeWithContentDescription("New talk", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun filterSheet_onlyNew_hasTheCount() {
+        show(grown())
+        inFilterSheet("Only new (2)")
+
+        composeRule.onNodeWithText("New talk").assertIsDisplayed()
+        composeRule.onNodeWithText("Later tour").assertDoesNotExist()
+    }
 
     @Test
     fun star_thenUndo_leavesThePlanAsItWas() {

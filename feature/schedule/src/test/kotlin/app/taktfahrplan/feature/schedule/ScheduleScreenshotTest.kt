@@ -17,11 +17,13 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncError
@@ -141,6 +143,31 @@ class ScheduleScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun scheduleScreen_new() = capture { TestScreen(content(new = someNew)) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-night-420dpi", fontScale = 2f)
+    fun scheduleScreen_new_fontScale200_dark() = capture {
+        TestScreen(content(ScheduleInput(filter = ScheduleFilter(onlyNew = true)), new = longTitle))
+    }
+
+    /** Nothing of it is around now, so the calendar moved. */
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun calendar_new() = capture {
+        TestScreen(content(ScheduleInput(filter = ScheduleFilter(onlyNew = true)), new = someNew - longTitle, view = ScheduleView.Calendar))
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_nothingNewThatDay_fontScale200() = capture {
+        val input = ScheduleInput(day = CongressDay.Day4, filter = ScheduleFilter(onlyNew = true))
+        val new = congressSessions().filter { it.start < CongressDay.Day4.start }.map { it.id }.toSet()
+        TestScreen(content(input, new = new, view = ScheduleView.Calendar))
+    }
+
+    @Test
     @Config(qualifiers = "de-w360dp-h780dp-420dpi")
     fun scheduleScreen_menuOverTheList() = captureMenu()
 
@@ -192,7 +219,16 @@ class ScheduleScreenshotTest {
         input: ScheduleInput = ScheduleInput(),
         sync: SyncState = synced,
         colorMode: ColorMode = ColorMode.Kind,
-    ) = contentOf(Schedule(congressSessions(), congressRooms()), plan, Settings(colorMode, scheduleView = ScheduleView.List), sync, at("27T14:05"), input)
+        new: Set<SessionId> = emptySet(),
+        view: ScheduleView = ScheduleView.List,
+    ) = contentOf(
+        Schedule(congressSessions(), congressRooms(), added = new), plan, Settings(colorMode, scheduleView = view), sync, at("27T14:05"), input,
+    )
+
+    /** The second row of the list, and its title takes two lines. */
+    private val longTitle = congressSessions().filter { it.title.startsWith("Digitale Brieftaschen") }.map { it.id }.toSet()
+
+    private val someNew = congressSessions().filterIndexed { index, _ -> index % 9 == 0 }.map { it.id }.toSet() + longTitle
 
     @Composable
     private fun ListBesideDetail(state: ScheduleUiState) {
@@ -209,7 +245,7 @@ class ScheduleScreenshotTest {
     @Composable
     private fun Sheet() {
         val filter = ScheduleFilter(kinds = setOf(SessionKind.Workshop)).with(StartWindow.Evening)
-        Surface { FilterSheetContent(content(ScheduleInput(filter = filter)), onSetFilter = { _, _ -> }, onRefresh = {}, onShow = {}) }
+        Surface { FilterSheetContent(content(ScheduleInput(filter = filter), new = someNew), onSetFilter = { _, _ -> }, onRefresh = {}, onShow = {}) }
     }
 
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only API for the accessibility check

@@ -3,6 +3,7 @@ package app.taktfahrplan.feature.schedule
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +24,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -30,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
@@ -47,6 +58,7 @@ import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.time.Instant
+import app.taktfahrplan.core.ui.R as UiR
 
 private enum class ItemType { Earlier, Header, Session, More, Empty }
 
@@ -60,11 +72,12 @@ internal fun ScheduleListPane(
     onSetPick: (SessionId, PickState?) -> Unit,
     onSetTurnedDown: (SessionId, Boolean) -> Unit,
     onResetFilter: () -> Unit,
+    onSelectDay: (CongressDay) -> Unit,
     nudges: Boolean,
     onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nudged = if (nudges) state.firstToSwipe else null
+    val nudged = if (nudges) rowToNudge(state, listState) else null
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -79,7 +92,7 @@ internal fun ScheduleListPane(
         }
         if (state.counts.hits == 0) {
             item(key = "empty", contentType = ItemType.Empty) {
-                EmptyResult(state, onResetFilter, Modifier.fillParentMaxSize())
+                EmptyResult(state, onResetFilter, onSelectDay, Modifier.fillParentMaxSize())
             }
         }
     }
@@ -117,9 +130,23 @@ private fun LazyListScope.group(
     }
 }
 
-/** The first session that a swipe can plan. */
-private val ScheduleUiState.Content.firstToSwipe: SessionId?
-    get() = listGroups.firstNotNullOfOrNull { group -> group.rows.firstOrNull { !it.cancelled } }?.id
+/** The first row in view that a swipe can plan. It stays the same until it is out of view. */
+@Composable
+private fun rowToNudge(state: ScheduleUiState.Content, listState: LazyListState): SessionId? {
+    val currentGroups by rememberUpdatedState(state.listGroups)
+    var nudged by remember(listState) { mutableStateOf<SessionId?>(null) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo }.collect { items ->
+            if (items.any { it.key == nudged?.value }) return@collect
+            // The header lies on top of the rows.
+            val top = items.firstOrNull { it.contentType == ItemType.Header }?.let { it.offset + it.size } ?: 0
+            val keys = items.filter { it.contentType == ItemType.Session && it.offset >= top }.map { it.key }
+            val swipeable = currentGroups.asSequence().flatMap { it.rows }.filter { !it.cancelled }.associateBy { it.id.value }
+            nudged = keys.firstNotNullOfOrNull { swipeable[it] }?.id
+        }
+    }
+    return nudged
+}
 
 private val SessionGroup.itemCount: Int
     get() = 1 + rows.size + if (hiddenCount > 0) 1 else 0
@@ -175,6 +202,7 @@ internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean
     recordingPlanned = row.recordingPlanned,
     repeatHint = row.nextRepeat?.let { stringResource(R.string.repeats_at, weekdayTimeText(it)) },
     cancelled = row.cancelled,
+    isNew = row.isNew,
     turnedDown = row.turnedDown,
     change = row.change,
 )
@@ -246,10 +274,17 @@ private fun MoreButton(group: SessionGroup, onClick: () -> Unit, modifier: Modif
 }
 
 @Composable
-internal fun EmptyResult(state: ScheduleUiState.Content, onResetFilter: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EmptyResult(
+    state: ScheduleUiState.Content,
+    onResetFilter: () -> Unit,
+    onSelectDay: (CongressDay) -> Unit,
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
+) {
     val filtered = state.filter.activeCount > 0
+    val otherDays = CongressDay.entries.filter { it != state.day && (state.counts.hitsPerDay[it] ?: 0) > 0 }
     Column(
-        modifier = modifier.padding(24.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -262,6 +297,25 @@ internal fun EmptyResult(state: ScheduleUiState.Content, onResetFilter: () -> Un
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (filtered && otherDays.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.something_on_days),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                otherDays.forEach { day ->
+                    val count = state.counts.hitsPerDay.getValue(day)
+                    val hits = pluralStringResource(UiR.plurals.day_hits, count, count)
+                    FilledTonalButton({ onSelectDay(day) }, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                        Text(stringResource(UiR.string.day_with_hits, "${weekdayText(day.start)} ${dayOfMonth(day.start)}", hits))
+                    }
+                }
+            }
+        }
         if (filtered) {
             FilledTonalButton(onResetFilter, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
                 Text(stringResource(R.string.reset_filters))

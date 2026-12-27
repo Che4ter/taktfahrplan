@@ -71,20 +71,36 @@ private val webSchemes = listOf("https://", "http://")
 
 private const val HUB = "https://events.ccc.de"
 
-/** An address with its beginning, anywhere in a label. The host is in the group. */
-private val shownAddress = Regex("""(?:https?://|\bwww\.)([\p{L}\p{N}.-]+)""", RegexOption.IGNORE_CASE)
+/** What looks like a host without any scheme. The last part of a real one has no digits, unlike that of a version. */
+private val bareHost = Regex("""(?:[\p{L}\p{N}_-]+\.)+(?:\p{L}{2,}|xn--[\p{L}\p{N}-]+)""", RegexOption.IGNORE_CASE)
 
-/** A label that is nothing but a host, with or without what follows. */
-private val shownHost = Regex("""((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?:[/?#:].*)?""")
+/** Other characters that browsers read as a dot. */
+private const val OTHER_DOTS = "\u3002\uFF0E\uFF61"
 
-/** Whether this label looks like the address of another host than that of [url]. */
+/** Whether this label names the address of another host than that of [url], alone or among other words. */
 private fun String.pretendsToBeOtherThan(url: String): Boolean {
-    val shown = shownAddress.find(this) ?: shownHost.matchEntire(trim()) ?: return false
-    val real = shownAddress.find(url)?.groupValues?.get(1)
-    return !shown.groupValues[1].withoutWww().equals(real?.withoutWww(), ignoreCase = true)
+    val real = url.host().withoutWww()
+    // Without the characters that nobody sees.
+    val visible = filter { it.category != CharCategory.FORMAT }.map { if (it.isWhitespace()) ' ' else it }.joinToString("")
+    return visible.split(' ').any { word ->
+        val host = word.trimStart { !it.isLetterOrDigit() }.host().trimEnd { !it.isLetterOrDigit() }
+        // A name like @user.example is an account and not an address.
+        val isAddress = webSchemes.any { word.contains(it, ignoreCase = true) } || !word.startsWith('@') && bareHost.matches(host)
+        isAddress && !host.withoutWww().equals(real, ignoreCase = true)
+    }
 }
 
-private fun String.withoutWww() = (if (startsWith("www.", ignoreCase = true)) substring(4) else this).trimEnd('.')
+/** What is between the scheme, if there is one, and the port or path. A user name stays, because no [isWebUrl] has one. */
+private fun String.host(): String {
+    // The first one, because an address can contain others.
+    val scheme = findAnyOf(webSchemes, ignoreCase = true)
+    return substring(if (scheme == null) 0 else scheme.first + scheme.second.length)
+        .takeWhile { it !in "/?#:\\" }
+        .map { if (it in OTHER_DOTS) '.' else it }
+        .joinToString("")
+}
+
+private fun String.withoutWww() = if (startsWith("www.", ignoreCase = true)) substring(4) else this
 
 private val Bold = SpanStyle(fontWeight = FontWeight.Bold)
 private val Italic = SpanStyle(fontStyle = FontStyle.Italic)

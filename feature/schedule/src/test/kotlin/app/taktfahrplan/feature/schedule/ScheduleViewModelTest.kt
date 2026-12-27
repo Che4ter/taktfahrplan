@@ -426,6 +426,34 @@ class ScheduleViewModelTest {
         assertNotNull(screen.content.listGroups.first().start)
     }
 
+    @Test
+    fun onlyNew_openedOrOld_leavesTheList() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val added = listOf(session("new1", "28T15:00"), session("new2", "28T16:00"))
+        screen.schedule.serve(sessions + added, rooms)
+        screen.act { refresh() }
+        assertEquals(2, screen.content.counts.new)
+
+        screen.act { setFilter(ScheduleFilter(onlyNew = true)) }
+        assertEquals(listOf("new1", "new2"), screen.ids)
+
+        screen.schedule.markOpened(SessionId("new1"))
+        runCurrent()
+        assertEquals(listOf("new2"), screen.ids)
+        assertEquals(1, screen.content.counts.new)
+    }
+
+    /** Versions before new sessions were marked did not save whether only those are shown. */
+    @Test
+    fun savedState_onlyNew_isKeptAndOffWithoutIt() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        Screen(this, savedState = handle).act { setFilter(ScheduleFilter(halls = setOf(Hall.A1), onlyNew = true)) }
+        assertEquals(ScheduleFilter(halls = setOf(Hall.A1), onlyNew = true), handle.afterProcessDeath().restoreInput().filter)
+
+        checkNotNull(handle.get<Bundle>("schedule")).remove("onlyNew")
+        assertEquals(ScheduleFilter(halls = setOf(Hall.A1)), handle.afterProcessDeath().restoreInput().filter)
+    }
+
     /** A new entry must not shift those that an older version of the app saved. */
     @Test
     fun savedState_enums_areSavedByName() = runTest(dispatcher) {

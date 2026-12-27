@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "d4f4608fdeb0a0d5e384e7a0c076bd20",
+    "identityHash": "a09e53f85fabb32fa9acdd61e83aead5",
     "entities": [
       {
         "tableName": "session",
@@ -166,7 +166,7 @@
       },
       {
         "tableName": "schedule_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`etag` TEXT, `lastSuccess` INTEGER NOT NULL, `appVersion` INTEGER, `smallerSince` INTEGER, `smallerSize` INTEGER, `id` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`etag` TEXT, `lastSuccess` INTEGER NOT NULL, `appVersion` INTEGER, `smallerSince` INTEGER, `id` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "etag",
@@ -187,11 +187,6 @@
           {
             "fieldPath": "smallerSince",
             "columnName": "smallerSince",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "smallerSize",
-            "columnName": "smallerSize",
             "affinity": "INTEGER"
           },
           {
@@ -299,7 +294,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd4f4608fdeb0a0d5e384e7a0c076bd20')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a09e53f85fabb32fa9acdd61e83aead5')"
     ]
   }
 }

@@ -353,6 +353,33 @@ class EventSheetTest {
     }
 
     @Test
+    fun eventSheet_pulledUpThroughItsText_staysPulledUpForTheNextEvent() {
+        val sentence = "Bring your own laptop, and come a few minutes earlier."
+        data = small {
+            when (it.id.value) {
+                "yoga1" -> it.copy(description = LocalizedText(de = null, en = List(5) { sentence }.joinToString("\n\n")))
+                "yoga2" -> it.copy(description = LocalizedText(de = null, en = null.lengthened()))
+                else -> it
+            }
+        }
+        plan("yoga1")
+        launch()
+        openYogaFromMyDay()
+        val first = visibleHeight()
+        composeRule.onNode(sheet).performTouchInput { swipeUp(startY = height * 0.75f, endY = height * 0.1f) }
+        composeRule.waitForIdle()
+        val pulledUp = visibleHeight()
+        assertTrue(pulledUp > first)
+
+        composeRule.onNodeWithText("Mon 10:00").performClick()
+        waitFor(hasText("Monday, December 28, 10:00 to 11:00"))
+        composeRule.waitForIdle()
+
+        assertTrue(visibleHeight() > pulledUp)
+        composeRule.onNode(handle("Expand")).assertDoesNotExist()
+    }
+
+    @Test
     fun eventSheet_pulledDownWhileItsHeightChanges_leavesNothingBehind() {
         data = small { if (it.id.value == "yoga2") it.copy(description = LocalizedText(de = null, en = null.lengthened())) else it }
         plan("yoga1")
@@ -689,7 +716,7 @@ class EventSheetTest {
     private fun showList() {
         tab("Schedule").performClick()
         waitFor(hasContentDescription("Show as list"))
-        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        composeRule.onNodeWithContentDescription("Show as list").activate()
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStar))
     }
 

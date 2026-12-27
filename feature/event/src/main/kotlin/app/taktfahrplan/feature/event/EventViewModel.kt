@@ -100,6 +100,10 @@ class EventViewModel(
         )
     }
 
+    init {
+        viewModelScope.launch { scheduleRepository.markOpened(sessionId) }
+    }
+
     private fun stateOf(
         schedule: Schedule,
         planWithChanges: Pair<Plan, List<UnseenChange>>,

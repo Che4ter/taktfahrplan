@@ -51,6 +51,8 @@
     <string name="language_not_set">Sprache offen</string>
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Details anzeigen</string>
+    <!-- Short mark beside the title of an event that joined the schedule lately -->
+    <string name="session_new">Neu</string>
     <string name="session_cancelled">Abgesagt</string>
     <!-- The visitor turned it down, and it is shown all the same -->
     <string name="session_dismissed">Aussortiert</string>

@@ -64,10 +64,8 @@ internal data class ScheduleStateEntity(
     val lastSuccess: Instant,
     /** The version of the app that translated the feed. `null` if that was before it was stored. */
     val appVersion: Long? = null,
-    /** Since when the server has answered with a schedule that is too small to be true. `null` if its last one was not. */
+    /** Since when every answer of the server was a schedule too small to be true. `null` if the last one was not. */
     val smallerSince: Instant? = null,
-    /** How many sessions that schedule has. */
-    val smallerSize: Int? = null,
     @PrimaryKey val id: Int = 0,
 )
 
@@ -94,6 +92,9 @@ internal interface ScheduleDao {
     @Query("SELECT * FROM session ORDER BY position")
     suspend fun sessions(): List<SessionEntity>
 
+    @Query("SELECT id FROM session WHERE NOT cancelled")
+    suspend fun listedIds(): List<String>
+
     @Query("SELECT * FROM room")
     suspend fun rooms(): List<RoomEntity>
 
@@ -114,11 +115,11 @@ internal interface ScheduleDao {
     suspend fun titlesOf(repeatKeys: List<String>): List<DismissedEntity>
 
     /** The server confirmed the stored schedule, so it does not answer with a smaller one any more. */
-    @Query("UPDATE schedule_state SET lastSuccess = :lastSuccess, smallerSince = NULL, smallerSize = NULL")
+    @Query("UPDATE schedule_state SET lastSuccess = :lastSuccess, smallerSince = NULL")
     suspend fun setLastSuccess(lastSuccess: Instant)
 
-    @Query("UPDATE schedule_state SET smallerSince = :since, smallerSize = :size")
-    suspend fun setSmaller(since: Instant, size: Int)
+    @Query("UPDATE schedule_state SET smallerSince = :since")
+    suspend fun setSmallerSince(since: Instant)
 
     /** Replaces the whole content at once, so that no reader sees half of it. */
     @Transaction

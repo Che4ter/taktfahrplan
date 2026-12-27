@@ -2,7 +2,6 @@
 <resources>
     <!-- Title of the screen that says what to do right now -->
     <string name="now_title">Now</string>
-    <!-- Shown on the first start when the schedule could not be loaded -->
 
     <!-- Durations, with a space that does not break the line -->
     <string name="now_minutes">%1$d\u00A0min</string>
