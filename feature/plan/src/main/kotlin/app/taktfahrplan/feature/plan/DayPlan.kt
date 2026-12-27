@@ -12,12 +12,14 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.TimelineEntry
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.buildTimeline
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.end
+import app.taktfahrplan.core.model.hasPlace
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
@@ -28,6 +30,13 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 private val bySchedule: Comparator<Session> = compareBy({ it.start }, { it.end }, { it.id.value })
+
+/**
+ * What has no place comes last, because nobody can go there. Of the others the main stage comes first, and there what is
+ * never recorded.
+ */
+private val bestForAGap: Comparator<Session> =
+    compareBy({ !it.hasPlace }, { it.kind != SessionKind.MainStage }, { !it.canOnlyBeSeenLive })
 
 /** The timeline of [day] at the time [now]. */
 internal fun rowsOf(
@@ -112,7 +121,7 @@ private class RowBuilder(
             val session = byId.getValue(id)
             PlannedEvent(session, rooms[session.roomId], pick = null)
         }
-        return PlanRow.Gap(gap.from, gap.until, events.sortedByDescending { it.session.canOnlyBeSeenLive })
+        return PlanRow.Gap(gap.from, gap.until, events.sortedWith(compareBy(bestForAGap) { it.session }))
     }
 
     private fun resolutionOf(items: List<PlanItem>): Resolution? {

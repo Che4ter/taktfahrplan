@@ -95,7 +95,7 @@ sealed interface PlanRow {
     data class Gap(
         val from: Instant,
         val until: Instant,
-        /** What can be attended from start to end. What is never recorded comes first. */
+        /** What can be attended from start to end. The main stage comes first, and what has no place last. */
         val events: List<PlannedEvent>,
     ) : PlanRow {
         override val key = "gap ${until.epochSeconds}"

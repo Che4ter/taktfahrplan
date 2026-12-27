@@ -65,9 +65,12 @@ class DayPlanTest {
     }
 
     @Test
-    fun rows_gap_offersWhatFitsWithUnrecordedMainStageFirst() {
+    fun rows_gap_offersTheMainStageFirstAndWithoutAPlaceLast() {
         val open = listOf(
+            session("noPlace", "27T15:00", "27T15:30").copy(roomId = null),
+            session("mainStageWithoutPlace", "27T15:00", "27T15:30", SessionKind.MainStage).copy(roomId = null),
             session("workshop", "27T15:00", "27T15:30"),
+            session("assembly", "27T15:05", "27T15:30").copy(roomId = null, locationText = "SoS Prag"),
             session("recorded", "27T15:10", "27T15:40", SessionKind.MainStage).copy(recordingPlanned = true),
             session("unrecorded", "27T15:20", "27T15:50", SessionKind.MainStage),
             session("tooLong", "27T15:20", "27T16:10"),
@@ -85,8 +88,11 @@ class DayPlanTest {
 
         val gap = rows.filterIsInstance<Gap>().single()
         assertEquals(berlin("27T15:00") to berlin("27T16:00"), gap.from to gap.until)
-        assertEquals(listOf("unrecorded", "workshop", "recorded"), gap.events.map { it.session.id.value })
-        assertEquals(listOf(null, null, null), gap.events.map { it.pick })
+        assertEquals(
+            listOf("unrecorded", "recorded", "workshop", "assembly", "mainStageWithoutPlace", "noPlace"),
+            gap.events.map { it.session.id.value },
+        )
+        assertTrue(gap.events.all { it.pick == null })
     }
 
     @Test
