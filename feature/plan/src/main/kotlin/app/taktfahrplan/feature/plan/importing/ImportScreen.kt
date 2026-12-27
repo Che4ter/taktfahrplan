@@ -236,6 +236,11 @@ private fun StateChoice(state: PickState, onSetState: (PickState) -> Unit) {
                 )
             }
         }
+        Text(
+            text = stringResource(R.string.import_reminders),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

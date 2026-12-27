@@ -406,6 +406,21 @@ class NowRouteTest {
     }
 
     @Test
+    fun onlyMaybes_areNamedAndLeadToThePlan() {
+        val clock = clockAt("27T14:01")
+        val schedule = FakeScheduleRepository(sessions, rooms, clock)
+        val plan = FakePlanRepository(schedule)
+        runBlocking { listOf(planned, soon[0]).forEach { plan.setPick(it.id, PickState.Maybe) } }
+        show(clock, plan, schedule)
+
+        composeRule.onNodeWithText("Nothing firm planned, 2 × Maybe").assertIsDisplayed()
+        composeRule.onNodeWithText("The next one is “Quick talk 1” at 14:02.").assertIsDisplayed()
+        composeRule.onNodeWithText("My day").performClick()
+
+        assertEquals(listOf<Any>("plan"), opened)
+    }
+
+    @Test
     fun ownEntry_leadsToThePlan() {
         val clock = clockAt("27T14:01")
         val schedule = FakeScheduleRepository(sessions, rooms, clock)
