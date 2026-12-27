@@ -14,7 +14,7 @@ class LiveStreamsTest {
     private val inAccess = session("access", "27T13:50", "27T14:50", access)
     private val next = session("next", "27T15:00", "27T16:00", fork)
     private val media = Media(
-        streams = listOf(access, fork).associate { it.id to StreamRoom("https://streaming.media.ccc.de/40c3/${it.name}", null) },
+        streams = listOf(access, fork).associate { it.id to StreamRoom("https://streaming.media.ccc.de/40c3/${it.name}", isStreaming = true, onAir = null) },
         streamsLoaded = null,
         recordings = emptyMap(),
     )

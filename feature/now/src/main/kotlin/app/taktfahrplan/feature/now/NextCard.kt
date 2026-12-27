@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialShapes
@@ -38,6 +39,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
@@ -179,6 +181,15 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
         }
         if (next.overlapping.isNotEmpty()) {
             Text(overlapText(next.overlapping), color = variant, style = MaterialTheme.typography.bodySmall)
+        }
+        if (next.stream != null) {
+            val colors = TaktfahrplanTheme.colors
+            MediaButton(
+                state = next.stream,
+                modifier = Modifier.padding(top = 5.dp),
+                title = next.title,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.onPlan, contentColor = colors.plan),
+            )
         }
     }
 }

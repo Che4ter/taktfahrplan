@@ -38,7 +38,10 @@ internal data class StreamTalkDto(
 
 /** The answer of https://api.media.ccc.de/public/conferences/40c3. */
 @Serializable
-internal data class RecordingsDto(val events: List<JsonElement>)
+internal data class RecordingsDto(
+    /** Can be missing as long as there are none. */
+    val events: List<JsonElement>? = null,
+)
 
 @Serializable
 internal data class RecordingDto(

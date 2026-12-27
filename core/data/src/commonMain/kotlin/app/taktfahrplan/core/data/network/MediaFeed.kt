@@ -8,6 +8,8 @@ import app.taktfahrplan.core.data.network.dto.StreamRoomDto
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -21,6 +23,9 @@ internal val streamFeedUrl: HttpUrl = "https://streaming.media.ccc.de/streams/v2
 internal val recordingFeedUrl: HttpUrl = "https://api.media.ccc.de/public/conferences/40c3".toHttpUrl()
 
 private const val MEDIA_HOST = "media.ccc.de"
+
+/** Several times what a whole congress has. */
+private const val MAX_BYTES = 8L * 1024 * 1024
 
 /** Loads what can be watched, live or recorded. */
 internal interface MediaFeed {
@@ -40,7 +45,10 @@ internal sealed interface MediaResult<out T> {
 
     data object NotModified : MediaResult<Nothing>
 
-    data object Failed : MediaResult<Nothing>
+    data class Failed(
+        /** How long the server wants to be left alone, if it says so. */
+        val retryAfter: Duration? = null,
+    ) : MediaResult<Nothing>
 }
 
 /** The servers of the video team of the congress. */
@@ -49,6 +57,7 @@ internal class HttpMediaFeed(
     private val client: () -> OkHttpClient,
     private val streamsUrl: HttpUrl,
     private val recordingsUrl: HttpUrl,
+    private val clock: Clock = Clock.System,
 ) : MediaFeed {
     override suspend fun streams(): MediaResult<Map<RoomId, StreamRoom>> = load(streamsUrl, etag = null, ::parseStreams)
 
@@ -59,19 +68,20 @@ internal class HttpMediaFeed(
         client().newCall(requestFor(url, etag)).await { response ->
             when {
                 response.code == HTTP_NOT_MODIFIED -> MediaResult.NotModified
-                !response.isSuccessful -> MediaResult.Failed
-                else -> MediaResult.Fresh(parse(response.body.string()), response.header("ETag"))
+                !response.isSuccessful -> MediaResult.Failed(response.retryAfter(clock.now()))
+                else -> MediaResult.Fresh(parse(response.text(MAX_BYTES)), response.header("ETag"))
             }
         }
     } catch (_: IOException) {
-        MediaResult.Failed
+        MediaResult.Failed()
     } catch (_: SerializationException) {
-        MediaResult.Failed
+        MediaResult.Failed()
     }
 }
 
 /**
- * Reads the rooms with a stream from [json], of all events that are streamed at the moment.
+ * Reads the rooms with a stream from [json], of all events that are listed at the moment. If two have the same room, the
+ * one that is on air counts, then the one that is streaming.
  *
  * @throws SerializationException if it is no list of events
  */
@@ -86,24 +96,28 @@ internal fun parseStreams(json: String): Map<RoomId, StreamRoom> {
                 .mapNotNull { it.decodeOrNull(StreamRoomDto.serializer()) }
                 .forEach { room ->
                     val stream = room.toStream(isStreaming = conference.isCurrentlyStreaming == true)
-                    if (stream != null) streams.putIfAbsent(RoomId(room.guid), stream)
+                    val other = streams[RoomId(room.guid)]
+                    if (stream != null && (other == null || stream.rank > other.rank)) streams[RoomId(room.guid)] = stream
                 }
         }
     return streams
 }
 
+private val StreamRoom.rank: Int
+    get() = if (onAir != null) 2 else if (isStreaming) 1 else 0
+
 private fun StreamRoomDto.toStream(isStreaming: Boolean): StreamRoom? {
     val current = talks?.current?.takeIf { isStreaming && it.special == null && it.optout != true }
-    return StreamRoom(url = mediaUrl(link) ?: return null, onAir = current?.guid?.let(::SessionId))
+    return StreamRoom(url = mediaUrl(link) ?: return null, isStreaming, onAir = current?.guid?.let(::SessionId))
 }
 
 /**
  * Reads the pages of the recordings from [json].
  *
- * @throws SerializationException if it has no list of recordings
+ * @throws SerializationException if it is no answer about recordings
  */
 internal fun parseRecordings(json: String): Map<SessionId, String> =
-    feedJson.decodeFromString<RecordingsDto>(json).events
+    feedJson.decodeFromString<RecordingsDto>(json).events.orEmpty()
         .mapNotNull { it.decodeOrNull(RecordingDto.serializer()) }
         .mapNotNull { recording -> mediaUrl(recording.frontendLink)?.let { SessionId(recording.guid) to it } }
         .toMap()

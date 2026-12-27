@@ -23,6 +23,6 @@ class FakeDataContainer(
     override val positionRepository = FakePositionRepository()
     override val mediaRepository = FakeMediaRepository(clock = clock)
     override val scheduleSync = ScheduleSync(scheduleRepository, CoroutineScope(Dispatchers.Unconfined), clock)
-    override val mediaSync = MediaSync(mediaRepository, CoroutineScope(Dispatchers.Unconfined))
+    override val mediaSync = MediaSync(mediaRepository, scheduleRepository, CoroutineScope(Dispatchers.Unconfined), clock)
     override val walkingTimes = WalkingTimes(emptyMap())
 }

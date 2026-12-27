@@ -31,7 +31,7 @@ class CachedMediaRepositoryTest {
     private val databases = TestDatabases()
     private val clock = FakeClock()
     private val feed = TestMediaFeed()
-    private val forkStream = mapOf(fork.id to StreamRoom("https://streaming.media.ccc.de/40c3/fork", SessionId("a")))
+    private val forkStream = mapOf(fork.id to StreamRoom("https://streaming.media.ccc.de/40c3/fork", isStreaming = true, SessionId("a")))
     private val recordingOfA = mapOf(SessionId("a") to "https://media.ccc.de/v/40c3-a")
 
     @AfterTest
@@ -69,8 +69,8 @@ class CachedMediaRepositoryTest {
         repository.refreshRecordings()
         val before = repository.media.first()
         clock.advanceBy(20.minutes)
-        feed.streams = MediaResult.Failed
-        feed.recordings = MediaResult.Failed
+        feed.streams = MediaResult.Failed()
+        feed.recordings = MediaResult.Failed()
 
         assertFalse(repository.refreshStreams())
         assertFalse(repository.refreshRecordings())
@@ -142,6 +142,63 @@ class CachedMediaRepositoryTest {
         clock.advanceBy((-10).minutes)
         repository.refreshStreams(5.minutes)
         assertEquals(3, feed.streamRequests)
+    }
+
+    /** Asks every minute for [minutes], and returns in which of them a request went out. */
+    private suspend fun minutesWithRequest(minutes: Int, requests: () -> Int, refresh: suspend () -> Unit): List<Int> =
+        (0..minutes).filter {
+            val before = requests()
+            refresh()
+            clock.advanceBy(1.minutes)
+            requests() > before
+        }
+
+    @Test
+    fun refresh_failsForHours_asksLessAndLess() = runTest {
+        feed.streams = MediaResult.Failed()
+        feed.recordings = MediaResult.Failed()
+        val repository = repository()
+
+        val expected = listOf(0, 1, 3, 8, 23, 53, 83, 113)
+        assertEquals(expected, minutesWithRequest(120, { feed.streamRequests }) { repository.refreshStreams(5.minutes) })
+        assertEquals(expected, minutesWithRequest(120, { feed.etags.size }) { repository.refreshRecordings(30.minutes) })
+    }
+
+    @Test
+    fun refresh_worksAgain_startsWithShortPauses() = runTest {
+        feed.streams = MediaResult.Failed()
+        val repository = repository()
+        minutesWithRequest(8, { feed.streamRequests }) { repository.refreshStreams(5.minutes) }
+
+        feed.streams = MediaResult.Fresh(forkStream, etag = null)
+        assertTrue(repository.refreshStreams())
+        feed.streams = MediaResult.Failed()
+        clock.advanceBy(6.minutes)
+
+        assertEquals(listOf(0, 1, 3), minutesWithRequest(5, { feed.streamRequests }) { repository.refreshStreams(5.minutes) })
+    }
+
+    @Test
+    fun refresh_serverAsksForPatience_waits() = runTest {
+        feed.streams = MediaResult.Failed(retryAfter = 20.minutes)
+        val repository = repository()
+
+        val requests = minutesWithRequest(45, { feed.streamRequests }) { repository.refreshStreams(5.minutes) }
+
+        assertEquals(listOf(0, 20, 40), requests)
+    }
+
+    @Test
+    fun refreshRecordings_allGone_waitsAsLongAsUsual() = runTest {
+        feed.recordings = MediaResult.Fresh(recordingOfA, etag = null)
+        val repository = repository()
+        repository.refreshRecordings()
+        clock.advanceBy(31.minutes)
+        feed.recordings = MediaResult.Fresh(emptyMap(), etag = null)
+
+        val requests = minutesWithRequest(60, { feed.etags.size }) { repository.refreshRecordings(30.minutes) }
+
+        assertEquals(listOf(0, 30, 60), requests)
     }
 
     @Test

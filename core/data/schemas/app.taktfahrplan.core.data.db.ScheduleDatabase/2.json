@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "4d5cd9243894911d99810faa12f61655",
+    "identityHash": "afeb231355cb0f12c370292ef23c0206",
     "entities": [
       {
         "tableName": "session",
@@ -184,7 +184,7 @@
       },
       {
         "tableName": "stream",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`roomId` TEXT NOT NULL, `url` TEXT NOT NULL, `onAir` TEXT, PRIMARY KEY(`roomId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`roomId` TEXT NOT NULL, `url` TEXT NOT NULL, `isStreaming` INTEGER NOT NULL, `onAir` TEXT, PRIMARY KEY(`roomId`))",
         "fields": [
           {
             "fieldPath": "roomId",
@@ -196,6 +196,12 @@
             "fieldPath": "url",
             "columnName": "url",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isStreaming",
+            "columnName": "isStreaming",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -267,7 +273,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4d5cd9243894911d99810faa12f61655')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'afeb231355cb0f12c370292ef23c0206')"
     ]
   }
 }

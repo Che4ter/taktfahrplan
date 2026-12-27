@@ -14,6 +14,7 @@ import kotlin.time.Instant
 internal data class StreamEntity(
     @PrimaryKey val roomId: String,
     val url: String,
+    val isStreaming: Boolean,
     /** The session that was streamed at the time of loading. */
     val onAir: String?,
 )

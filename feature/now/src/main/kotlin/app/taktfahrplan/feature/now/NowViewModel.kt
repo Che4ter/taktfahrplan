@@ -195,7 +195,7 @@ private class Sources(
 ) {
     fun toUiState(walking: WalkingTimes): NowUiState {
         val content = contentOf(schedule, plan, moment.whereabouts, walking, colorMode, moment.time, input)
-            .let { it.copy(streams = liveStreamsOf(schedule, plan, media, it.now)) }
+            .let { it.withStreams(liveStreamsOf(schedule, plan, media, it.now)) }
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.

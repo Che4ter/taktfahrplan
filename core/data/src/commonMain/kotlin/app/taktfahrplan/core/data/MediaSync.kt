@@ -1,26 +1,58 @@
 package app.taktfahrplan.core.data
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.random.Random
+import kotlin.random.nextInt
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 private val streamsCurrentFor = 5.minutes
 private val recordingsCurrentFor = 30.minutes
 
 /** Keeps streams and recordings current while the app is in use. */
-public class MediaSync(private val repository: MediaRepository, private val scope: CoroutineScope) {
+public class MediaSync(
+    private val mediaRepository: MediaRepository,
+    private val scheduleRepository: ScheduleRepository,
+    private val scope: CoroutineScope,
+    private val clock: Clock,
+    /** How long after the start of a session to ask what is on. Different on each phone, for the sake of the server. */
+    private val afterStart: Duration = Random.nextInt(10..40).seconds,
+) {
     /**
      * Loads what has grown old, again and again until the caller is cancelled. A request that runs at that time still
      * finishes, so that a rotation does not make a second one.
      */
-    public suspend fun keepCurrent() {
+    public suspend fun keepCurrent(): Unit = coroutineScope {
+        launch { keepStreamsCurrent() }
+        launch {
+            while (true) {
+                scope.launch { mediaRepository.refreshRecordings(recordingsCurrentFor) }.join()
+                delay(1.minutes)
+            }
+        }
+    }
+
+    /** Also asks at the start of every streamed session, because what was loaded before says nothing about it. */
+    private suspend fun keepStreamsCurrent(): Unit = coroutineScope {
+        val starts = combine(scheduleRepository.sessions, mediaRepository.media) { sessions, media ->
+            sessions.filter { it.roomId in media.streams && !it.cancelled }.mapTo(HashSet()) { it.start }.sorted()
+        }.stateIn(this)
         while (true) {
-            scope.launch {
-                launch { repository.refreshStreams(streamsCurrentFor) }
-                launch { repository.refreshRecordings(recordingsCurrentFor) }
-            }.join()
-            delay(1.minutes)
+            val now = clock.now()
+            val lastStart = starts.value.lastOrNull { it + afterStart <= now }
+            val maxAge = if (lastStart == null) streamsCurrentFor else minOf(streamsCurrentFor, now - lastStart)
+            scope.launch { mediaRepository.refreshStreams(maxAge) }.join()
+
+            val later = clock.now()
+            val nextStart = starts.value.firstOrNull { it + afterStart > later }
+            delay(if (nextStart == null) 1.minutes else minOf(1.minutes, nextStart + afterStart - later))
         }
     }
 }

@@ -28,6 +28,7 @@ import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -375,7 +376,7 @@ class EventViewModelTest {
     fun media_duringSession_isLive() = runTest {
         given(talk)
         val page = "https://streaming.media.ccc.de/40c3/fork"
-        media.serve(Media(mapOf(fork.id to StreamRoom(page, onAir = talk.id)), streamsLoaded = null, emptyMap()))
+        media.serve(Media(mapOf(fork.id to StreamRoom(page, isStreaming = true, onAir = talk.id)), streamsLoaded = null, emptyMap()))
         val viewModel = open("talk")
         assertEquals(MediaState.None, viewModel.content.media)
 
@@ -387,6 +388,22 @@ class EventViewModelTest {
         advanceTimeBy(1.minutes)
         runCurrent()
         assertEquals(MediaState.Live(page), viewModel.content.media)
+    }
+
+    @Test
+    fun media_loadedBetweenTwoMinutes_countsAtOnce() = runTest {
+        given(talk)
+        clock.advanceBy(talk.start + 10.minutes - clock.now())
+        val stream = StreamRoom("https://streaming.media.ccc.de/40c3/fork", isStreaming = true, onAir = null)
+        media.serve(Media(mapOf(fork.id to stream), streamsLoaded = null, emptyMap()))
+        val viewModel = open("talk")
+
+        // The screen still has the time of the last full minute.
+        clock.advanceBy(45.seconds)
+        media.refreshStreams()
+        runCurrent()
+
+        assertEquals(MediaState.RecordingPending, viewModel.content.media)
     }
 
     private fun given(vararg sessions: Session) {

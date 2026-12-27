@@ -57,7 +57,7 @@ internal class StoredDataContainer(
 
     override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 
-    override val mediaSync: MediaSync = MediaSync(mediaRepository, scope)
+    override val mediaSync: MediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
 
     override val walkingTimes: WalkingTimes
         get() = RoomPlaces.bundled.walkingTimes

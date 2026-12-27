@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class MediaTest {
     private val stage = RoomId("stage")
@@ -13,8 +14,12 @@ class MediaTest {
     private val talk = session("talk", "14:00", "15:00", room = "stage")
     private val unrecorded = talk.copy(recordingPlanned = false)
 
-    private fun media(loaded: String? = null, onAir: SessionId? = null, vararg recordings: Pair<SessionId, String>) =
-        Media(mapOf(stage to StreamRoom(url, onAir)), loaded?.let(::at), mapOf(*recordings))
+    private fun media(
+        loaded: String? = null,
+        onAir: SessionId? = null,
+        vararg recordings: Pair<SessionId, String>,
+        isStreaming: Boolean = true,
+    ) = Media(mapOf(stage to StreamRoom(url, isStreaming, onAir)), loaded?.let(::at), mapOf(*recordings))
 
     @Test
     fun media_beforeSession_namesTheStart() {
@@ -49,15 +54,36 @@ class MediaTest {
     }
 
     @Test
+    fun media_serverJustSaidNoStreamIsOn_isNotLiveEither() {
+        val before = media(loaded = "13:59", isStreaming = false)
+        val during = media(loaded = "14:05", isStreaming = false)
+
+        assertEquals(MediaState.RecordingPending, before.stateOf(talk, at("14:01")))
+        assertEquals(MediaState.RecordingPending, during.stateOf(talk, at("14:06")))
+        assertEquals(MediaState.Live(url), before.stateOf(talk, at("14:10")))
+    }
+
+    @Test
+    fun media_loadedAfterTheLastTickOfTheScreen_counts() {
+        val media = media(loaded = "14:05", onAir = null)
+
+        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:05") - 45.seconds))
+        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:05") - 90.seconds))
+        assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:05") - 91.seconds))
+    }
+
+    @Test
     fun media_clockSetBack_doesNotTrustTheFeed() {
         assertEquals(MediaState.Live(url), media(loaded = "14:30", onAir = null).stateOf(talk, at("14:10")))
     }
 
     @Test
-    fun media_otherSessionOnAir_isLive() {
-        val media = media(loaded = "14:01", onAir = SessionId("overrun"))
+    fun media_otherSessionOnAir_isLiveOnlyAroundTheStart() {
+        val overrun = SessionId("overrun")
 
-        assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:02")))
+        assertEquals(MediaState.Live(url), media("14:01", overrun).stateOf(talk, at("14:02")))
+        assertEquals(MediaState.Live(url), media("14:05", overrun).stateOf(talk, at("14:09")))
+        assertEquals(MediaState.RecordingPending, media("14:05", overrun).stateOf(talk, at("14:10")))
     }
 
     @Test
@@ -86,6 +112,14 @@ class MediaTest {
 
         listOf("13:00", "14:10", "16:00").forEach { assertEquals(MediaState.Recorded(page), media.stateOf(talk, at(it))) }
         assertEquals(MediaState.Recorded(page), media.stateOf(unrecorded.copy(cancelled = true), at("16:00")))
+    }
+
+    @Test
+    fun media_recordingThatNeverCame_isNoLongerAnnounced() {
+        val end = Instant.parse("2027-01-16T06:00:00+01:00")
+
+        assertEquals(MediaState.RecordingPending, media().stateOf(talk, end - 1.seconds))
+        assertEquals(MediaState.None, media().stateOf(talk, end))
     }
 
     @Test

@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -144,16 +146,17 @@ class NowRouteTest {
     @Test
     fun runningSessionOfThePlan_offersItsStream() {
         val page = "https://streaming.media.ccc.de/40c3/fork"
-        media.serve(Media(mapOf(fork.id to StreamRoom(page, onAir = null)), streamsLoaded = null, emptyMap()))
+        media.serve(Media(mapOf(fork.id to StreamRoom(page, isStreaming = true, onAir = null)), streamsLoaded = null, emptyMap()))
         runBlocking { media.refreshStreams() }
         showPlanned(clockAt("27T15:00"))
 
-        composeRule.onNodeWithText("On now in your plan").performClick()
-        assertEquals(listOf<Any>(planned.id), opened)
+        // The card at the top already shows the session, so there is no second one for the stream.
+        composeRule.onAllNodesWithText("Planned talk").assertCountEquals(1)
         composeRule.onNodeWithContentDescription("Watch stream, Planned talk").performClick()
         val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals(page, intent.dataString)
+        assertEquals(emptyList<Any>(), opened)
     }
 
     /** A new state takes a moment. Until then nothing is there, instead of a time that has passed. */

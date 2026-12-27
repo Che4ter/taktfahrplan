@@ -2,6 +2,7 @@ package app.taktfahrplan.core.ui
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -10,12 +11,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.MediaState
 
@@ -45,7 +48,8 @@ public fun MediaButton(
         shape = MaterialTheme.shapes.medium,
         colors = colors,
     ) {
-        Icon(painterResource(TaktfahrplanIcons.Play), contentDescription = null)
+        val size = with(LocalDensity.current) { 24.sp.toDp() }
+        Icon(painterResource(TaktfahrplanIcons.Play), contentDescription = null, Modifier.size(size))
         Text(text, Modifier.padding(start = 8.dp))
     }
 }

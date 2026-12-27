@@ -3,6 +3,9 @@ package app.taktfahrplan.core.data.network
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
+import app.taktfahrplan.core.testing.FakeClock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -45,7 +48,7 @@ class MediaFeedTest {
 
         // The rooms of the main stages, a stage of the podcasters, one of an assembly and one that the schedule lacks.
         assertEquals(8, streams.size)
-        assertEquals(StreamRoom(PAGE, onAir = null), streams[RoomId("fa2ed1b0-f982-59b5-88c5-34f18bfca97d")])
+        assertEquals(StreamRoom(PAGE, isStreaming = false, onAir = null), streams[RoomId("fa2ed1b0-f982-59b5-88c5-34f18bfca97d")])
     }
 
     @Test
@@ -142,7 +145,7 @@ class MediaFeedTest {
         server.enqueue(MockResponse(body = streams(room("fork"))))
         server.enqueue(MockResponse(headers = headersOf("ETag", "W/\"one\""), body = """{ "events": [] }"""))
 
-        assertEquals(MediaResult.Fresh(mapOf(RoomId("fork") to StreamRoom(PAGE, null)), etag = null), feed.streams())
+        assertEquals(MediaResult.Fresh(mapOf(RoomId("fork") to StreamRoom(PAGE, isStreaming = true, onAir = null)), etag = null), feed.streams())
         assertEquals(MediaResult.Fresh(emptyMap(), etag = "W/\"one\""), feed.recordings(etag = null))
     }
 
@@ -159,12 +162,52 @@ class MediaFeedTest {
 
     @Test
     fun load_errorOrOtherContent_isFailed() = runTest {
-        listOf(MockResponse(code = 500), MockResponse(body = "<html>Please log in</html>"), MockResponse(body = "{}")).forEach {
+        listOf(MockResponse(code = 500), MockResponse(body = "<html>Please log in</html>"), MockResponse(body = "7")).forEach {
             server.enqueue(it)
-            assertEquals(MediaResult.Failed, feed.streams())
+            assertEquals(MediaResult.Failed(), feed.streams())
             server.enqueue(it)
-            assertEquals(MediaResult.Failed, feed.recordings(etag = null))
+            assertEquals(MediaResult.Failed(), feed.recordings(etag = null))
         }
+    }
+
+    @Test
+    fun recordings_noListOfEvents_areNone() {
+        listOf("{}", """{ "events": null }""", """{ "events": [] }""").forEach { assertEquals(emptyMap(), parseRecordings(it)) }
+    }
+
+    @Test
+    fun streams_sameRoomTwice_theOneOnAirCounts() {
+        fun event(name: String, isStreaming: Boolean, current: String = "null") =
+            streams(room("stage", "https://streaming.media.ccc.de/$name/stage", current), streaming = isStreaming)
+                .removeSurrounding("[", "]")
+        val idle = event("idle", isStreaming = false)
+        val pausing = event("pausing", isStreaming = true)
+        val onAir = event("on-air", isStreaming = true, current = """{ "guid": "a" }""")
+
+        fun chosen(vararg events: String) =
+            parseStreams("[${events.joinToString()}]").values.single().url.substringAfter(".de/").substringBefore("/")
+        assertEquals("on-air", chosen(idle, pausing, onAir))
+        assertEquals("on-air", chosen(onAir, pausing, idle))
+        assertEquals("pausing", chosen(idle, pausing))
+    }
+
+    @Test
+    fun load_serverAsksForPatience_saysHowLong() = runTest {
+        val now = Instant.parse("2026-12-27T12:00:00Z")
+        val patient = HttpMediaFeed({ client }, server.url("/streams"), server.url("/recordings"), FakeClock(now))
+        val answers = mapOf("120" to 2.minutes, "Sun, 27 Dec 2026 12:10:00 GMT" to 10.minutes, "soon" to null)
+
+        answers.forEach { (header, pause) ->
+            server.enqueue(MockResponse(code = 503, headers = headersOf("Retry-After", header)))
+            assertEquals(MediaResult.Failed(pause), patient.streams())
+        }
+    }
+
+    @Test
+    fun load_hugeAnswer_isFailed() = runTest {
+        server.enqueue(MockResponse(body = "[" + " ".repeat(8 * 1024 * 1024) + "]"))
+
+        assertEquals(MediaResult.Failed(), feed.streams())
     }
 
     @Test
@@ -172,6 +215,6 @@ class MediaFeedTest {
         val offline = feed
         server.close()
 
-        assertEquals(MediaResult.Failed, offline.streams())
+        assertEquals(MediaResult.Failed(), offline.streams())
     }
 }

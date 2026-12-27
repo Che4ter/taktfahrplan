@@ -1,6 +1,10 @@
 package app.taktfahrplan.core.data.network
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.datetime.format.DateTimeComponents
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
@@ -19,6 +23,23 @@ internal fun requestFor(url: HttpUrl, etag: String?): Request {
         // OkHttp reads headers it does not send, such as those with umlauts. Without the ETag the feed comes in full.
     }
     return request.build()
+}
+
+/** How long the server wants to be left alone, or `null` if it does not say. */
+internal fun Response.retryAfter(now: Instant): Duration? {
+    val text = header("Retry-After") ?: return null
+    text.toLongOrNull()?.let { return it.seconds }
+    return try {
+        DateTimeComponents.Formats.RFC_1123.parse(text).toInstantUsingOffset() - now
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+/** The whole body, unless it has more than [maxBytes], which no answer of a sound server does. */
+internal fun Response.text(maxBytes: Long): String {
+    if (body.source().request(maxBytes + 1)) throw IOException("The answer is too large")
+    return body.string()
 }
 
 /** Runs the call and [read] on a thread of the client, and cancels the call together with the coroutine. */

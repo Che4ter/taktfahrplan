@@ -63,7 +63,13 @@ class NowScreenshotTest {
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
     fun nowScreen_stream() {
         val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
-        capture { Now(content("27T14:40", planOf(talks[1])).copy(streams = listOf(live))) }
+        capture { Now(content("27T14:40", planOf(talks[1])).withStreams(listOf(live))) }
+    }
+
+    @Test
+    fun nowScreen_streamOfTheNextEvent() {
+        val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
+        capture { Now(content("27T14:24", planOf(talks[0])).withStreams(listOf(live))) }
     }
 
     @Test
