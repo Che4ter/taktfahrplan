@@ -157,6 +157,12 @@ private fun SharedList(
         if (content.rows.any { it.planned == null }) {
             item(key = "state", contentType = "state") { StateChoice(content.state, onSetState) }
         }
+        val withoutRecording = content.withoutRecordingCount
+        if (withoutRecording > 0) {
+            item(key = "without recording", contentType = "note") {
+                Note(pluralStringResource(R.plurals.import_without_recording, withoutRecording, withoutRecording))
+            }
+        }
         items(content.rows, key = { "session ${it.id.value}" }, contentType = { "session" }) { row ->
             SharedRow(row, onSelect)
         }

@@ -61,7 +61,7 @@ public fun List<Session>.filteredBy(filter: ScheduleFilter, plan: Plan, rooms: M
             (filter.languages.isEmpty() || session.languages.isEmpty() ||
                 session.languages.any { it in filter.languages }) &&
             filter.matchesPlace(rooms[session.roomId]) &&
-            (!filter.onlyWithoutRecording || session.kind == SessionKind.MainStage && !session.recordingPlanned) &&
+            (!filter.onlyWithoutRecording || session.canOnlyBeSeenLive) &&
             (startsInWindow == null || startsInWindow(session.start)) &&
             (picked || taken.none { (start, end) -> session.start < end && start < session.end }) &&
             (words.isEmpty() || search.matches(session, rooms[session.roomId]))

@@ -11,7 +11,6 @@ import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.UnseenChange
@@ -185,7 +184,7 @@ private class Grouping(
         kind = session.kind,
         track = session.track,
         pick = plan.picks[session.id]?.state,
-        notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
+        recordingPlanned = session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
         turnedDown = session.repeatKey in plan.dismissed && session.id !in plan.picks,

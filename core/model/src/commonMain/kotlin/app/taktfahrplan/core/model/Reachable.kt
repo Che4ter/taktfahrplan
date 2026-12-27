@@ -97,7 +97,7 @@ private fun Session.isOpenTo(plan: Plan): Boolean {
 /** Lower is better. */
 private fun ReachableSession.score(now: Instant, plan: Plan): Duration {
     var score = session.start - now + walkOrZero
-    if (session.kind == SessionKind.MainStage && !session.recordingPlanned) score -= unrecordedBonus
+    if (session.canOnlyBeSeenLive) score -= unrecordedBonus
     if (plan.picks[session.id]?.state == PickState.Maybe) score -= maybeBonus
     return score
 }

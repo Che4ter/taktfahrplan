@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.TouchInjectionScope
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -240,6 +242,17 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_watchLaterStar_opensTheMenuAndChangesNothing() {
+        show(content)
+        composeRule.onNodeWithContentDescription("Plan “${over.title}”").performScrollTo().performClick()
+        assertTrue(events.isEmpty())
+
+        // A conflict has a button with the same text.
+        composeRule.onNode(hasText("Remove from plan") and isSelectable()).performClick()
+        assertEquals(listOf<Any?>(over to null), events)
+    }
+
+    @Test
     fun planScreen_noBrowser_saysSo() {
         val noBrowser = object : UriHandler {
             override fun openUri(uri: String) = throw IllegalArgumentException("No app for $uri")
@@ -347,6 +360,28 @@ class PlanScreenTest {
         composeRule.onNodeWithText("1 event fits").performClick()
         composeRule.onNodeWithText(fits.title).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits to PickState.Going), events)
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    @Test
+    fun planScreen_gapDraggedWhileItCloses_choosesOnce() {
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        repeat(2) { composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick() }
+        // Less than half of the way out.
+        composeRule.mainClock.advanceTimeBy(32)
+        composeRule.onNodeWithContentDescription("Drag handle").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
         assertEquals(listOf<Any?>(fits to PickState.Going), events)

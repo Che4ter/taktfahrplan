@@ -337,6 +337,17 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun change_newPicksToWatchLater_becomeMaybeWithoutARecording() = runTest {
+        val unrecorded = b.copy(recordingPlanned = false)
+        val subject = loaded(a, unrecorded)
+
+        subject.plan.change { it.withNewPicks(listOf(a, unrecorded), PickState.WatchLater) }
+
+        val expected = mapOf(a.id to PickState.WatchLater, b.id to PickState.Maybe)
+        assertEquals(expected, subject.plan.plan.first().picks.mapValues { it.value.state })
+    }
+
+    @Test
     fun change_nextFails_changesNothingAndIsNoStorageFailure() = runTest {
         val subject = loaded(a, b)
         subject.plan.setPick(a.id, PickState.Going)

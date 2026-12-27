@@ -187,7 +187,7 @@ private class Search(
             kind = session.kind,
             track = session.track,
             pick = plan.picks[session.id]?.state,
-            notRecorded = !session.recordingPlanned,
+            recordingPlanned = session.recordingPlanned,
             change = schedule.changes[session.id],
         )
     }

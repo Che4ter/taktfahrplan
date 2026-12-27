@@ -60,7 +60,7 @@ class SessionRowTest {
         track = Track.Hardware,
         colorMode = ColorMode.Kind,
         pick = null,
-        notRecorded = false,
+        recordingPlanned = true,
         repeatHint = null,
         cancelled = false,
     )
@@ -84,7 +84,7 @@ class SessionRowTest {
             title = "Celestial navigation with lots of math",
             speakers = "Trammell Hudson",
             pick = PickState.Going,
-            notRecorded = true,
+            recordingPlanned = false,
             change = moved,
         ),
         talk.copy(
@@ -140,7 +140,7 @@ class SessionRowTest {
         var opened = 0
         var picked = 0
         composeRule.setContent {
-            TaktfahrplanTheme { SessionRow(talk, onClick = { opened++ }, onPick = { picked++ }) }
+            TaktfahrplanTheme { SessionRow(talk, onClick = { opened++ }, onPick = { picked++ }, onSetPick = {}) }
         }
 
         composeRule.onNodeWithText(talk.title).performClick()
@@ -157,7 +157,7 @@ class SessionRowTest {
     @Test
     fun sessionRow_lead_isReadBeforeTheTime() {
         composeRule.setContent {
-            TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}, lead = { Text("Leave in 6 min") }) }
+            TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}, onSetPick = {}, lead = { Text("Leave in 6 min") }) }
         }
 
         val texts = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
@@ -166,7 +166,7 @@ class SessionRowTest {
 
     @Test
     fun sessionRow_screenReader_hearsThePlaceWithAComma() {
-        composeRule.setContent { TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}) } }
+        composeRule.setContent { TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}, onSetPick = {}) } }
 
         composeRule.onNodeWithContentDescription("14:20 to 15:00, distribute, B7", useUnmergedTree = true).assertExists()
     }
@@ -174,7 +174,7 @@ class SessionRowTest {
     @Test
     fun sessionRow_noLanguage_saysSo() {
         composeRule.setContent {
-            TaktfahrplanTheme { SessionRow(talk.copy(languages = emptyList()), onClick = {}, onPick = {}) }
+            TaktfahrplanTheme { SessionRow(talk.copy(languages = emptyList()), onClick = {}, onPick = {}, onSetPick = {}) }
         }
 
         composeRule.onNodeWithText(talk.title).assert(hasText("Language not set", substring = true))
@@ -185,7 +185,7 @@ class SessionRowTest {
         composeRule.setContent {
             TaktfahrplanTheme {
                 Column {
-                    (PickState.entries + null).forEach { SessionRow(talk.copy(title = "$it", pick = it), {}, {}) }
+                    (PickState.entries + null).forEach { SessionRow(talk.copy(title = "$it", pick = it), {}, {}, {}) }
                 }
             }
         }
@@ -203,7 +203,7 @@ class SessionRowTest {
         composeRule.setContent {
             TaktfahrplanTheme {
                 Column {
-                    SessionRow(talk.copy(kind = SessionKind.Workshop, notRecorded = true), {}, {})
+                    SessionRow(talk.copy(kind = SessionKind.Workshop, recordingPlanned = false), {}, {}, {})
                 }
             }
         }
@@ -214,7 +214,7 @@ class SessionRowTest {
     @Test
     fun sessionRow_cancelled_saysSoInText() {
         composeRule.setContent {
-            TaktfahrplanTheme { SessionRow(talk.copy(cancelled = true), onClick = {}, onPick = {}) }
+            TaktfahrplanTheme { SessionRow(talk.copy(cancelled = true), onClick = {}, onPick = {}, onSetPick = {}) }
         }
 
         composeRule.onNodeWithText(talk.title).assert(hasText("Cancelled"))
@@ -236,7 +236,7 @@ class SessionRowTest {
             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            samples.forEach { SessionRow(it, onClick = {}, onPick = {}) }
+            samples.forEach { SessionRow(it, onClick = {}, onPick = {}, onSetPick = {}) }
         }
     }
 }
