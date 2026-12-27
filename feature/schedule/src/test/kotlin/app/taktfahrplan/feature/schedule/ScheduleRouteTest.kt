@@ -1,6 +1,9 @@
 package app.taktfahrplan.feature.schedule
 
+import android.content.Context
 import android.os.Looper
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
@@ -28,8 +31,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.PickState
@@ -79,10 +85,11 @@ class ScheduleRouteTest {
         plan: PlanRepository = FakePlanRepository(schedule),
         clock: FakeClock = this.clock,
         view: ScheduleView = ScheduleView.List,
+        settings: FakeSettingsRepository = FakeSettingsRepository(),
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel =
-            ScheduleViewModel(schedule, plan, FakeSettingsRepository(), clock, SavedStateHandle(), Dispatchers.Main)
+            ScheduleViewModel(schedule, plan, settings, clock, SavedStateHandle(), Dispatchers.Main)
         viewModel.setView(view)
         setContent {
             val back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
@@ -180,6 +187,85 @@ class ScheduleRouteTest {
         assertEquals(PickState.Maybe, pickOf(plan, "running"))
         composeRule.onNodeWithText("Marked as maybe").assertIsDisplayed()
         assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun swipe_bothWays_keepsTheRowAndCanBeUndone() {
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        assertEquals(PickState.Going, pickOf(plan, "running"))
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals(PickState.Maybe, pickOf(plan, "running"))
+        composeRule.onNodeWithText("Running talk").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Undo").performClick()
+        assertEquals(PickState.Going, pickOf(plan, "running"))
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun longPress_no_takesTheSessionOutOfTheList() {
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Running talk").assertDoesNotExist()
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.onNodeWithText("Running talk").assertIsDisplayed()
+    }
+
+    @Test
+    fun firstList_nudgesOnce() {
+        val settings = FakeSettingsRepository()
+        composeRule.mainClock.autoAdvance = false
+        show(settings = settings)
+
+        val seen = mutableSetOf<String>()
+        repeat(400) {
+            composeRule.mainClock.advanceTimeByFrame()
+            listOf("Going", "Maybe").filterTo(seen) { composeRule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        }
+
+        assertEquals(setOf("Going", "Maybe"), seen)
+        assertTrue(runBlocking { settings.settings.first() }.swipeHintShown)
+    }
+
+    @Test
+    fun firstCalendar_saysHowToGetTheChoicesOnce() {
+        val settings = FakeSettingsRepository()
+        show(view = ScheduleView.Calendar, settings = settings)
+        composeRule.onNodeWithText("Press and hold for all choices").assertIsDisplayed()
+
+        composeRule.mainClock.advanceTimeBy(11_000)
+
+        composeRule.onNodeWithText("Press and hold for all choices").assertDoesNotExist()
+        assertTrue(runBlocking { settings.settings.first() }.longPressHintShown)
+    }
+
+    @Test
+    fun hints_screenReaderOn_areLeftOut() {
+        val manager = ApplicationProvider.getApplicationContext<Context>().getSystemService(AccessibilityManager::class.java)
+        shadowOf(manager).setTouchExplorationEnabled(true)
+        show(view = ScheduleView.Calendar)
+
+        composeRule.onNodeWithText("Press and hold for all choices").assertDoesNotExist()
+    }
+
+    @Test
+    fun firstList_withoutAnimations_saysHowToSwipe() {
+        val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        show()
+
+        composeRule.onNodeWithText("Swipe right for Going, left for Maybe").assertIsDisplayed()
     }
 
     @Test

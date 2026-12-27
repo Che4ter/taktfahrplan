@@ -22,6 +22,7 @@ import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.congressDayOf
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -71,9 +73,10 @@ class ScheduleViewModel(
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<ScheduleUiState> =
-        combine(shown, refreshing, picks.lastChange) { state, refreshing, lastChange ->
+        combine(shown, refreshing, picks.lastChange, settingsRepository.settings) { state, refreshing, lastChange, settings ->
             when (state) {
-                is ScheduleUiState.Content -> state.copy(refreshing = refreshing, lastChange = lastChange)
+                is ScheduleUiState.Content ->
+                    state.copy(refreshing = refreshing, lastChange = lastChange, hint = settings.hintFor(state))
                 is ScheduleUiState.Offline -> state.copy(retrying = refreshing || state.retrying)
                 ScheduleUiState.Loading -> state
             }
@@ -150,6 +153,29 @@ class ScheduleViewModel(
         viewModelScope.launch { picks.set(id, pick) }
     }
 
+    /** Turns down the session and its repeats, which also takes it out of the plan. */
+    internal fun turnDown(id: SessionId) {
+        viewModelScope.launch {
+            val session = scheduleRepository.sessions.first().find { it.id == id } ?: return@launch
+            picks.turnDown(id, session.repeatKey)
+        }
+    }
+
+    internal fun onHintShown(hint: PickHint) {
+        viewModelScope.launch {
+            try {
+                settingsRepository.update {
+                    when (hint) {
+                        PickHint.Swipe -> it.copy(swipeHintShown = true)
+                        PickHint.LongPress -> it.copy(longPressHintShown = true)
+                    }
+                }
+            } catch (_: StorageException) {
+                // The hint comes again next time, which does no harm.
+            }
+        }
+    }
+
     internal fun undo() {
         viewModelScope.launch { picks.undo() }
     }
@@ -177,6 +203,11 @@ class ScheduleViewModel(
             }
         }
     }
+}
+
+private fun Settings.hintFor(state: ScheduleUiState.Content): PickHint? = when {
+    state.calendar == null -> PickHint.Swipe.takeIf { !swipeHintShown }
+    else -> PickHint.LongPress.takeIf { !longPressHintShown }
 }
 
 private class Sources(

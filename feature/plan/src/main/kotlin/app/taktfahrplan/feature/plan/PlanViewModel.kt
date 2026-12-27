@@ -26,6 +26,8 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.WalkingTimes
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.nearestCongressDay
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,8 +38,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /** The visitor's plan for one day, with its conflicts, walks and gaps. */
 class PlanViewModel(
@@ -92,7 +92,11 @@ class PlanViewModel(
     }
 
     /** Plans a session that fits a gap. */
-    fun attend(id: SessionId) = edit { set(id, PickState.Going) }
+    /** Plans the session as [pick], or removes it from the plan if that is `null`. */
+    fun setPick(id: SessionId, pick: PickState?) = edit { set(id, pick) }
+
+    /** Turns down [session] and its repeats. */
+    fun turnDown(session: Session) = edit { turnDown(session.id, session.repeatKey) }
 
     fun removePick(id: SessionId) = edit { remove(id) }
 

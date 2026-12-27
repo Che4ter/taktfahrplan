@@ -22,6 +22,8 @@ private val colorMode = stringPreferencesKey("color_mode")
 private val reminders = booleanPreferencesKey("reminders")
 private val positioning = booleanPreferencesKey("positioning")
 private val assistant = booleanPreferencesKey("assistant")
+private val swipeHintShown = booleanPreferencesKey("swipe_hint_shown")
+private val longPressHintShown = booleanPreferencesKey("long_press_hint_shown")
 
 /** Keeps the settings in a preferences file. What it lacks has the default value. */
 internal class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -52,6 +54,8 @@ private fun Preferences.toSettings(): Settings {
         reminders = this[reminders] ?: defaults.reminders,
         positioning = this[positioning] ?: defaults.positioning,
         assistant = this[assistant] ?: defaults.assistant,
+        swipeHintShown = this[swipeHintShown] ?: defaults.swipeHintShown,
+        longPressHintShown = this[longPressHintShown] ?: defaults.longPressHintShown,
     )
 }
 
@@ -60,4 +64,6 @@ private fun MutablePreferences.set(settings: Settings) {
     this[reminders] = settings.reminders
     this[positioning] = settings.positioning
     this[assistant] = settings.assistant
+    this[swipeHintShown] = settings.swipeHintShown
+    this[longPressHintShown] = settings.longPressHintShown
 }

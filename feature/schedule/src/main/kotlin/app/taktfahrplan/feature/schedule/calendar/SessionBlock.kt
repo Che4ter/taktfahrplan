@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.ui.PickMenuState
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.pickActions
@@ -42,8 +44,8 @@ import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
-import app.taktfahrplan.core.ui.R as CoreUiR
 import kotlin.math.max
+import app.taktfahrplan.core.ui.R as CoreUiR
 
 /** One session in the calendar. A tap opens it, a long press puts it into the plan or takes it out. */
 @Composable
@@ -55,6 +57,7 @@ internal fun SessionBlock(
     onClick: () -> Unit,
     onTogglePick: () -> Unit,
     onSetPick: (PickState?) -> Unit,
+    onTurnDown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val row = item.row
@@ -69,7 +72,7 @@ internal fun SessionBlock(
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
     val description = spokenText(row, time)
     val pick = stringResource(pickName(row.pick))
-    val actions = pickActions(row.pick, onSetPick)
+    val actions = pickActions(row.menuState, onSetPick, onTurnDown)
     Spacer(
         modifier
             .combinedClickable(
@@ -89,6 +92,9 @@ internal fun SessionBlock(
             .drawBehind { with(painter) { draw(state.cardness, hiddenAbove) } },
     )
 }
+
+private val ScheduleRow.menuState: PickMenuState
+    get() = PickMenuState(pick, cancelled, hasRecording = kind == SessionKind.MainStage && !notRecorded, turnedDown)
 
 @Composable
 @ReadOnlyComposable

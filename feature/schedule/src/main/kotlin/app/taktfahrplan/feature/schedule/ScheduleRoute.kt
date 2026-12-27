@@ -35,6 +35,8 @@ fun ScheduleRoute(
         onToggleEarlier = viewModel::toggleEarlier,
         onTogglePick = viewModel::togglePick,
         onSetPick = viewModel::setPick,
+        onTurnDown = viewModel::turnDown,
+        onHintShown = viewModel::onHintShown,
         onUndo = viewModel::undo,
         onChangeShown = viewModel::onChangeShown,
         modifier = modifier,

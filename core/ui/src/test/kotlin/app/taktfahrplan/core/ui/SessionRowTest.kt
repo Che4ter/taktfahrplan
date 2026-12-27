@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
@@ -17,12 +16,10 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
@@ -134,50 +131,6 @@ class SessionRowTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         assertEquals(1 to 1, opened to picked)
-    }
-
-    @Test
-    fun sessionRow_longPress_offersTheOtherPicks() {
-        var opened = 0
-        var picked = 0
-        var chosen: PickState? = null
-        composeRule.setContent {
-            TaktfahrplanTheme {
-                SessionRow(
-                    state = talk.copy(pick = PickState.Going),
-                    onClick = { opened++ },
-                    onPick = { picked++ },
-                    onSetPick = { chosen = it },
-                )
-            }
-        }
-
-        composeRule.onNodeWithText(talk.title).performTouchInput { longClick() }
-        composeRule.onNodeWithText("Remove from plan").assertHasClickAction()
-        composeRule.onNodeWithText("Going").assertDoesNotExist()
-        composeRule.onNodeWithText("Maybe").performClick()
-        assertEquals(PickState.Maybe, chosen)
-        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
-
-        composeRule.onNodeWithContentDescription("Plan “${talk.title}”").performTouchInput { longClick() }
-        composeRule.onNodeWithText("Watch later").performClick()
-        assertEquals(PickState.WatchLater, chosen)
-        assertEquals(0 to 0, opened to picked)
-    }
-
-    @Test
-    fun sessionRow_screenReader_hasTheOtherPicksAsActions() {
-        var chosen: PickState? = PickState.Going
-        composeRule.setContent {
-            TaktfahrplanTheme {
-                SessionRow(talk.copy(pick = PickState.Going), onClick = {}, onPick = {}, onSetPick = { chosen = it })
-            }
-        }
-
-        val actions = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Maybe", "Watch later", "Remove from plan"), actions.map { it.label })
-        composeRule.runOnIdle { actions.last().action() }
-        assertEquals(null, chosen)
     }
 
     @Test

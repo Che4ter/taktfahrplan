@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +28,9 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -104,7 +109,7 @@ class PlanScreenTest {
     @Config(qualifiers = "w411dp-h500dp-420dpi")
     fun gapSheet_light() {
         composeRule.setContent {
-            TaktfahrplanTheme { Surface { GapSheetContent(firstGap(), ColorMode.Kind, onAttend = {}, onOpenSession = {}) } }
+            TaktfahrplanTheme { Surface { GapSheetContent(firstGap(), ColorMode.Kind, onSetPick = { _, _ -> }, onTurnDown = {}, onOpenSession = {}) } }
         }
         composeRule.capture()
     }
@@ -195,8 +200,24 @@ class PlanScreenTest {
         composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf<Any?>(fits.id), events)
+        assertEquals(listOf<Any?>(fits.id to PickState.Going), events)
         composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    @Test
+    fun planScreen_gap_offersEveryChoiceAndTheSwipes() {
+        show(content)
+        listOf<TouchInjectionScope.() -> Unit>({ swipeLeft() }, { swipeRight() }).forEach { swipe ->
+            composeRule.onNodeWithText("1 event fits").performClick()
+            composeRule.onNodeWithText(fits.title).performTouchInput(swipe)
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits.id to PickState.Maybe, fits.id to PickState.Going, fits), events)
     }
 
     @Test
@@ -300,7 +321,8 @@ class PlanScreenTest {
         PlanScreen(
             uiState = uiState,
             onSelectDay = events::add,
-            onAttend = events::add,
+            onSetPick = { id, pick -> events += id to pick },
+            onTurnDown = events::add,
             onRemovePick = events::add,
             onApply = events::add,
             onSaveOwn = events::add,

@@ -40,8 +40,8 @@ internal fun HourSheet(
     hour: HourItem,
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
     onUnfold: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -56,7 +56,7 @@ internal fun HourSheet(
         Unit
     }
     ModalBottomSheet(onDismiss, sheetState = sheet, shape = MaterialTheme.shapes.large) {
-        HourSheetContent(hour, colorMode, { leaveWith { onOpenSession(it) } }, onTogglePick, onSetPick, { leaveWith(onUnfold) })
+        HourSheetContent(hour, colorMode, { leaveWith { onOpenSession(it) } }, onSetPick, onTurnDown, { leaveWith(onUnfold) })
     }
 }
 
@@ -65,8 +65,8 @@ internal fun HourSheetContent(
     hour: HourItem,
     colorMode: ColorMode,
     onOpenSession: (SessionId) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
     onUnfold: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -79,8 +79,9 @@ internal fun HourSheetContent(
             SessionRow(
                 state = rowState(row, colorMode, isRunning = true),
                 onClick = { onOpenSession(row.id) },
-                onPick = { onTogglePick(row.id) },
+                onPick = { onSetPick(row.id, PickState.Going) },
                 onSetPick = { onSetPick(row.id, it) },
+                onTurnDown = { onTurnDown(row.id) },
             )
         }
         item(key = "title") {

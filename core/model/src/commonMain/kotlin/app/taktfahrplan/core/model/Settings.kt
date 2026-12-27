@@ -10,4 +10,8 @@ public data class Settings(
     val positioning: Boolean = false,
     /** Whether an assistant may use the app. */
     val assistant: Boolean = false,
+    /** Whether the app has once shown that a session in a list can be swiped. */
+    val swipeHintShown: Boolean = false,
+    /** The same for the long press on a session in the calendar. */
+    val longPressHintShown: Boolean = false,
 )

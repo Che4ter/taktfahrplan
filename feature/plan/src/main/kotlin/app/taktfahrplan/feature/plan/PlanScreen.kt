@@ -39,8 +39,10 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlanSuggestion
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.PickSnackbarHost
@@ -58,7 +60,8 @@ import app.taktfahrplan.core.ui.R as UiR
 internal fun PlanScreen(
     uiState: PlanUiState,
     onSelectDay: (CongressDay) -> Unit,
-    onAttend: (SessionId) -> Unit,
+    onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
     onRemovePick: (SessionId) -> Unit,
     onApply: (PlanSuggestion) -> Unit,
     onSaveOwn: (PlanItem.Own) -> Unit,
@@ -111,7 +114,8 @@ internal fun PlanScreen(
         GapSheet(
             gap = gap,
             colorMode = content.colorMode,
-            onAttend = onAttend,
+            onSetPick = onSetPick,
+            onTurnDown = onTurnDown,
             onOpenSession = onOpenSession,
             onClosed = { openGap = null },
         )
@@ -258,7 +262,7 @@ private fun EmptyDay(hasOpen: Boolean, onOpenShortlist: () -> Unit) {
     }
 }
 
-/** A session as in every other list, with its star. */
+/** A session as in every other list. Without [onSetPick] its star is all it offers. */
 @Composable
 internal fun EventRow(
     event: PlannedEvent,
@@ -267,6 +271,8 @@ internal fun EventRow(
     onClick: () -> Unit,
     onPick: () -> Unit,
     modifier: Modifier = Modifier,
+    onSetPick: ((PickState?) -> Unit)? = null,
+    onTurnDown: (() -> Unit)? = null,
 ) {
     val session = event.session
     SessionRow(
@@ -287,5 +293,7 @@ internal fun EventRow(
         onClick = onClick,
         onPick = onPick,
         modifier = modifier,
+        onSetPick = onSetPick,
+        onTurnDown = onTurnDown,
     )
 }

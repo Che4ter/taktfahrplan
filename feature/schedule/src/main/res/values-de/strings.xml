@@ -137,4 +137,7 @@
     <string name="calendar_zoom_out">Herauszoomen</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->
     <string name="calendar_time">Tageszeit</string>
+    <!-- Shown once: how to plan a session from the list and from the calendar. Going and Maybe are the names of the choices. -->
+    <string name="hint_swipe">Nach rechts wischen für Dabei, nach links für Vielleicht</string>
+    <string name="hint_long_press">Gedrückt halten für alle Möglichkeiten</string>
 </resources>

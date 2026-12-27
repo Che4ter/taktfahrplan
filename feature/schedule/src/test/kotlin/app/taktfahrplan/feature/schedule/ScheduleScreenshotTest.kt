@@ -5,6 +5,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -29,6 +31,7 @@ import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultUtils.matchesCheck
@@ -106,6 +109,22 @@ class ScheduleScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h780dp-420dpi")
+    fun scheduleScreen_menuOverTheList() = captureMenu()
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h780dp-night-420dpi", fontScale = 2f)
+    fun scheduleScreen_menuOverTheList_fontScale200Dark() = captureMenu()
+
+    @OptIn(ExperimentalRoborazziApi::class) // reason: the only way to capture a popup with what is below it
+    private fun captureMenu() {
+        composeRule.setContent { TaktfahrplanTheme { Schedule(content()) } }
+        composeRule.onNodeWithText("Glory Nails").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        captureScreenRoboImage()
+    }
+
+    @Test
     fun scheduleScreen_firstStartOffline() = capture {
         Schedule(ScheduleUiState.Offline(SyncError.Offline, retrying = false))
     }
@@ -163,6 +182,8 @@ class ScheduleScreenshotTest {
             onToggleEarlier = {},
             onTogglePick = {},
             onSetPick = { _, _ -> },
+            onTurnDown = {},
+            onHintShown = {},
             onUndo = {},
             onChangeShown = {},
         )

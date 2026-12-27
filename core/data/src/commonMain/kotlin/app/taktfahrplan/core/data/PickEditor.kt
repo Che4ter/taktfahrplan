@@ -50,6 +50,20 @@ public class PickEditor(private val repository: PlanRepository) {
     /** Turns down all sessions with this [repeatKey]. */
     public suspend fun dismiss(repeatKey: String): Boolean = edit(PlanEdit.Dismissed) { repository.dismiss(repeatKey) }
 
+    /**
+     * Turns down the session with this [id] and its repeats, which share [repeatKey]. It leaves the plan, but repeats
+     * that are picked themselves stay in it.
+     */
+    public suspend fun turnDown(id: SessionId, repeatKey: String): Boolean = change(
+        write = { plan ->
+            // Both at once or nothing.
+            val next = plan.copy(picks = plan.picks - id, dismissed = plan.dismissed + repeatKey)
+            if (next != plan) repository.restore(PlanSnapshot(next))
+            next != plan
+        },
+        report = { number, _ -> PickChange.Edited(number, PlanEdit.Dismissed) },
+    )
+
     /** Applies [suggestion] as a whole. */
     public suspend fun apply(suggestion: PlanSuggestion): Boolean = edit(PlanEdit.Resolved) { repository.apply(suggestion) }
 

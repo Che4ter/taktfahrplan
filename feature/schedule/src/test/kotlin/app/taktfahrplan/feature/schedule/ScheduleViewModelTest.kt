@@ -254,6 +254,45 @@ class ScheduleViewModelTest {
     }
 
     @Test
+    fun turnDown_pickedSession_leavesTheListUntilUndone() = runTest(dispatcher) {
+        val screen = Screen(this)
+        val id = SessionId("d2")
+        screen.act { setPick(id, PickState.Maybe) }
+
+        screen.act { turnDown(id) }
+        assertTrue(screen.plan.plan.first().picks.isEmpty())
+        assertTrue("d2" !in screen.ids)
+
+        screen.act { undo() }
+        assertEquals(PickState.Maybe, screen.content.listGroups.first().rows.first().pick)
+    }
+
+    @Test
+    fun hint_ofEachView_isGivenOnce() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.act { setView(ScheduleView.List) }
+        assertEquals(PickHint.Swipe, screen.content.hint)
+        screen.act { onHintShown(PickHint.Swipe) }
+        assertNull(screen.content.hint)
+
+        screen.act { setView(ScheduleView.Calendar) }
+        assertEquals(PickHint.LongPress, screen.content.hint)
+        screen.act { onHintShown(PickHint.LongPress) }
+        assertNull(screen.content.hint)
+        assertTrue(screen.settings.settings.first().run { swipeHintShown && longPressHintShown })
+    }
+
+    @Test
+    fun hint_storageFails_staysForTheNextTime() = runTest(dispatcher) {
+        val screen = Screen(this)
+        screen.settings.failing = true
+
+        screen.act { onHintShown(checkNotNull(screen.content.hint)) }
+
+        assertNotNull(screen.content.hint)
+    }
+
+    @Test
     fun onChangeShown_lastChange_isGone() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.act { togglePick(SessionId("d2")) }

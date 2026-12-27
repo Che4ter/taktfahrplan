@@ -3,6 +3,8 @@ package app.taktfahrplan.core.ui
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,8 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
@@ -26,13 +27,17 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,6 +49,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -75,11 +81,21 @@ public data class SessionRowState(
     /** When the session runs again. */
     val repeatHint: String?,
     val cancelled: Boolean,
+    /** Whether the visitor turned the session down, and the list shows it all the same. */
+    val turnedDown: Boolean = false,
 )
 
+private fun SessionRowState.toMenuState() =
+    PickMenuState(pick, cancelled, hasRecording = kind == SessionKind.MainStage && !notRecorded, turnedDown)
+
 /**
- * One session in a list. The row opens it, the button at the end puts it into the plan.
- * With [onSetPick] a long press offers the other states of the plan, and screen readers get them as actions of the row.
+ * One session in a list. The row opens it, the star at the end puts it into the plan.
+ *
+ * With [onSetPick] there are more choices, each of them with its name: a menu after a long press or a tap on a star that
+ * is set, and the actions of screen readers. A swipe to the right plans the session and one to the left marks it as a
+ * maybe. Without [onTurnDown] the menu does not offer to turn it down.
+ *
+ * With [nudge] the row moves aside by itself once to show what a swipe does, and calls [onNudged].
  */
 @Composable
 public fun SessionRow(
@@ -88,20 +104,49 @@ public fun SessionRow(
     onPick: () -> Unit,
     modifier: Modifier = Modifier,
     onSetPick: ((PickState?) -> Unit)? = null,
+    onTurnDown: (() -> Unit)? = null,
+    nudge: Boolean = false,
+    onNudged: () -> Unit = {},
 ) {
+    if (onSetPick == null) {
+        RowSurface(state, onClick, starAction = null, onStar = onPick, actions = emptyList(), modifier)
+        return
+    }
+    val menuState = state.toMenuState()
+    val actions = pickActions(menuState, onSetPick, onTurnDown)
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    val longPress = if (onSetPick == null) {
-        Modifier
-    } else {
-        Modifier.onLongPress {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            menuOpen = true
-        }
+    // A pick is not lost by accident, and a cancelled session cannot be planned.
+    val opensMenu = state.pick != null || state.cancelled && actions.isNotEmpty()
+    SwipeToPick(state.pick, enabled = !state.cancelled, onSetPick, nudge, onNudged, modifier) {
+        RowSurface(
+            state = state,
+            onClick = onClick,
+            starAction = stringResource(if (opensMenu) R.string.pick_action_choose else R.string.pick_action_plan),
+            onStar = { if (opensMenu) menuOpen = true else onPick() },
+            actions = actions,
+            modifier = Modifier.onLongPress {
+                if (actions.isNotEmpty()) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuOpen = true
+                }
+            },
+        ) { PickMenu(menuOpen, menuState, onSetPick, onTurnDown, onDismiss = { menuOpen = false }) }
     }
-    val pickActions = if (onSetPick == null) emptyList() else pickActions(state.pick, onSetPick)
+}
+
+@Composable
+private fun RowSurface(
+    state: SessionRowState,
+    onClick: () -> Unit,
+    starAction: String?,
+    onStar: () -> Unit,
+    actions: List<CustomAccessibilityAction>,
+    modifier: Modifier = Modifier,
+    menu: @Composable () -> Unit = {},
+) {
     Surface(
-        modifier = modifier.fillMaxWidth().then(longPress),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -114,7 +159,7 @@ public fun SessionRow(
                         role = Role.Button,
                         onClick = onClick,
                     )
-                    .semantics { customActions = pickActions }
+                    .semantics { customActions = actions }
                     .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -122,56 +167,26 @@ public fun SessionRow(
                 SessionTexts(state, Modifier.weight(1f))
             }
             Box(Modifier.padding(top = 10.dp, end = 10.dp)) {
-                PickButton(title = state.title, pick = state.pick, onClick = onPick)
-                if (onSetPick != null) {
-                    PickMenu(menuOpen, state.pick, onSetPick, onDismiss = { menuOpen = false })
-                }
+                PickButton(title = state.title, pick = state.pick, action = starAction, onClick = onStar)
+                menu()
             }
         }
     }
 }
 
 /** Also reacts to a press on a child that is clickable itself, which then gets no click. */
-private fun Modifier.onLongPress(action: () -> Unit): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
-        action()
-        do {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            event.changes.forEach { it.consume() }
-        } while (event.changes.any { it.pressed })
-    }
-}
-
-/** What a session with this [pick] can change to, with `null` for leaving the plan. */
-private fun otherPicks(pick: PickState?): List<PickState?> = PickState.entries.plus(null).filter { it != pick }
-
-@StringRes
-private fun pickAction(pick: PickState?) = if (pick == null) R.string.pick_remove else pickName(pick)
-
-/** What screen readers offer to change the [pick] of a session. */
 @Composable
-public fun pickActions(pick: PickState?, onSetPick: (PickState?) -> Unit): List<CustomAccessibilityAction> =
-    otherPicks(pick).map { other ->
-        CustomAccessibilityAction(stringResource(pickAction(other))) {
-            onSetPick(other)
-            true
-        }
-    }
-
-@Composable
-private fun PickMenu(expanded: Boolean, pick: PickState?, onSetPick: (PickState?) -> Unit, onDismiss: () -> Unit) {
-    DropdownMenu(expanded, onDismissRequest = onDismiss) {
-        otherPicks(pick).forEach { other ->
-            DropdownMenuItem(
-                text = { Text(stringResource(pickAction(other))) },
-                onClick = {
-                    onDismiss()
-                    onSetPick(other)
-                },
-                leadingIcon = { Icon(painterResource(pickIcon(other)), contentDescription = null) },
-            )
+private fun Modifier.onLongPress(action: () -> Unit): Modifier {
+    val currentAction by rememberUpdatedState(action)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
+            currentAction()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
         }
     }
 }
@@ -261,7 +276,13 @@ private fun Detail(
 }
 
 @Composable
-private fun PickButton(title: String, pick: PickState?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PickButton(
+    title: String,
+    pick: PickState?,
+    action: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = TaktfahrplanTheme.colors
     val container by animateColorAsState(
         targetValue = when (pick) {
@@ -272,14 +293,21 @@ private fun PickButton(title: String, pick: PickState?, onClick: () -> Unit, mod
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "pick",
     )
+    val roundness by animateFloatAsState(
+        targetValue = if (pick == null) 0f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "roundness",
+    )
     val description = stringResource(R.string.session_pick, title)
     val state = stringResource(pickName(pick))
+    val shapes = MaterialTheme.shapes
     OutlinedIconButton(
         onClick = onClick,
-        shapes = IconButtonShapes(MaterialTheme.shapes.medium, pressedShape = MaterialTheme.shapes.extraSmall),
+        shapes = IconButtonShapes(between(shapes.medium, shapes.large, roundness), pressedShape = shapes.extraSmall),
         modifier = modifier.size(48.dp).semantics {
             contentDescription = description
             stateDescription = state
+            if (action != null) onClick(label = action, action = null)
         },
         colors = IconButtonDefaults.outlinedIconButtonColors(
             containerColor = container,
@@ -287,9 +315,34 @@ private fun PickButton(title: String, pick: PickState?, onClick: () -> Unit, mod
         ),
         border = BorderStroke(2.dp, colors.planOutline).takeIf { pick == PickState.Maybe },
     ) {
-        Icon(painterResource(pickIcon(pick)), contentDescription = null)
+        Icon(painterResource(pickIcon(pick)), contentDescription = null, Modifier.popWith(pick))
     }
 }
+
+private fun between(start: CornerBasedShape, end: CornerBasedShape, fraction: Float): Shape =
+    start.lerp(end, fraction) as? Shape ?: end
+
+/** Grows for a moment whenever the session gets another [pick], but not when the row appears. */
+@Composable
+private fun Modifier.popWith(pick: PickState?): Modifier {
+    val scale = remember { Animatable(1f) }
+    val before = remember { arrayOf(pick) }
+    val motion = MaterialTheme.motionScheme
+    LaunchedEffect(pick) {
+        val changed = pick != before[0]
+        before[0] = pick
+        if (changed && pick != null) {
+            scale.animateTo(POP_SCALE, motion.fastEffectsSpec())
+            scale.animateTo(1f, motion.fastSpatialSpec())
+        }
+    }
+    return graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
+private const val POP_SCALE = 1.35f
 
 /** The icon of a [pick], or of a session that is not in the plan. */
 @DrawableRes

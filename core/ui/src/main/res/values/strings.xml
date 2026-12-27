@@ -56,6 +56,16 @@
     <string name="pick_watch_later">Watch later</string>
     <string name="pick_none">Not planned</string>
     <string name="pick_remove">Remove from plan</string>
+    <!-- In the menu of a session: turns it down, so that the schedule hides it and its repeats -->
+    <string name="pick_no">No</string>
+    <!-- In the menu, for sessions that will be recorded -->
+    <string name="pick_menu_watch_later">Watch later</string>
+    <!-- Behind a row that is swiped to the state it already has -->
+    <string name="pick_already_going">Already going</string>
+    <string name="pick_already_maybe">Already maybe</string>
+    <!-- Read out for the star of a session, as what a tap does -->
+    <string name="pick_action_plan">Add to plan</string>
+    <string name="pick_action_choose">Show choices</string>
     <string name="open_settings">Settings</string>
     <!-- Shown for a few seconds after a session changed in the plan, with a button to undo it -->
     <string name="pick_changed_going">Added to your plan</string>

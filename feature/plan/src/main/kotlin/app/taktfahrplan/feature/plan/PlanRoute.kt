@@ -23,7 +23,8 @@ fun PlanRoute(
     PlanScreen(
         uiState = uiState,
         onSelectDay = viewModel::selectDay,
-        onAttend = viewModel::attend,
+        onSetPick = viewModel::setPick,
+        onTurnDown = viewModel::turnDown,
         onRemovePick = viewModel::removePick,
         onApply = viewModel::applySuggestion,
         onSaveOwn = viewModel::saveOwn,

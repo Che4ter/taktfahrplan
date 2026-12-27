@@ -138,4 +138,7 @@
     <string name="calendar_zoom_out">Zoom out</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->
     <string name="calendar_time">Time of day</string>
+    <!-- Shown once: how to plan a session from the list and from the calendar. Going and Maybe are the names of the choices. -->
+    <string name="hint_swipe">Swipe right for Going, left for Maybe</string>
+    <string name="hint_long_press">Press and hold for all choices</string>
 </resources>

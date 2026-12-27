@@ -247,11 +247,28 @@ class PickEditorTest {
     }
 
     @Test
+    fun turnDown_pickedSession_leavesThePlanUntilUndone() = runTest {
+        editor.set(talk, PickState.Maybe)
+        editor.set(other, PickState.Going)
+
+        assertTrue(editor.turnDown(talk, "yoga"))
+        assertEquals(PlanEdit.Dismissed, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        assertEquals(setOf(other), repository.plan.first().picks.keys)
+        assertEquals(setOf("yoga"), repository.plan.first().dismissed)
+        assertFalse(editor.turnDown(talk, "yoga"))
+
+        editor.undo()
+        assertEquals(PickState.Maybe, stateOf(talk))
+        assertEquals(emptySet(), repository.plan.first().dismissed)
+    }
+
+    @Test
     fun everyEdit_storageFails_isReported() = runTest {
         val suggestion = PlanSuggestion(keep = emptySet(), watchLater = emptySet(), drop = setOf(talk))
         val edits = listOf<suspend () -> Boolean>(
             { editor.set(talk, PickState.Going) },
             { editor.dismiss("yoga") },
+            { editor.turnDown(talk, "yoga") },
             { editor.apply(suggestion) },
             { editor.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours)) },
             { editor.deleteOwn(1) },

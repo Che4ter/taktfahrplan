@@ -172,7 +172,7 @@ class PlanViewModelTest {
     }
 
     @Test
-    fun attend_sessionOfAGap_fillsItAndCanBeUndone() = runTest {
+    fun setPick_sessionOfAGap_fillsItAndCanBeUndone() = runTest {
         given(
             session("before", "27T13:00", "27T14:00"),
             session("fits", "27T14:10", "27T14:50"),
@@ -182,12 +182,26 @@ class PlanViewModelTest {
         val viewModel = open()
         assertEquals(listOf("fits"), viewModel.content.rows.filterIsInstance<PlanRow.Gap>().single().events.map { it.session.id.value })
 
-        viewModel.attend(SessionId("fits"))
+        viewModel.setPick(SessionId("fits"), PickState.Going)
         settle()
         assertEquals(PickState.Going, states()["fits"])
 
         viewModel.undo()
         settle()
+        assertNull(states()["fits"])
+    }
+
+    @Test
+    fun turnDown_sessionOfAGap_leavesItEmpty() = runTest {
+        val fits = session("fits", "27T14:10", "27T14:50")
+        given(session("before", "27T13:00", "27T14:00"), fits, session("after", "27T15:00", "27T16:00"))
+        pick(PickState.Going, "before", "after")
+        val viewModel = open()
+
+        viewModel.turnDown(fits)
+        settle()
+
+        assertTrue(viewModel.content.rows.filterIsInstance<PlanRow.Gap>().single().events.isEmpty())
         assertNull(states()["fits"])
     }
 
@@ -215,7 +229,8 @@ class PlanViewModelTest {
         val before = plan.plan.first()
         val changes = listOf<PlanViewModel.() -> Unit>(
             { removePick(SessionId("live")) },
-            { attend(SessionId("other")) },
+            { setPick(SessionId("other"), PickState.Going) },
+            { turnDown(session("other")) },
             { applySuggestion(suggestion()) },
             { saveOwn(PlanItem.Own(0, "Dinner", berlin("27T18:00"), berlin("27T19:00"))) },
             { deleteOwn(1) },

@@ -22,18 +22,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.ui.timeRangeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** What fits a gap. Its star plans a session and closes the sheet. */
+/** What fits a gap. Any choice for a session closes the sheet. */
 @OptIn(ExperimentalMaterial3Api::class) // reason: the only modal sheet of Material 3
 @Composable
 internal fun GapSheet(
     gap: PlanRow.Gap,
     colorMode: ColorMode,
-    onAttend: (SessionId) -> Unit,
+    onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onClosed: () -> Unit,
 ) {
@@ -42,10 +45,16 @@ internal fun GapSheet(
         GapSheetContent(
             gap = gap,
             colorMode = colorMode,
-            onAttend = { id ->
+            onSetPick = { id, pick ->
                 sheet.close {
                     onClosed()
-                    onAttend(id)
+                    onSetPick(id, pick)
+                }
+            },
+            onTurnDown = { session ->
+                sheet.close {
+                    onClosed()
+                    onTurnDown(session)
                 }
             },
             onOpenSession = { id ->
@@ -60,7 +69,8 @@ internal fun GapSheet(
 internal fun GapSheetContent(
     gap: PlanRow.Gap,
     colorMode: ColorMode,
-    onAttend: (SessionId) -> Unit,
+    onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,7 +92,9 @@ internal fun GapSheetContent(
                 colorMode = colorMode,
                 timeText = timeRangeText(event.session.start, event.session.end),
                 onClick = dropUnlessResumed { onOpenSession(event.session.id) },
-                onPick = { onAttend(event.session.id) },
+                onPick = { onSetPick(event.session.id, PickState.Going) },
+                onSetPick = { onSetPick(event.session.id, it) },
+                onTurnDown = { onTurnDown(event.session) },
             )
         }
     }

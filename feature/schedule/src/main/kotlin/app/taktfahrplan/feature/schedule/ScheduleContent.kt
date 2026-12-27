@@ -179,6 +179,7 @@ private class Grouping(
         notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
+        turnedDown = session.repeatKey in plan.dismissed,
     )
 
     private companion object {

@@ -162,7 +162,7 @@ class CalendarScreenshotTest {
     fun hourSheet_light() = capture {
         val hour = checkNotNull(content().calendar).items.filterIsInstance<HourItem>()
             .first { it.group == hallB1 && it.start >= at("28T14:00") }
-        Surface { HourSheetContent(hour, ColorMode.Kind, {}, {}, { _, _ -> }, {}) }
+        Surface { HourSheetContent(hour, ColorMode.Kind, {}, { _, _ -> }, {}, {}) }
     }
 
     // A finger that taps one of them zooms in. Only screen readers use them as buttons.
@@ -230,6 +230,8 @@ class CalendarScreenshotTest {
             onToggleEarlier = {},
             onTogglePick = {},
             onSetPick = { _, _ -> },
+            onTurnDown = {},
+            onHintShown = {},
             onUndo = {},
             onChangeShown = {},
         )

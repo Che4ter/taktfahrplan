@@ -109,6 +109,7 @@ class CalendarPaneTest {
                         onOpenSession = { opened += it },
                         onTogglePick = { toggled += it },
                         onSetPick = { _, pick -> picked += pick },
+                        onTurnDown = {},
                         onToggleHall = { content.value = congressContent(ScheduleInput(unfolded = setOf(it))) },
                         onResetFilter = {},
                         modifier = Modifier.fillMaxSize().testTag(PANE),

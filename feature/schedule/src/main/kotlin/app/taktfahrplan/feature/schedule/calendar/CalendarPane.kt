@@ -68,6 +68,7 @@ internal fun CalendarPane(
     onOpenSession: (SessionId) -> Unit,
     onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     onResetFilter: () -> Unit,
     modifier: Modifier = Modifier,
@@ -96,6 +97,7 @@ internal fun CalendarPane(
                     onOpenHour = { openHour = it.key },
                     onTogglePick = onTogglePick,
                     onSetPick = onSetPick,
+                    onTurnDown = onTurnDown,
                     onToggleHall = onToggleHall,
                 )
             }
@@ -113,8 +115,8 @@ internal fun CalendarPane(
             hour = hour,
             colorMode = state.colorMode,
             onOpenSession = onOpenSession,
-            onTogglePick = onTogglePick,
             onSetPick = onSetPick,
+            onTurnDown = onTurnDown,
             onUnfold = { onToggleHall(hour.group) },
             onDismiss = { openHour = null },
         )
@@ -131,6 +133,7 @@ private fun CalendarGrid(
     onOpenHour: (HourItem) -> Unit,
     onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
     onToggleHall: (CalendarGroup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -148,6 +151,7 @@ private fun CalendarGrid(
     val currentOnOpenHour by rememberUpdatedState(onOpenHour)
     val currentOnTogglePick by rememberUpdatedState(onTogglePick)
     val currentOnSetPick by rememberUpdatedState(onSetPick)
+    val currentOnTurnDown by rememberUpdatedState(onTurnDown)
     val items = remember(day, colorMode, state, style, gestures) {
         CalendarItems(day) { index, item ->
             val order = Modifier.semantics { traversalIndex = index.toFloat() }
@@ -160,6 +164,7 @@ private fun CalendarGrid(
                     onClick = { gestures.click { currentOnOpenSession(item.row.id) } },
                     onTogglePick = { currentOnTogglePick(item.row.id) },
                     onSetPick = { currentOnSetPick(item.row.id, it) },
+                    onTurnDown = { currentOnTurnDown(item.row.id) },
                     modifier = order,
                 )
                 is HourItem -> HourBlock(item, state, style, onClick = { gestures.click { currentOnOpenHour(item) } }, modifier = order)
