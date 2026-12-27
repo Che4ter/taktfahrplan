@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The app is called Taktfahrplan - 40C3 now
+- An overlap in my day is only a warning, nothing gets moved for you
 
 ## 0.0.7 (2026-12-27)
 

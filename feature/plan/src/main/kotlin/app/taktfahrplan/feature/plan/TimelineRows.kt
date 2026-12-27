@@ -55,7 +55,6 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.end
@@ -72,7 +71,6 @@ import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.titleText
-import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -91,7 +89,6 @@ internal fun TimelineRow(
     onOpenOwn: (Long) -> Unit,
     onOpenGap: (PlanRow.Gap) -> Unit,
     onRemovePick: (SessionId) -> Unit,
-    onApply: (PlanSuggestion) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val card = @Composable { entry: PlanEntry, isInConflict: Boolean, cardModifier: Modifier ->
@@ -107,7 +104,7 @@ internal fun TimelineRow(
             }
             is PlanRow.Conflict -> {
                 TimeColumn(row.entries.first().item.start, row.entries.maxOf { it.item.end }, row.entries.all { it.isOver }, timeModifier)
-                Conflict(row, card, onApply, Modifier.weight(1f))
+                Conflict(row, card, Modifier.weight(1f))
             }
             is PlanRow.Walk -> {
                 Box(timeModifier)
@@ -347,15 +344,19 @@ private fun DetailIcon(@DrawableRes icon: Int, color: Color) {
     Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = color)
 }
 
-/** Two entries beside each other if they fit and none is the next one, else all below each other, and what to do about them. */
+/** Two entries beside each other if they fit and none is the next one, else all below each other. The visitor decides what to do about them. */
 @Composable
 private fun Conflict(
     conflict: PlanRow.Conflict,
     card: @Composable (PlanEntry, Boolean, Modifier) -> Unit,
-    onApply: (PlanSuggestion) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RowGap)) {
+        if (conflict.isAhead) {
+            Box(Modifier.padding(horizontal = CardPadding, vertical = 6.dp)) {
+                Detail(stringResource(R.string.plan_overlap), MaterialTheme.colorScheme.error, TaktfahrplanIcons.Conflict, isBold = true)
+            }
+        }
         BoxWithConstraints {
             // About ten characters of a title. Measured with a small size, because large ones grow less with the setting.
             val narrowest = with(LocalDensity.current) { 13.sp.toDp() } * 11 + TileSize + TileGap
@@ -369,45 +370,7 @@ private fun Conflict(
                 }
             }
         }
-        conflict.resolution?.let { ResolutionBox(it, onApply) }
     }
-}
-
-@Composable
-private fun ResolutionBox(resolution: Resolution, onApply: (PlanSuggestion) -> Unit) {
-    Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(8.dp)) {
-            when (resolution) {
-                Resolution.MoveOwn -> Text(stringResource(R.string.plan_move_own), style = MaterialTheme.typography.bodyMedium)
-                is Resolution.Suggested -> {
-                    Text(stringResource(R.string.plan_overlap), style = MaterialTheme.typography.titleSmall)
-                    Text(textOf(resolution), style = MaterialTheme.typography.bodyMedium)
-                    // A day can have several of these buttons, so each says what it does.
-                    val description = stringResource(R.string.plan_apply_this, textOf(resolution))
-                    Button(
-                        onClick = { onApply(resolution.suggestion) },
-                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
-                        shape = MaterialTheme.shapes.medium,
-                    ) { Text(stringResource(R.string.plan_apply)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun textOf(resolution: Resolution.Suggested): String {
-    val sentences = listOf(
-        R.plurals.plan_keep to resolution.keep,
-        R.plurals.plan_to_watch_later to resolution.watchLater,
-        R.plurals.plan_drop to resolution.drop,
-    ).filter { (_, titles) -> titles.isNotEmpty() }
-        .map { (text, titles) -> pluralStringResource(text, titles.size, quotedTitles(titles)) }
-    val repeats = resolution.repeats.map {
-        val title = stringResource(R.string.plan_quoted, it.title)
-        stringResource(R.string.plan_runs_again, title, weekdayText(it.start), formatTime(it.start))
-    }
-    return (sentences + repeats).joinToString(" ")
 }
 
 @Composable

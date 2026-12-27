@@ -45,10 +45,3 @@ public data class Plan(
 public fun Plan.plannedDays(): Set<CongressDay> =
     (picks.values.filter { it.state != PickState.WatchLater }.map { it.start } + own.map { it.start })
         .mapTo(HashSet()) { nearestCongressDay(it) }
-
-/** A proposal that resolves overlaps in the plan. */
-public data class PlanSuggestion(
-    val keep: Set<SessionId>,
-    val watchLater: Set<SessionId>,
-    val drop: Set<SessionId>,
-)

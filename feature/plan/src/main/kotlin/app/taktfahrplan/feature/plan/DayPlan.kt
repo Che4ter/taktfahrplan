@@ -25,7 +25,6 @@ import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.stateOf
-import app.taktfahrplan.core.model.suggest
 import app.taktfahrplan.core.model.title
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -68,7 +67,7 @@ private class RowBuilder(
         val rows = timeline.mapIndexed { index, entry ->
             when (entry) {
                 is TimelineEntry.Single -> PlanRow.Entry(entryOf(entry.item))
-                is TimelineEntry.Conflict -> PlanRow.Conflict(entry.items.map(::entryOf), resolutionOf(entry.items))
+                is TimelineEntry.Conflict -> PlanRow.Conflict(entry.items.map(::entryOf), isAhead = entry.items.filter { it.end > now }.overlap())
                 is TimelineEntry.Walk -> walkOf(entry, timeline, index)
                 is TimelineEntry.Gap -> gapOf(entry)
             }
@@ -117,25 +116,6 @@ private class RowBuilder(
         return PlanRow.Gap(gap.from, gap.until, events.sortedWith(compareBy(bestForAGap) { it.session }))
     }
 
-    private fun resolutionOf(items: List<PlanItem>): Resolution? {
-        val ahead = items.filter { it.end > now }
-        if (!ahead.overlap()) return null
-        val suggestion = suggest(ahead) { it.nextRepeat() != null }
-        if (suggestion.watchLater.isEmpty() && suggestion.drop.isEmpty()) return Resolution.MoveOwn
-        val picked = ahead.filterIsInstance<PlanItem.Picked>().map { it.session }
-        return Resolution.Suggested(
-            suggestion = suggestion,
-            keep = ahead.filter { it is PlanItem.Own || it is PlanItem.Picked && it.session.id in suggestion.keep }.map { it.title },
-            watchLater = picked.filter { it.id in suggestion.watchLater }.map { it.title },
-            drop = picked.filter { it.id in suggestion.drop }.map { it.title },
-            repeats = picked.filter { it.id !in suggestion.keep }
-                .mapNotNull { session -> session.nextRepeat()?.let { LaterRepeat(session.title, it.start) } },
-        )
-    }
-
-    private fun Session.nextRepeat(): Session? = sessions
-        .filter { it.repeatKey == repeatKey && it.start > maxOf(start, now) && !it.cancelled }
-        .minByOrNull { it.start }
 }
 
 /** Whether any of these items, ordered by start, overlap. */

@@ -70,7 +70,6 @@ class PickSnackbarTest {
     @Test
     fun pickSnackbar_otherEdits_areNamedAndCanBeUndone() {
         val texts = mapOf(
-            PlanEdit.Resolved to "Conflict resolved",
             PlanEdit.Dismissed to "Dismissed",
             PlanEdit.ShownAgain to "Shown again",
             PlanEdit.OwnSaved to "Entry saved",

@@ -70,7 +70,7 @@ class DaySharingTest {
 
     @Test
     fun shareDay_onlyEvents_listsWhatIsSureWithTimesAndPlaces() {
-        show(PlanRow.Conflict(listOf(talk, film, maybe), resolution = null), PlanRow.Entry(gone), PlanRow.Entry(party))
+        show(PlanRow.Conflict(listOf(talk, film, maybe), isAhead = false), PlanRow.Entry(gone), PlanRow.Entry(party))
         tapShare()
 
         val expected = """

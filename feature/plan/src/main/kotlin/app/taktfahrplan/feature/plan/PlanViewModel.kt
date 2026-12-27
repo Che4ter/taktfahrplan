@@ -26,7 +26,6 @@ import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncState
@@ -99,7 +98,7 @@ class PlanViewModel(
                 }
             },
             openCount = shortlistOf(day, sessions, plan, now).count { it.isOpen },
-            conflictCount = rows.count { it is PlanRow.Conflict && it.resolution != null },
+            conflictCount = rows.count { it is PlanRow.Conflict && it.isAhead },
             rows = rows,
             watchLater = watchLaterOf(sessions, rooms, plan, media, now, changesById),
             rooms = rooms.values.sortedWith(compareBy({ !it.isMainStage }, { it.name })),
@@ -130,8 +129,6 @@ class PlanViewModel(
     fun turnDown(session: Session) = edit { turnDown(session) }
 
     fun removePick(id: SessionId) = edit { remove(id) }
-
-    fun applySuggestion(suggestion: PlanSuggestion) = edit { apply(suggestion) }
 
     /** Adds [item], or changes the own entry with the same ID. */
     fun saveOwn(item: PlanItem.Own) = edit { saveOwn(item) }

@@ -9,7 +9,6 @@ import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanChange
-import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
@@ -299,24 +298,22 @@ class PlanViewModelTest {
     }
 
     @Test
-    fun planViewModel_applySuggestion_resolvesConflict() = runTest {
+    fun conflictCount_oneOfTwoRemoved_isZero() = runTest {
         val viewModel = openWithConflict()
         assertEquals(1, viewModel.content.conflictCount)
 
-        viewModel.applySuggestion(viewModel.suggestion())
+        viewModel.removePick(SessionId("live"))
         settle()
 
         assertEquals(0, viewModel.content.conflictCount)
-        assertEquals(mapOf("live" to PickState.Going, "recorded" to PickState.WatchLater), states())
-        assertEquals(listOf("recorded"), viewModel.content.watchLater.map { it.event.session.id.value })
-        assertEquals(PlanEdit.Resolved, (viewModel.content.lastChange as PickChange.Edited).edit)
+        assertEquals(mapOf("recorded" to PickState.Going), states())
     }
 
     @Test
     fun planViewModel_undo_restoresPlan() = runTest {
         val viewModel = openWithConflict()
         val before = states()
-        viewModel.applySuggestion(viewModel.suggestion())
+        viewModel.removePick(SessionId("live"))
         settle()
 
         viewModel.undo()
@@ -328,12 +325,11 @@ class PlanViewModelTest {
     }
 
     @Test
-    fun applySuggestion_twiceBeforeThePlanArrives_isOneChange() = runTest {
+    fun removePick_twiceBeforeThePlanArrives_isOneChange() = runTest {
         val viewModel = openWithConflict()
         val before = states()
-        val suggestion = viewModel.suggestion()
-        viewModel.applySuggestion(suggestion)
-        viewModel.applySuggestion(suggestion)
+        viewModel.removePick(SessionId("live"))
+        viewModel.removePick(SessionId("live"))
         settle()
 
         viewModel.undo()
@@ -413,7 +409,6 @@ class PlanViewModelTest {
             { removePick(SessionId("live")) },
             { setPick(session("other"), PickState.Going) },
             { turnDown(session("other")) },
-            { applySuggestion(suggestion()) },
             { saveOwn(PlanItem.Own(0, "Dinner", berlin("27T18:00"), berlin("27T19:00"))) },
             { deleteOwn(1) },
         )
@@ -438,9 +433,6 @@ class PlanViewModelTest {
         pick(PickState.Going, "recorded", "live")
         return open()
     }
-
-    private fun PlanViewModel.suggestion() =
-        (content.rows.firstNotNullOf { (it as? PlanRow.Conflict)?.resolution } as Resolution.Suggested).suggestion
 
     private fun given(vararg sessions: Session, rooms: List<Room> = listOf(fork)) {
         schedule = FakeScheduleRepository(sessions.toList(), rooms.associateBy { it.id }, clock)

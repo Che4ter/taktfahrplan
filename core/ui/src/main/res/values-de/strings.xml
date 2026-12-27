@@ -122,7 +122,6 @@
     <string name="pick_changed_watch_later">Zum Nachschauen gemerkt</string>
     <string name="pick_changed_none">Aus dem Plan genommen</string>
     <!-- The same for sessions that overlapped, a session the visitor does not want to see, and an entry of their own -->
-    <string name="plan_resolved">Konflikt gelöst</string>
     <string name="plan_dismissed">Aussortiert</string>
     <string name="plan_shown_again">Wird wieder angezeigt</string>
     <string name="plan_own_saved">Eintrag gespeichert</string>

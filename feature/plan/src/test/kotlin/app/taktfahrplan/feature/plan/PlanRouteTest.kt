@@ -70,8 +70,8 @@ class PlanRouteTest {
         composeRule.setContent {
             TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}, onImport = {}) }
         }
-        waitForText("Apply", isThere = true)
-        composeRule.onNodeWithText("Apply").performScrollTo().performClick()
+        waitForText("Film", isThere = true)
+        viewModel.removePick(film.id)
         composeRule.waitUntil { viewModel.conflicts() == 0 }
 
         plan.failing = true
@@ -84,7 +84,7 @@ class PlanRouteTest {
     }
 
     @Test
-    fun planRoute_applyAndUndo_changeThePlan() {
+    fun planRoute_removeAndUndo_changeThePlan() {
         val viewModel = viewModelWithConflict()
         var settingsOpened = 0
         composeRule.setContent {
@@ -92,9 +92,9 @@ class PlanRouteTest {
                 PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = { settingsOpened++ }, onImport = {})
             }
         }
-        waitForText("Apply", isThere = true)
+        waitForText("Film", isThere = true)
 
-        composeRule.onNodeWithText("Apply").performScrollTo().performClick()
+        viewModel.removePick(film.id)
         composeRule.waitUntil { viewModel.conflicts() == 0 }
         waitForText("Film", isThere = false)
 

@@ -5,7 +5,6 @@ import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
@@ -17,7 +16,6 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.testing.FakeClock
-import app.taktfahrplan.core.testing.apply
 import app.taktfahrplan.core.testing.deleteOwn
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.saveOwn
@@ -567,22 +565,6 @@ abstract class RepositoryContract {
     }
 
     @Test
-    fun apply_suggestion_changesOnlyItsPicks() = runTest {
-        val subject = loaded(a, b, c)
-        listOf(a, b).forEach { subject.plan.setPick(it.id, PickState.Going) }
-
-        // c is no longer picked, so nothing brings it back.
-        subject.plan.apply(PlanSuggestion(keep = setOf(a.id), watchLater = setOf(b.id, c.id), drop = emptySet()))
-        assertEquals(
-            mapOf(a.id to PickState.Going, b.id to PickState.WatchLater),
-            subject.plan.plan.first().picks.mapValues { it.value.state },
-        )
-
-        subject.plan.apply(PlanSuggestion(keep = setOf(b.id), watchLater = emptySet(), drop = setOf(a.id, c.id)))
-        assertEquals(setOf(b.id), subject.plan.plan.first().picks.keys)
-    }
-
-    @Test
     fun undo_everyKindOfChange_returnsPreviousPlan() = runTest {
         val subject = loaded(a, b, c)
         listOf(a, b, c).forEach { subject.plan.setPick(it.id, PickState.Going) }
@@ -591,7 +573,7 @@ abstract class RepositoryContract {
         val before = subject.plan.plan.first()
 
         val changes = listOf(
-            subject.plan.apply(PlanSuggestion(keep = setOf(a.id), watchLater = setOf(b.id), drop = setOf(c.id))),
+            subject.plan.change { it.withPick(b.id, PickState.WatchLater).withPick(c.id, null) },
             subject.plan.change { it.copy(dismissed = it.dismissed - "lego") },
             subject.plan.dismiss("knitting"),
             subject.plan.saveOwn(before.own.single().copy(title = "Lunch")),

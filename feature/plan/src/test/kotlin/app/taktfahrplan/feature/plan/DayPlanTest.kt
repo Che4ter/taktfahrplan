@@ -14,7 +14,6 @@ import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
-import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.feature.plan.PlanRow.Conflict
 import app.taktfahrplan.feature.plan.PlanRow.Entry
@@ -24,7 +23,6 @@ import app.taktfahrplan.feature.plan.PlanRow.Walk
 import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -200,48 +198,11 @@ class DayPlanTest {
             .map { it.key }
 
     @Test
-    fun rows_conflict_saysWhatStaysAndWhatRunsAgain() {
-        val yoga = session("yoga", "27T14:30", "27T15:30", title = "Yoga")
-        val rows = rowsOf(
-            picked("talk", "27T14:00", "27T15:00"),
-            Pick(session("film", "27T14:10", "27T15:10", SessionKind.MainStage).copy(recordingPlanned = true), PickState.Going),
-            Pick(yoga, PickState.Maybe),
-            others = listOf(
-                session("yogaTomorrow", "28T10:00", "28T11:00", title = "Yoga"),
-                session("yogaLast", "29T10:00", "29T11:00", title = "Yoga"),
-            ),
-        )
-
-        val resolution = (rows.single() as Conflict).resolution as Resolution.Suggested
-        assertEquals(listOf("Session talk"), resolution.keep)
-        assertEquals(listOf("Session film"), resolution.watchLater)
-        assertEquals(listOf("Yoga"), resolution.drop)
-        assertEquals(listOf(LaterRepeat("Yoga", berlin("28T10:00"))), resolution.repeats)
-        assertEquals(setOf(SessionId("yoga")), resolution.suggestion.drop)
-    }
-
-    @Test
-    fun rows_conflictWithOwnEntry_keepsTheEntry() {
-        val rows = rowsOf(picked("talk", "27T14:00", "27T15:00"), own = listOf(own(1, "27T14:30", "27T15:30")))
-
-        val resolution = (rows.single() as Conflict).resolution as Resolution.Suggested
-        assertEquals(listOf("Own 1"), resolution.keep)
-        assertEquals(listOf("Session talk"), resolution.drop)
-    }
-
-    @Test
-    fun rows_onlyOwnEntriesOverlap_leaveTheDecisionToTheVisitor() {
-        val rows = rowsOf(own = listOf(own(1, "27T14:00", "27T15:00"), own(2, "27T14:30", "27T15:30")))
-
-        assertEquals(Resolution.MoveOwn, (rows.single() as Conflict).resolution)
-    }
-
-    @Test
-    fun rows_overlapIsOver_hasNoSuggestion() {
+    fun rows_overlapIsOver_isNoLongerAhead() {
         val picks = arrayOf(picked("a", "27T10:00", "27T11:00"), picked("b", "27T10:30", "27T12:30"))
 
-        assertNull((rowsOf(*picks, now = "27T11:00").first() as Conflict).resolution)
-        assertTrue((rowsOf(*picks, now = "27T10:59").first() as Conflict).resolution is Resolution.Suggested)
+        assertFalse((rowsOf(*picks, now = "27T11:00").first() as Conflict).isAhead)
+        assertTrue((rowsOf(*picks, now = "27T10:59").first() as Conflict).isAhead)
     }
 
     @Test

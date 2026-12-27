@@ -31,7 +31,6 @@ fun PlanRoute(
         onTurnDown = viewModel::turnDown,
         onGestureKnown = viewModel::endPickHint,
         onRemovePick = viewModel::removePick,
-        onApply = viewModel::applySuggestion,
         onSaveOwn = viewModel::saveOwn,
         onDeleteOwn = viewModel::deleteOwn,
         onUndo = viewModel::undo,

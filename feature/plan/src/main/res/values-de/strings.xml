@@ -59,28 +59,10 @@
     <string name="plan_fitting_none">Kein Event passt hier rein</string>
     <!-- Read out by the screen reader for the line at the current time -->
     <string name="plan_now">Jetzt, %1$s</string>
-    <!-- What to do about overlapping events. The arguments are one or more titles in quotes, joined like a list. -->
-    <string name="plan_overlap">Das überschneidet sich.</string>
+    <!-- A warning above events of the plan -->
+    <string name="plan_overlap">Das überschneidet sich</string>
+    <!-- A title -->
     <string name="plan_quoted">«%1$s»</string>
-    <plurals name="plan_keep">
-        <item quantity="one">%s bleibt.</item>
-        <item quantity="other">%s bleiben.</item>
-    </plurals>
-    <plurals name="plan_to_watch_later">
-        <item quantity="one">%s kommt zu «Nachschauen».</item>
-        <item quantity="other">%s kommen zu «Nachschauen».</item>
-    </plurals>
-    <plurals name="plan_drop">
-        <item quantity="one">%s fällt weg.</item>
-        <item quantity="other">%s fallen weg.</item>
-    </plurals>
-    <!-- A title in quotes, then a weekday such as Mon and a time such as 10:00 -->
-    <string name="plan_runs_again">%1$s läuft nochmals am %2$s um %3$s.</string>
-    <string name="plan_move_own">Deine Einträge überschneiden sich. Verschiebe einen davon.</string>
-    <!-- Does what the suggestion says -->
-    <string name="plan_apply">Übernehmen</string>
-    <!-- What the screen reader says for the button, with the whole suggestion -->
-    <string name="plan_apply_this">Übernehmen. %1$s</string>
     <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
     <string name="own_edit">Eintrag bearbeiten</string>
     <string name="own_title">Titel</string>

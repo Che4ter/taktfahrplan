@@ -5,7 +5,6 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import kotlinx.coroutines.NonCancellable
@@ -62,9 +61,6 @@ public class PickEditor(private val repository: PlanRepository) {
     /** Shows [session] and its repeats again after they were turned down. */
     public suspend fun showAgain(session: Session): Boolean =
         edit(PlanEdit.ShownAgain) { it.withoutDismissed(session.repeatKey) }
-
-    /** Applies [suggestion] as a whole to the sessions that are still picked. */
-    public suspend fun apply(suggestion: PlanSuggestion): Boolean = edit(PlanEdit.Resolved) { it.with(suggestion) }
 
     /** Stores an own entry. One with the ID 0 is new, otherwise it replaces the entry with its ID. */
     public suspend fun saveOwn(item: PlanItem.Own): Boolean = edit(PlanEdit.OwnSaved) { it.withOwn(item) }

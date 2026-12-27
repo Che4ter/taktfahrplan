@@ -25,9 +25,6 @@ public sealed interface PickChange {
 
 /** The changes of a plan that are not about the pick of one session. */
 public enum class PlanEdit {
-    /** A suggestion was applied, which resolved overlaps. */
-    Resolved,
-
     /** A session was turned down, together with its repetitions. */
     Dismissed,
 

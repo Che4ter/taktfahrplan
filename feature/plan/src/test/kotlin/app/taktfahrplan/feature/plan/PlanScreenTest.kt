@@ -483,25 +483,19 @@ class PlanScreenTest {
     }
 
     @Test
-    fun planScreen_suggestion_isWrittenOutAndApplied() {
+    fun planScreen_overlap_isOnlyAWarning() {
         show(content)
 
-        val resolution = content.rows.filterIsInstance<PlanRow.Conflict>().last().resolution as Resolution.Suggested
-        composeRule.onNodeWithText(
-            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon at 10:00.",
-        ).assertIsDisplayed()
-        composeRule.onAllNodes(hasText("Apply"))[1].performClick()
-        assertEquals(listOf<Any?>(resolution.suggestion), events)
+        composeRule.onAllNodes(hasText("These overlap")).assertCountEquals(2)
+        composeRule.onNodeWithText("Apply").assertDoesNotExist()
     }
 
     @Test
-    @Config(qualifiers = "+de")
-    fun planScreen_suggestionInGerman_quotesTheListAndSaysWhen() {
-        show(content)
+    fun planScreen_overlapIsOver_warnsNoMore() {
+        val conflict = content.rows.filterIsInstance<PlanRow.Conflict>().first()
+        show(content.copy(rows = listOf(conflict.copy(isAhead = false))))
 
-        composeRule.onNodeWithText(
-            "«Building with Lego» bleibt. «A SpaceX Odyssey» kommt zu «Nachschauen». «Yoga» fällt weg. «Yoga» läuft nochmals am Mo um 10:00.",
-        ).assertExists()
+        composeRule.onNodeWithText("These overlap").assertDoesNotExist()
     }
 
     @Test
@@ -681,10 +675,10 @@ class PlanScreenTest {
     }
 
     @Test
-    fun planScreen_resolved_offersUndo() {
-        show(content.copy(lastChange = PickChange.Edited(1, PlanEdit.Resolved)))
+    fun planScreen_edited_offersUndo() {
+        show(content.copy(lastChange = PickChange.Edited(1, PlanEdit.OwnSaved)))
 
-        composeRule.onNodeWithText("Conflict resolved").assertIsDisplayed()
+        composeRule.onNodeWithText("Entry saved").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf<Any?>("undo"), events)
@@ -742,7 +736,6 @@ class PlanScreenTest {
             onTurnDown = events::add,
             onGestureKnown = { timesKnown++ },
             onRemovePick = events::add,
-            onApply = events::add,
             onSaveOwn = events::add,
             onDeleteOwn = events::add,
             onUndo = { events += "undo" },

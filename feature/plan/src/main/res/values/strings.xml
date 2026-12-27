@@ -59,28 +59,10 @@
     <string name="plan_fitting_none">No event fits</string>
     <!-- Read out by the screen reader for the line at the current time -->
     <string name="plan_now">Now, %1$s</string>
-    <!-- What to do about overlapping events. The arguments are one or more titles in quotes, joined like a list. -->
-    <string name="plan_overlap">These overlap.</string>
+    <!-- A warning above events of the plan -->
+    <string name="plan_overlap">These overlap</string>
+    <!-- A title -->
     <string name="plan_quoted">“%1$s”</string>
-    <plurals name="plan_keep">
-        <item quantity="one">%s stays.</item>
-        <item quantity="other">%s stay.</item>
-    </plurals>
-    <plurals name="plan_to_watch_later">
-        <item quantity="one">%s moves to Watch later.</item>
-        <item quantity="other">%s move to Watch later.</item>
-    </plurals>
-    <plurals name="plan_drop">
-        <item quantity="one">%s is dropped.</item>
-        <item quantity="other">%s are dropped.</item>
-    </plurals>
-    <!-- A title in quotes, then a weekday such as Mon and a time such as 10:00 -->
-    <string name="plan_runs_again">%1$s runs again on %2$s at %3$s.</string>
-    <string name="plan_move_own">These entries of yours overlap. Move one of them.</string>
-    <!-- Does what the suggestion says -->
-    <string name="plan_apply">Apply</string>
-    <!-- What the screen reader says for the button, with the whole suggestion -->
-    <string name="plan_apply_this">Apply. %1$s</string>
     <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
     <string name="own_edit">Edit entry</string>
     <string name="own_title">Title</string>

@@ -4,7 +4,6 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
@@ -231,19 +230,6 @@ class PickEditorTest {
     }
 
     @Test
-    fun apply_thenUndo_bringsEveryPickBack() = runTest {
-        val third = congressSessions()[2].id
-        listOf(talk.id, other.id, third).forEach { repository.setPick(it, PickState.Maybe) }
-
-        editor.apply(PlanSuggestion(keep = setOf(talk.id), watchLater = setOf(other.id), drop = setOf(third)))
-        assertEquals(PlanEdit.Resolved, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
-        assertEquals(listOf(PickState.Maybe, PickState.WatchLater, null), listOf(talk.id, other.id, third).map { stateOf(it) })
-
-        editor.undo()
-        assertEquals(List(3) { PickState.Maybe }, listOf(talk.id, other.id, third).map { stateOf(it) })
-    }
-
-    @Test
     fun ownEntry_savedChangedAndDeleted_canBeUndone() = runTest {
         val dinner = PlanItem.Own(0, "Dinner", noon, noon + 1.hours, RoomId("fork"))
         editor.saveOwn(dinner)
@@ -322,13 +308,11 @@ class PickEditorTest {
 
     @Test
     fun everyEdit_storageFails_isReported() = runTest {
-        val suggestion = PlanSuggestion(keep = emptySet(), watchLater = emptySet(), drop = setOf(talk.id))
         val edits = listOf<suspend () -> Boolean>(
             { editor.set(talk, PickState.Going) },
             { editor.dismiss("yoga") },
             { editor.turnDown(talk) },
             { editor.showAgain(talk) },
-            { editor.apply(suggestion) },
             { editor.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours)) },
             { editor.deleteOwn(1) },
         )

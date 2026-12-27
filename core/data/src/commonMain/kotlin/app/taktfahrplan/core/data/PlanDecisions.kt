@@ -3,7 +3,6 @@ package app.taktfahrplan.core.data
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 
@@ -36,13 +35,6 @@ public data class PlanDecisions(
 
     /** With all sessions with this [repeatKey] again. */
     public fun withoutDismissed(repeatKey: String): PlanDecisions = copy(dismissed = dismissed - repeatKey)
-
-    /** With [suggestion] applied to the sessions that are still picked. */
-    public fun with(suggestion: PlanSuggestion): PlanDecisions = copy(
-        picks = (picks - suggestion.drop).mapValues { (id, state) ->
-            if (id in suggestion.watchLater) PickState.WatchLater else state
-        },
-    )
 
     /** With [item] in place of the entry with its ID, or as a new one if its ID is 0. */
     public fun withOwn(item: PlanItem.Own): PlanDecisions = copy(own = own.filter { it.id != item.id } + item)

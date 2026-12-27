@@ -7,7 +7,6 @@ import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SyncError
@@ -76,8 +75,8 @@ internal sealed interface PlanRow {
     /** Entries that form a chain of overlaps, ordered by start. */
     data class Conflict(
         val entries: List<PlanEntry>,
-        /** `null` once nothing ahead overlaps any more. */
-        val resolution: Resolution?,
+        /** Whether any of what is not over yet overlaps. */
+        val isAhead: Boolean,
     ) : PlanRow {
         override val key = entries.joinToString(prefix = "conflict ") { it.key }
     }
@@ -128,21 +127,3 @@ internal data class PlanEntry(
             is PlanItem.Own -> "own ${item.id}"
         }
 }
-
-/** What to do about overlapping entries. */
-internal sealed interface Resolution {
-    /** Only own entries overlap, and nobody but the visitor can decide about them. */
-    data object MoveOwn : Resolution
-
-    /** Titles are ordered by start. */
-    data class Suggested(
-        val suggestion: PlanSuggestion,
-        val keep: List<String>,
-        val watchLater: List<String>,
-        val drop: List<String>,
-        /** Those that do not stay but run again. */
-        val repeats: List<LaterRepeat>,
-    ) : Resolution
-}
-
-internal data class LaterRepeat(val title: String, val start: Instant)

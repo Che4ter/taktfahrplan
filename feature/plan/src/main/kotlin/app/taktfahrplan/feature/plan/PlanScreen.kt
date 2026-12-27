@@ -44,7 +44,6 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.PlanSuggestion
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
@@ -77,7 +76,6 @@ internal fun PlanScreen(
     onTurnDown: (Session) -> Unit,
     onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
-    onApply: (PlanSuggestion) -> Unit,
     onSaveOwn: (PlanItem.Own) -> Unit,
     onDeleteOwn: (Long) -> Unit,
     onUndo: () -> Unit,
@@ -137,7 +135,6 @@ internal fun PlanScreen(
                 onTurnDown = onTurnDown,
                 onGestureKnown = onGestureKnown,
                 onRemovePick = onRemovePick,
-                onApply = onApply,
                 onChangesSeen = onChangesSeen,
                 onOpenSession = onOpenSession,
                 onOpenShortlist = { onOpenShortlist(content.day) },
@@ -205,7 +202,6 @@ private fun Day(
     onTurnDown: (Session) -> Unit,
     onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
-    onApply: (PlanSuggestion) -> Unit,
     onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     onOpenShortlist: () -> Unit,
@@ -238,7 +234,7 @@ private fun Day(
                         conflictCount = content.conflictCount,
                         watchLaterCount = content.watchLater.size,
                         onOpenShortlist = onOpenShortlist,
-                        onShowConflict = { scrollTo { ((it as? DayItem.Row)?.row as? PlanRow.Conflict)?.resolution != null } },
+                        onShowConflict = { scrollTo { ((it as? DayItem.Row)?.row as? PlanRow.Conflict)?.isAhead == true } },
                         onShowWatchLater = { scrollTo { it == DayItem.WatchLaterHeading } },
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
@@ -261,7 +257,6 @@ private fun Day(
                     onOpenOwn = onOpenOwn,
                     onOpenGap = onOpenGap,
                     onRemovePick = onRemovePick,
-                    onApply = onApply,
                     modifier = Modifier.animateItem(),
                 )
                 DayItem.AddOwn -> FilledTonalButton(
