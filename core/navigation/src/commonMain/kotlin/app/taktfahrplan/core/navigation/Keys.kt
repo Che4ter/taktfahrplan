@@ -16,7 +16,7 @@ import kotlinx.serialization.modules.subclass
 
 /** A place in the app. Features reach each other through these keys only. */
 public sealed interface TaktfahrplanKey : NavKey {
-    /** Whether the visitor sees there what has changed in their plan. After that it is no news any more. */
+    /** Whether the visitor sees there what has changed in their plan. The change stays news until they confirm it. */
     public val showsPlanChanges: Boolean
         get() = false
 }

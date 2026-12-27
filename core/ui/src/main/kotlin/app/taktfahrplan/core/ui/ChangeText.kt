@@ -10,7 +10,8 @@ import kotlin.time.toJavaInstant
 
 /**
  * What changed, with the old time and place, such as `Moved, was 14:20 to 15:00`. It is meant to stand beside the new
- * ones. A change that was taken back says only that, such as `Back to 14:20`. Every screen says on its own that a session is cancelled, so there it is `null`.
+ * ones. A change that was taken back says only that, such as `Back to 14:20`. Every screen says on its own that a
+ * session is cancelled, so there it is `null`.
  */
 @Composable
 public fun changeText(unseen: UnseenChange): String? = when (val change = unseen.change) {
