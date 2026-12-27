@@ -1,0 +1,4 @@
+# What Android compiles ahead of time. The libraries bring rules of their own, so these are only for the app: its classes
+# load at the start, and all of its methods count as hot, because the whole app is small.
+Lapp/taktfahrplan/**;
+HSPLapp/taktfahrplan/**;->**(**)**
