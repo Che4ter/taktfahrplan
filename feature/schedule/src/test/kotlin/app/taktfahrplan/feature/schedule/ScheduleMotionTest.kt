@@ -149,6 +149,7 @@ class ScheduleMotionTest {
     fun loading_withoutAnimations_standsStill() {
         speed.scaleFactor = 0f
         composeRule.setContent { TaktfahrplanTheme { TestScreen(ScheduleUiState.Loading) } }
+        composeRule.mainClock.advanceTimeBy(300)
         val indicator = composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
         val before = indicator.captureToImage().toPixelMap().buffer
 

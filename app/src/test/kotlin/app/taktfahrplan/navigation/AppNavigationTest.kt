@@ -317,7 +317,7 @@ class AppNavigationTest {
         data = FakeDataContainer(schedule, clock)
         showApp()
         assertScreen("Schedule")
-        composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+        waitFor(hasContentDescription("Loading the schedule"))
 
         data.scheduleSync.start()
 

@@ -84,14 +84,10 @@ class PlanViewModel(
         screen: Pair<ColorMode, PickChange?>,
         selectedDay: CongressDay?,
         now: Instant,
-    ): PlanUiState {
+    ): PlanUiState.Content {
         val sessions = schedule.sessions
         val rooms = schedule.rooms
-        val firstLoad = schedule.firstLoad
         val (plan, changes) = planWithChanges
-        // A success can arrive before the sessions. What the plan remembers is there without them.
-        val isLoading = if (firstLoad == null) sessions.isEmpty() else firstLoad.error == null
-        if (isLoading && plan.picks.isEmpty() && plan.own.isEmpty()) return PlanUiState.Loading
         val changesById = changes.associateBy { it.id }
         val (colorMode, lastChange) = screen
         val day = selectedDay ?: nearestCongressDay(now)
@@ -112,7 +108,7 @@ class PlanViewModel(
             newEntryStart = newEntryStart(day, now),
             colorMode = colorMode,
             lastChange = lastChange,
-            noSchedule = firstLoad?.error?.let { NoSchedule(it, retrying = firstLoad.running) },
+            noSchedule = schedule.missing,
         )
     }
 
@@ -161,9 +157,13 @@ class PlanViewModel(
         val sessions: List<Session>,
         val rooms: Map<RoomId, Room>,
         val media: Media,
+        firstLoad: SyncState?,
+    ) {
         /** `null` once there is a schedule. */
-        val firstLoad: SyncState?,
-    )
+        val missing: NoSchedule? = firstLoad?.error?.let { NoSchedule.Failed(it, retrying = firstLoad.running) }
+            // A success can arrive before the sessions.
+            ?: NoSchedule.Loading.takeIf { firstLoad != null || sessions.isEmpty() }
+    }
 
     companion object {
         private const val DAY = "day"

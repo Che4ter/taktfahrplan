@@ -3,14 +3,25 @@ package app.taktfahrplan.core.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -20,15 +31,29 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.model.SyncError
+import kotlinx.coroutines.delay
+
+/** Most openings are ready before that, and an indicator that is gone at once would only flicker. */
+private const val LOADING_DELAY_MILLIS = 200L
 
 /**
- * Says that the schedule is loading, on a screen that has nothing else to show until then. It stands still if the
- * system has its animations turned off.
+ * Says that the schedule is loading, on a screen that has nothing else to show until then. It appears after a moment,
+ * but has its size from the start. It stands still if the system has its animations turned off.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // reason: the loading indicator has no stable API yet
 @Composable
 public fun ScheduleLoading(modifier: Modifier = Modifier) {
+    var isVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_DELAY_MILLIS)
+        isVisible = true
+    }
+    if (!isVisible) {
+        Spacer(modifier.size(LoadingIndicatorDefaults.ContainerWidth, LoadingIndicatorDefaults.ContainerHeight))
+        return
+    }
     val description = stringResource(R.string.first_start_loading)
     val described = modifier.clearAndSetSemantics { contentDescription = description }
     if (rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
@@ -59,6 +84,22 @@ public fun FirstStartFailed(
         Text(stringResource(reasonOf(error)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Button(onRetry, enabled = !isRetrying, shape = MaterialTheme.shapes.medium) {
+            Text(stringResource(if (isRetrying) R.string.first_start_loading else R.string.first_start_retry))
+        }
+    }
+}
+
+/** Says the same as [FirstStartFailed] in one line, above what a screen has to show even without a schedule. */
+@Composable
+public fun FirstStartFailedLine(error: SyncError, isRetrying: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    // The button moves below the reason if both are too long for one line.
+    FlowRow(modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(reasonOf(error)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onRetry, MorphingShapes.button(), enabled = !isRetrying) {
             Text(stringResource(if (isRetrying) R.string.first_start_loading else R.string.first_start_retry))
         }
     }
