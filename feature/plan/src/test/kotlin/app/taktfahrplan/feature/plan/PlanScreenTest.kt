@@ -55,6 +55,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.plannedDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -506,6 +507,7 @@ class PlanScreenTest {
         val rows = rowsOf(CongressDay.Day1, sessions.toList(), roomsById, plan, walking, now)
         return PlanUiState.Content(
             day = CongressDay.Day1,
+            plannedDays = plan.plannedDays(),
             changes = emptyList(),
             openCount = shortlistOf(CongressDay.Day1, sessions.toList(), plan, now).count { it.isOpen },
             conflictCount = rows.count { it is PlanRow.Conflict },

@@ -39,6 +39,11 @@ public data class Plan(
     val dismissed: Set<String>,
 )
 
+/** The days with something at a fixed time. What is only noted to watch later takes no time of the day. */
+public fun Plan.plannedDays(): Set<CongressDay> =
+    (picks.values.filter { it.state != PickState.WatchLater }.map { it.start } + own.map { it.start })
+        .mapTo(HashSet()) { nearestCongressDay(it) }
+
 /** A proposal that resolves overlaps in the plan. */
 public data class PlanSuggestion(
     val keep: Set<SessionId>,

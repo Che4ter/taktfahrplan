@@ -186,7 +186,7 @@ class AppNavigationTest {
         composeRule.onNodeWithContentDescription("Back").performClick()
         assertScreen("My day")
         composeRule.onNode(hasText("Yoga #1") and hasText("Maybe")).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
+        composeRule.onNodeWithContentDescription("Monday, December 28, with planned events").performClick()
         waitFor(hasText("Yoga #2"))
         composeRule.onNodeWithText("Yoga #1").assertDoesNotExist()
     }

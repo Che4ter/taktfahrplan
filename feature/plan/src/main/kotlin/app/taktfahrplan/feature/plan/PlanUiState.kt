@@ -18,6 +18,8 @@ sealed interface PlanUiState {
 
     data class Content(
         val day: CongressDay,
+        /** The days with something at a fixed time. */
+        val plannedDays: Set<CongressDay>,
         /** What changed about the plan since the visitor looked at it, from all days, ordered by start. */
         val changes: List<PlannedEvent>,
         /** How many sessions of the day the visitor has not decided about, without repetitions. */

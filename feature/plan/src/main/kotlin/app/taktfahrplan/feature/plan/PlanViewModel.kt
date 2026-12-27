@@ -31,6 +31,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.nearestCongressDay
+import app.taktfahrplan.core.model.plannedDays
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +85,7 @@ class PlanViewModel(
         val rows = rowsOf(day, sessions, rooms, plan, measuredWalks(), now, changesById)
         return PlanUiState.Content(
             day = day,
+            plannedDays = plan.plannedDays(),
             changes = changes.mapNotNull { change ->
                 sessions.find { it.id == change.id }?.let {
                     PlannedEvent(it, rooms[it.roomId], plan.picks[it.id]?.state, change)

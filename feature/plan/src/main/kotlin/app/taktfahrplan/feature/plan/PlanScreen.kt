@@ -92,7 +92,9 @@ internal fun PlanScreen(
                     title = stringResource(R.string.plan_title),
                     actions = { SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings)) },
                 )
-                if (content != null) DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp))
+                if (content != null) {
+                    DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp), marked = content.plannedDays)
+                }
             }
         },
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },

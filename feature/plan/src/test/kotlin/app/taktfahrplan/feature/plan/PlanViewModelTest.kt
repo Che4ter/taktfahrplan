@@ -182,6 +182,15 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun plannedDays_allDays_areMarked() = runTest {
+        given(session("sunday"), session("tuesday", "29T10:00", "29T11:00"), session("later", "30T10:00", "30T11:00"))
+        pick(PickState.Maybe, "sunday", "tuesday")
+        pick(PickState.WatchLater, "later")
+
+        assertEquals(setOf(CongressDay.Day1, CongressDay.Day3), open().content.plannedDays)
+    }
+
+    @Test
     fun uiState_cancelledPick_staysAndIsMarked() = runTest {
         given(session("gone"), session("other"))
         pick(PickState.Going, "gone")
