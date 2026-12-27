@@ -279,16 +279,28 @@ private fun NewMark() {
     )
 }
 
-/** Also with the languages. The kind is only read out, because the tile shows it. */
+/** A dot that keeps a short text after it from standing alone on the next line. */
+private const val STICKY_SEPARATOR = "\u00A0·\u00A0"
+
+/**
+ * Also with the languages, which stay together on a line. The tile shows the kind and the icon that there is no recording,
+ * so both are only read out.
+ */
 @Composable
 private fun TimeAndPlace(state: SessionRowState) {
     val timeAndPlace = state.timeText + SEPARATOR + state.placeText
-    val languages = SEPARATOR + state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
+    val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
+    val isNotRecorded = canOnlyBeSeenLive(state.kind, state.recordingPlanned)
+    val spoken = listOfNotNull(
+        timeAndPlace,
+        languages,
+        stringResource(kindName(state.kind)),
+        stringResource(R.string.session_not_recorded).takeIf { isNotRecorded },
+    )
     Detail(
-        text = withStrongPlace(timeAndPlace, state.placeText) + AnnotatedString(languages),
-        modifier = Modifier.speaksPlace(timeAndPlace + languages + SEPARATOR + stringResource(kindName(state.kind))),
-        icon = TaktfahrplanIcons.NotRecorded.takeIf { canOnlyBeSeenLive(state.kind, state.recordingPlanned) },
-        iconDescription = stringResource(R.string.session_not_recorded),
+        text = withStrongPlace(timeAndPlace, state.placeText) + AnnotatedString(STICKY_SEPARATOR + languages.replace(", ", ",\u00A0")),
+        modifier = Modifier.speaksPlace(spoken.joinToString(SEPARATOR)),
+        icon = TaktfahrplanIcons.NotRecorded.takeIf { isNotRecorded },
     )
 }
 
@@ -296,17 +308,16 @@ private fun TimeAndPlace(state: SessionRowState) {
 private fun Detail(
     text: String,
     @DrawableRes icon: Int? = null,
-    iconDescription: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     weight: FontWeight? = null,
-) = Detail(AnnotatedString(text), Modifier, icon, iconDescription, color, weight)
+) = Detail(AnnotatedString(text), Modifier, icon, color, weight)
 
+/** A line whose [icon] says nothing by itself. */
 @Composable
 private fun Detail(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
-    iconDescription: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     weight: FontWeight? = null,
 ) {
@@ -314,7 +325,7 @@ private fun Detail(
         if (icon != null) {
             // Grows with the text and sits on its first line.
             val size = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
-            Icon(painterResource(icon), iconDescription, Modifier.size(size), tint = color)
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = color)
         }
         Text(text, color = color, fontWeight = weight, style = MaterialTheme.typography.bodySmall)
     }

@@ -183,12 +183,33 @@ class SessionRowTest {
         composeRule.onNodeWithContentDescription("14:20 to 15:00, distribute, B7, EN, Main stage", useUnmergedTree = true).assertExists()
     }
 
+    /** All in one description, because a screen reader leaves out the icon inside a line that has its own. */
     @Test
-    fun sessionRow_kind_isInTheTileOnly() {
+    fun sessionRow_screenReader_hearsThatItIsNotRecorded() {
+        composeRule.setContent {
+            TaktfahrplanTheme { SessionRow(talk.copy(recordingPlanned = false), onClick = {}, onPick = {}, onSetPick = {}) }
+        }
+
+        composeRule.onNodeWithContentDescription("14:20 to 15:00, distribute, B7, EN, Main stage, Not recorded", useUnmergedTree = true)
+            .assertExists()
+    }
+
+    @Test
+    fun sessionRow_kind_isInTheTileOnly_andTheLanguageNeverAloneOnALine() {
         composeRule.setContent { TaktfahrplanTheme { SessionRow(talk, onClick = {}, onPick = {}, onSetPick = {}) } }
 
         val texts = composeRule.onNodeWithText(talk.title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
-        assertEquals(listOf(talk.title, talk.speakers, "14:20 to 15:00 · distribute · B7 · EN"), texts)
+        assertEquals(listOf(talk.title, talk.speakers, "14:20 to 15:00 · distribute · B7\u00A0·\u00A0EN"), texts)
+    }
+
+    @Test
+    fun sessionRow_severalLanguages_stayTogetherOnALine() {
+        composeRule.setContent {
+            TaktfahrplanTheme { SessionRow(talk.copy(languages = listOf("de", "en")), onClick = {}, onPick = {}, onSetPick = {}) }
+        }
+
+        composeRule.onNodeWithText(talk.title).assert(hasText("B7\u00A0·\u00A0DE,\u00A0EN", substring = true))
+        composeRule.onNodeWithContentDescription("14:20 to 15:00, distribute, B7, DE, EN, Main stage", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -237,7 +258,7 @@ class SessionRowTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("Not recorded").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Not recorded", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

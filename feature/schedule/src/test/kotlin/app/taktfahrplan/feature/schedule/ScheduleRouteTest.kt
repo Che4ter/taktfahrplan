@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -546,7 +547,7 @@ class ScheduleRouteTest {
         list().performScrollToIndex(60)
         composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
 
-        composeRule.onNode(hasContentDescription("Main stage, ", substring = true)).performClick()
+        composeRule.onNode(hasContentDescription("Main stage, ", substring = true) and isSelectable()).performClick()
         composeRule.onNodeWithContentDescription("Sunday, December 27").performClick()
 
         assertEquals(0f, scrollPosition())
