@@ -4,4 +4,8 @@
     <issue id="all">
         <ignore path="**/build/generated/**" />
     </issue>
+    <!-- Swiss spelling has no ß. Real typos are still found. -->
+    <issue id="Typos">
+        <ignore regexp="ß" />
+    </issue>
 </lint>

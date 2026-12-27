@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- The plan of the visitor -->
     <string name="plan_title">Mein Tag</string>
     <!-- Above a list of planned events that were moved or cancelled, and the button that takes the list away -->
@@ -106,7 +106,7 @@
     <!-- A day such as Sunday, December 27, then the progress -->
     <string name="shortlist_day_progress">%1$s · %2$s</string>
     <!-- reason: the app is written in Swiss German spelling, which has no sharp s -->
-    <string name="shortlist_close" tools:ignore="Typos">Schliessen</string>
+    <string name="shortlist_close">Schliessen</string>
     <!-- The three answers for each event -->
     <string name="shortlist_no">Nein</string>
     <string name="shortlist_maybe">Vielleicht</string>

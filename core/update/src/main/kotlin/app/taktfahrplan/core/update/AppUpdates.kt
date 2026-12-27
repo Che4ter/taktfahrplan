@@ -18,7 +18,7 @@ public interface AppUpdates {
     public val state: Flow<UpdateState>
 
     /**
-     * Looks for a new version, but only if the visitor wants it and GitHub has not answered in the last 12 hours.
+     * Looks for a new version, but only if the visitor wants it and GitHub has not answered in the last hour.
      * Failures stay silent and allow the next search after 15 minutes. Also deletes what an earlier update left behind.
      */
     public fun checkIfDue()

@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private val checkEvery = 12.hours
+private val checkEvery = 1.hours
 private val pauseAfterFailure = 15.minutes
 
 /** Updates from the [releases] of a GitHub repository. Lives as long as the process, like its [scope]. */

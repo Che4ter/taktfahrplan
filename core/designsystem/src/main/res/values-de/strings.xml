@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Read out by the screen reader for a sheet over the lower part of the screen: its handle and what it can do -->
     <string name="sheet_handle">Ziehpunkt</string>
-    <string name="sheet_expand" tools:ignore="Typos">Vergrössern</string>
+    <string name="sheet_expand">Vergrössern</string>
     <string name="sheet_collapse">Verkleinern</string>
-    <string name="sheet_close" tools:ignore="Typos">Schliessen</string>
+    <string name="sheet_close">Schliessen</string>
 </resources>
