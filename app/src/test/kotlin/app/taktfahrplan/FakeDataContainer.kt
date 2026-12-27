@@ -4,6 +4,7 @@ import app.taktfahrplan.core.data.BackgroundSync
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.MediaSync
 import app.taktfahrplan.core.data.ScheduleSync
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
@@ -32,5 +33,7 @@ class FakeDataContainer(
         mediaRepository, scheduleRepository, CoroutineScope(Dispatchers.Unconfined), clock, mapping = Dispatchers.Unconfined,
     )
     override val backgroundSync = BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
-    override val measuredWalks = MeasuredWalks(emptyMap())
+    override val whatsNext = WhatsNext(
+        planRepository, scheduleRepository, positionRepository, clock, Dispatchers.Unconfined,
+    ) { MeasuredWalks(emptyMap()) }
 }

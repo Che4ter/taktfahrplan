@@ -12,6 +12,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.Call
 import okhttp3.EventListener
 import okhttp3.Headers.Companion.headersOf
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -21,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class ScheduleFeedTest {
     private val server = MockWebServer()
@@ -36,7 +38,7 @@ class ScheduleFeedTest {
         client.connectionPool.evictAll()
     }
 
-    private suspend fun fetch(etag: String? = null): FeedResult =
+    private suspend fun fetch(etag: String? = null, client: OkHttpClient = this.client): FeedResult =
         ScheduleFeed(client, server.url("/schedule.v2.json")).fetch(etag)
 
     private fun sentRequest(): RecordedRequest =
@@ -131,6 +133,27 @@ class ScheduleFeedTest {
         )
 
         assertEquals(FeedResult.Failed(FeedError.Offline), fetch())
+    }
+
+    /** Whoever has a schedule can wait for the next attempt, and whoever has none waits as long as something arrives. */
+    @Test
+    fun fetch_slowAnswer_isOnlyAwaitedWithoutASchedule() = runTest {
+        val hurried = client.newBuilder().callTimeout(300.milliseconds).build()
+        repeat(2) {
+            server.enqueue(MockResponse.Builder().body(feedWith(event("a"))).bodyDelay(900, TimeUnit.MILLISECONDS).build())
+        }
+
+        assertIs<FeedResult.Fresh>(fetch(etag = null, hurried))
+        assertEquals(FeedResult.Failed(FeedError.Slow), fetch(etag = "\"one\"", hurried))
+    }
+
+    @Test
+    fun fetch_answerStopsArriving_isSlow() = runTest {
+        val impatient = client.newBuilder().readTimeout(200.milliseconds).build()
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
+
+        assertEquals(FeedResult.Failed(FeedError.Slow), fetch(etag = null, impatient))
+        assertEquals(30_000, client.readTimeoutMillis)
     }
 
     @Test

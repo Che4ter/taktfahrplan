@@ -17,6 +17,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.repeatKeyOf
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -120,16 +121,18 @@ class ShortlistViewModelTest {
 
     @Test
     fun card_showsOverlapsRepeatsAndTextWithoutLinks() = runTest {
-        given(yoga1.copy(abstract = LocalizedText(de = null, en = "Bring a [mat](https://example.org)")), yoga3, keynote, exploit)
+        val quiz = session("quiz", "27T14:50", "27T15:30")
+        given(yoga1.copy(abstract = LocalizedText(de = null, en = "Bring a [mat](https://example.org)")), yoga3, exploit, quiz)
         plan.setPick(exploit.id, PickState.Going)
-        plan.setPick(keynote.id, PickState.Maybe)
+        plan.setPick(quiz.id, PickState.Maybe)
         plan.saveOwn(PlanItem.Own(0, "Coffee", berlin("27T14:30"), berlin("27T14:45")))
         val viewModel = open()
         viewModel.selectTopic(workshops)
         settle()
 
         val card = checkNotNull(viewModel.content.card)
-        assertEquals(listOf("Session exploit", "Coffee"), card.overlaps)
+        assertEquals(listOf("Session exploit", "Coffee"), card.overlaps.certain.map { it.title })
+        assertEquals(listOf("Session quiz"), card.overlaps.possible.map { it.title })
         assertEquals(listOf(yoga3.start), card.repeats)
         assertEquals(fork, card.room)
         val text = checkNotNull(card.germanText)

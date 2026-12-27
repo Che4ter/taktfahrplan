@@ -33,6 +33,9 @@ private val DEBUG_ALIASES = mapOf(
     "lintDebug" to "lintGithubDebug",
 )
 
+/** What the native libraries come for besides `arm64-v8a`, which phones have. `tools/release.sh` checks that none is left. */
+private val OTHER_PROCESSORS = listOf("armeabi-v7a", "x86", "x86_64", "riscv64")
+
 /** Modules and permissions that only an app may have that updates itself. */
 private val UPDATE_MODULES = setOf(":core:update", ":feature:update")
 private val UPDATE_PERMISSIONS = listOf(
@@ -56,6 +59,17 @@ internal fun Project.registerDebugAliases() = DEBUG_ALIASES.forEach { (alias, ta
     tasks.register(alias) {
         description = "Runs $task."
         dependsOn(task)
+    }
+}
+
+/**
+ * Leaves the libraries for [OTHER_PROCESSORS] out of the release for GitHub, where every update is the whole APK. Debug
+ * builds keep them for emulators, and in a store the APK is for every device.
+ */
+internal fun keepOnlyPhones(android: ApplicationAndroidComponentsExtension) {
+    val github = android.selector().withFlavor(DIMENSION to GITHUB).withBuildType("release")
+    android.onVariants(github) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(OTHER_PROCESSORS.map { "lib/$it/**" })
     }
 }
 

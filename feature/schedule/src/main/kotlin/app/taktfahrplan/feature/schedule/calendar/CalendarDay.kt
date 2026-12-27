@@ -43,17 +43,23 @@ internal data class CalendarDay(
     /** What is drawn in the columns: room by room, and within a room in the order of time. */
     val items: List<CalendarItem>,
     val strip: DayStrip,
-    /** The current time, or the closest one that is shown. `null` if [day] is another day. */
-    val closestToNow: Float?,
 ) {
-    /** The current time, or `null` if it is not shown. */
-    val now: Float?
-        get() = closestToNow?.takeIf { it > first && it < last }
-
     val minutes: Int
         get() = last - first
 
     fun minuteAt(instant: Instant): Float = (instant - day.start).inMinutes()
+
+    /** The minute of [now], or the closest one that is shown. `null` if [day] is another day. */
+    fun closestTo(now: Instant): Float? =
+        if (now >= day.start && now < day.end) minuteAt(now).coerceIn(first.toFloat(), last.toFloat()) else null
+
+    /** This day made of the equal parts of [old], because the screen draws only what is another instance again. */
+    fun reusing(old: CalendarDay?): CalendarDay {
+        if (old == null || old.day != day) return this
+        if (this == old) return old
+        val known = old.items.associateBy { it.key }
+        return copy(items = items.map { item -> known[item.key]?.takeIf { it == item } ?: item })
+    }
 
     fun instantAt(minute: Float): Instant = Instant.fromEpochSeconds(day.start.epochSeconds + (minute * SECONDS_PER_MINUTE).toLong())
 }
@@ -147,7 +153,6 @@ internal class CalendarBuilder(
                 }
             },
             strip = stripOf(shown, first, last),
-            closestToNow = if (now >= day.start && now < day.end) minuteOf(now).coerceIn(first.toFloat(), last.toFloat()) else null,
         )
     }
 

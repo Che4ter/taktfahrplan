@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration
 
 /** Everything about notifications. The app holds one instance, because two would show and cancel against each other. */
 public class NotificationsContainer internal constructor(
@@ -26,6 +27,7 @@ public class NotificationsContainer internal constructor(
     clock: Clock,
     openEvent: (SessionId) -> Intent,
     openPlan: () -> Intent,
+    requestSync: (currentFor: Duration) -> Unit = {},
     random: Random = Random,
 ) {
     private val memory = StoredReminderMemory(store, random)
@@ -33,17 +35,17 @@ public class NotificationsContainer internal constructor(
 
     private val leaveReminders = LeaveReminders(
         planRepository = data.planRepository,
+        whatsNext = data.whatsNext,
         scheduleRepository = data.scheduleRepository,
         scheduleSync = data.scheduleSync,
-        positionRepository = data.positionRepository,
         settingsRepository = data.settingsRepository,
-        measuredWalks = { data.measuredWalks },
         alarms = SystemReminderAlarms(context),
         notifications = SystemReminderNotifications(context, systemAccess::canPromote, openEvent),
         memory = memory,
         clock = clock,
         scope = scope,
         onShown = ::onReminded,
+        requestSync = requestSync,
     )
 
     public val reminders: ReminderScheduler
@@ -74,6 +76,8 @@ public class NotificationsContainer internal constructor(
  *
  * @param scope has to live as long as the process
  * @param openEvent an explicit intent for the screen of a session
+ * @param requestSync has the system load a schedule that is older than `currentFor` as soon as there is a network, also
+ *   without this process, and then call [ReminderScheduler.reschedule]
  * @param openPlan one for the plan
  */
 public fun NotificationsContainer(
@@ -82,10 +86,11 @@ public fun NotificationsContainer(
     scope: CoroutineScope,
     clock: Clock = Clock.System,
     openEvent: (SessionId) -> Intent,
+    requestSync: (currentFor: Duration) -> Unit = {},
     openPlan: () -> Intent,
 ): NotificationsContainer {
     val app = context.applicationContext
-    return NotificationsContainer(app, data, reminderStore(app, scope + Dispatchers.IO), scope, clock, openEvent, openPlan)
+    return NotificationsContainer(app, data, reminderStore(app, scope + Dispatchers.IO), scope, clock, openEvent, openPlan, requestSync)
 }
 
 internal fun reminderStore(context: Context, scope: CoroutineScope): DataStore<Preferences> =

@@ -8,7 +8,7 @@ Kein offizielles Angebot des CCC. Kein Account, kein Tracking, kein eigener Serv
 
 - JDK 21
 - Android SDK mit `platforms;android-37.1` und `build-tools;37.0.0`, Pfad in `ANDROID_HOME` oder als `sdk.dir` in `local.properties`
-- Android 14 oder neuer auf dem Handy
+- Android 14 oder neuer auf dem Handy, mit einem 64-Bit-Prozessor von ARM (arm64), wie ihn fast alle haben
 
 ## Bauen
 

@@ -60,7 +60,7 @@ class DatabaseFileTest {
             ScheduleRows(listOf(session("a").toEntity(position = 0)), emptyList()),
             ScheduleStateEntity(etag = null, lastSuccess = noon),
         )
-        val plan = LocalPlanRepository(openPlan(file), schedule, Mutex())
+        val plan = LocalPlanRepository(openPlan(file), schedule, Mutex(), backgroundScope)
         plan.setPick(session("a").id, PickState.WatchLater)
         plan.dismiss("lego")
         plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours))
@@ -72,10 +72,24 @@ class DatabaseFileTest {
         val file = folder.root.resolve("plan.db")
         val written = writePlan(file)
 
-        val reopened = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
+        val reopened = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
 
         assertEquals(1, written.picks.size)
         assertEquals(written, reopened.plan.first())
+    }
+
+    /** The reminders have only a few seconds, and between two attempts the phone may have slept. */
+    @Test
+    fun planDatabase_readableAgain_isReadForTheNextReader() = runTest {
+        val file = folder.root.resolve("plan.db")
+        val written = writePlan(file)
+        file.setSchemaVersion(99)
+        val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
+        assertEquals(PlanState.FromNewerApp, plan.planState.first())
+
+        file.setSchemaVersion(2)
+
+        assertEquals(PlanState.Readable(written), plan.planState.first())
     }
 
     @Test
@@ -83,7 +97,7 @@ class DatabaseFileTest {
         val file = folder.root.resolve("plan.db")
         createFirstPlanDatabase(file)
 
-        val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
+        val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
 
         val talk = PlannedSession(SessionId("talk"), PickState.Going, "Lessons learned", noon, noon + 1.hours, "fork")
         val yoga = PlannedSession(SessionId("yoga"), PickState.WatchLater, "Yoga", noon + 2.hours, noon + 3.hours, place = null)

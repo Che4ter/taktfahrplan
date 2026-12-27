@@ -54,6 +54,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -412,6 +413,19 @@ class ScheduleViewModelTest {
         screen.clock.advanceBy(60.minutes)
         advanceTimeBy(120.seconds)
         assertNull(screen.content.earlier)
+    }
+
+    /** So the screen composes no block again only because a minute is over. */
+    @Test
+    fun clock_nextMinute_keepsTheCalendarAsItIs() = runTest(dispatcher) {
+        val screen = Screen(this, clockAt("28T14:10"))
+        val before = screen.content
+
+        screen.clock.advanceBy(1.minutes)
+        advanceTimeBy(61.seconds)
+
+        assertSame(checkNotNull(before.calendar), screen.content.calendar)
+        assertEquals(1f, checkNotNull(screen.content.closestToNow) - checkNotNull(before.closestToNow), 0.001f)
     }
 
     @Test

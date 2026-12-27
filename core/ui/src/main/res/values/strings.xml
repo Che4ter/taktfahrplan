@@ -50,6 +50,10 @@
     <string name="floor_upper">upper floor</string>
     <string name="floor_number">level %1$d</string>
     <string name="place_not_set">Location not set</string>
+    <!-- Heading above rooms whose hall is not known, or that are not one of the big halls -->
+    <string name="other_rooms">Other rooms</string>
+    <!-- What the visitor entered into the plan themselves. Stands where events have a place, and above the form for a new one. -->
+    <string name="own_entry">Own entry</string>
     <string name="language_not_set">Language not set</string>
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Show details</string>
@@ -59,6 +63,7 @@
     <!-- The visitor turned it down, and it is shown all the same -->
     <string name="session_dismissed">Dismissed</string>
     <string name="session_not_recorded">Not recorded</string>
+    <string name="session_recorded">Will be recorded</string>
     <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
     <string name="session_pick">Plan “%1$s”</string>
     <string name="pick_going">Going</string>
@@ -86,6 +91,8 @@
     <string name="change_place_from">Other place, was %1$s</string>
     <!-- The session was moved for a while. The argument is a time such as 14:00. -->
     <string name="change_moved_back">Back to %1$s</string>
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <string name="change_end_back">Ends at %1$s again</string>
     <string name="change_place_back">Back in the old place</string>
     <!-- The session was cancelled for a while -->
     <string name="change_reinstated">Back in the schedule</string>
@@ -122,9 +129,13 @@
     <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
     <string name="first_start_loading">Loading the schedule</string>
     <string name="first_start_offline">No connection</string>
+    <string name="first_start_slow">The connection is too slow</string>
     <string name="first_start_server">The server does not answer</string>
     <string name="first_start_format">The schedule could not be read</string>
     <string name="first_start_storage">The schedule could not be stored on this device</string>
     <string name="first_start_hint">Once loaded, the schedule also works offline.</string>
     <string name="first_start_retry">Try again</string>
+
+    <!-- How to get favourites from another app, whose name is Fahrplan. Shown in the settings and on a day without a plan. -->
+    <string name="import_how">To import favourites from the Fahrplan app, share them there as text with Taktfahrplan.</string>
 </resources>

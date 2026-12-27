@@ -833,7 +833,7 @@ class CalendarPaneTest {
 
             composeRule.runOnIdle {
                 assertEquals("after $millis ms", 1f, state.cardness, 0f)
-                val now = checkNotNull(checkNotNull(state.day).now)
+                val now = checkNotNull(state.minuteOfNow)
                 val inView = state.minutesInView
                 assertEquals("after $millis ms", 0.25f, (now - inView.start) / (inView.endInclusive - inView.start), 0.02f)
             }

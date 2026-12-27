@@ -93,11 +93,11 @@ internal fun CalendarPane(
     val motionSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     SideEffect {
         zoomState.motionSpec = motionSpec
-        zoomState.show(day)
+        zoomState.show(day, state.closestToNow)
     }
     LaunchedEffect(zoomState, day.layout) { zoomState.settleFold() }
     LaunchedEffect(zoomState) { zoomState.keepReadable() }
-    LaunchedEffect(zoomState, day.now) { zoomState.glideToNow() }
+    LaunchedEffect(zoomState, day.day, state.closestToNow) { zoomState.glideToNow() }
     val cardSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     LaunchedEffect(zoomState, cardSpec, fadeSpec) {

@@ -48,6 +48,8 @@ internal sealed interface ScheduleUiState {
         val lastUpdate: LastUpdate?,
         /** `null` for the list. */
         val calendar: CalendarDay?,
+        /** The current time in the minutes of [calendar], or the closest one that it shows. `null` if [day] is another day. */
+        val closestToNow: Float?,
         val refreshing: Boolean = false,
         val lastChange: PickChange? = null,
         /** What the visitor has not been shown yet, or `null` if there is nothing. */
@@ -55,6 +57,9 @@ internal sealed interface ScheduleUiState {
     ) : ScheduleUiState {
         val searching: Boolean
             get() = filter.query.isNotBlank()
+
+        /** The list from top to bottom. Kept, because scrolling looks into it for every row. */
+        val listItems: List<ListItem> by lazy { listItemsOf(this) }
     }
 }
 

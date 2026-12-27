@@ -30,6 +30,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.share.ShareTextSheet

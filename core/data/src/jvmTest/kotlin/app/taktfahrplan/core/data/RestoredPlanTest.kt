@@ -34,7 +34,9 @@ class RestoredPlanTest {
     @AfterTest
     fun closeDatabases() = databases.close()
 
-    private fun TestScope.open(plan: File) = with(databases) { LocalPlanRepository(planDatabase(plan), scheduleDatabase().dao(), Mutex()) }
+    private fun TestScope.open(plan: File) = with(databases) {
+        LocalPlanRepository(planDatabase(plan), scheduleDatabase().dao(), Mutex(), backgroundScope)
+    }
 
     /** Plans a session, dismisses another and adds an own entry, and leaves the database open as if the app still ran. */
     private suspend fun TestScope.writePlan(file: File): Plan {
@@ -43,7 +45,7 @@ class RestoredPlanTest {
             ScheduleRows(listOf(session("a").toEntity(position = 0)), emptyList()),
             ScheduleStateEntity(etag = null, lastSuccess = noon),
         )
-        val plan = LocalPlanRepository(with(databases) { planDatabase(file) }, schedule, Mutex())
+        val plan = LocalPlanRepository(with(databases) { planDatabase(file) }, schedule, Mutex(), backgroundScope)
         plan.setPick(session("a").id, PickState.Going)
         plan.dismiss("lego")
         plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours))
