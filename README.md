@@ -16,8 +16,8 @@ Kein offizielles Angebot des CCC. Kein Account, kein Tracking, kein eigener Serv
 |---|---|
 | `./gradlew check` | Tests, Lint und Screenshot-Vergleich. Gate vor jedem Commit. |
 | `./gradlew :app:assembleGithubDebug` | Debug-APK, braucht keinen Keystore |
-| `./gradlew :app:testGithubDebugUnitTest` | Tests der App, in den anderen Modulen heisst die Aufgabe `testDebugUnitTest` |
-| `./gradlew :app:recordRoborazziGithubDebug` | Referenzbilder in `src/test/screenshots` neu aufnehmen, in den anderen Modulen `recordRoborazziDebug` |
+| `./gradlew testDebugUnitTest` | Tests aller Android-Module. Nur `:app:testGithubDebugUnitTest` nimmt in der App `--tests` an, `testDebugUnitTest` ist dort ein Alias. |
+| `./gradlew :app:recordRoborazziDebug` | Referenzbilder in `src/test/screenshots` neu aufnehmen |
 | `./gradlew :app:assembleGithubRelease` | signierte APK für GitHub in `app/build/outputs/apk/github/release` |
 | `./gradlew :app:assembleStoreRelease` | signierte APK für F-Droid und Google Play in `app/build/outputs/apk/store/release` |
 
@@ -43,6 +43,8 @@ keyPassword=…
 ```
 
 Ohne diese Datei brechen nur die Release-Builds ab.
+
+Der SHA-256 des öffentlichen Zertifikats steht in `gradle.properties` unter `taktfahrplan.releases.certificate`. `tools/release.sh` nimmt kein anderes an.
 
 **Keystore sichern.** Android installiert Updates nur mit demselben Schlüssel. Geht er verloren, müssen alle die App neu installieren und verlieren ihren Plan.
 

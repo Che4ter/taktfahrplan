@@ -37,4 +37,4 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 - Datenbanktests laufen als `jvmTest` mit `BundledSQLiteDriver`, nicht mit Robolectric.
 - In `:app` ersetzt `TestApplication` die echte Application (`app/src/test/resources/robolectric.properties`).
 - Robolectric lädt beim ersten Test rund 250 MB nach `~/.m2`.
-- Ein Screenshot ändert sich nur mit Absicht. Danach das Modul mit `recordRoborazziDebug` (in `:app` `recordRoborazziGithubDebug`) neu aufnehmen und das Bild ansehen.
+- Ein Screenshot ändert sich nur mit Absicht. Danach das Modul mit `recordRoborazziDebug` neu aufnehmen und das Bild ansehen.
