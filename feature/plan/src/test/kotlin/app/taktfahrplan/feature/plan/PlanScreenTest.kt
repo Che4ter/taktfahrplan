@@ -396,6 +396,20 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_ownEntry_isChangedWhileTheDayTurns() {
+        show(content)
+        composeRule.onNodeWithText(dinner.title).performClick()
+
+        composeRule.runOnIdle { state = content.copy(day = CongressDay.Day2, rows = emptyList()) }
+        composeRule.onNode(hasText("Edit entry") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithText("Duration in minutes").performTextReplacement("90")
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(dinner.copy(end = berlin("27T18:40"))), events)
+    }
+
+    @Test
     fun planScreen_otherDay_isSelected() {
         show(content)
 

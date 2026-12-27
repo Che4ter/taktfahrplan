@@ -84,11 +84,14 @@ internal fun OwnEntrySheet(
     val sheet = rememberSheet()
     // Outside of the sheet, which is a window of its own and would not restore it.
     val input = rememberOwnEntryInput(entry, suggestedStart)
+    // What the sheet was opened with. The next day can begin in the meantime, and the plan then shows that one.
+    val openedDay = rememberSaveable { day }
+    val openedEntry = rememberSaveable { entry?.id ?: NEW_ENTRY }
     ModalBottomSheet(onClosed, sheetState = sheet.state, containerColor = MaterialTheme.colorScheme.surface) {
         OwnEntryForm(
             input = input,
-            entryId = entry?.id,
-            day = day,
+            entryId = openedEntry.takeIf { it != NEW_ENTRY },
+            day = openedDay,
             rooms = rooms,
             onSave = { item ->
                 sheet.close {
