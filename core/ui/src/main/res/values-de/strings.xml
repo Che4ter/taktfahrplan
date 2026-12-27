@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Kinds of sessions. The main stage kind covers the curated programme of the five big halls. -->
     <string name="kind_main_stage">Hauptprogramm</string>
     <string name="kind_workshop">Workshop</string>
@@ -97,7 +97,7 @@
     <!-- The session was cancelled for a while -->
     <string name="change_reinstated">Findet doch statt</string>
     <!-- %1$s: the old title of an event -->
-    <string name="change_renamed">Hiess vorher «%1$s»</string>
+    <string name="change_renamed" tools:ignore="Typos">Hiess vorher «%1$s»</string>
     <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
     <string name="stream_watch">Stream ansehen</string>
     <string name="stream_from">Stream ab %1$s</string>
