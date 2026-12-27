@@ -43,6 +43,10 @@ internal class Navigator(
     val backStack: List<NavKey>
         get() = stackOf(selected)
 
+    /** Whether the visitor sees what the app opens with. */
+    val isAtStart: Boolean
+        get() = selected == TopLevelDestination.Start && backStack.size == 1
+
     /** Shows [destination] as it was left. Selecting the one already shown returns to its root. */
     fun select(destination: TopLevelDestination) {
         if (destination == selected) stackOf(destination).keepFirst(1)

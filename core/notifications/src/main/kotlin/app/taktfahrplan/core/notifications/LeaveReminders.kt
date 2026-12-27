@@ -45,6 +45,12 @@ private val alarmReadingLimit = 1.seconds
 private val refreshLimit = 5.seconds
 private val readingLimit = 3.seconds
 
+/** After a restart nothing else looks at the plan soon, so this takes nearly all the time a receiver has. */
+private val restoringLimit = 8.seconds
+
+/** How long after a restart to look again, if the plan could not be read until then. */
+private val retryAfter = 3.minutes
+
 /**
  * Reminds the visitor to leave for the Going picks. What is due follows from the plan and the time alone, so it does not
  * matter which alarm or change of data was the reason to look, or whether one was missed.
@@ -73,6 +79,9 @@ internal class LeaveReminders(
     /** The sessions with a reminder on screen, which the system lists only later, or `null` before the first look. */
     private var onScreen: Set<SessionId>? = null
 
+    /** The sessions that were cancelled while their reminder was on screen, until [takeCancelled] returns them. */
+    private val cancelledOnScreen = mutableSetOf<SessionId>()
+
     private val readings = AtomicLong()
     private var appliedReading = 0L
 
@@ -99,6 +108,16 @@ internal class LeaveReminders(
         update(readingLimit)
     }
 
+    /** Sets the alarms after the system has forgotten them. If the plan cannot be read, one more alarm calls [retry]. */
+    suspend fun restore() {
+        if (!update(restoringLimit)) alarms.retry(clock.now() + retryAfter)
+    }
+
+    /** The second attempt of [restore], and the last one. */
+    suspend fun retry() {
+        update(restoringLimit)
+    }
+
     /**
      * Shows what is due, then loads the schedule and corrects what has changed. The network never delays a reminder.
      *
@@ -116,19 +135,40 @@ internal class LeaveReminders(
 
     /** Calls [block] with the sessions that have a reminder on screen. None comes or goes in the meantime. */
     suspend fun withShown(block: (Set<SessionId>) -> Unit) = oneAtATime.withLock {
-        block(onScreen ?: notifications.shown().mapTo(HashSet()) { it.sessionId })
+        block(shownIds())
     }
+
+    /**
+     * Returns those of the [cancelled] sessions whose reminder was on screen until now, each only once. The visitor may
+     * be on the way already.
+     */
+    suspend fun takeCancelled(cancelled: Set<SessionId>): Set<SessionId> = oneAtATime.withLock {
+        val shown = shownIds()
+        // Usually these are gone already, unless the plan could not be read since.
+        val outdated = shown intersect cancelled
+        outdated.forEach(notifications::cancel)
+        onScreen = shown - outdated
+        val taken = outdated + (cancelledOnScreen intersect cancelled)
+        cancelledOnScreen -= taken
+        taken
+    }
+
+    private fun shownIds(): Set<SessionId> = onScreen ?: notifications.shown().mapTo(HashSet()) { it.sessionId }
 
     private fun remember(shown: Set<SessionId>) {
         onScreen = shown
         onShown(shown)
     }
 
-    /** Removes the session with this [id] from the plan, and its reminder. If that cannot be stored, both stay. */
+    /** Removes the session with this [id] from the plan, and its reminder. If that cannot be stored, it says so. */
     suspend fun skip(id: SessionId) {
         try {
             planRepository.removePick(id)
         } catch (_: StorageException) {
+            oneAtATime.withLock {
+                val stays = notifications.shown().find { it.sessionId == id } ?: return
+                notifications.show(stays, clock.now() + tolerance, alert = false, skipFailed = true)
+            }
             return
         }
         oneAtATime.withLock { notifications.cancel(id) }
@@ -160,16 +200,22 @@ internal class LeaveReminders(
         val shown = notifications.shown().associateBy { it.sessionId }
         val reminders = when (sources) {
             Sources.Off -> emptyList()
-            is Sources.On -> sources.reminders(now).map { it.withKnownWay(shown[it.sessionId]) }
+            is Sources.On -> sources.reminders(now).withKnownWays(sources.from)
         }
         // What is shown stays until the start, also if the visitor has come nearer since.
         val (due, later) = reminders.partition { it.showFrom <= now || shown[it.sessionId]?.start == it.start }
         val dismissed = memory.dismissed()
         val wanted = due.filter { it.appointment !in dismissed }
+        val cancelled = sources.cancelled()
+        cancelledOnScreen += shown.values.filter { it.start > now }.map { it.sessionId }.filter { it in cancelled }
+        cancelledOnScreen.retainAll(cancelled)
 
         (shown.keys - wanted.mapTo(HashSet()) { it.sessionId }).forEach(notifications::cancel)
         remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
+        // One that comes back later, for example because the clock was wrong, is news again.
+        alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
         alarms.set(later.sortedBy { it.showFrom }, nextUpdate(wanted, later, now))
+        memory.rememberWays(reminders.knownWays())
     }
 
     /** Says `false` if the visitor does not allow it. */
@@ -203,11 +249,22 @@ internal class LeaveReminders(
         plannedAhead(sessions, now, rooms[from]?.id, plan, measuredWalks().among(rooms.values))
             .mapNotNull { it.toReminder(rooms) }
             .filter { it.start > now }
+
+    /** A position counts only for some time. Without a new one the reminders keep the leaving times they had with it. */
+    private suspend fun List<Reminder>.withKnownWays(from: RoomId?): List<Reminder> {
+        if (from != null) return this
+        val ways = memory.knownWays()
+        return map { reminder ->
+            ways[reminder.appointment]?.let { reminder.copy(leaveAt = it.leaveAt, isEstimate = it.isEstimate) } ?: reminder
+        }
+    }
 }
 
-/** The position counts only for some time. A reminder that is already [shown] does not lose its way with it. */
-private fun Reminder.withKnownWay(shown: Reminder?): Reminder =
-    if (leaveAt == null && shown?.appointment == appointment) copy(leaveAt = shown.leaveAt, isEstimate = shown.isEstimate) else this
+private fun List<Reminder>.knownWays(): Map<String, KnownWay> = buildMap {
+    for (reminder in this@knownWays) {
+        reminder.leaveAt?.let { put(reminder.appointment, KnownWay(it, reminder.isEstimate)) }
+    }
+}
 
 /** A schedule without a pick could not be read, or not yet: it lists every pick, also those that were cancelled. */
 private fun List<Session>.haveAllPicksOf(plan: Plan): Boolean {
@@ -215,6 +272,12 @@ private fun List<Session>.haveAllPicksOf(plan: Plan): Boolean {
     if (going.isEmpty()) return true
     val listed = mapTo(HashSet()) { it.id }
     return going.all { it.id in listed }
+}
+
+/** The sessions that the visitor would go to, if they were not cancelled. */
+private fun Sources.cancelled(): Set<SessionId> = when (this) {
+    Sources.Off -> emptySet()
+    is Sources.On -> sessions.filter { it.cancelled && plan.picks[it.id]?.state == PickState.Going }.mapTo(HashSet()) { it.id }
 }
 
 private sealed interface Sources {

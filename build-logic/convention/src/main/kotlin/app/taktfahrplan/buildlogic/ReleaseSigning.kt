@@ -7,6 +7,8 @@ import java.util.Properties
 
 private const val KEYSTORE_PROPERTY = "taktfahrplan.keystore.properties"
 
+private val PACKAGING_TASKS = setOf("packageGithubRelease", "packageStoreRelease")
+
 private val REQUIRED_KEYS = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
 
 /**
@@ -46,6 +48,6 @@ private fun Project.failReleasePackaging(reason: String) {
         doLast { throw GradleException("The release cannot be signed. $reason") }
     }
     tasks.configureEach {
-        if (name == "packageRelease") dependsOn(requireReleaseSigning)
+        if (name in PACKAGING_TASKS) dependsOn(requireReleaseSigning)
     }
 }

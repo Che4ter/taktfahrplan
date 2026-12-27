@@ -12,6 +12,8 @@
     <string name="reminder_walk">%1$d min Weg</string>
     <string name="reminder_walk_about">etwa %1$d min Weg</string>
     <string name="reminder_skip">Auslassen</string>
+    <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
+    <string name="reminder_skip_failed">Auslassen nicht gespeichert</string>
     <!-- Instead of the title on a locked screen. -->
     <string name="reminder_public_title">Ein Event in deinem Plan</string>
 
@@ -32,6 +34,17 @@
         <item quantity="one">%d Änderung in deinem Plan</item>
         <item quantity="other">%d Änderungen in deinem Plan</item>
     </plurals>
+    <!-- What changed for one session. Its title stands beside it. -->
+    <string name="changes_cancelled">Abgesagt</string>
+    <!-- The argument is a time and a place, such as 15:00, fork. -->
+    <string name="changes_moved">Jetzt %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <string name="changes_moved_back">Wieder um %1$s</string>
+    <string name="changes_place">Anderer Ort</string>
+    <string name="changes_place_now">Anderer Ort, jetzt %1$s</string>
+    <!-- These two can have the time or the place after a comma. -->
+    <string name="changes_place_back">Wieder am alten Ort</string>
+    <string name="changes_reinstated">Findet doch statt</string>
 
     <string name="recordings_channel">Aufzeichnungen</string>
     <string name="recordings_channel_description">Sagt höchstens einmal am Tag, dass du Events aus deinem Plan nachschauen kannst</string>

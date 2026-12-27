@@ -34,6 +34,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.work.runtime)
+    // Stores update the app themselves, so their build has neither this code nor its permissions.
+    "githubImplementation"(project(":core:update"))
+    "githubImplementation"(project(":feature:update"))
     testImplementation(project(":core:testing"))
     testImplementation(libs.androidx.work.testing)
 }

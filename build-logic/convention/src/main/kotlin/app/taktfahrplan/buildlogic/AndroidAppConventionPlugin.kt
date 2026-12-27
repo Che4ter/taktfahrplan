@@ -1,6 +1,7 @@
 package app.taktfahrplan.buildlogic
 
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -21,9 +22,15 @@ class AndroidAppConventionPlugin : Plugin<Project> {
                 optimization.enable = true
             }
             lint.checkDependencies = true
+            configureDistributions(this)
             configureReleaseSigning(this)
-            configureComposeWhenApplied(this)
+            configureComposeWhenApplied(this, testedVariant = "GithubDebug")
         }
+        extensions.configure<ApplicationAndroidComponentsExtension> {
+            checkStoreDistribution(this)
+            generateLicenses(this)
+        }
+        registerDebugAliases()
         configureKotlin()
     }
 }

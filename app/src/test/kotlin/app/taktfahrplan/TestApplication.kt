@@ -30,10 +30,12 @@ private var process: Job = Job()
 internal fun AppContainer(
     data: DataContainer,
     clock: FakeClock,
+    updates: Updates = NoUpdates,
     context: Context = ApplicationProvider.getApplicationContext(),
 ): AppContainer {
     runBlocking { process.cancelAndJoin() }
     process = SupervisorJob()
     val scope = CoroutineScope(process + Dispatchers.Unconfined)
-    return AppContainer(data, clock, NotificationsContainer(context, data, scope, clock, { eventIntent(context, it) }) { planIntent(context) })
+    val notifications = NotificationsContainer(context, data, scope, clock, { eventIntent(context, it) }) { planIntent(context) }
+    return AppContainer(data, clock, notifications, updates)
 }

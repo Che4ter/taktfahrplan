@@ -33,6 +33,7 @@ class KeysTest {
             ImportKey(SharedSessions.None),
             ShortlistKey(CongressDay.Day2),
             SettingsKey,
+            LicensesKey,
         )
 
         keys.forEach { key ->

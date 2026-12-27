@@ -37,12 +37,12 @@ public class FakePlanNewsRepository(changes: List<UnseenChange> = emptyList()) :
         shown = shown + changes
     }
 
-    override suspend fun takeUnannounced(): List<UnseenChange> {
-        failIfAsked()
+    override suspend fun tellNew(show: suspend (List<UnseenChange>) -> Unit) {
         val changes = state.value
-        val news = changes - announced
+        if (announced.containsAll(changes)) return
+        show(changes)
+        failIfAsked()
         announced = announced + changes
-        return if (news.isEmpty()) emptyList() else changes
     }
 
     private fun failIfAsked() {

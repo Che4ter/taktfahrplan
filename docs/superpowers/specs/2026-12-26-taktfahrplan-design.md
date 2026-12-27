@@ -91,7 +91,7 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
 - **Loslaufen (Live Update):** nur für «Dabei», ab 15 min vor dem Loslaufen bis zum Beginn. Google schliesst normale Kalendertermine für Live Updates aus und erlaubt sie bei zugesagten Events kurz vor Beginn.
   - Android 17: `MetricStyle` mit «Los in», «Raum», «Weg».
   - Android 16: Live Update mit Countdown. Android 14 und 15: normale Benachrichtigung.
-  - Aktionen: «Bin unterwegs» und «Auslassen».
+  - Aktion: «Auslassen». Ein Tipp auf die Benachrichtigung öffnet das Event. «Bin unterwegs» ist per Entscheid gestrichen.
   - Kurz vor der Erinnerung lädt die App das Programm neu, damit Zeit und Raum stimmen. Ohne Netz kommt die Erinnerung trotzdem pünktlich.
 - **Planänderung:** neue Zeit, neuer Raum, abgesagt. Eine Meldung pro Sync.
 - **Aufzeichnung da:** gebündelt, höchstens einmal am Tag, nur für die Nachschau-Liste.

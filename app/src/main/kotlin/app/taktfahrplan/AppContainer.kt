@@ -10,7 +10,12 @@ import app.taktfahrplan.core.notifications.NotificationsOwner
  * Wires the app by hand and holds what lives as long as its process, such as the containers of the data layer.
  * Only the navigation entries read it and pass on to each screen what that screen needs.
  */
-class AppContainer(val data: DataContainer, val clock: ScreenClock, val notifications: NotificationsContainer) {
+class AppContainer(
+    val data: DataContainer,
+    val clock: ScreenClock,
+    val notifications: NotificationsContainer,
+    val updates: Updates = NoUpdates,
+) {
     /** Here, because one screen imports and another one offers to undo it. */
     val planImport: PlanImport by lazy { PlanImport(data.planRepository) }
 }

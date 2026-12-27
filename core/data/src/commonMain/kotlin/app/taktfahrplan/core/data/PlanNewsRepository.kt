@@ -21,8 +21,11 @@ public interface PlanNewsRepository {
     public suspend fun markShown(changes: List<UnseenChange>)
 
     /**
-     * All [changes], or none if every one of them was already returned by this once. So whoever asks first can tell the
-     * visitor, and nobody else does it again, not even after a restart.
+     * Calls [show] with all [changes] if this has not told the visitor about every one of them before.
+     *
+     * They count as told only afterwards, also after a restart. So if the process ends in between, they are shown twice
+     * rather than never. Of several calls at the same time only one shows them. It throws a [StorageException] if the
+     * device cannot store that they were shown.
      */
-    public suspend fun takeUnannounced(): List<UnseenChange>
+    public suspend fun tellNew(show: suspend (List<UnseenChange>) -> Unit)
 }

@@ -16,14 +16,19 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLooper
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -38,6 +43,7 @@ class ReminderReceiverTest {
 
     init {
         ShadowAlarmManager.setAutoSchedule(false)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
         runBlocking {
             plan.setPick(app.talk.id, PickState.Going)
             app.data.positionRepository.setRoom(here.id)
@@ -83,6 +89,69 @@ class ReminderReceiverTest {
         assertTrue(reminder.isAllowWhileIdle)
         // The system allows few of the others in idle mode, so this one waits until the device is used.
         assertFalse(refresh.isAllowWhileIdle)
+    }
+
+    @Test
+    fun alarms_exactOnesNotAllowed_areInexactInstead() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+
+        reschedule()
+
+        assertInexact()
+    }
+
+    @Test
+    @Config(shadows = [RefusingAlarmManager::class])
+    fun alarms_exactOnesRefused_areInexactInstead() {
+        reschedule()
+
+        assertInexact()
+    }
+
+    private fun assertInexact() {
+        assertEquals(listOf(at("13:50"), at("13:55")), alarmTimes())
+        alarms.scheduledAlarms.forEach {
+            assertNotEquals(ShadowAlarmManager.WINDOW_EXACT, it.windowLengthMs)
+            assertTrue(it.isAllowWhileIdle)
+        }
+    }
+
+    @Test
+    fun bootCompleted_planUnreadableForLong_triesOnceMore() {
+        plan.unreadable = true
+        broadcast(Intent(Intent.ACTION_BOOT_COMPLETED).setPackage(app.packageName))
+        app.scope.advanceTimeBy(9.seconds)
+        settle()
+        val retry = alarms.scheduledAlarms.single()
+        assertEquals(listOf(at("12:03")), alarmTimes())
+        assertTrue(retry.isAllowWhileIdle)
+
+        plan.unreadable = false
+        app.clock.advanceBy(3.minutes)
+        fire(retry.intent)
+
+        assertEquals(listOf(at("13:50"), at("13:55")), alarmTimes())
+    }
+
+    @Test
+    fun alarms_twoInTheSameMinute_bringTheirOwnReminder() {
+        val other = session("other", "14:20")
+        app.schedule.serve(listOf(app.talk, other))
+        runBlocking {
+            app.schedule.sync()
+            plan.setPick(other.id, PickState.Going)
+        }
+        reschedule()
+        val due = alarms.scheduledAlarms.filter { it.triggerAtMs == at("13:55").toEpochMilliseconds() }.map { it.intent }
+        assertEquals(2, due.size)
+        app.clock.advanceBy(at("13:55") - app.clock.now())
+        plan.unreadable = true
+
+        due.forEach(::fire)
+        app.scope.advanceTimeBy(1.seconds)
+        settle()
+
+        assertEquals(setOf("Title of talk", "Title of other"), titles().toSet())
     }
 
     @Test
@@ -201,4 +270,15 @@ class ReminderReceiverTest {
 
     private fun titles(): List<String> =
         manager.activeNotifications.map { it.notification.extras.getCharSequence("android.title").toString() }
+}
+
+/** A system that says yes to exact alarms and then takes none. */
+@Implements(AlarmManager::class)
+class RefusingAlarmManager : ShadowAlarmManager() {
+    @Implementation
+    override fun setExact(type: Int, triggerAtMs: Long, operation: PendingIntent): Unit = throw SecurityException()
+
+    @Implementation
+    override fun setExactAndAllowWhileIdle(type: Int, triggerAtMs: Long, operation: PendingIntent): Unit =
+        throw SecurityException()
 }

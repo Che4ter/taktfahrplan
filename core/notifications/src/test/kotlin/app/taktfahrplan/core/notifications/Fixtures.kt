@@ -52,6 +52,10 @@ internal class FakeReminderAlarms : ReminderAlarms {
     var updateAt: Instant? = null
         private set
 
+    /** When to try again what did not work. */
+    var retryAt: Instant? = null
+        private set
+
     /** When which session is due. */
     val times: Map<String, Instant>
         get() = reminders.associate { it.sessionId.value to it.showFrom }
@@ -59,6 +63,11 @@ internal class FakeReminderAlarms : ReminderAlarms {
     override fun set(reminders: List<Reminder>, updateAt: Instant?) {
         this.reminders = reminders
         this.updateAt = updateAt
+        retryAt = null
+    }
+
+    override fun retry(at: Instant) {
+        retryAt = at
     }
 }
 
@@ -72,6 +81,9 @@ internal class FakeReminderNotifications : ReminderNotifications {
     /** The sessions of the notifications that made a sound, in order. */
     val alerts = mutableListOf<String>()
 
+    /** The sessions whose notifications say that they could not be skipped. */
+    val notSkipped = mutableSetOf<String>()
+
     val ids: List<String>
         get() = visible.keys.map { it.value }
 
@@ -82,10 +94,11 @@ internal class FakeReminderNotifications : ReminderNotifications {
 
     override fun shown(): List<Reminder> = visible.values.toList()
 
-    override fun show(reminder: Reminder, now: Instant, alert: Boolean): Boolean {
+    override fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean): Boolean {
         if (!allowed) return false
         visible[reminder.sessionId] = reminder
         if (alert) alerts += reminder.sessionId.value
+        if (skipFailed) notSkipped += reminder.sessionId.value else notSkipped -= reminder.sessionId.value
         return true
     }
 
@@ -96,10 +109,17 @@ internal class FakeReminderNotifications : ReminderNotifications {
 
 internal class FakeReminderMemory : ReminderMemory {
     private val dismissed = mutableSetOf<String>()
+    private var ways = emptyMap<String, KnownWay>()
 
     override suspend fun dismissed(): Set<String> = dismissed.toSet()
 
     override suspend fun dismiss(reminder: Reminder, now: Instant) {
         dismissed += reminder.appointment
+    }
+
+    override suspend fun knownWays(): Map<String, KnownWay> = ways
+
+    override suspend fun rememberWays(ways: Map<String, KnownWay>) {
+        this.ways = ways
     }
 }

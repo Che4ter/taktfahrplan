@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,14 +50,15 @@ import app.taktfahrplan.core.notifications.NotificationPage
 import app.taktfahrplan.core.notifications.NotificationState
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.R as UiR
+import kotlinx.coroutines.launch
 
 /** Keeps lines at a length that reads well in a wide window. */
-private val MaxContentWidth = 560.dp
+internal val MaxContentWidth = 560.dp
 
 @Composable
 internal fun SettingsScreen(
     uiState: SettingsUiState,
-    version: String,
+    about: About,
     onChooseLanguage: (AppLanguage) -> Unit,
     onSetColorMode: (ColorMode) -> Unit,
     onSetAppearance: (Appearance) -> Unit,
@@ -65,6 +67,7 @@ internal fun SettingsScreen(
     onSaveFailedShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    updates: (@Composable () -> Unit)? = null,
 ) {
     val content = uiState as? SettingsUiState.Content
     val snackbars = remember { SnackbarHostState() }
@@ -78,6 +81,8 @@ internal fun SettingsScreen(
     }
     // Up here, so that the position outlives the moment without content after a restart.
     val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val noBrowser = stringResource(R.string.settings_no_browser)
     Scaffold(
         modifier = modifier,
         topBar = { TaktfahrplanTopAppBar(stringResource(R.string.settings_title), navigationIcon = { BackButton(onBack) }) },
@@ -98,15 +103,19 @@ internal fun SettingsScreen(
                 AppearanceSection(content.appearance, onSetAppearance)
                 ColorSection(content.colorMode, onSetColorMode)
                 NotificationSection(content.reminders, content.notifications, onSetReminders, onOpenNotificationPage)
+                if (updates != null) Section(R.string.settings_updates, updates)
+                // What can be set comes first, what is only there to read comes last.
                 DataSection()
-                AboutSection(version)
+                Section(R.string.settings_about) {
+                    AboutSection(about, onNoBrowser = { scope.launch { snackbars.showSnackbar(noBrowser) } })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BackButton(onBack: () -> Unit) {
+internal fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = dropUnlessResumed(block = onBack), shape = MaterialTheme.shapes.medium) {
         Icon(painterResource(TaktfahrplanIcons.ArrowBack), stringResource(R.string.settings_back))
     }
@@ -169,6 +178,12 @@ private fun NotificationSection(
         }
         // The rest is about what the system does with the reminders.
         if (!reminders) return@Section
+        if (system.onlyRemindersOff) {
+            PageLink(R.string.settings_reminders_off, R.string.settings_reminders_off_details, isProblem = true) {
+                onOpen(NotificationPage.Reminders)
+            }
+            return@Section
+        }
         if (!system.allowed) {
             PageLink(R.string.settings_notifications_off, R.string.settings_notifications_off_details, isProblem = true) {
                 onOpen(NotificationPage.App)
@@ -235,18 +250,7 @@ private fun DataSection() {
 }
 
 @Composable
-private fun AboutSection(version: String) {
-    Section(R.string.settings_about) {
-        Paragraphs(
-            stringResource(R.string.settings_version, version),
-            stringResource(R.string.settings_unofficial),
-            stringResource(R.string.settings_sources),
-        )
-    }
-}
-
-@Composable
-private fun Paragraphs(vararg texts: String) {
+internal fun Paragraphs(vararg texts: String) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         texts.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
     }

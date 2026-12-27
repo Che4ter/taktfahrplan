@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
+/** Open, so that a test can start it with data in memory. */
 open class TaktfahrplanApplication : Application(), AppContainerOwner {
     /** For work that no screen owns. It ends with the process. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -20,7 +21,8 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner {
     override val container: AppContainer by lazy {
         val clock = ScreenClock()
         val data = DataContainer(this, applicationScope, clock)
-        AppContainer(data, clock, NotificationsContainer(this, data, applicationScope, clock, { eventIntent(this, it) }) { planIntent(this) })
+        val notifications = NotificationsContainer(this, data, applicationScope, clock, { eventIntent(this, it) }) { planIntent(this) }
+        AppContainer(data, clock, notifications, updatesOf(this, applicationScope))
     }
 
     override fun onCreate() {
@@ -28,6 +30,7 @@ open class TaktfahrplanApplication : Application(), AppContainerOwner {
         // It reads its database, which the main thread need not wait for.
         applicationScope.launch { scheduleSync(container.clock.now()) }
         ProcessLifecycleOwner.get().lifecycle.addObserver(RemindInForeground(applicationScope) { notifications.reminders })
+        ProcessLifecycleOwner.get().lifecycle.addObserver(UpdatesInForeground { container.updates })
         // Also without any screen, because an alarm can be what starts the process.
         notifications.start()
     }
@@ -41,4 +44,9 @@ internal class RemindInForeground(
     override fun onStart(owner: LifecycleOwner) {
         scope.launch { reminders().reschedule() }
     }
+}
+
+/** Looks for a new version of the app at the same moments, but never while only a worker runs. */
+internal class UpdatesInForeground(private val updates: () -> Updates) : DefaultLifecycleObserver {
+    override fun onStart(owner: LifecycleOwner) = updates().onForeground()
 }

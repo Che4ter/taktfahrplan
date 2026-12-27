@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.testing
 
 import app.taktfahrplan.core.data.ScheduleRepository
+import app.taktfahrplan.core.data.SessionWithRoom
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,13 +61,19 @@ public class FakeScheduleRepository(
     public var syncCount: Int = 0
         private set
 
-    override val sessions: Flow<List<Session>> = combine(known, plan) { known, plan ->
+    private val readers = MutableStateFlow(0)
+
+    override val sessions: Flow<List<Session>> = combine(known, plan, ::shown).distinctUntilChanged()
+        .onStart { readers.update { it + 1 } }
+        .onCompletion { readers.update { it - 1 } }
+
+    private fun shown(known: List<Session>, plan: Plan): List<Session> {
         val ids = known.mapTo(HashSet()) { it.id }
         val others = plan.picks.values.filter { it.id !in ids }.map { it.toSession(cancelled = known.isNotEmpty()) }
         val hidden = known.any { it.cancelled && it.id !in plan.picks }
         val shown = if (hidden) known.filter { !it.cancelled || it.id in plan.picks } else known
-        if (others.isEmpty()) shown else shown + others
-    }.distinctUntilChanged()
+        return if (others.isEmpty()) shown else shown + others
+    }
 
     override val rooms: Flow<Map<RoomId, Room>> = _rooms.asStateFlow()
 
@@ -72,6 +81,11 @@ public class FakeScheduleRepository(
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
+
+    override fun knownSession(id: SessionId): SessionWithRoom? {
+        if (readers.value == 0) return null
+        return shown(known.value, plan.value).find { it.id == id }?.let { SessionWithRoom(it, _rooms.value[it.roomId]) }
+    }
 
     /** Makes this the schedule that the next [sync] loads. Without any schedule at all, [sync] fails. */
     public fun serve(sessions: List<Session>, rooms: Map<RoomId, Room> = _rooms.value) {

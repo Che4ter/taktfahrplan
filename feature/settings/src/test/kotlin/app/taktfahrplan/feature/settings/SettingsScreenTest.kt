@@ -1,8 +1,11 @@
 package app.taktfahrplan.feature.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -43,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.net.URI
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -50,6 +54,8 @@ class SettingsScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private var openedLicenses = 0
+    private val about = About("1.2.3", "https://example.org/releases", onOpenLicenses = { openedLicenses++ })
     private val content = SettingsUiState.Content(
         language = AppLanguage.System,
         colorMode = ColorMode.Kind,
@@ -172,6 +178,21 @@ class SettingsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "+de")
+    fun settingsScreen_onlyRemindersOff_saysSoAndLeadsToThem() {
+        val pages = mutableListOf<NotificationPage>()
+        show(
+            content.copy(notifications = NotificationState(allowed = false, liveUpdates = true, onlyRemindersOff = true)),
+            onOpenNotificationPage = pages::add,
+        )
+
+        composeRule.onNodeWithText("Erinnerungen sind aus").performScrollTo().performClick()
+
+        assertEquals(listOf(NotificationPage.Reminders), pages)
+        composeRule.onNodeWithText("Benachrichtigungen sind aus").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsScreen_remindersOff_hidesTheirSettings() {
         show(content.copy(reminders = false, notifications = NotificationState(allowed = false, liveUpdates = true)))
 
@@ -190,12 +211,47 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsScreen_links_openTheirPages() {
+        val opened = mutableListOf<String>()
+        show(content, uriHandler = opened::add)
+
+        listOf(
+            "Download page and all versions",
+            "Schedule from fahrplan.events.ccc.de",
+            "Streams and recordings from media.ccc.de",
+            "Walking routes and rooms with data from c3nav",
+            "Licences of the libraries",
+        ).forEach { composeRule.onNodeWithText(it).performScrollTo().assertHeightIsAtLeast(48.dp).performClick() }
+
+        assertEquals("https://example.org/releases", opened.first())
+        assertEquals(listOf("fahrplan.events.ccc.de", "media.ccc.de", "40c3.c3nav.de"), opened.drop(1).map { URI(it).host })
+        assertEquals(1, openedLicenses)
+    }
+
+    @Test
+    fun settingsScreen_noBrowser_saysSo() {
+        show(content, uriHandler = { throw IllegalArgumentException("No app for $it") })
+
+        composeRule.onNodeWithText("Schedule from fahrplan.events.ccc.de").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreen_store_namesNoDownloadPageAndNoUpdates() {
+        show(content, about = About("1.2.3", downloadPage = null, onOpenLicenses = {}))
+
+        composeRule.onNodeWithText("Download page and all versions").assertDoesNotExist()
+        composeRule.onNodeWithText("Updates").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsScreen_saveFailed_saysSoAndReportsBack() {
         var shown = 0
         var uiState by mutableStateOf(content)
         composeRule.setContent {
             TaktfahrplanTheme {
-                SettingsScreen(uiState, "1.2.3", {}, {}, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
+                SettingsScreen(uiState, about, {}, {}, {}, {}, {}, onSaveFailedShown = { shown++; uiState = content }, onBack = {})
             }
         }
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()
@@ -252,19 +308,26 @@ class SettingsScreenTest {
         onSetReminders: (Boolean) -> Unit = {},
         onOpenNotificationPage: (NotificationPage) -> Unit = {},
         onBack: () -> Unit = {},
+        about: About = this.about,
+        uriHandler: (String) -> Unit = {},
     ) = composeRule.setContent {
-        TaktfahrplanTheme {
-            SettingsScreen(
-                uiState = uiState,
-                version = "1.2.3",
-                onChooseLanguage = onChooseLanguage,
-                onSetColorMode = onSetColorMode,
-                onSetAppearance = onSetAppearance,
-                onSetReminders = onSetReminders,
-                onOpenNotificationPage = onOpenNotificationPage,
-                onSaveFailedShown = {},
-                onBack = onBack,
-            )
+        val handler = object : UriHandler {
+            override fun openUri(uri: String) = uriHandler(uri)
+        }
+        CompositionLocalProvider(LocalUriHandler provides handler) {
+            TaktfahrplanTheme {
+                SettingsScreen(
+                    uiState = uiState,
+                    about = about,
+                    onChooseLanguage = onChooseLanguage,
+                    onSetColorMode = onSetColorMode,
+                    onSetAppearance = onSetAppearance,
+                    onSetReminders = onSetReminders,
+                    onOpenNotificationPage = onOpenNotificationPage,
+                    onSaveFailedShown = {},
+                    onBack = onBack,
+                )
+            }
         }
     }
 }

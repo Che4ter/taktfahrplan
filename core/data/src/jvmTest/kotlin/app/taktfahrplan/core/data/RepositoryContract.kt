@@ -110,6 +110,21 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun knownSession_whileSomebodyReads_isThereWithoutWaiting() = runTest {
+        val subject = loaded(a, b)
+        backgroundScope.launch { subject.schedule.sessions.collect {} }
+        subject.schedule.sessions.first()
+
+        assertEquals(SessionWithRoom(b, fork), subject.schedule.knownSession(b.id))
+        assertNull(subject.schedule.knownSession(SessionId("unknown")))
+    }
+
+    @Test
+    fun knownSession_nobodyReads_isUnknown() = runTest {
+        assertNull(loaded(a).schedule.knownSession(a.id))
+    }
+
+    @Test
     fun sync_plannedSessionRemoved_staysAsCancelled() = runTest {
         val subject = loaded(a, b, c)
         subject.plan.setPick(b.id, PickState.Going)

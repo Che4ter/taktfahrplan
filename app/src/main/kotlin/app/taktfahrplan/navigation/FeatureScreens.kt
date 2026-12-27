@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.NavKey
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.designsystem.showsTwoPanes
 import app.taktfahrplan.core.navigation.EventKey
+import app.taktfahrplan.core.navigation.LicensesKey
 import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
@@ -23,9 +24,12 @@ import app.taktfahrplan.feature.plan.shortlist.ShortlistRoute
 import app.taktfahrplan.feature.plan.shortlist.ShortlistViewModel
 import app.taktfahrplan.feature.schedule.ScheduleRoute
 import app.taktfahrplan.feature.schedule.ScheduleViewModel
+import app.taktfahrplan.feature.settings.LicensesRoute
+import app.taktfahrplan.feature.settings.LicensesViewModel
 import app.taktfahrplan.feature.settings.SettingsRoute
 import app.taktfahrplan.feature.settings.SettingsViewModel
 import app.taktfahrplan.feature.settings.SystemLanguageSettings
+import app.taktfahrplan.feature.settings.licenses
 
 /** The screens of the features. They take what they need from the [container], and nothing below them knows it. */
 internal fun EntryProviderScope<NavKey>.featureEntries(
@@ -124,7 +128,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
             onBack = if (showsTwoPanes()) null else onBack,
         )
     }
-    entry<SettingsKey> {
+    entry<SettingsKey> { key ->
         val context = LocalContext.current.applicationContext
         SettingsRoute(
             viewModel = viewModel<SettingsViewModel>(
@@ -135,6 +139,13 @@ internal fun EntryProviderScope<NavKey>.featureEntries(
                 ),
             ),
             onBack = onBack,
+            onOpenLicenses = { onNavigate(key, LicensesKey) },
+            updates = container.updates.settings,
+            downloadPage = container.updates.downloadPage,
         )
+    }
+    entry<LicensesKey> {
+        val assets = LocalContext.current.applicationContext.assets
+        LicensesRoute(viewModel<LicensesViewModel>(factory = LicensesViewModel.factory(assets::licenses)), onBack)
     }
 }

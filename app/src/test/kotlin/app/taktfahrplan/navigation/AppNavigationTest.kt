@@ -3,6 +3,7 @@ package app.taktfahrplan.navigation
 import android.os.Bundle
 import android.os.Parcel
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -39,7 +40,9 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -107,6 +110,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -181,9 +185,9 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Going").performClick()
         waitFor(hasText("Going") and isOn())
 
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
         assertScreen("Yoga #1")
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
         assertScreen("My day")
         composeRule.onNode(hasText("Yoga #1") and hasText("Maybe")).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
@@ -237,11 +241,11 @@ class AppNavigationTest {
         showApp()
         showList()
         composeRule.onNodeWithText("Yoga #1").performClick()
-        waitFor(hasText("Going"))
-        composeRule.onNodeWithText("Going").performClick()
+        waitFor(hasText("Going") and isToggleable())
+        composeRule.onNode(hasText("Going") and isToggleable()).performClick()
         waitFor(hasText("Going") and isOn())
 
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
         assertScreen("Schedule")
         waitFor(hasContentDescription("Plan “Yoga #1”") and hasStateDescription("Going"))
 
@@ -263,7 +267,7 @@ class AppNavigationTest {
 
         open(from = ScheduleKey, to = EventKey(congressSessions()[0].id))
         assertScreen(congressSessions()[0].title)
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
 
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         assertTrue(position > 0)
@@ -287,7 +291,7 @@ class AppNavigationTest {
             .config[SemanticsProperties.ContentDescription].single().substringBefore(",")
         composeRule.onNode(block and hasContentDescription(title, substring = true)).performClick()
         assertScreen(title)
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
 
         waitFor(hasContentDescription("Time of day"))
         assertEquals(time, timeInView())
@@ -379,7 +383,7 @@ class AppNavigationTest {
         killProcess(activity)
 
         assertScreen("Yoga #2")
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
         assertMondayWithSearch()
     }
 
@@ -400,7 +404,7 @@ class AppNavigationTest {
             .config[SemanticsProperties.Text].first().text
         composeRule.onNode(hasText(title) and hasStateDescription(ANY_TIME)).performClick()
         assertScreen(title)
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
         assertScreen("My day")
         assertEquals(position, timeline.scrollPosition())
 
@@ -433,7 +437,7 @@ class AppNavigationTest {
 
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
         assertScreen(title)
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
         assertScreen("Shortlist")
         waitFor(card)
         composeRule.onNode(card).assertIsDisplayed()
@@ -544,16 +548,6 @@ class AppNavigationTest {
     }
 
     @Test
-    fun navigation_onePane_eventHasABackArrow() {
-        showApp()
-        open(from = ScheduleKey, to = event)
-        assertScreen("Event")
-
-        composeRule.onNodeWithContentDescription("Back").performClick()
-        assertScreen("Schedule")
-    }
-
-    @Test
     @Config(qualifiers = "w600dp-h960dp-320dpi")
     fun navigation_twoPanes_eventHasNoBackArrow() {
         showApp()
@@ -590,12 +584,44 @@ class AppNavigationTest {
     }
 
     @Test
-    fun navigation_compactWidth_showsEventAlone() {
+    fun navigation_eventOpenedAgainWhileItsSheetLeaves_staysOpen() {
+        showApp()
+        open(from = ScheduleKey, to = event)
+        assertScreen("Event")
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { navigator.goBack() }
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.runOnUiThread { navigator.navigate(ScheduleKey, event) }
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.waitForIdle()
+        assertScreen("Event")
+        back()
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun navigation_unknownEvent_saysSoInTheSheet() {
+        showApp()
+        open(from = ScheduleKey, to = EventKey(SessionId("unknown")))
+
+        waitFor(hasText("This event is not in the schedule."))
+        composeRule.onNodeWithText("This event is not in the schedule.").assertIsDisplayed()
+        back()
+        assertScreen("Schedule")
+    }
+
+    @Test
+    fun navigation_compactWidth_showsEventOverTheList() {
         showApp()
         open(from = ScheduleKey, to = event)
 
         assertScreen("Event")
-        screen("Schedule").assertDoesNotExist()
+        assertScreen("Schedule")
+        composeRule.onNode(isDialog()).assertIsDisplayed()
     }
 
     @Test
@@ -684,11 +710,8 @@ class AppNavigationTest {
         composeRule.setContent { WithSideInsets { App() } }
         tab("Schedule").performClick()
         val edge = 411.dp
+        assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Sunday, December 27").getBoundsInRoot().left)
         assertInset(SIDE_INSET, edge - composeRule.onNodeWithContentDescription("Settings").getBoundsInRoot().right)
-
-        open(from = ScheduleKey, to = event)
-        assertScreen("Event")
-        assertInset(SIDE_INSET, composeRule.onNodeWithContentDescription("Back").getBoundsInRoot().left)
     }
 
     @Test
@@ -780,11 +803,20 @@ class AppNavigationTest {
         composeRule.runOnIdle { navigator.navigate(from, to) }
     }
 
-    private fun back() = composeRule.runOnIdle { pressBack() }
+    /** Goes to the window that has the focus, like the button of the system. */
+    private fun back() = composeRule.runOnIdle {
+        val sheet = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing } as ComponentDialog?
+        if (sheet != null) sheet.onBackPressedDispatcher.onBackPressed() else pressBack()
+    }
 
     private fun tab(label: String) = composeRule.onNode(hasText(label) and hasClickAction())
 
-    private fun screen(title: String) = composeRule.onNode(isScreen(title))
+    /** A list behind a sheet can have the title of its event as a heading too. */
+    private fun screen(title: String): SemanticsNodeInteraction {
+        val isSheet = isScreen(title) and hasAnyAncestor(isDialog())
+        val hasSheet = composeRule.onAllNodes(isSheet).fetchSemanticsNodes().isNotEmpty()
+        return composeRule.onNode(if (hasSheet) isSheet else isScreen(title))
+    }
 
     /** Screens read their data in the background, so their title can take a moment. */
     private fun assertScreen(title: String) {

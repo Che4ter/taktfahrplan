@@ -137,6 +137,19 @@ class StoredRepositoriesTest : RepositoryContract() {
         assertEquals(listOf(a, b), stored.schedule.sessions.first())
     }
 
+    /** Whoever syncs acts on the sessions next, also while a screen already shows the old ones. */
+    @Test
+    fun sync_whileSomeoneReads_returnsOnceTheSessionsAreNew() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a)))
+        backgroundScope.launch { stored.schedule.sessions.collect {} }
+        runCurrent()
+
+        stored.sync(fresh(listOf(a, b)))
+
+        assertEquals(listOf(a, b), stored.schedule.sessions.first())
+    }
+
     /** Every translation of the schedule for its readers takes the picks once. */
     private class CountingPlanDao(private val dao: PlanDao) : PlanDao by dao {
         var readers = 0

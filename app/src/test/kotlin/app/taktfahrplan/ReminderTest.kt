@@ -4,20 +4,23 @@ import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.setPick
@@ -35,6 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import kotlin.time.Duration.Companion.minutes
 
@@ -74,7 +78,7 @@ class ReminderTest {
         assertEquals(MainActivity::class.java.name, tap.component?.className)
         launch(tap)
         waitFor(hasText("Hacking trains") and isHeading())
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        closeSheet()
         waitForScreen("Now")
     }
 
@@ -94,7 +98,7 @@ class ReminderTest {
     fun eventIntent_rotatedAfterGoingBack_doesNotOpenItAgain() {
         val activity = launch(eventIntent(application, talk.id))
         waitFor(hasText("Hacking trains") and isHeading())
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        closeSheet()
         waitForScreen("Now")
 
         activity.recreate()
@@ -137,6 +141,27 @@ class ReminderTest {
     }
 
     @Test
+    @Suppress("DEPRECATION") // reason: this is how the system gives the answer
+    fun permission_given_announcesWhatWaited() {
+        shadowOf(manager).setNotificationsEnabled(false)
+        val change = PlanChange.Cancelled(SessionId("a"), "Fixing trains")
+        data.planNews.report(listOf(UnseenChange(change, oldRoom = null)))
+        go()
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        waitFor(hasText("Remind you to leave?"))
+        composeRule.onNodeWithText("Allow").performClick()
+        val asked = shadowOf(activity.get()).lastRequestedPermission
+
+        shadowOf(manager).setNotificationsEnabled(true)
+        activity.get().onRequestPermissionsResult(
+            asked.requestCode, asked.requestedPermissions, intArrayOf(PackageManager.PERMISSION_GRANTED),
+        )
+
+        composeRule.waitUntil(5_000) { notifications().isNotEmpty() }
+        assertEquals("Fixing trains", notifications().single().notification.extras.getString("android.title"))
+    }
+
+    @Test
     @Config(qualifiers = "+de")
     fun permission_dialog_german() {
         shadowOf(manager).setNotificationsEnabled(false)
@@ -164,6 +189,10 @@ class ReminderTest {
         waitForScreen("Now")
         composeRule.onNodeWithText("Remind you to leave?").assertDoesNotExist()
         assertEquals(false, runBlocking { application.container.notifications.permissionRequest.due.first() })
+    }
+
+    private fun closeSheet() = composeRule.runOnIdle {
+        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
     }
 
     private fun go() {

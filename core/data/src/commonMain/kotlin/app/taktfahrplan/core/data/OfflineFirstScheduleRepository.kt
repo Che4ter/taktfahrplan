@@ -25,6 +25,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -78,14 +79,14 @@ internal class OfflineFirstScheduleRepository(
     private var finished: Finished? = null
 
     /** Also translated once for all readers. Without any it is dropped, so that the next one does not see an old plan. */
-    private val shown: Flow<Shown> =
+    private val shown: SharedFlow<Shown> =
         combine(stored.filterNotNull(), planDao.observePicks().retryStorage(emptyList())) { stored, picks ->
-            Shown(stored.schedule.sessionsWith(picks), hasSchedule = !stored.schedule.isEmpty)
+            Shown(stored.revision, stored.schedule.sessionsWith(picks), hasSchedule = !stored.schedule.isEmpty)
         }.distinctUntilChanged()
             .flowOn(mapping)
             .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 
-    override val sessions: Flow<List<Session>> = shown.map { it.sessions }
+    override val sessions: Flow<List<Session>> = shown.map { it.sessions }.distinctUntilChanged()
 
     override val rooms: Flow<Map<RoomId, Room>> =
         stored.filterNotNull().map { it.schedule.rooms }.distinctUntilChanged()
@@ -104,6 +105,11 @@ internal class OfflineFirstScheduleRepository(
 
     override fun session(id: SessionId): Flow<Session?> =
         sessions.map { sessions -> sessions.find { it.id == id } }.distinctUntilChanged()
+
+    override fun knownSession(id: SessionId): SessionWithRoom? {
+        val session = shown.replayCache.lastOrNull()?.sessions?.find { it.id == id } ?: return null
+        return SessionWithRoom(session, stored.value?.schedule?.rooms?.get(session.roomId))
+    }
 
     override suspend fun sync(): SyncResult {
         val before = finished
@@ -181,10 +187,12 @@ internal class OfflineFirstScheduleRepository(
         }
     }
 
+    /** Afterwards nobody reads the time before the current [revision] from [sessions] any more. */
     private suspend fun awaitReaders() {
         if (stored.value?.failure != null) revision.update { it + 1 }
         val current = revision.value
         stored.filterNotNull().first { it.revision >= current }.failure?.let { throw it }
+        shown.first { it.revision >= current }
     }
 
     /** Reads the database for every [revision]. While that fails, the last schedule stays. */
@@ -242,7 +250,7 @@ internal class OfflineFirstScheduleRepository(
     private class Reading(val revision: Int, val schedule: StoredSchedule, val failure: StorageException?)
 
     /** Without a schedule, [sessions] are what the plan remembers. */
-    private data class Shown(val sessions: List<Session>, val hasSchedule: Boolean)
+    private data class Shown(val revision: Int, val sessions: List<Session>, val hasSchedule: Boolean)
 
     /** Tells one update from another, even if both have the same result. */
     private class Finished(val result: SyncResult)
