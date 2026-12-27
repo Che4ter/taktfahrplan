@@ -153,7 +153,8 @@ private fun Events(state: NextUpWidgetState.Next, rows: List<WidgetRow>, isWide:
     val colors = LocalColors.current
     val links = LocalLinks.current
     Box(GlanceModifier.widgetSurface(colors.background).clickable(actionStartActivity(links.now())).padding(horizontal = EventsPadding)) {
-        LazyColumn(GlanceModifier.fillMaxSize()) {
+        // Only as high as its rows, because a list takes every touch, also where it has none.
+        LazyColumn(GlanceModifier.fillMaxWidth()) {
             item { Spacer(GlanceModifier.height(8.dp)) }
             rows.forEach { row ->
                 item {

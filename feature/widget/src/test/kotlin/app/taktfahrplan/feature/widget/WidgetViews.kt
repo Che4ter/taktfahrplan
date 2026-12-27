@@ -4,10 +4,13 @@ import android.app.Activity
 import android.appwidget.AppWidgetHostView
 import android.content.Intent
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RemoteViews
 import android.widget.TextView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.compose
 import java.util.concurrent.TimeUnit
@@ -71,6 +74,19 @@ internal fun Activity.tap(view: View, text: String): Intent {
     val opened = checkNotNull(shadowOf(application).nextStartedActivity) { "Nothing is opened" }
     shadowOf(this).lastIntentSenderRequest?.fillInIntent?.let { opened.fillIn(it, 0) }
     return opened
+}
+
+/** Touches this widget in the middle, this far above its lower edge, and returns what the app gets to open if anything. */
+internal fun Activity.touch(view: View, aboveBottom: Dp): Intent? {
+    val density = resources.displayMetrics.density
+    val since = SystemClock.uptimeMillis()
+    listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+        val event = MotionEvent.obtain(since, since, action, view.width / 2f, view.height - aboveBottom.value * density, 0)
+        view.dispatchTouchEvent(event)
+        event.recycle()
+    }
+    shadowOf(Looper.getMainLooper()).idle()
+    return shadowOf(application).nextStartedActivity
 }
 
 /** Lets everything happen that is about to, until it [isDone] or five seconds are over. */

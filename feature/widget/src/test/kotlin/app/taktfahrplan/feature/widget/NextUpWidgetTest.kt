@@ -149,3 +149,50 @@ class NextUpWidgetTest {
         sessions.forEach { app.plan.setPick(it.id, PickState.Going) }
     }
 }
+    /** Only a real touch shows who takes it. */
+    @Test
+    fun widget_touchBelowTheEvents_opensNow() {
+        go(testTalk)
+
+        listOf(Medium, Large).forEach { size ->
+            assertEquals("$size", "now", activity.touch(activity.show(size), aboveBottom = 30.dp)?.action)
+        }
+    }
+
+    private fun go(vararg sessions: Session, from: Room? = null) = runBlocking {
+        if (from != null) app.position.setRoom(from.id)
+        sessions.forEach { app.plan.setPick(it.id, PickState.Going) }
+    }
+}
+    /** Only a real touch shows who takes it. */
+    @Test
+    fun widget_touchBelowTheEvents_opensNow() {
+        go(testTalk)
+
+        listOf(Medium, Large).forEach { size ->
+            assertEquals("$size", "now", activity.touch(activity.show(size), aboveBottom = 30.dp)?.action)
+        }
+    }
+
+    @Test
+    fun widget_emptyPlanFlat_showsTheWholeButton() {
+        listOf(DpSize(170.dp, OneRow), DpSize(Large.width, 80.dp)).forEach { size ->
+            activity.show(size).assertWhole("Open the schedule")
+        }
+    }
+
+    /** What does not fit can be scrolled to. */
+    @Test
+    @Config(fontScale = 2f)
+    fun widget_longMessage_isNotShortened() {
+        app.plan.unreadable = true
+
+        val view = activity.show(Small)
+
+        val list = view.all().filterIsInstance<ListView>().single()
+        val message = list.textView("Your plan could not be read. Open the app to try again.")
+        assertTrue("${message.lineCount} lines", message.lineCount > 3)
+        assertEquals(0, message.layout.getEllipsisCount(message.lineCount - 1))
+        assertEquals("now", activity.tap(view, message.text.toString()).action)
+    }
+
