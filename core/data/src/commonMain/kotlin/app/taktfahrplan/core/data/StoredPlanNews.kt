@@ -152,7 +152,7 @@ internal data class KnownSession(
     val roomName: String?,
     val locationText: String?,
     val cancelled: Boolean,
-    /** What [announcement] returned for the state that a notification was about, or `null` without one. */
+    /** What [announcementOf] returned for the state that a notification was about, or `null` without one. */
     val announced: String? = null,
     /** What the visitor last heard, from a screen or a notification, or `null` if there was nothing after this. */
     val told: KnownSession? = null,
@@ -165,10 +165,12 @@ internal data class KnownSession(
 ) {
     /** Tells one new state of a session, which is [current], from another. */
     fun announcementOf(current: KnownSession): String {
-        if (current.cancelled) return "cancelled"
-        val state = current.run { "$start $end ${roomId ?: locationText?.trim()}" }
-        return if (isRenamedTo(current.title)) "$state ${current.title}" else state
+        val state = current.state()
+        return if (isRenamedTo(current.title) && !current.cancelled) "$state ${current.title}" else state
     }
+
+    /** Whether and when and where it takes place. */
+    fun state(): String = if (cancelled) "cancelled" else "$start $end ${roomId ?: locationText?.trim()}"
 
     fun saysTheSameAs(other: KnownSession): Boolean =
         cancelled && other.cancelled || onlyState() == other.onlyState() && !isRenamedTo(other.title)
@@ -249,7 +251,7 @@ internal class StoredPlanNewsRepository(
         store.edit { known -> known.map { it.copy(told = it.after(shown[it.id] ?: return@map it)) } }
     }
 
-    override suspend fun tellNew(show: suspend (List<UnseenChange>) -> Set<SessionId>): Unit = telling.withLock {
+    override suspend fun tellNew(show: suspend (List<ChangeToTell>) -> Set<SessionId>): Unit = telling.withLock {
         // Straight from the databases, because the flows can still show the time before an update.
         val rows = storage { scheduleDao.read() }
         val picks = storage { planDao.picks() }.associate { SessionId(it.id) to it.toPlannedSession() }
@@ -257,12 +259,23 @@ internal class StoredPlanNewsRepository(
         val current = sessions.associate { it.id.value to it.toKnown() }
 
         val known = store.known.first()
+        val knownById = known.associateBy { it.id }
         val changes = changesOf(known, sessions, roomsOf(rows), Plan(picks, own = emptyList(), dismissed = emptySet()))
             .filter { it.change !is PlanChange.EnteredAgain }
         val changed = changes.associate { it.id.value to it.change }
         if (known.none { it.id in changed && it.announced != it.announcementOf(current.getValue(it.id)) }) return@withLock
 
-        val told = show(changes)
+        val told = show(
+            changes.map { unseen ->
+                val entry = knownById.getValue(unseen.id.value)
+                ChangeToTell(
+                    unseen = unseen,
+                    pick = picks.getValue(unseen.id).state,
+                    expectedStart = (entry.told ?: entry).start,
+                    isNew = entry.told?.state() != current.getValue(entry.id).state(),
+                )
+            },
+        )
         store.edit { entries ->
             entries.map { entry ->
                 val change = changed[entry.id]?.takeIf { it.id in told } ?: return@map entry

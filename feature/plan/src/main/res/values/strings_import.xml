@@ -3,21 +3,23 @@
     <string name="import_title">Import favourites</string>
     <string name="import_back">Back</string>
     <plurals name="import_found">
-        <item quantity="one">%d talk found</item>
-        <item quantity="other">%d talks found</item>
+        <item quantity="one">%d event found</item>
+        <item quantity="other">%d events found</item>
     </plurals>
     <!-- Label above the choice between Going, Maybe and Watch later -->
     <string name="import_as">Import as</string>
+    <!-- Below that choice -->
+    <string name="import_reminders">You are only reminded of what you mark as “Going”.</string>
     <!-- Below that choice while it is Watch later. Maybe is the name of another choice. -->
     <plurals name="import_without_recording">
-        <item quantity="one">%d talk will not be recorded, so it is imported as “Maybe”.</item>
-        <item quantity="other">%d talks will not be recorded, so they are imported as “Maybe”.</item>
+        <item quantity="one">%d event will not be recorded, so it is imported as “Maybe”.</item>
+        <item quantity="other">%d events will not be recorded, so they are imported as “Maybe”.</item>
     </plurals>
     <!-- The arguments are a weekday with a time range, such as Sun 14:20 to 15:00, and a place. -->
     <string name="import_when_and_where">%1$s · %2$s</string>
     <!-- The argument is how it is planned, such as Going. -->
     <string name="import_already_planned">Already in your plan as “%1$s”</string>
-    <!-- Button that puts the selected talks into the plan -->
+    <!-- Button that puts the selected events into the plan -->
     <plurals name="import_confirm">
         <item quantity="one">Import %d</item>
         <item quantity="other">Import %d</item>
@@ -27,18 +29,19 @@
         <item quantity="one">%d not found</item>
         <item quantity="other">%d not found</item>
     </plurals>
-    <string name="import_missing_note">These entries are not in the current schedule and are not imported.</string>
+    <string name="import_missing_note">These events are not in the current schedule and are not imported.</string>
     <plurals name="import_omitted">
-        <item quantity="one">%d more talk was left out, because one import takes 500 at most.</item>
-        <item quantity="other">%d more talks were left out, because one import takes 500 at most.</item>
+        <item quantity="one">%d more event was left out, because one import takes 500 at most.</item>
+        <item quantity="other">%d more events were left out, because one import takes 500 at most.</item>
     </plurals>
     <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
-    <string name="import_nothing_shared">The shared text contains no talks of 40C3. In the Fahrplan app, open your favourites, tap the share icon and choose “Share as text”.</string>
+    <string name="import_nothing_shared">The shared text contains no events of 40C3. In the Fahrplan app, open your favourites, tap the share icon and choose “Share as text”.</string>
+    <string name="import_too_long">The shared text is too long. One import takes 500 events at most.</string>
     <string name="import_understood">Got it</string>
-    <string name="import_needs_schedule">The talks are looked up in the schedule, which is not on this device yet.</string>
+    <string name="import_needs_schedule">The events are looked up in the schedule, which is not on this device yet.</string>
     <!-- Shown for a few seconds after the import, with a button to undo it -->
     <plurals name="import_done">
-        <item quantity="one">%d talk imported</item>
-        <item quantity="other">%d talks imported</item>
+        <item quantity="one">%d event imported</item>
+        <item quantity="other">%d events imported</item>
     </plurals>
 </resources>

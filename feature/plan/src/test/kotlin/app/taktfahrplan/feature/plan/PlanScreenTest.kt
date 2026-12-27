@@ -39,6 +39,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import app.taktfahrplan.core.data.Moment
+import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
@@ -137,7 +139,7 @@ class PlanScreenTest {
         composeRule.onNodeWithText("Nothing planned for this day.").assertDoesNotExist()
         composeRule.onNodeWithText("Try again").performClick()
         assertEquals(listOf<Any?>("retry"), events)
-        composeRule.onNodeWithText("Add your own entry").assertIsDisplayed()
+        composeRule.onNodeWithText("Add own entry").assertIsDisplayed()
     }
 
     @Test
@@ -154,7 +156,7 @@ class PlanScreenTest {
 
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").assertIsDisplayed()
     }
 
@@ -337,6 +339,18 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_emptyDay_tellsOfTheImport() {
+        val empty = contentOf(emptyMap(), emptyList())
+        val import = "To import favourites from the Fahrplan app, share them there as text with Taktfahrplan."
+        show(empty)
+        composeRule.onNodeWithText(import).performScrollTo().assertIsDisplayed()
+
+        // A day that is over has no use for it.
+        composeRule.runOnIdle { state = empty.copy(openCount = 0) }
+        composeRule.onNodeWithText(import).assertDoesNotExist()
+    }
+
+    @Test
     fun planScreen_card_opensAndSaysItsTime() {
         show(content)
 
@@ -385,7 +399,7 @@ class PlanScreenTest {
     fun planScreen_estimatedWalkInGerman_saysThatItIsOne() {
         show(content.copy(rows = listOf(estimatedWalk.copy(to = null, available = null))))
 
-        composeRule.onNodeWithText("etwa 9 min laufen").assertIsDisplayed()
+        composeRule.onNodeWithText("etwa 9 min Weg").assertIsDisplayed()
     }
 
     @Test
@@ -394,10 +408,20 @@ class PlanScreenTest {
 
         val resolution = content.rows.filterIsInstance<PlanRow.Conflict>().last().resolution as Resolution.Suggested
         composeRule.onNodeWithText(
-            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon 10:00.",
+            "“Building with Lego” stays. “A SpaceX Odyssey” moves to Watch later. “Yoga” is dropped. “Yoga” runs again on Mon at 10:00.",
         ).assertIsDisplayed()
         composeRule.onAllNodes(hasText("Apply"))[1].performClick()
         assertEquals(listOf<Any?>(resolution.suggestion), events)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun planScreen_suggestionInGerman_quotesTheListAndSaysWhen() {
+        show(content)
+
+        composeRule.onNodeWithText(
+            "«Building with Lego» bleibt. «A SpaceX Odyssey» kommt zu «Nachschauen». «Yoga» fällt weg. «Yoga» läuft nochmals am Mo um 10:00.",
+        ).assertExists()
     }
 
     @Test
@@ -496,7 +520,7 @@ class PlanScreenTest {
     fun planScreen_ownEntry_isAddedAfterFixingWhatIsWrong() {
         show(content)
 
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Save").performScrollTo().performClick()
         composeRule.onNodeWithText("Enter a title.").assertExists()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
@@ -578,7 +602,7 @@ class PlanScreenTest {
     fun planScreen_ownEntrySheet_survivesProcessDeath() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { Screen(content) }
-        composeRule.onNodeWithText("Add your own entry").performClick()
+        composeRule.onNodeWithText("Add own entry").performClick()
         composeRule.onNodeWithText("Title").performTextInput("Shift")
         restoration.emulateSavedInstanceStateRestore()
 
@@ -638,7 +662,8 @@ class PlanScreenTest {
         )
         val roomsById = rooms.associateBy { it.id }
         val walking = MeasuredWalks(mapOf(fork.id to mapOf(lab.id to 9), lab.id to mapOf(fork.id to 9)))
-        val rows = rowsOf(CongressDay.Day1, sessions.toList(), roomsById, plan, walking, now)
+        val outlook = Outlook(plan, sessions.toList(), roomsById, position = null, positionSetAt = null, walking)
+        val rows = rowsOf(CongressDay.Day1, Moment(now, outlook))
         return PlanUiState.Content(
             day = CongressDay.Day1,
             plannedDays = plan.plannedDays(),

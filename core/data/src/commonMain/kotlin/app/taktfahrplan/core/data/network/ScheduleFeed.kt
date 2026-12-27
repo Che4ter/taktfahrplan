@@ -11,6 +11,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okio.IOException
+import java.io.InterruptedIOException
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -21,7 +22,7 @@ internal val scheduleFeedUrl: HttpUrl =
 internal fun feedClient(version: String): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15.seconds)
     .readTimeout(30.seconds)
-    // The feed has several megabytes, and the network at the congress is busy.
+    // The feed has several megabytes, and the network at the congress is busy. The first schedule has no such limit.
     .callTimeout(2.minutes)
     .addInterceptor { chain ->
         chain.proceed(chain.request().newBuilder().header("User-Agent", "Taktfahrplan/$version").build())
@@ -30,10 +31,20 @@ internal fun feedClient(version: String): OkHttpClient = OkHttpClient.Builder()
 
 /** The official schedule at [url]. */
 internal class ScheduleFeed(private val client: OkHttpClient, private val url: HttpUrl) {
-    /** Loads the schedule unless it is still the one that came with [etag]. */
+    /**
+     * Loads the schedule unless it is still the one that came with [etag]. Without one the visitor has nothing to look at
+     * until it is here, so then it may take as long as something arrives.
+     */
     suspend fun fetch(etag: String?): FeedResult {
+        val call = client.newCall(requestFor(url, etag))
+        if (etag == null) call.timeout().clearTimeout()
+        val connection = ConnectionListener()
+        call.addEventListener(connection)
         return try {
-            client.newCall(requestFor(url, etag)).await { it.toFeedResult() }
+            call.await { it.toFeedResult() }
+        } catch (_: InterruptedIOException) {
+            // Any timeout.
+            FeedResult.Failed(if (connection.isMade) FeedError.Slow else FeedError.Offline)
         } catch (_: IOException) {
             FeedResult.Failed(FeedError.Offline)
         }
@@ -84,6 +95,9 @@ internal sealed interface FeedResult {
 internal enum class FeedError {
     /** No answer, or the connection broke. */
     Offline,
+
+    /** There was a connection, but the answer took too long. */
+    Slow,
 
     /** The server answered with an error. */
     Server,

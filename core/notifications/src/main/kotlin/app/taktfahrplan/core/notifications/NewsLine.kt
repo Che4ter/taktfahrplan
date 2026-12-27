@@ -37,6 +37,9 @@ internal data class NewsLine(
     /** The change first, because the end of a long title is cut off. */
     val text: String
         get() = listOfNotNull(what, title).joinToString(" · ")
+
+    /** A new title alone is no news. */
+    fun saysTheSameAs(other: NewsLine): Boolean = id == other.id && what == other.what
 }
 
 /** Under the title that the visitor knows. */
@@ -51,14 +54,18 @@ private fun Context.newsText(unseen: UnseenChange): String? = when (val change =
     is PlanChange.Reinstated -> joined(getString(R.string.changes_reinstated), timeText(change.start), unseen.place)
     is PlanChange.Moved -> {
         val time = timeText(change.newStart)
+        val isOnlyEnd = change.newStart == change.oldStart
         val day = if (change.oldStart.berlinDate() == change.newStart.berlinDate()) null else weekday(change.newStart)
         when {
             unseen.isTakenBack -> joined(
-                if (day == null) getString(R.string.changes_moved_back, time) else getString(R.string.changes_moved_back_day, day, time),
+                when {
+                    isOnlyEnd -> getString(R.string.changes_end_back, timeText(change.newEnd))
+                    day == null -> getString(R.string.changes_moved_back, time)
+                    else -> getString(R.string.changes_moved_back_day, day, time)
+                },
                 unseen.place.takeIf { change.place != null },
             )
-            // Only the end is another one.
-            change.newStart == change.oldStart ->
+            isOnlyEnd ->
                 getString(R.string.changes_moved, joined(getString(R.string.changes_range, time, timeText(change.newEnd)), unseen.place))
             else -> getString(R.string.changes_moved, joined(listOfNotNull(day, time).joinToString(" "), unseen.place))
         }
@@ -79,10 +86,10 @@ private fun joined(vararg parts: String?): String = parts.filterNotNull().joinTo
 
 private fun timeText(instant: Instant): String = clockTime.format(instant.toJavaInstant())
 
-private fun Context.weekday(instant: Instant): String =
+internal fun Context.weekday(instant: Instant): String =
     DateTimeFormatter.ofPattern("ccc", resources.configuration.locales[0]).withZone(berlin).format(instant.toJavaInstant())
 
-private fun Instant.berlinDate() = toJavaInstant().atZone(berlin).toLocalDate()
+internal fun Instant.berlinDate() = toJavaInstant().atZone(berlin).toLocalDate()
 
 /** For the extras of a notification, so that it can change also after a restart of the app. */
 internal fun List<NewsLine>.toBundle(): Bundle = Bundle().also { bundle ->

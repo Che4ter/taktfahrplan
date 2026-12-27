@@ -116,6 +116,8 @@ internal fun contentOf(
     fun calendar(): CalendarDay = CalendarBuilder(day, schedule.rooms, plan, now, settings.colorMode, grouping::row)
         .build(schedule.sessions.listed(), listed, input.unfolded)
 
+    val shownCalendar = if (searching || settings.scheduleView == ScheduleView.List) null else calendar()
+
     return ScheduleUiState.Content(
         day = day,
         today = today,
@@ -139,7 +141,8 @@ internal fun contentOf(
         halls = schedule.halls,
         colorMode = settings.colorMode,
         lastUpdate = lastUpdateOf(sync, now),
-        calendar = if (searching || settings.scheduleView == ScheduleView.List) null else calendar(),
+        calendar = shownCalendar,
+        closestToNow = shownCalendar?.closestTo(now),
     )
 }
 

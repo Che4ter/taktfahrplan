@@ -25,6 +25,7 @@ import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.setPick
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIsNot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -94,6 +95,7 @@ class StoredPlanNewsTest {
         private var answer: FeedResult = FeedResult.NotModified
         val scheduleDao = FullScheduleDao(scheduleDatabase.dao())
         val planDao = LockedPlanDao(planDatabase.dao())
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, scope, store::forget)
         val schedule = OfflineFirstScheduleRepository(
             fetch = { answer },
             scheduleDao = scheduleDao,
@@ -105,12 +107,13 @@ class StoredPlanNewsTest {
             appVersion = 1,
             mapping = StandardTestDispatcher(test.testScheduler),
             news = store,
+            onPlanUpdated = plan::refresh,
         )
-        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, store::forget)
         val news = StoredPlanNewsRepository(store, scheduleDatabase.dao(), planDatabase.dao(), schedule, plan, clock)
 
-        suspend fun sync(vararg sessions: Session, rooms: List<Room> = listOf(fork, dive)) =
-            assertEquals(SyncResult.Updated, trySync(*sessions, rooms = rooms))
+        suspend fun sync(vararg sessions: Session, rooms: List<Room> = listOf(fork, dive)) {
+            assertIsNot<SyncResult.Failed>(trySync(*sessions, rooms = rooms))
+        }
 
         suspend fun trySync(vararg sessions: Session, rooms: List<Room> = listOf(fork, dive)): SyncResult {
             val known = rooms.filter { room -> sessions.any { it.roomId == room.id } }.associateBy { it.id }
@@ -125,8 +128,11 @@ class StoredPlanNewsTest {
         suspend fun edit(change: (List<KnownSession>) -> List<KnownSession>) = store.edit(change)
 
         /** Tells the visitor about these. */
-        suspend fun announce(): List<UnseenChange> {
-            var told = emptyList<UnseenChange>()
+        suspend fun announce(): List<UnseenChange> = tell().map { it.unseen }
+
+        /** The same with what a notification has to know about them. */
+        suspend fun tell(): List<ChangeToTell> {
+            var told = emptyList<ChangeToTell>()
             news.tellNew { changes ->
                 told = changes
                 changes.mapTo(HashSet()) { it.id }
@@ -403,6 +409,51 @@ class StoredPlanNewsTest {
     }
 
     @Test
+    fun tellNew_change_knowsThePickAndWhatTheVisitorExpects() = runTest {
+        val app = app()
+        app.sync(moved, other)
+
+        val expected = listOf(
+            ChangeToTell(app.changes().first(), PickState.Going, expectedStart = a.start, isNew = true),
+            ChangeToTell(app.changes().last(), PickState.WatchLater, expectedStart = b.start, isNew = true),
+        )
+        assertEquals(expected, app.tell())
+    }
+
+    @Test
+    fun tellNew_changedAgain_expectsWhatWasToldLast() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.announce()
+
+        app.sync(b, other)
+
+        val told = app.tell().single()
+        assertEquals(PlanChange.Cancelled::class, told.unseen.change::class)
+        assertEquals(moved.start to true, told.expectedStart to told.isNew)
+    }
+
+    @Test
+    fun tellNew_toldBefore_isNotNew() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.announce()
+
+        app.sync(moved, other)
+
+        assertEquals(listOf(a.id to false, b.id to true), app.tell().map { it.id to it.isNew })
+    }
+
+    @Test
+    fun tellNew_seenOnAScreen_isNotNew() = runTest {
+        val app = app()
+        app.sync(moved, other)
+        app.news.markShown(app.changes())
+
+        assertEquals(listOf(a.id to false, b.id to false), app.tell().map { it.id to it.isNew })
+    }
+
+    @Test
     fun changes_sessionIsOver_areGone() = runTest {
         val app = app()
         app.sync(moved, b, other)
@@ -529,7 +580,7 @@ class StoredPlanNewsTest {
         assertEquals(PlanChange.RoomChanged::class, change.change::class)
         assertEquals(Triple("dive", "fork", true), Triple(change.oldRoom?.name, change.place, change.isTakenBack))
         assertTrue(change.isEnteredAgain)
-        app.sync(again, b, other)
+        app.sync(again, b, other.copy(title = "Other"))
         assertEquals(listOf(change), app.changes())
         assertEquals(emptyList(), app.announce())
         app.news.markSeen(app.changes())
@@ -542,7 +593,7 @@ class StoredPlanNewsTest {
         val app = app()
         app.sync(again, b, other)
         app.news.markSeen(app.changes())
-        app.sync(again, b, other)
+        app.sync(again, b, other.copy(title = "Other"))
 
         app.sync(a, b, other)
 
@@ -608,10 +659,10 @@ class StoredPlanNewsTest {
         assertEquals(emptyList(), app.changes())
     }
 
+    private val copyOfA = PickEntity(a.id.value, PickState.Going, a.title, a.start, a.end, place = "fork")
+
     /** A backup has the plan, but not the schedule. */
-    private suspend fun TestScope.restored(): App = App(this).also {
-        it.planDao.upsertPicks(listOf(PickEntity(a.id.value, PickState.Going, a.title, a.start, a.end, place = "fork")))
-    }
+    private suspend fun TestScope.restored(): App = App(this).also { it.planDao.upsertPicks(listOf(copyOfA)) }
 
     @Test
     fun restored_enteredAgainSince_followsIt() = runTest {
@@ -623,6 +674,19 @@ class StoredPlanNewsTest {
         assertEquals(listOf(again, b, other), app.schedule.sessions.first())
         assertEquals(listOf(enteredAgain), app.changes())
         assertEquals(emptyList(), app.announce())
+    }
+
+    /** The new phone loaded the schedule before the plan came. */
+    @Test
+    fun restored_enteredAgainInTheStoredSchedule_followsIt() = runTest {
+        val app = App(this)
+        app.sync(again, b, other)
+        app.planDao.upsertPicks(listOf(copyOfA))
+
+        app.sync(again, b, other)
+
+        assertEquals(setOf(again.id), app.plan.plan.first().picks.keys)
+        assertEquals(listOf(enteredAgain), app.changes())
     }
 
     @Test

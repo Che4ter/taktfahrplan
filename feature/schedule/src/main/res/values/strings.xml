@@ -90,10 +90,14 @@
     <string name="language_en">English</string>
     <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
     <string name="stage">Stage</string>
-    <string name="other_rooms">Other rooms</string>
     <string name="reset">Reset</string>
-    <!-- Closes the filters. The number is what the list will show. -->
+    <!-- Closes the filters. The number is what the list will show. The label has to fit into half the width of a phone. -->
     <plurals name="show_hits">
+        <item quantity="one">Show %1$d event</item>
+        <item quantity="other">Show %1$d events</item>
+    </plurals>
+    <!-- What the screen reader says for the same button -->
+    <plurals name="show_hits_spoken">
         <item quantity="one">Show %1$d event</item>
         <item quantity="other">Show %1$d events</item>
     </plurals>
@@ -108,13 +112,19 @@
     <!-- Header above the five big stages, and a shorter word for narrow columns -->
     <string name="calendar_main_stages">Main stages</string>
     <string name="calendar_main_stages_short">Main</string>
-    <!-- Header above rooms whose hall is not known -->
-    <string name="calendar_other_rooms">Other rooms</string>
     <!-- Header above events without a room, which may still say where they are -->
     <string name="calendar_no_room">No room</string>
     <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">East</string>
     <string name="calendar_entrance_short">Ent</string>
+    <!-- One letter for the same two, for columns too narrow for four -->
+    <string name="calendar_foyer_shortest">F</string>
+    <string name="calendar_entrance_shortest">E</string>
+    <!-- Short for the conference rooms on the upper floor of hall A4, at most four letters -->
+    <string name="calendar_conference_short">Conf</string>
+    <!-- One sign each for the other rooms and for events without a room -->
+    <string name="calendar_other_rooms_short">+</string>
+    <string name="calendar_no_room_short">\?</string>
     <plurals name="calendar_rooms">
         <item quantity="one">%1$d room</item>
         <item quantity="other">%1$d rooms</item>

@@ -2,6 +2,8 @@ package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -29,8 +31,9 @@ internal fun TimeRail(day: CalendarDay, state: CalendarZoomState, style: Calenda
     val hours = remember(day.day, day.first, day.last, style) {
         (day.first..day.last step MINUTES_PER_HOUR).associateWith { style.measure(formatTime(day.instantAt(it.toFloat())), style.body) }
     }
-    val now = remember(day.day, day.now, style) {
-        day.now?.let { style.measure(formatTime(day.instantAt(it)), style.title) }
+    // Only read while drawing, so that a new minute composes nothing again.
+    val now by remember(day.day, state, style) {
+        derivedStateOf { state.minuteOfNow?.let { style.measure(formatTime(day.instantAt(it)), style.title) } }
     }
     Spacer(modifier.clipToBounds().drawBehind { drawRail(hours, state.now, now, state, style) })
 }

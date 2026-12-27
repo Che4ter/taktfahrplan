@@ -72,12 +72,13 @@ class ChangeTextTest {
 
     @Test
     @Config(qualifiers = "de")
-    fun changeText_takenBack_namesTheTimeAgain() {
+    fun changeText_takenBack_namesWhatHadChanged() {
         val texts = textsOf(
             UnseenChange(moved("27T15:00", "27T15:40", fromDive), dive, isTakenBack = true),
+            UnseenChange(moved("28T14:20", "28T15:20"), oldRoom = null, isTakenBack = true),
             UnseenChange(PlanChange.RoomChanged(id, "Talk", fromDive), dive, isTakenBack = true),
         )
 
-        assertEquals(listOf("Wieder um 14:20", "Wieder am alten Ort"), texts)
+        assertEquals(listOf("Wieder um 14:20", "Wieder bis 15:00", "Wieder am alten Ort"), texts)
     }
 }

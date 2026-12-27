@@ -1,21 +1,33 @@
 package app.taktfahrplan.core.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.SyncError
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class FirstStartTest {
@@ -29,6 +41,7 @@ class FirstStartTest {
 
         val reasons = mapOf(
             SyncError.Offline to "No connection",
+            SyncError.Slow to "The connection is too slow",
             SyncError.Server to "The server does not answer",
             SyncError.Format to "The schedule could not be read",
             SyncError.Storage to "The schedule could not be stored on this device",
@@ -61,5 +74,33 @@ class FirstStartTest {
 
         composeRule.mainClock.advanceTimeBy(200)
         composeRule.onNodeWithContentDescription("Loading the schedule").assertIsDisplayed()
+    }
+
+    /** The text is there to be seen, and with the indicator it is read out only once. */
+    @Test
+    fun scheduleLoading_text_isBelowTheIndicatorAndKeepsItsPlace() {
+        composeRule.setContent { TaktfahrplanTheme { ScheduleLoading(Modifier.testTag("loading")) } }
+        composeRule.mainClock.autoAdvance = false
+        val before = composeRule.onNodeWithTag("loading", useUnmergedTree = true).getBoundsInRoot()
+
+        composeRule.mainClock.advanceTimeBy(300)
+
+        assertEquals(before, composeRule.onNodeWithTag("loading", useUnmergedTree = true).getBoundsInRoot())
+        val indicator = composeRule.onNodeWithContentDescription("Loading the schedule").getBoundsInRoot()
+        assertTrue("Only $indicator of $before", before.bottom - indicator.bottom > 20.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h200dp-420dpi")
+    fun scheduleLoading_german() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                Surface { ScheduleLoading(Modifier.fillMaxWidth().padding(24.dp)) }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(300)
+
+        composeRule.onRoot().captureRoboImage()
     }
 }

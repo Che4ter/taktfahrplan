@@ -48,6 +48,10 @@
     <string name="floor_upper">OG</string>
     <string name="floor_number">%1$d. OG</string>
     <string name="place_not_set">Ort offen</string>
+    <!-- Heading above rooms whose hall is not known, or that are not one of the big halls -->
+    <string name="other_rooms">Weitere Räume</string>
+    <!-- What the visitor entered into the plan themselves. Stands where events have a place, and above the form for a new one. -->
+    <string name="own_entry">Eigener Eintrag</string>
     <string name="language_not_set">Sprache offen</string>
     <!-- Read out by the screen reader as the action of a row -->
     <string name="session_open">Details anzeigen</string>
@@ -57,6 +61,7 @@
     <!-- The visitor turned it down, and it is shown all the same -->
     <string name="session_dismissed">Aussortiert</string>
     <string name="session_not_recorded">Keine Aufzeichnung</string>
+    <string name="session_recorded">Aufzeichnung geplant</string>
     <!-- Label of the button that puts a session into the plan. The argument is its title. The state follows, such as Going. -->
     <string name="session_pick">«%1$s» einplanen</string>
     <string name="pick_going">Dabei</string>
@@ -84,6 +89,8 @@
     <string name="change_place_from">Anderer Ort, vorher %1$s</string>
     <!-- The session was moved for a while. The argument is a time such as 14:00. -->
     <string name="change_moved_back">Wieder um %1$s</string>
+    <!-- The same if only the end was another one. The argument is that time. -->
+    <string name="change_end_back">Wieder bis %1$s</string>
     <string name="change_place_back">Wieder am alten Ort</string>
     <!-- The session was cancelled for a while -->
     <string name="change_reinstated">Findet doch statt</string>
@@ -115,9 +122,13 @@
     <!-- Shown on the first start while the schedule is loading, and why it could not be loaded -->
     <string name="first_start_loading">Programm wird geladen</string>
     <string name="first_start_offline">Keine Verbindung</string>
+    <string name="first_start_slow">Die Verbindung ist zu langsam</string>
     <string name="first_start_server">Der Server antwortet nicht</string>
     <string name="first_start_format">Das Programm ist nicht lesbar</string>
     <string name="first_start_storage">Das Programm konnte nicht auf dem Gerät gespeichert werden</string>
     <string name="first_start_hint">Einmal geladen, ist das Programm auch offline da.</string>
     <string name="first_start_retry">Nochmals versuchen</string>
+
+    <!-- How to get favourites from another app, whose name is Fahrplan. Shown in the settings and on a day without a plan. -->
+    <string name="import_how">Favoriten aus der Fahrplan-App übernimmst du, indem du sie dort als Text mit Taktfahrplan teilst.</string>
 </resources>

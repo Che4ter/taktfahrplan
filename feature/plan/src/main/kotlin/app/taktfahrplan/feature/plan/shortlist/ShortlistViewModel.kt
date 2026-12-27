@@ -26,6 +26,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.overlapsWith
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.markdown
 import app.taktfahrplan.feature.plan.ShortlistItem
@@ -75,17 +76,17 @@ class ShortlistViewModel(
     @Volatile
     private var lastTexts: CardTexts? = null
 
-    @OptIn(ExperimentalCoroutinesApi::class) // reason: flatMapLatest, a new read makes the one before worthless
-    private val plan: Flow<ReadPlan> = progress.map { it.reads }.distinctUntilChanged()
-        .flatMapLatest { read -> planRepository.plan.map { ReadPlan(it, read) } }
+    /** The progress with a plan that was read after it, so that the plan has every vote that is no longer waiting. */
+    @OptIn(ExperimentalCoroutinesApi::class) // reason: flatMapLatest, a new progress makes the plan before worthless
+    private val progressWithPlan: Flow<Pair<Progress, Plan>> =
+        progress.flatMapLatest { progress -> planRepository.plan.map { progress to it } }
 
-    val uiState: StateFlow<ShortlistUiState> = combine(
+    internal val uiState: StateFlow<ShortlistUiState> = combine(
         combine(scheduleRepository.sessions, scheduleRepository.rooms, scheduleRepository.firstLoad(), ::Schedule),
-        plan,
+        progressWithPlan,
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::EditState),
-        progress,
         clock.everyMinute(),
-    ) { schedule, plan, edit, progress, now -> derive(schedule, plan, edit, progress, now) }
+    ) { schedule, (progress, plan), edit, now -> derive(schedule, plan.with(progress.waiting), edit, progress, now) }
         .flowOn(dispatcher)
         .onEach { derived -> if (derived.from === progress.value) change { derived.next } }
         .map { it.uiState }
@@ -98,16 +99,15 @@ class ShortlistViewModel(
 
     private fun derive(
         schedule: Schedule,
-        plan: ReadPlan,
+        plan: Plan,
         edit: EditState,
         progress: Progress,
         now: Instant,
     ): Derived {
-        val unread = progress.unread.filter { it.read == null || it.read > plan.read }
-        val content = contentOf(schedule, plan.plan.with(unread), edit, progress, now)
+        val content = contentOf(schedule, plan, edit, progress, now)
         // Kept from now on, so that an update of the schedule does not put another card in its place.
         val position = content.card?.let { progress.position.copy(card = it.session.id) } ?: progress.position
-        return Derived(progress, progress.copy(position = position, unread = unread), schedule.unloaded ?: content)
+        return Derived(progress, progress.copy(position = position), schedule.unloaded ?: content)
     }
 
     private fun contentOf(
@@ -140,17 +140,12 @@ class ShortlistViewModel(
     private fun cardOf(session: Session, sessions: List<Session>, rooms: Map<RoomId, Room>, plan: Plan, now: Instant): ShortlistCard {
         val texts = lastTexts?.takeIf { it.abstract == session.abstract && it.description == session.description }
             ?: CardTexts(session).also { lastTexts = it }
-        val attending = sessions.filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }
-            .map { Triple(it.start, it.end, it.title) } + plan.own.map { Triple(it.start, it.end, it.title) }
         return ShortlistCard(
             session = session,
             room = rooms[session.roomId],
             germanText = texts.german,
             englishText = texts.english,
-            overlaps = attending
-                .filter { (start, end, _) -> start < session.end && session.start < end }
-                .sortedBy { (start) -> start }
-                .map { (_, _, title) -> title },
+            overlaps = plan.overlapsWith(session, sessions),
             repeats = sessions
                 .filter { it.repeatKey == session.repeatKey && it.id != session.id && !it.cancelled && it.start > now }
                 .map { it.start }
@@ -163,10 +158,10 @@ class ShortlistViewModel(
         viewModelScope.launch { scheduleRepository.sync() }
     }
 
-    fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
+    internal fun selectTopic(topic: Topic) = change { it.copy(position = Position(topic, card = null), turn = it.turn + 1) }
 
     /** Decides about the session with this [id]. It does not count if it is no longer on the card, as after a double tap. */
-    fun vote(id: SessionId, vote: Vote) {
+    internal fun vote(id: SessionId, vote: Vote) {
         val content = uiState.value as? ShortlistUiState.Content ?: return
         val turn = progress.value.turn + 1
         val session = content.card?.session?.takeIf { it.id == id && content.turn == progress.value.turn }
@@ -176,7 +171,7 @@ class ShortlistViewModel(
         }
         val cast = CastVote(Position(content.topic, id), session, vote, turn)
         val decision = Decision(cast, isUndone = false)
-        change { it.copy(turn = turn, votes = it.votes + cast, unread = it.unread + decision) }
+        change { it.copy(turn = turn, votes = it.votes + cast, waiting = it.waiting + decision) }
         inOrder {
             val isStored = when (vote) {
                 Vote.No -> editor.dismiss(session.repeatKey)
@@ -185,7 +180,7 @@ class ShortlistViewModel(
             }
             if (isStored) {
                 stored += cast
-                change { it.readAgainFor(decision) }
+                change { it.copy(waiting = it.waiting - decision) }
             } else {
                 change { it.copy(votes = it.votes - cast).without(decision, returnTo = cast.position) }
             }
@@ -198,7 +193,7 @@ class ShortlistViewModel(
         val before = progress.value.position
         val decision = Decision(cast, isUndone = true)
         change {
-            it.copy(position = cast.position, turn = it.turn + 1, votes = it.votes - cast, unread = it.unread + decision)
+            it.copy(position = cast.position, turn = it.turn + 1, votes = it.votes - cast, waiting = it.waiting + decision)
         }
         inOrder {
             val isUndone = when {
@@ -209,7 +204,7 @@ class ShortlistViewModel(
                 else -> editor.undo().also { if (it) stored -= cast }
             }
             if (isUndone) {
-                change { it.readAgainFor(decision) }
+                change { it.copy(waiting = it.waiting - decision) }
             } else {
                 change {
                     it.copy(votes = (it.votes + cast).sortedBy(CastVote::turn))
@@ -248,29 +243,22 @@ class ShortlistViewModel(
         val turn: Int = 0,
         /** What undo can take back, in order. */
         val votes: List<CastVote> = emptyList(),
-        /** What the plan may not contain yet, in order. */
-        val unread: List<Decision> = emptyList(),
-        /** How often the plan has to be read again. Only a new read is sure to contain what was stored before. */
-        val reads: Int = 0,
+        /** What is not stored yet, in order. The screen goes on without waiting for it. */
+        val waiting: List<Decision> = emptyList(),
     ) {
-        fun readAgainFor(decision: Decision) =
-            copy(unread = unread.map { if (it == decision) it.copy(read = reads + 1) else it }, reads = reads + 1)
-
         /** After [decision] could not be stored. Another topic chosen since then stays. */
         fun without(decision: Decision, returnTo: Position) = copy(
             position = if (returnTo.topic == position.topic || decision.isUndone) returnTo else position,
             turn = turn + 1,
-            unread = unread - decision,
+            waiting = waiting - decision,
         )
     }
 
     /** A vote on the card at [position]. The [turn] tells votes apart and puts them in order. */
     private data class CastVote(val position: Position, val session: Session, val vote: Vote, val turn: Int)
 
-    /** A vote or its undo. From the [read] with this number on, the plan contains it. `null` until it is stored. */
-    private data class Decision(val cast: CastVote, val isUndone: Boolean, val read: Int? = null)
-
-    private class ReadPlan(val plan: Plan, val read: Int)
+    /** A vote or its undo. */
+    private data class Decision(val cast: CastVote, val isUndone: Boolean)
 
     /** The [uiState] for the progress it was derived [from], and the progress once that is on screen. */
     private class Derived(val from: Progress, val next: Progress, val uiState: ShortlistUiState)

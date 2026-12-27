@@ -7,7 +7,11 @@ public data class SyncState(val lastSuccess: Instant?, val running: Boolean, val
 
 /** Why the schedule could not be updated. */
 public enum class SyncError {
+    /** There is no connection to the server, or it broke. */
     Offline,
+
+    /** There is a connection, but nothing came for too long. */
+    Slow,
     Server,
     Format,
 

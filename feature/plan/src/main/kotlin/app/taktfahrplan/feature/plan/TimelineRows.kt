@@ -57,6 +57,7 @@ import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
@@ -65,7 +66,7 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
-import app.taktfahrplan.core.ui.weekdayTimeText
+import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -180,7 +181,7 @@ private fun EntryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(
-                        onClickLabel = stringResource(if (session == null) R.string.plan_edit_own else UiR.string.session_open),
+                        onClickLabel = stringResource(if (session == null) R.string.own_edit else UiR.string.session_open),
                         role = Role.Button,
                         onClick = when (val item = entry.item) {
                             is PlanItem.Picked -> dropUnlessResumed { onOpenSession(item.session.id) }
@@ -210,7 +211,7 @@ private fun EntryCard(
                 if (isInConflict) Detail(time, colors.onContainerVariant)
                 if (session == null) {
                     val place = entry.room?.let { placeText(it, locationText = null) }
-                    val text = place ?: stringResource(R.string.plan_own_entry)
+                    val text = place ?: stringResource(UiR.string.own_entry)
                     Detail(AnnotatedString(text), colors.onContainerVariant, TaktfahrplanIcons.Person, Modifier.speaksPlace(text))
                 } else {
                     val icon = sessionIcon(session.kind, session.track, colorMode)
@@ -329,7 +330,8 @@ private fun textOf(resolution: Resolution.Suggested): String {
     ).filter { (_, titles) -> titles.isNotEmpty() }
         .map { (text, titles) -> pluralStringResource(text, titles.size, quotedTitles(titles)) }
     val repeats = resolution.repeats.map {
-        stringResource(R.string.plan_runs_again, stringResource(R.string.plan_quoted, it.title), weekdayTimeText(it.start))
+        val title = stringResource(R.string.plan_quoted, it.title)
+        stringResource(R.string.plan_runs_again, title, weekdayText(it.start), formatTime(it.start))
     }
     return (sentences + repeats).joinToString(" ")
 }

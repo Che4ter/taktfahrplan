@@ -161,12 +161,12 @@ internal fun rememberHeaderPainter(group: HallGroup, day: CalendarDay, style: Ca
 @Composable
 private fun shortGroupNames(group: CalendarGroup): List<String> = when (group) {
     CalendarGroup.MainStages -> listOf(stringResource(R.string.calendar_main_stages_short))
-    CalendarGroup.NoRoom -> listOf("?")
+    CalendarGroup.NoRoom -> listOf(stringResource(R.string.calendar_no_room_short))
     is CalendarGroup.InHall -> when (group.hall) {
-        Hall.A4Upper -> listOf("Conf", Hall.A4.name)
-        Hall.FoyerEast -> listOf(stringResource(R.string.calendar_foyer_short), "F")
-        Hall.Entrance -> listOf(stringResource(R.string.calendar_entrance_short), "E")
-        Hall.Unknown -> listOf("+")
+        Hall.A4Upper -> listOf(stringResource(R.string.calendar_conference_short), Hall.A4.name)
+        Hall.FoyerEast -> listOf(stringResource(R.string.calendar_foyer_short), stringResource(R.string.calendar_foyer_shortest))
+        Hall.Entrance -> listOf(stringResource(R.string.calendar_entrance_short), stringResource(R.string.calendar_entrance_shortest))
+        Hall.Unknown -> listOf(stringResource(R.string.calendar_other_rooms_short))
         else -> listOf(group.hall.name)
     }
 }

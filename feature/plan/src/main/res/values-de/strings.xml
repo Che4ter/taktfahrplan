@@ -36,13 +36,10 @@
     <string name="plan_empty_past">Für diesen Tag ist nichts geplant.</string>
     <!-- Actions on entries of the timeline -->
     <string name="plan_add_own">Eigenen Eintrag hinzufügen</string>
-    <string name="plan_edit_own">Eintrag bearbeiten</string>
-    <!-- Stands where other entries have a place -->
-    <string name="plan_own_entry">Eigener Eintrag</string>
     <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->
-    <string name="plan_walk">%1$s laufen</string>
-    <string name="plan_walk_to">%1$s laufen bis %2$s</string>
-    <string name="plan_walk_short">%1$s laufen, du hast nur %2$d min</string>
+    <string name="plan_walk">%1$s Weg</string>
+    <string name="plan_walk_to">%1$s Weg bis %2$s</string>
+    <string name="plan_walk_short">%1$s Weg, du hast nur %2$d min</string>
     <!-- Free time between two entries. The argument is one of the three durations. -->
     <string name="plan_free">%1$s frei</string>
     <string name="plan_minutes">%1$d min</string>
@@ -56,29 +53,28 @@
     <!-- Read out by the screen reader for the line at the current time -->
     <string name="plan_now">Jetzt, %1$s</string>
     <!-- What to do about overlapping events. The arguments are one or more titles in quotes, joined like a list. -->
-    <string name="plan_overlap">Läuft gleichzeitig.</string>
+    <string name="plan_overlap">Das überschneidet sich.</string>
     <string name="plan_quoted">«%1$s»</string>
     <plurals name="plan_keep">
         <item quantity="one">%s bleibt.</item>
         <item quantity="other">%s bleiben.</item>
     </plurals>
     <plurals name="plan_to_watch_later">
-        <item quantity="one">%s kommt zu Nachschauen.</item>
-        <item quantity="other">%s kommen zu Nachschauen.</item>
+        <item quantity="one">%s kommt zu «Nachschauen».</item>
+        <item quantity="other">%s kommen zu «Nachschauen».</item>
     </plurals>
     <plurals name="plan_drop">
         <item quantity="one">%s fällt weg.</item>
         <item quantity="other">%s fallen weg.</item>
     </plurals>
-    <!-- A title in quotes, then a weekday and a time such as Mon 10:00 -->
-    <string name="plan_runs_again">%1$s läuft nochmals am %2$s.</string>
+    <!-- A title in quotes, then a weekday such as Mon and a time such as 10:00 -->
+    <string name="plan_runs_again">%1$s läuft nochmals am %2$s um %3$s.</string>
     <string name="plan_move_own">Deine Einträge überschneiden sich. Verschiebe einen davon.</string>
     <!-- Does what the suggestion says -->
     <string name="plan_apply">Übernehmen</string>
     <!-- What the screen reader says for the button, with the whole suggestion -->
     <string name="plan_apply_this">Übernehmen. %1$s</string>
     <!-- The sheet for an entry that is not in the schedule, such as a dinner -->
-    <string name="own_new">Eigener Eintrag</string>
     <string name="own_edit">Eintrag bearbeiten</string>
     <string name="own_title">Titel</string>
     <string name="own_title_missing">Gib einen Titel ein.</string>
@@ -108,9 +104,10 @@
     <string name="shortlist_no">Nein</string>
     <string name="shortlist_maybe">Vielleicht</string>
     <string name="shortlist_going">Dabei</string>
-    <string name="shortlist_recorded">Aufzeichnung geplant</string>
     <!-- Titles in quotes, joined like a list -->
-    <string name="shortlist_overlaps">Gleichzeitig mit %1$s</string>
+    <string name="shortlist_overlaps">Überschneidet sich mit %1$s</string>
+    <!-- The same for what the visitor marked as Maybe -->
+    <string name="shortlist_overlaps_maybe">Überschneidet sich mit %1$s, als «Vielleicht» gemerkt</string>
     <!-- Times such as Mon 10:00, separated by commas -->
     <string name="shortlist_repeats">Läuft auch %1$s</string>
     <string name="shortlist_done">Alles durch</string>

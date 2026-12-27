@@ -118,6 +118,7 @@ class PlanNewsNotificationsTest {
             moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.newStart)) to "Now 15:00 to 15:40, fork",
             moved("a").copy(isTakenBack = true) to "Back to 15:00",
             moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.oldStart - 1.days), isTakenBack = true) to "Back to Sun 15:00",
+            moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.newStart), isTakenBack = true) to "Ends at 15:40 again",
             UnseenChange(PlanChange.RoomChanged(SessionId("a"), "Title of a", place), here, "fork") to "Other place, now fork",
             UnseenChange(back, oldRoom = null, place = "fork") to "Back in the schedule, 15:00, fork",
         )
@@ -165,7 +166,7 @@ class PlanNewsNotificationsTest {
     @Test
     fun announce_movedSessionWithReminder_isLeftOut() = app.scope.runTest {
         remind()
-        app.data.planNews.report(listOf(moved("talk"), moved("late")))
+        app.data.planNews.report(listOf(moved("talk"), moved("late", from = "18:00")))
 
         news.announce()
 
@@ -221,7 +222,7 @@ class PlanNewsNotificationsTest {
         assertEquals("Title of late", quiet.extras.getString(Notification.EXTRA_TITLE))
 
         manager.cancelAll()
-        app.data.planNews.report(listOf(cancelled("talk"), cancelled("late"), moved("a")))
+        app.data.planNews.report(listOf(cancelled("talk"), cancelled("late"), moved("a", from = "18:00")))
         news.announce()
         assertEquals(listOf("changes"), shown.map { it.channelId })
     }
@@ -233,7 +234,7 @@ class PlanNewsNotificationsTest {
         app.data.planNews.report(listOf(cancelled("talk")))
         news.announce()
 
-        app.data.planNews.report(listOf(cancelled("talk"), moved("a")))
+        app.data.planNews.report(listOf(cancelled("talk"), moved("a", from = "18:00")))
         news.announce()
 
         assertEquals(listOf("changes", "leave"), shown.map { it.channelId }.sorted())
@@ -262,10 +263,210 @@ class PlanNewsNotificationsTest {
     }
 
     @Test
+    fun announce_cancelledOrMovedLessThanAnHourBefore_isLoud() = app.scope.runTest {
+        moveTo("13:21")
+        app.data.planNews.expectedStarts = mapOf(SessionId("a") to at("14:20"), SessionId("b") to at("14:21"))
+        app.data.planNews.report(listOf(cancelled("a"), cancelled("b"), moved("c", from = "14:20"), moved("d", from = "14:21")))
+
+        news.announce()
+
+        assertEquals(setOf("Title of a", "Title of c"), loudTitles())
+        assertEquals(listOf("Title of b · Title of d"), texts())
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel("leave").importance)
+    }
+
+    /** Whatever is not Going was only a thought, and another room or end keeps nobody from going. */
+    @Test
+    fun announce_soonButNothingToHurryFor_isQuiet() = app.scope.runTest {
+        moveTo("14:00")
+        val moved = moved("end").change as PlanChange.Moved
+        val place = PlaceChange(SessionPlace(here.id, null), SessionPlace(fork.id, null))
+        app.data.planNews.picks = mapOf(SessionId("maybe") to PickState.Maybe, SessionId("later") to PickState.WatchLater)
+        app.data.planNews.expectedStarts =
+            listOf("room", "back", "over", "heard").associate { SessionId(it) to at("14:20") } +
+            mapOf(SessionId("over") to at("14:00"), SessionId("heard") to at("15:00"))
+        app.data.planNews.report(
+            listOf(
+                moved("maybe"),
+                moved("later"),
+                UnseenChange(moved.copy(oldStart = moved.newStart), oldRoom = null, place = "fork"),
+                UnseenChange(PlanChange.RoomChanged(SessionId("room"), "Title of room", place), here, "fork"),
+                UnseenChange(PlanChange.Reinstated(SessionId("back"), "Title of back", at("14:20"), at("15:00"), place.new), null, "fork"),
+                cancelled("over"),
+                // The visitor knows the new time already, and only its place is news.
+                moved("heard"),
+            ),
+        )
+
+        news.announce()
+
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+        assertEquals("7 changes in your plan", titles.single())
+    }
+
+    @Test
+    fun announce_remindersOff_isQuiet() = app.scope.runTest {
+        app.data.settingsRepository.update { it.copy(reminders = false) }
+        moveTo("14:00")
+        app.notifications.reminders.reschedule()
+        app.data.planNews.report(listOf(moved("a")))
+
+        news.announce()
+
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+    }
+
+    @Test
+    fun announce_moreNewsWithALoudOne_isNotLoudAgain() = app.scope.runTest {
+        moveTo("14:00")
+        app.data.planNews.report(listOf(moved("a")))
+        news.announce()
+        assertEquals(setOf("Title of a"), loudTitles())
+        manager.cancelAll()
+
+        app.data.planNews.report(listOf(moved("a"), cancelled("late")))
+        news.announce()
+
+        assertEquals(emptySet<String>(), loudTitles())
+        assertEquals(listOf("Title of a · Title of late"), texts())
+    }
+
+    @Test
+    fun announce_deviceFull_isLoudOnlyOnce() = app.scope.runTest {
+        moveTo("14:00")
+        app.data.planNews.report(listOf(moved("a")))
+        app.data.planNews.failing = true
+        news.announce()
+        assertEquals(setOf("Title of a"), loudTitles())
+        manager.cancelAll()
+
+        news.announce()
+
+        assertEquals(emptySet<String>(), loudTitles())
+        assertEquals(listOf("Now 15:00, fork"), texts())
+    }
+
+    @Test
+    fun announce_loudMoveThenCancelled_isLoudAgainInItsPlace() = app.scope.runTest {
+        moveTo("14:00")
+        app.data.planNews.report(listOf(moved("a")))
+        news.announce()
+
+        moveTo("14:30")
+        app.data.planNews.expectedStarts = mapOf(SessionId("a") to at("15:00"))
+        app.data.planNews.report(listOf(cancelled("a")))
+        news.announce()
+
+        assertEquals(listOf("leave" to "Cancelled"), shown.map { it.channelId to it.extras.getString(Notification.EXTRA_TEXT) })
+    }
+
+    /** A new title alone is no news, so nothing would come in place of the loud notification. */
+    @Test
+    fun start_loudMoveWithANewTitle_stays() = app.scope.runTest {
+        moveTo("14:00")
+        app.notifications.start()
+        app.data.planNews.report(listOf(moved("a")))
+        runCurrent()
+        assertEquals(setOf("Title of a"), loudTitles())
+
+        val change = moved("a").change as PlanChange.Moved
+        app.data.planNews.report(listOf(moved("a").copy(change = change.copy(title = "MOVED Title of a"))))
+        runCurrent()
+
+        assertEquals(setOf("Title of a"), loudTitles())
+        assertEquals(emptyList<String>(), quietTitles())
+    }
+
+    @Test
+    fun announce_loudMoveOutdatedByQuietNews_goesAway() = app.scope.runTest {
+        moveTo("14:00")
+        app.data.planNews.report(listOf(moved("a")))
+        news.announce()
+
+        app.data.planNews.expectedStarts = mapOf(SessionId("a") to at("15:00"))
+        app.data.planNews.report(listOf(moved("a").copy(place = "modify")))
+        news.announce()
+
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+        assertEquals(listOf("Now 15:00, modify"), texts())
+    }
+
+    /** Whoever turned off the quiet news never heard of the time that the reminder was for. */
+    @Test
+    fun announce_reminderOnScreenLosesItsTime_isLoud() = app.scope.runTest {
+        remind()
+        moveTalk("16:00")
+        assertEquals(emptyList<String>(), titles)
+        app.data.planNews.expectedStarts = mapOf(app.talk.id to at("18:00"))
+        app.data.planNews.report(listOf(moved("talk"), moved("late", from = "18:00")))
+
+        news.announce()
+
+        assertEquals(setOf("Title of talk"), loudTitles())
+        assertEquals(listOf("Title of late"), quietTitles())
+    }
+
+    @Test
+    fun announce_movedButStillDue_isOnlyTheReminder() = app.scope.runTest {
+        remind()
+        moveTalk("14:22")
+        app.data.planNews.report(listOf(moved("talk")))
+
+        news.announce()
+
+        assertEquals(listOf("leave"), shown.map { it.channelId })
+        assertEquals(emptyList<String>(), texts())
+    }
+
+    @Test
+    fun announce_notGoingAnyMore_forgetsTheLostReminder() = app.scope.runTest {
+        remind()
+        moveTalk("16:00")
+        app.data.planRepository.setPick(app.talk.id, PickState.Maybe)
+        app.notifications.reminders.reschedule()
+        app.data.planNews.picks = mapOf(app.talk.id to PickState.Maybe)
+        app.data.planNews.report(listOf(moved("talk")))
+
+        news.announce()
+
+        assertEquals(emptySet<String>(), loudTitles())
+    }
+
+    @Test
+    fun reminder_afterALoudMove_takesItsPlace() = app.scope.runTest {
+        app.data.planRepository.setPick(app.talk.id, PickState.Going)
+        moveTo("13:50")
+        moveTalk("14:40")
+        app.data.planNews.report(listOf(moved("talk"), moved("a")))
+        news.announce()
+        assertEquals(setOf("Title of talk", "Title of a"), loudTitles())
+
+        moveTo("14:35")
+        app.notifications.reminders.reschedule()
+
+        val lines = shown.filter { it.channelId == "leave" }.flatMap { it.newsLines() }
+        assertEquals(listOf("Title of a"), lines.map { it.title })
+    }
+
+    @Test
+    fun start_loudMoveSeenInTheApp_goesAway() = app.scope.runTest {
+        app.notifications.start()
+        moveTo("14:00")
+        app.data.planNews.report(listOf(moved("a")))
+        runCurrent()
+        assertEquals(setOf("Title of a"), loudTitles())
+
+        app.data.planNews.markSeen(listOf(moved("a")))
+        runCurrent()
+        assertEquals(emptyList<String>(), titles)
+    }
+
+    @Test
     fun announce_cancelledSessionHasBegun_isQuiet() = app.scope.runTest {
         remind()
         cancelTalk()
         app.clock.advanceBy(at("14:20") - app.clock.now())
+        app.data.planNews.expectedStarts = mapOf(app.talk.id to app.talk.start)
         app.data.planNews.report(listOf(cancelled("talk")))
 
         news.announce()
@@ -277,6 +478,7 @@ class PlanNewsNotificationsTest {
     fun announce_begunWhileTheReminderStays_isQuiet() = app.scope.runTest {
         remind()
         app.clock.advanceBy(at("14:20") - app.clock.now())
+        app.data.planNews.expectedStarts = mapOf(app.talk.id to app.talk.start)
         app.data.planNews.report(listOf(cancelled("talk")))
 
         news.announce()
@@ -297,16 +499,17 @@ class PlanNewsNotificationsTest {
     }
 
     @Test
-    fun announce_cancelledAfterADismissedReminder_isQuiet() = app.scope.runTest {
+    fun announce_cancelledAfterADismissedReminder_isLoud() = app.scope.runTest {
         remind()
         manager.cancelAll()
         app.notifications.launch { onDismissed(checkNotNull(app.talk.reminder())) }.join()
         cancelTalk()
+        app.data.planNews.expectedStarts = mapOf(app.talk.id to app.talk.start)
         app.data.planNews.report(listOf(cancelled("talk")))
 
         news.announce()
 
-        assertEquals(listOf("changes"), shown.map { it.channelId })
+        assertEquals(listOf("leave"), shown.map { it.channelId })
     }
 
     @Test
@@ -377,6 +580,21 @@ class PlanNewsNotificationsTest {
         app.schedule.sync()
         app.notifications.reminders.reschedule()
     }
+
+    private suspend fun moveTalk(start: String) {
+        app.schedule.serve(listOf(session("talk", start), session("late", "18:00")))
+        app.schedule.sync()
+        app.notifications.reminders.reschedule()
+    }
+
+    private fun moveTo(time: String) = app.clock.advanceBy(at(time) - app.clock.now())
+
+    /** The titles of the changes that are as loud as a reminder. */
+    private fun loudTitles(): Set<String> =
+        shown.filter { it.channelId == "leave" }.flatMap { it.newsLines() }.mapTo(HashSet()) { it.title }
+
+    private fun quietTitles(): List<String> =
+        shown.filter { it.channelId == "changes" }.flatMap { it.newsLines() }.map { it.title }
 
     private fun Session.reminder() = Reminder(id, title, "fork", start, leaveAt = null)
 

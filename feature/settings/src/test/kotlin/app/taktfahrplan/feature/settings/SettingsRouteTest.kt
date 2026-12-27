@@ -2,6 +2,8 @@ package app.taktfahrplan.feature.settings
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,7 +38,7 @@ class SettingsRouteTest {
     @Test
     fun settingsRoute_returnAfterChangeInSystemSettings_showsTheNewLanguage() {
         showRoute()
-        composeRule.onNodeWithText("Same as the system").assertIsSelected()
+        composeRule.onNode(hasText("System default") and hasAnySibling(hasText("English"))).assertIsSelected()
 
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         system.language = AppLanguage.English

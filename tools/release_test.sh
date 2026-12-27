@@ -22,7 +22,7 @@ certificate=$(keytool -exportcert -keystore "$work/own.p12" -storepass test-only
 printf 'taktfahrplan.releases.repository=example/app\ntaktfahrplan.releases.certificate=%s\n' "$certificate" \
     >"$work/repository/gradle.properties"
 
-# file, key, versionCode, [package], [permission], [attributes of the application]
+# file, key, versionCode, [package], [permission], [attributes of the application], [processors]
 apk() {
     local permission=${5-REQUEST_INSTALL_PACKAGES}
     cat >"$work/AndroidManifest.xml" <<XML
@@ -33,9 +33,15 @@ apk() {
 </manifest>
 XML
     "$tools/aapt2" link -I "$platform/android.jar" --manifest "$work/AndroidManifest.xml" \
-        --version-code "$3" --version-name "0.0.$3" -o "$work/unsigned"
+        --version-code "$3" --version-name "0.0.$3" -o "$work/unsigned.apk"
+    rm -rf "$work/lib"
+    for processor in ${7-arm64-v8a}; do
+        mkdir -p "$work/lib/$processor"
+        : >"$work/lib/$processor/libtest.so"
+        (cd "$work" && zip -q unsigned.apk "lib/$processor/libtest.so")
+    done
     "$tools/apksigner" sign --ks "$work/$2.p12" --ks-pass pass:test-only --v4-signing-enabled false \
-        --out "$work/$1.apk" "$work/unsigned"
+        --out "$work/$1.apk" "$work/unsigned.apk"
 }
 
 # name, expected part of the message, arguments
@@ -70,7 +76,8 @@ apk foreign foreign 6
 apk other-package own 6 org.example.other
 apk store own 6 app.taktfahrplan INTERNET
 apk debug own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES 'android:debuggable="true"'
-cp "$work/unsigned" "$work/unsigned.apk"
+apk all-processors own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES '' 'arm64-v8a x86_64'
+apk no-processor own 6 app.taktfahrplan REQUEST_INSTALL_PACKAGES '' ''
 printf 'Neu: «Karte» & "mehr"\n\n' >"$work/de"
 printf 'New map\n' >"$work/en"
 : >"$work/empty"
@@ -86,6 +93,8 @@ refuses otherPackage "org.example.other" --first "$work/other-package.apk" "${no
 refuses unsigned "signature" --first "$work/unsigned.apk" "${notes[@]}"
 refuses storeBuild "cannot update itself" --first "$work/store.apk" "${notes[@]}"
 refuses debugBuild "debug build" --first "$work/debug.apk" "${notes[@]}"
+refuses otherProcessors "x86_64" --first "$work/all-processors.apk" "${notes[@]}"
+refuses noLibraries "has them for none" --first "$work/no-processor.apk" "${notes[@]}"
 refuses emptyNotes "is empty" --first "$work/v6.apk" "$work/empty" "$work/en"
 refuses longNotes "2001 characters" --first "$work/v6.apk" "$work/de" "$work/long"
 

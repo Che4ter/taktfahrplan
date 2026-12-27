@@ -20,11 +20,13 @@ import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.overlapsWith
 import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.ui.PickReport
 import kotlinx.coroutines.CoroutineDispatcher
@@ -66,7 +68,7 @@ class EventViewModel(
     @Volatile
     private var lastTexts: FormattedTexts? = null
 
-    val uiState: StateFlow<EventUiState> = combine(
+    internal val uiState: StateFlow<EventUiState> = combine(
         combine(
             scheduleRepository.sessions,
             scheduleRepository.rooms,
@@ -97,7 +99,7 @@ class EventViewModel(
             pick = null,
             media = MediaState.None,
             colorMode = colorMode,
-            overlaps = emptyList(),
+            overlaps = PlanOverlaps.None,
             repeats = emptyList(),
             lastChange = null,
             change = null,
@@ -134,7 +136,7 @@ class EventViewModel(
             media = schedule.media.stateOf(session, now),
             change = changes.find { it.id == session.id },
             colorMode = colorMode,
-            overlaps = overlapsOf(session, schedule.sessions, plan),
+            overlaps = plan.overlapsWith(session, schedule.sessions),
             repeats = repeatsOf(session, schedule.sessions, now),
             lastChange = lastChange,
         )
@@ -202,18 +204,6 @@ private fun ScheduleRepository.unloadedState(): Flow<EventUiState?> = firstLoad(
         error == null -> EventUiState.Loading
         else -> EventUiState.NotLoaded(error, load.running)
     }
-}
-
-/** Picks count with the current times of their sessions, not with those the plan remembers. */
-private fun overlapsOf(session: Session, sessions: List<Session>, plan: Plan): List<Overlap> {
-    if (session.cancelled) return emptyList()
-    val picked = sessions.filter {
-        it.id != session.id && !it.cancelled &&
-            plan.picks[it.id]?.state.let { state -> state == PickState.Going || state == PickState.Maybe }
-    }
-    return (picked.map { Overlap(it.id, it.title, it.start, it.end) } + plan.own.map { Overlap(null, it.title, it.start, it.end) })
-        .filter { it.start < session.end && session.start < it.end }
-        .sortedWith(compareBy({ it.start }, { it.end }))
 }
 
 private fun repeatsOf(session: Session, sessions: List<Session>, now: Instant): List<Session> =

@@ -214,10 +214,22 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         top = minute
     }
 
-    /** Shows [newDay] at the same time of the day. Halls that only fold or unfold are still to be moved with [settleFold]. */
-    fun show(newDay: CalendarDay) {
-        if (top.isNaN()) top = newDay.closestToNow?.minus(MINUTES_BEFORE_NOW) ?: newDay.first.toFloat()
+    /** The current time, or the closest one that [day] shows. `null` on another day. */
+    private var closestToNow by mutableStateOf<Float?>(null)
+
+    /** The current time, or `null` if [day] does not show it. */
+    val minuteOfNow: Float?
+        get() = day?.let { day -> closestToNow?.takeIf { it > day.first && it < day.last } }
+
+    /**
+     * Shows [newDay] at the same time of the day, with [closestToNow] as the current time in it. Halls that only fold or
+     * unfold are still to be moved with [settleFold].
+     */
+    fun show(newDay: CalendarDay, closestToNow: Float?) {
         val old = day
+        val nowBefore = if (old?.day == newDay.day) minuteOfNow else null
+        this.closestToNow = closestToNow
+        if (top.isNaN()) top = closestToNow?.minus(MINUTES_BEFORE_NOW) ?: newDay.first.toFloat()
         if (newDay == old) return
         val layout = newDay.layout
         var columnsBefore: CalendarLayout? = null
@@ -237,9 +249,8 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
                 columnsBefore = old.layout
             }
         }
-        val nowBefore = old?.takeIf { it.day == newDay.day }?.now
-        if (nowBefore == null) now = newDay.now
         day = newDay
+        if (nowBefore == null) now = minuteOfNow
         columnsBefore?.let(::holdSameColumn)
     }
 
@@ -249,7 +260,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** Moves the line to where the clock is. */
     suspend fun glideToNow() {
-        val end = day?.now
+        val end = minuteOfNow
         val start = now
         if (start != null && end != null) animate(start, end, animationSpec = motionSpec) { value, _ -> now = value }
         now = end
@@ -462,7 +473,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** Shows the current time, with titles if the whole day was in view or a zoom was on its way. */
     suspend fun goToNow() {
-        val now = day?.closestToNow ?: return
+        val now = closestToNow ?: return
         val isOnItsWay = motion == Motion.Zoom && zoom < ZoomLevel.Titles.zoom()
         if (level == ZoomLevel.Overview || isHalfFaded || isOnItsWay) {
             animateTo(ZoomLevel.Titles, Anchor(now, left, Offset(railWidth, 0f), SHARE_ABOVE_NOW))
@@ -549,7 +560,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** Where the buttons zoom: the left column stays, and so does the current time if it is in view. */
     fun focusOfButtons(): Offset {
-        val now = day?.now?.takeIf { it in minutesInView }
+        val now = minuteOfNow?.takeIf { it in minutesInView }
         return Offset(railWidth, if (now != null) yOf(now) else headerHeight + bodyHeight / 3)
     }
 

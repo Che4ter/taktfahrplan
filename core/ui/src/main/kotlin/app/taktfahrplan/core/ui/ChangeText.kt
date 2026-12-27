@@ -16,7 +16,12 @@ import kotlin.time.toJavaInstant
 @Composable
 public fun changeText(unseen: UnseenChange): String? = when (val change = unseen.change) {
     is PlanChange.Moved -> if (unseen.isTakenBack) {
-        stringResource(R.string.change_moved_back, formatTime(change.newStart))
+        val isOnlyEnd = change.oldStart == change.newStart
+        if (isOnlyEnd) {
+            stringResource(R.string.change_end_back, formatTime(change.newEnd))
+        } else {
+            stringResource(R.string.change_moved_back, formatTime(change.newStart))
+        }
     } else {
         val time = timeRangeText(change.oldStart, change.oldEnd)
         val isSameDay = change.oldStart.berlinDate() == change.newStart.berlinDate()

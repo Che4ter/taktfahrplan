@@ -14,16 +14,24 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Keeps the plan in its own database. [scheduleDao] is only read, to copy the data of picked and dismissed sessions.
+ * Keeps the plan in its own database, and as last read in memory for all readers together, as long as [scope] lives.
+ * [scheduleDao] is only read, to copy the data of picked and dismissed sessions.
  *
  * The two databases share no transaction. Whoever reads from one to write to the other holds [copying], or an update of
  * the schedule in between would leave the old time in the plan.
@@ -32,16 +40,34 @@ internal class LocalPlanRepository(
     private val database: PlanDatabase,
     private val scheduleDao: ScheduleDao,
     private val copying: Mutex,
+    scope: CoroutineScope,
     /** Hears of the sessions that are new in the plan, once they are stored. */
     private val onPicked: suspend (Set<SessionId>) -> Unit = {},
 ) : PlanRepository {
     private val dao = database.dao()
 
-    // One read for all tables, because a flow per table would show half of a change that touches several.
-    override val planState: Flow<PlanState> = database.invalidationTracker.createFlow(*PlanDatabase.tables)
-        .map<_, PlanState> { PlanState.Readable(dao.read().toPlan()) }
-        .retryStorage(PlanState.Unreadable)
-        .distinctUntilChanged()
+    /** What all readers see, or `null` before the first look at the database. */
+    private val shown = MutableStateFlow<PlanState?>(null)
+
+    /** Held from a look at the database until [shown] has the result, so that an older plan never replaces a newer one. */
+    private val showing = Mutex()
+
+    /** Follows whatever changes in the database, from the first reader on. */
+    private val following = scope.launch(start = CoroutineStart.LAZY) {
+        // One read for all tables, because a flow per table would show half of a change that touches several.
+        flow { emitAll(database.invalidationTracker.createFlow(*PlanDatabase.tables)) }
+            .map { read() }
+            .retryStorage(PlanState.Unreadable)
+            // A plan that was read is shown already. While it cannot be read, the last one stays.
+            .collect { shown.compareAndSet(null, it) }
+    }
+
+    override val planState: Flow<PlanState> = flow {
+        following.start()
+        // The next attempt can be far away, because timers stand still while the phone sleeps.
+        if (shown.value == PlanState.Unreadable) refresh()
+        emitAll(shown.filterNotNull())
+    }
 
     override val plan: Flow<Plan> = planState
         .map { (it as? PlanState.Readable)?.plan ?: Plan(emptyMap(), emptyList(), emptySet()) }
@@ -51,13 +77,27 @@ internal class LocalPlanRepository(
         known: Collection<PlannedSession>,
         next: (PlanDecisions) -> PlanDecisions,
     ): PlanChange = withContext(NonCancellable) {
-        // Closing a screen must not lose a change that waits. Also, Room tells the readers of the plan only after the
-        // commit. Cancelled in between, they would keep the old plan.
+        // Closing a screen must not lose a change that waits, nor keep one that is stored from the readers.
         copying.withLock {
-            storage { database.withWriteTransaction { changeInTransaction(known, next) } }
-                .onSuccess { change -> reportPicks(change, known) }
+            showing.withLock {
+                storage { database.withWriteTransaction { changeInTransaction(known, next) } }
+                    .onSuccess { change -> shown.value = PlanState.Readable(change.after) }
+            }.onSuccess { change -> reportPicks(change, known) }
         }
     }.getOrThrow()
+
+    /** Shows what something else than [change] has stored. When it returns, every reader has it. */
+    suspend fun refresh() {
+        try {
+            storage { read() }
+        } catch (_: StorageException) {
+            // The last plan stays, and whoever follows the database tries again.
+        }
+    }
+
+    private suspend fun read(): PlanState = showing.withLock {
+        PlanState.Readable(dao.read().toPlan()).also { shown.value = it }
+    }
 
     /** One that the caller remembers was in the plan before and only returns, so it is not new. */
     private suspend fun reportPicks(change: PlanChange, known: Collection<PlannedSession>) {

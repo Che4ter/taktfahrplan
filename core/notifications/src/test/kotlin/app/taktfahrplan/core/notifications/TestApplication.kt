@@ -7,6 +7,7 @@ import app.taktfahrplan.core.data.BackgroundSync
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.MediaSync
 import app.taktfahrplan.core.data.ScheduleSync
+import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanNewsRepository
@@ -16,6 +17,7 @@ import app.taktfahrplan.core.testing.FakeRecordingNews
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.TestScope
 import org.robolectric.Shadows.shadowOf
 import kotlin.random.Random
@@ -58,7 +60,8 @@ class InMemoryData(override val scheduleRepository: FakeScheduleRepository, scop
     override val planNews = FakePlanNewsRepository()
     override val recordingNews = FakeRecordingNews()
     override val backgroundSync = BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
-    override val measuredWalks = measured
+    override val whatsNext =
+        WhatsNext(planRepository, scheduleRepository, positionRepository, clock, Dispatchers.Unconfined) { measured }
 }
 
 /** Always the lowest number, so that the tests know when the schedule is loaded. */

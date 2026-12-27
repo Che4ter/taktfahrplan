@@ -32,6 +32,8 @@ import app.taktfahrplan.core.model.chosenAt
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.dayAt
 import app.taktfahrplan.core.model.nextDayChange
+import app.taktfahrplan.core.model.prepareSearch
+import app.taktfahrplan.feature.schedule.calendar.CalendarDay
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -61,7 +64,7 @@ class ScheduleViewModel(
     planNews: PlanNewsRepository,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val input = MutableStateFlow(savedStateHandle.restoreInput())
     private val refreshing = MutableStateFlow(false)
@@ -88,6 +91,7 @@ class ScheduleViewModel(
         // While one state is built, only the latest sources wait.
         .conflate()
         .map { it.toUiState() }
+        .reusingCalendar()
         .flowOn(dispatcher)
 
     internal val uiState: StateFlow<ScheduleUiState> =
@@ -113,7 +117,15 @@ class ScheduleViewModel(
         change { it.withoutStartWindow().run { copy(day = null, filter = filter.copy(query = "")) } }
     }
 
-    internal fun search(query: String) = change { it.copy(filter = it.filter.copy(query = query)) }
+    /** The search field also calls this with its empty [query] when it opens, so the texts are ready for the first letter. */
+    internal fun search(query: String) {
+        if (query.isEmpty()) prepareSearch()
+        change { it.copy(filter = it.filter.copy(query = query)) }
+    }
+
+    private fun prepareSearch() {
+        viewModelScope.launch(dispatcher) { scheduleRepository.sessions.first().prepareSearch(scheduleRepository.rooms.first()) }
+    }
 
     internal fun toggleKind(kind: SessionKind) =
         change { it.copy(filter = it.filter.copy(kinds = it.filter.kinds.toggled(kind))) }
@@ -209,6 +221,21 @@ class ScheduleViewModel(
                     createSavedStateHandle(),
                 )
             }
+        }
+    }
+}
+
+/** Most of the calendar stays the same from one state to the next, and whoever sees the same instance need not look at it. */
+private fun Flow<ScheduleUiState>.reusingCalendar(): Flow<ScheduleUiState> = flow {
+    var last: CalendarDay? = null
+    collect { state ->
+        val calendar = (state as? ScheduleUiState.Content)?.calendar
+        if (calendar == null) {
+            emit(state)
+        } else {
+            val reused = calendar.reusing(last)
+            last = reused
+            emit(state.copy(calendar = reused))
         }
     }
 }
