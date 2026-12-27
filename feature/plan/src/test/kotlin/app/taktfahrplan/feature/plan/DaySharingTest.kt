@@ -13,9 +13,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.espresso.Espresso
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.parseSharedText
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.util.TimeZone
@@ -56,8 +58,10 @@ class DaySharingTest {
 
     private fun entry(session: Session, state: PickState) = PlanEntry(PlanItem.Picked(session, state), fork, isOver = false, departure = null)
 
-    private fun show(vararg rows: PlanRow) = composeRule.setContent {
-        TaktfahrplanTheme { ShareDayButton(CongressDay.Day1, rows.toList()) }
+    private fun later(session: Session, pick: PickState?) = WatchLaterEvent(PlannedEvent(session, fork, pick), MediaState.None)
+
+    private fun show(vararg rows: PlanRow, watchLater: List<WatchLaterEvent> = emptyList()) = composeRule.setContent {
+        TaktfahrplanTheme { ShareDayButton(CongressDay.Day1, rows.toList(), watchLater) }
     }
 
     private fun tapShare() = composeRule.onNodeWithContentDescription("Share day").performClick()
@@ -69,26 +73,54 @@ class DaySharingTest {
     }
 
     @Test
-    fun shareDay_onlyEvents_listsWhatIsSureWithTimesAndPlaces() {
-        show(PlanRow.Conflict(listOf(talk, film, maybe), isAhead = false), PlanRow.Entry(gone), PlanRow.Entry(party))
+    fun shareDay_onlyEvents_listsAllThatTakePlaceAndHowSureTheyAre() {
+        show(
+            PlanRow.Conflict(listOf(talk, maybe, film), isAhead = false), PlanRow.Entry(gone), PlanRow.Entry(party),
+            watchLater = listOf(
+                later(session("home", "27T21:00", "27T22:00", title = "For the way home"), PickState.WatchLater),
+                later(session("recorded", title = "Only recorded"), pick = null),
+                later(session("tomorrow", "28T14:00", "28T15:00", title = "Tomorrow"), PickState.WatchLater),
+            ),
+        )
         tapShare()
 
         val expected = """
             My 40C3 on Sunday, December 27
 
-            14:20 to 15:00
+            14:20 to 15:00 · Going
             Celestial navigation
             fork · B7
 
-            14:40 to 15:30
+            14:20 to 15:00 · Maybe
+            Perhaps
+            fork · B7
+
+            14:40 to 15:30 · Going
             Film
             fork · B7
 
-            Mon 00:30 to 02:00
+            21:00 to 22:00 · Watch later
+            For the way home
+            fork · B7
+
+            Mon 00:30 to 02:00 · Going
             Party
             fork · B7
         """.trimIndent()
         assertEquals(expected, sharedText())
+    }
+
+    @Test
+    fun shareDay_text_canBeImported() {
+        fun linked(entry: PlanEntry): PlanEntry {
+            val item = entry.item as PlanItem.Picked
+            val url = "https://events.ccc.de/congress/2026/hub/event/${item.session.id.value}/"
+            return entry.copy(item = item.copy(session = item.session.copy(hubUrl = url)))
+        }
+        show(PlanRow.Entry(linked(talk)), PlanRow.Entry(linked(maybe)), PlanRow.Entry(linked(party)))
+        tapShare()
+
+        assertEquals(listOf("talk", "maybe", "party"), parseSharedText(sharedText()).sessions.map { it.slug })
     }
 
     @Test
@@ -154,8 +186,8 @@ class DaySharingTest {
     }
 
     @Test
-    fun shareDay_nothingSure_isNotOffered() {
-        show(PlanRow.Entry(maybe), PlanRow.Entry(gone), PlanRow.Entry(dinner))
+    fun shareDay_noEventThatTakesPlace_isNotOffered() {
+        show(PlanRow.Entry(gone), PlanRow.Entry(dinner))
 
         composeRule.onNodeWithContentDescription("Share day").assertDoesNotExist()
     }

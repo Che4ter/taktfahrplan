@@ -8,6 +8,8 @@ import android.os.Looper
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -115,16 +118,23 @@ class ShareTest {
         waitForScreen("Now")
     }
 
+    /** What a screen reader offers for a row. */
+    private fun SemanticsNode.pickAction(label: String) =
+        config.getOrNull(SemanticsActions.CustomActions)?.find { it.label == label }
+
     @Test
     fun share_changeFailsAfterImport_messagesDoNotCoverEachOther() {
+        runBlocking { data.planRepository.setPick(sessions[2].id, PickState.WatchLater) }
         launch(share("lego", "yoga"))
         waitFor("Import 2")
         composeRule.onNodeWithText("Import 2").performClick()
         waitFor("2 events imported")
-        waitFor("Apply")
+        val canBeMarked = SemanticsMatcher("can be marked") { it.pickAction("Maybe") != null }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(canBeMarked).fetchSemanticsNodes().isNotEmpty() }
 
         data.planRepository.failing = true
-        composeRule.onNodeWithText("Apply").performClick()
+        val row = composeRule.onAllNodes(canBeMarked).onFirst().fetchSemanticsNode()
+        composeRule.runOnUiThread { row.pickAction("Maybe")?.action?.invoke() }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("2 events imported").assertIsDisplayed()
         composeRule.onNodeWithText("Could not be saved").assertDoesNotExist()

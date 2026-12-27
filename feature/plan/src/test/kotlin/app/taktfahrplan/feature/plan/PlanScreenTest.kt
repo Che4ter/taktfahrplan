@@ -483,6 +483,14 @@ class PlanScreenTest {
     }
 
     @Test
+    fun planScreen_dayWithPicks_canImportMore() {
+        show(content)
+
+        composeRule.onNodeWithText("Import events").performScrollTo().performClick()
+        assertEquals(listOf<Any?>("import"), events)
+    }
+
+    @Test
     fun planScreen_overlap_isOnlyAWarning() {
         show(content)
 

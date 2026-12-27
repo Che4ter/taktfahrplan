@@ -57,8 +57,11 @@ internal fun shareText(session: SessionToShare): String = listOfNotNull(
     withCongressZone(whenText(session.start, session.end), session.start),
     placeText(session.room, session.locationText).shortened(),
     languageNames(session.languages).ifEmpty { null },
-    session.hubUrl.takeIf { isHubUrl(it) && it.length <= LONGEST_LINK },
+    linkToShare(session.hubUrl),
 ).joinToString("\n")
+
+/** This address if it leads into the hub, and else `null`. The import finds the event by it. */
+public fun linkToShare(hubUrl: String): String? = hubUrl.takeIf { isHubUrl(it) && it.length <= LONGEST_LINK }
 
 /** Says that the time in [text] is the one in Hamburg if the phone has another one at that [instant]. */
 @Composable

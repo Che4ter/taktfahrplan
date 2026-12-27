@@ -102,7 +102,7 @@ internal fun PlanScreen(
                 TaktfahrplanTopAppBar(
                     title = stringResource(R.string.plan_title),
                     actions = {
-                        if (content != null) ShareDayButton(content.day, content.rows)
+                        if (content != null) ShareDayButton(content.day, content.rows, content.watchLater)
                         SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings))
                     },
                 )
@@ -264,6 +264,11 @@ private fun Day(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
                     shape = MaterialTheme.shapes.medium,
                 ) { Text(stringResource(R.string.plan_add_own), textAlign = TextAlign.Center) }
+                DayItem.Import -> FilledTonalButton(
+                    onClick = dropUnlessResumed(block = onImport),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.medium,
+                ) { Text(stringResource(UiR.string.import_events), textAlign = TextAlign.Center) }
                 DayItem.WatchLaterHeading -> Text(
                     text = stringResource(R.string.plan_watch_later),
                     modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
@@ -288,6 +293,8 @@ private sealed class DayItem(val key: String, val contentType: Any) {
 
     data object AddOwn : DayItem("add own", "button")
 
+    data object Import : DayItem("import", "button")
+
     data object WatchLaterHeading : DayItem("watch later", "heading")
 
     data class WatchLater(val event: WatchLaterEvent) : DayItem("watch later ${event.event.session.id.value}", "event")
@@ -299,6 +306,8 @@ private fun PlanUiState.Content.dayItems(): List<DayItem> = buildList {
     if (rows.isEmpty()) add(DayItem.Empty)
     rows.mapTo(this, DayItem::Row)
     add(DayItem.AddOwn)
+    // An empty day offers it further up.
+    if (rows.isNotEmpty()) add(DayItem.Import)
     if (watchLater.isNotEmpty()) add(DayItem.WatchLaterHeading)
     watchLater.mapTo(this, DayItem::WatchLater)
 }

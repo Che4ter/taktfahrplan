@@ -28,24 +28,33 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.share.ShareTextSheet
+import app.taktfahrplan.core.ui.share.linkToShare
 import app.taktfahrplan.core.ui.share.shortened
 import app.taktfahrplan.core.ui.share.withCongressZone
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.core.ui.R as UiR
 
-/** Shares what the visitor goes to on [day], and asks first whether their own entries go along. Without any event it is not there. */
+/**
+ * Shares everything that the visitor has marked on [day], and asks first whether their own entries go along. Without any
+ * event it is not there.
+ *
+ * @param watchLater can have events of other days, which are left out
+ */
 @Composable
-internal fun ShareDayButton(day: CongressDay, rows: List<PlanRow>) {
-    val going = remember(rows) { rows.going() }
-    if (going.none { it.item is PlanItem.Picked }) return
-    val hasOwn = going.any { it.item is PlanItem.Own }
+internal fun ShareDayButton(day: CongressDay, rows: List<PlanRow>, watchLater: List<WatchLaterEvent>) {
+    val planned = remember(day, rows, watchLater) {
+        (rows.planned() + watchLater.asEntries().filter { congressDayOf(it.item.start) == day }).sortedBy { it.item.start }
+    }
+    if (planned.none { it.item is PlanItem.Picked }) return
+    val hasOwn = planned.any { it.item is PlanItem.Own }
     var isAsking by rememberSaveable(day) { mutableStateOf(false) }
     var sharesOwn by remember { mutableStateOf<Boolean?>(null) }
 
@@ -63,13 +72,13 @@ internal fun ShareDayButton(day: CongressDay, rows: List<PlanRow>) {
     }
     sharesOwn?.let { withOwn ->
         val title = withCongressZone(stringResource(R.string.plan_share_title, dayText(day.start)), day.start)
-        val entries = going.filter { withOwn || it.item is PlanItem.Picked }.map { entryText(it, day) }
+        val entries = planned.filter { withOwn || it.item is PlanItem.Picked }.map { entryText(it, day) }
         ShareTextSheet(title, (listOf(title) + entries).joinToString("\n\n"), onOpened = { sharesOwn = null })
     }
 }
 
-/** What takes the visitor's time for sure: no maybe, nothing cancelled. Own entries are among it. */
-private fun List<PlanRow>.going(): List<PlanEntry> = flatMap { row ->
+/** Everything on the timeline that is not cancelled. Own entries are among it. */
+private fun List<PlanRow>.planned(): List<PlanEntry> = flatMap { row ->
     when (row) {
         is PlanRow.Entry -> listOf(row.entry)
         is PlanRow.Conflict -> row.entries
@@ -77,24 +86,40 @@ private fun List<PlanRow>.going(): List<PlanEntry> = flatMap { row ->
     }
 }.filter { entry ->
     when (val item = entry.item) {
-        is PlanItem.Picked -> item.state == PickState.Going && !item.session.cancelled
+        is PlanItem.Picked -> !item.session.cancelled
         is PlanItem.Own -> true
     }
 }
 
-/** Time, title and place below each other. After midnight the weekday is another one than that of the [day]. */
+/** Without those that are only here because they have a recording. They are on the timeline if they are planned. */
+private fun List<WatchLaterEvent>.asEntries(): List<PlanEntry> = map { it.event }
+    .filter { it.pick == PickState.WatchLater && !it.session.cancelled }
+    .map { PlanEntry(PlanItem.Picked(it.session, PickState.WatchLater), it.room, isOver = false, departure = null) }
+
+/**
+ * Time, title, place and link below each other, and beside the time how sure it is. After midnight the weekday is
+ * another one than that of the [day].
+ */
 @Composable
 private fun entryText(entry: PlanEntry, day: CongressDay): String {
-    val time = timeRangeText(entry.item.start, entry.item.end)
+    val range = timeRangeText(entry.item.start, entry.item.end)
     val weekday = weekdayText(entry.item.start)
+    val time = if (weekday == weekdayText(day.start)) range else stringResource(UiR.string.weekday_time, weekday, range)
+    val state = when ((entry.item as? PlanItem.Picked)?.state) {
+        PickState.Going -> stringResource(UiR.string.pick_going)
+        PickState.Maybe -> stringResource(UiR.string.pick_maybe)
+        PickState.WatchLater -> stringResource(UiR.string.pick_watch_later)
+        null -> null
+    }
     val place = when (val item = entry.item) {
         is PlanItem.Picked -> placeText(entry.room, item.session.locationText)
         is PlanItem.Own -> entry.room?.let { placeText(it, locationText = null) }
     }
     return listOfNotNull(
-        if (weekday == weekdayText(day.start)) time else stringResource(UiR.string.weekday_time, weekday, time),
+        listOfNotNull(time, state).joinToString(" · "),
         entry.item.title.shortened(),
         place?.shortened(),
+        (entry.item as? PlanItem.Picked)?.let { linkToShare(it.session.hubUrl) },
     ).joinToString("\n")
 }
 
