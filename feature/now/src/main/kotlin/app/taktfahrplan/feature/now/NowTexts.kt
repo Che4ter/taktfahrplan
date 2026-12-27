@@ -3,20 +3,10 @@ package app.taktfahrplan.feature.now
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import app.taktfahrplan.core.ui.R as UiR
-import app.taktfahrplan.core.ui.spokenDuration
+import app.taktfahrplan.core.ui.durationText
 import kotlin.time.Duration
 import kotlin.time.Instant
-
-/** Such as `45 min`, `2 h` or `1 h 20 min`, or in full words if it [isSpoken]. */
-@Composable
-internal fun durationText(duration: Duration, isSpoken: Boolean = false): String = if (isSpoken) spokenDuration(duration) else duration.toComponents { hours, minutes, _, _ ->
-    when {
-        hours == 0L -> stringResource(R.string.now_minutes, minutes)
-        minutes == 0 -> stringResource(R.string.now_hours, hours)
-        else -> stringResource(R.string.now_hours_minutes, hours, minutes)
-    }
-}
+import app.taktfahrplan.core.ui.R as UiR
 
 /** When to leave for a session that is yet to start, or when it starts if the way does not matter or is not known. */
 @Composable

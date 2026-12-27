@@ -28,17 +28,15 @@ import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.designsystem.dashedOutline
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.ui.pickIcon
 import app.taktfahrplan.core.ui.pickName
+import app.taktfahrplan.core.ui.widthOf
 
 private val ButtonPadding = 8.dp
 
@@ -62,7 +60,8 @@ internal fun PickBar(
                 .widthIn(max = MaxTextWidth),
         ) {
             val spacing = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-            val isRow = maxWidth / options.size >= widestLabel(options) + ButtonPadding * 2 + ButtonGroupDefaults.ConnectedSpaceBetween
+            val widest = widthOf(options.map { stringResource(pickName(it)) })
+            val isRow = maxWidth / options.size >= widest + ButtonPadding * 2 + ButtonGroupDefaults.ConnectedSpaceBetween
             val buttons = @Composable { modifier: Modifier ->
                 options.forEachIndexed { index, option ->
                     PickButton(
@@ -82,14 +81,6 @@ internal fun PickBar(
             }
         }
     }
-}
-
-@Composable
-private fun widestLabel(options: List<PickState>): Dp {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge
-    val widest = options.maxOf { measurer.measure(stringResource(pickName(it)), style).size.width }
-    return with(LocalDensity.current) { widest.toDp() }
 }
 
 /** Large corners at the ends of the group, small ones where buttons meet. */

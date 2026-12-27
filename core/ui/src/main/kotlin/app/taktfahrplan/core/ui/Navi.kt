@@ -9,6 +9,9 @@ import app.taktfahrplan.core.model.Way
 
 private const val NAVI = "app.congressnavi"
 
+/** Where Congress Navi can be downloaded. */
+public const val NAVI_DOWNLOAD: String = "https://github.com/Che4ter/congress-navi/releases/latest"
+
 /**
  * Shows the [way] in Congress Navi, from the target [from] if there is one, or the place in a browser without that app.
  * Returns whether anything could show it.
@@ -31,6 +34,9 @@ public fun Context.openInBrowser(url: String): Boolean {
     val anyPage = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
     return open(Intent(Intent.ACTION_VIEW, url.toUri()).apply { selector = anyPage })
 }
+
+/** Whether Congress Navi is installed. */
+public fun Context.hasNavi(): Boolean = packageManager.getLaunchIntentForPackage(NAVI) != null
 
 /** Opens Congress Navi, the other app that shows ways. Returns whether it is there. */
 public fun Context.openNavi(): Boolean {

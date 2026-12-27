@@ -6,7 +6,6 @@
     <string name="reminder_leave_at">Leave at %1$s</string>
     <!-- If the way is only an estimate -->
     <string name="reminder_leave_at_about">Leave at about %1$s</string>
-    <string name="reminder_leave_now">Leave now</string>
     <string name="reminder_leave_now_starts_at">Leave now · starts at %1$s</string>
     <string name="reminder_starts_at">Starts at %1$s</string>
     <string name="reminder_walk">%1$d min walk</string>
@@ -25,10 +24,6 @@
     <string name="reminder_metric_leave_in">Leave in</string>
     <string name="reminder_metric_starts_in">Starts in</string>
     <string name="reminder_metric_room">Room</string>
-    <string name="reminder_metric_walk">Walk</string>
-    <!-- An estimated number of minutes, which the word after it follows -->
-    <string name="reminder_metric_about">about %1$d</string>
-    <string name="reminder_metric_minutes">min</string>
 
     <string name="changes_channel">Changes to your plan</string>
     <string name="changes_channel_description">Says when an event in your plan is moved or cancelled</string>
@@ -37,22 +32,15 @@
         <item quantity="other">%d changes in your plan</item>
     </plurals>
     <!-- What changed for one session. Its title stands beside it. -->
-    <string name="changes_cancelled">Cancelled</string>
     <!-- The argument is a time and a place, such as 15:00, fork. -->
     <string name="changes_moved">Now %1$s</string>
     <!-- The session was moved for a while. The argument is a time such as 14:00. -->
-    <string name="changes_moved_back">Back to %1$s</string>
     <!-- The same if only the end was another one. The argument is that time. -->
-    <string name="changes_end_back">Ends at %1$s again</string>
     <!-- The same, back from another day. The arguments are a day and a time, such as Sun and 14:00. -->
     <string name="changes_moved_back_day">Back to %1$s %2$s</string>
     <!-- From the start to the end. -->
-    <string name="changes_range">%1$s to %2$s</string>
-    <string name="changes_place">Other place</string>
     <string name="changes_place_now">Other place, now %1$s</string>
     <!-- These two can have the time or the place after a comma. -->
-    <string name="changes_place_back">Back in the old place</string>
-    <string name="changes_reinstated">Back in the schedule</string>
     <!-- %1$s: the new title of an event. The old one is beside it -->
     <string name="changes_renamed">Now called “%1$s”</string>
 

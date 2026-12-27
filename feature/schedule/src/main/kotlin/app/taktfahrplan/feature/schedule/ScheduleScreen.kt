@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.isScreenReaderOn
 import app.taktfahrplan.core.model.CalendarGroup
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -80,7 +79,6 @@ internal fun ScheduleScreen(
     onSearch: (String) -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
-    onSetColorMode: (ColorMode) -> Unit,
     onSetFilter: (filter: ScheduleFilter, followsNow: Boolean) -> Unit,
     onResetFilter: () -> Unit,
     onExpandGroup: (String) -> Unit,
@@ -222,7 +220,6 @@ internal fun ScheduleScreen(
                         onToggleNew = { onSetFilter(uiState.filter.copy(onlyNew = !uiState.filter.onlyNew), uiState.followsNow) },
                         onToggleKind = onToggleKind,
                         onToggleTrack = onToggleTrack,
-                        onSetColorMode = onSetColorMode,
                     )
                 },
                 snackbarHost = {

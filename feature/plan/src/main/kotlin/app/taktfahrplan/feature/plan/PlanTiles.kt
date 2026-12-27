@@ -26,16 +26,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
+import app.taktfahrplan.core.ui.widthOf
 
 /** What is left to do, as numbers that lead there. Beside each other, or below each other if the labels need the room. */
 @Composable
 internal fun PlanTiles(
     openCount: Int,
     conflictCount: Int,
-    watchLaterCount: Int,
     onOpenShortlist: () -> Unit,
     onShowConflict: () -> Unit,
-    onShowWatchLater: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tiles = listOf(
@@ -53,18 +52,11 @@ internal fun PlanTiles(
             description = pluralStringResource(R.plurals.plan_conflict_count, conflictCount, conflictCount),
             onClick = onShowConflict,
         ),
-        Tile(
-            icon = TaktfahrplanIcons.Play,
-            count = watchLaterCount,
-            label = stringResource(R.string.plan_watch_later),
-            description = pluralStringResource(R.plurals.plan_watch_later_count, watchLaterCount, watchLaterCount),
-            onClick = onShowWatchLater,
-        ),
     )
     BoxWithConstraints(modifier) {
         val spacing = Arrangement.spacedBy(6.dp)
         val widest = widthOf(tiles.map { it.label }, MaterialTheme.typography.labelSmall) + TilePadding * 2
-        if (widest <= (maxWidth - 12.dp) / tiles.size) {
+        if (widest <= (maxWidth - 6.dp) / tiles.size) {
             Row(horizontalArrangement = spacing) { tiles.forEach { TileButton(it, isWide = false, Modifier.weight(1f)) } }
         } else {
             Column(verticalArrangement = spacing) { tiles.forEach { TileButton(it, isWide = true, Modifier.fillMaxWidth()) } }

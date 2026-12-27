@@ -124,7 +124,6 @@
     <string name="pick_changed_watch_later">Zum Nachschauen gemerkt</string>
     <string name="pick_changed_none">Aus dem Plan genommen</string>
     <!-- The same for a session the visitor does not want to see, and for an entry of their own -->
-    <string name="plan_dismissed">Aussortiert</string>
     <string name="plan_shown_again">Wird wieder angezeigt</string>
     <string name="plan_own_saved">Eintrag gespeichert</string>
     <string name="plan_own_deleted">Eintrag gelöscht</string>
@@ -154,6 +153,9 @@
     <string name="badge_running_before">läuft seit</string>
     <string name="badge_running_after">min</string>
     <string name="badge_hours_minutes">%1$d h %2$02d</string>
+    <string name="duration_minutes">%1$d\u00A0min</string>
+    <string name="duration_hours">%1$d\u00A0h</string>
+    <string name="duration_hours_minutes">%1$d\u00A0h %2$d\u00A0min</string>
     <!-- What the screen reader says for the badge, and the first three also in the lists. The argument is a duration in full words, such as 6 minutes. -->
     <string name="leave_in">In %1$s los</string>
     <string name="leave_now">Jetzt los</string>

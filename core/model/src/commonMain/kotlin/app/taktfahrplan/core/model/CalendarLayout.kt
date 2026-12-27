@@ -51,7 +51,7 @@ public sealed interface HallGroup {
         val rooms: List<RoomLanes>,
     ) : HallGroup
 
-    /** A group folded to a single column that only shows how much starts in each hour. */
+    /** A group folded to a single column that shows what starts in each hour. */
     public data class Collapsed(
         override val group: CalendarGroup,
         override val firstColumn: Int,

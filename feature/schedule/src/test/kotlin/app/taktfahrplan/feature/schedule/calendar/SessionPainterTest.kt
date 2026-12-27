@@ -1,7 +1,6 @@
 package app.taktfahrplan.feature.schedule.calendar
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -14,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import app.taktfahrplan.core.designsystem.PAST_FADE
 import app.taktfahrplan.core.designsystem.TaktfahrplanColors
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
@@ -23,6 +23,8 @@ import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.feature.schedule.ScheduleRow
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,8 +32,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** How a block shows what the visitor decided about its session. */
 @RunWith(RobolectricTestRunner::class)
@@ -110,7 +110,7 @@ class SessionPainterTest {
     fun going_overInANarrowColumn_isPale() {
         prepare()
 
-        val pale = lerp(plan.plan, scheme.surface, PAST)
+        val pale = lerp(plan.plan, scheme.surface, PAST_FADE)
         assertColor(pale, painterOf(PickState.Going, isPast = true).drawBar(4f, 40f).center)
     }
 

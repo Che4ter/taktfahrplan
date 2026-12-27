@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import app.taktfahrplan.core.designsystem.PAST_FADE
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.drawDashedOutline
 import app.taktfahrplan.core.model.ColorMode
@@ -62,10 +63,10 @@ import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.timedPicks
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import app.taktfahrplan.core.ui.R as CoreUiR
 
 /** One session in the calendar. A tap opens it, a long press offers what the visitor can decide about it. */
@@ -215,9 +216,6 @@ private fun rememberPickMotion(pick: PickState?, look: BlockLook): PickMotion {
     return motion
 }
 
-/** How far the colours of what is over fade into the background. */
-internal const val PAST = 0.6f
-
 /** Paler than [accent], so that yellow stands out. The light surface leaves less room for that. */
 internal fun barColor(accent: Color, scheme: ColorScheme): Color =
     lerp(scheme.surface, accent, if (scheme.surface.luminance() > 0.5f) BAR_STRENGTH_LIGHT else BAR_STRENGTH_DARK)
@@ -307,7 +305,7 @@ internal class SessionPainter(
         bar: Color = fill,
         icon: Color = text,
     ): BlockLook {
-        fun dimmed(color: Color) = if (isPast) lerp(color, style.scheme.surface, PAST) else color
+        fun dimmed(color: Color) = if (isPast) lerp(color, style.scheme.surface, PAST_FADE) else color
         return BlockLook(dimmed(bar), dimmed(fill), title, text, icon, dimmed(style.colors.planOutline), outlineWidth)
     }
 

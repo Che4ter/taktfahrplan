@@ -37,16 +37,14 @@ class LeaveNotificationTest {
         val shown = show(talk, "13:55")
 
         val style = Notification.Builder.recoverBuilder(app, shown).style as Notification.MetricStyle
-        val (leave, room, walk) = style.metrics
+        val (leave, room) = style.metrics
+        assertEquals(2, style.metrics.size)
         assertEquals("Leave in", leave.label)
         val timer = leave.value as Notification.Metric.TimeDifference
         assertTrue(timer.isTimer)
         assertEquals(at("14:10").toJavaInstant(), timer.zeroTime)
         assertEquals("Room", room.label)
         assertEquals("fork", (room.value as Notification.Metric.FixedText).value)
-        assertEquals("Walk", walk.label)
-        assertEquals(10, (walk.value as Notification.Metric.FixedInt).value)
-        assertEquals("min", (walk.value as Notification.Metric.FixedInt).unit)
         assertEquals(leave, style.criticalMetric)
         assertTrue(shown.hasPromotableCharacteristics())
     }
@@ -57,7 +55,7 @@ class LeaveNotificationTest {
         val shown = show(talk, "14:10")
 
         val style = Notification.Builder.recoverBuilder(app, shown).style as Notification.MetricStyle
-        assertEquals(listOf("Starts in", "Room", "Walk"), style.metrics.map { it.label })
+        assertEquals(listOf("Starts in", "Room"), style.metrics.map { it.label })
         assertEquals(at("14:20").toJavaInstant(), (style.metrics.first().value as Notification.Metric.TimeDifference).zeroTime)
         assertEquals("Leave now", shown.extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
         assertEquals("Go now", shown.shortCriticalText)
@@ -126,14 +124,8 @@ class LeaveNotificationTest {
     }
 
     @Test
-    @Config(sdk = [37])
     fun notification_estimatedWay_saysAbout() {
         val estimated = talk.copy(isEstimate = true)
-
-        val style = Notification.Builder.recoverBuilder(app, show(estimated, "13:55")).style as Notification.MetricStyle
-        val walk = style.metrics.last().value as Notification.Metric.FixedText
-        assertEquals("about 10", walk.value)
-        assertEquals("min", walk.unit)
 
         val standard = show(estimated, "13:55", canPromote = false)
         assertEquals("Leave at about 14:10 · fork · about 10 min walk", standard.text)

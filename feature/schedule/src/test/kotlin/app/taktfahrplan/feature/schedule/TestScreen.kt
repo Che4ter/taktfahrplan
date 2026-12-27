@@ -14,7 +14,6 @@ internal fun TestScreen(state: ScheduleUiState) {
         onSearch = {},
         onToggleKind = {},
         onToggleTrack = {},
-        onSetColorMode = {},
         onSetFilter = { _, _ -> },
         onResetFilter = {},
         onExpandGroup = {},

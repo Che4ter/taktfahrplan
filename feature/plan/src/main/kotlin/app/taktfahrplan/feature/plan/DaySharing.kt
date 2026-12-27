@@ -33,6 +33,7 @@ import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.ui.dayText
+import app.taktfahrplan.core.ui.pickName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.share.ShareTextSheet
 import app.taktfahrplan.core.ui.share.linkToShare
@@ -40,18 +41,22 @@ import app.taktfahrplan.core.ui.share.shortened
 import app.taktfahrplan.core.ui.share.withCongressZone
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.weekdayText
+import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
 
 /**
  * Shares everything that the visitor has marked on [day], and asks first whether their own entries go along. Without any
  * event it is not there.
  *
+ * @param now what is over by then is left out. `null` on any other day than today, which is shared as a whole
  * @param watchLater can have events of other days, which are left out
  */
 @Composable
-internal fun ShareDayButton(day: CongressDay, rows: List<PlanRow>, watchLater: List<WatchLaterEvent>) {
-    val planned = remember(day, rows, watchLater) {
-        (rows.planned() + watchLater.asEntries().filter { nearestCongressDay(it.item.start) == day }).sortedBy { it.item.start }
+internal fun ShareDayButton(day: CongressDay, now: Instant?, rows: List<PlanRow>, watchLater: List<WatchLaterEvent>) {
+    val planned = remember(day, now, rows, watchLater) {
+        (rows.planned() + watchLater.asEntries().filter { nearestCongressDay(it.item.start) == day })
+            .filter { now == null || it.item.end > now }
+            .sortedBy { it.item.start }
     }
     if (planned.none { it.item is PlanItem.Picked }) return
     val hasOwn = planned.any { it.item is PlanItem.Own }
@@ -105,12 +110,7 @@ private fun entryText(entry: PlanEntry, day: CongressDay): String {
     val range = timeRangeText(entry.item.start, entry.item.end)
     val weekday = weekdayText(entry.item.start)
     val time = if (weekday == weekdayText(day.start)) range else stringResource(UiR.string.weekday_time, weekday, range)
-    val state = when ((entry.item as? PlanItem.Picked)?.state) {
-        PickState.Going -> stringResource(UiR.string.pick_going)
-        PickState.Maybe -> stringResource(UiR.string.pick_maybe)
-        PickState.WatchLater -> stringResource(UiR.string.pick_watch_later)
-        null -> null
-    }
+    val state = (entry.item as? PlanItem.Picked)?.let { stringResource(pickName(it.state)) }
     val place = when (val item = entry.item) {
         is PlanItem.Picked -> placeText(entry.room, item.session.locationText)
         is PlanItem.Own -> entry.room?.let { placeText(it, locationText = null) }

@@ -31,7 +31,6 @@ fun ScheduleRoute(
         onSearch = viewModel::search,
         onToggleKind = viewModel::toggleKind,
         onToggleTrack = viewModel::toggleTrack,
-        onSetColorMode = viewModel::setColorMode,
         onSetFilter = viewModel::setFilter,
         onResetFilter = viewModel::resetFilter,
         onExpandGroup = viewModel::expandGroup,

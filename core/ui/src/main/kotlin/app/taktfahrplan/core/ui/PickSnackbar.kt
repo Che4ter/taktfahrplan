@@ -13,6 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -28,10 +29,10 @@ import androidx.lifecycle.compose.currentStateAsState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanEdit
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 
 /** The changes of one screen, for whoever still reports the last one after the screen has closed. */
 public class PickReport(
@@ -49,6 +50,9 @@ public class PickMessages(private val time: TimeSource = TimeSource.Monotonic) {
         private set
 
     private var leftAt = time.markNow()
+
+    /** A message below a sheet would be out of reach. */
+    internal var openSheets by mutableIntStateOf(0)
 
     internal val isLate: Boolean get() = leftAt.elapsedNow() > MESSAGE_LIFE
 
@@ -117,7 +121,7 @@ public fun PickSnackbarHost(
 private fun LeftMessage(messages: PickMessages, hostState: SnackbarHostState) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val left = messages.left
-    if (left == null || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) return
+    if (left == null || messages.openSheets > 0 || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) return
     val resources = LocalResources.current
     LaunchedEffect(left, resources) {
         left.lastChange.collectLatest { change ->
@@ -149,7 +153,7 @@ public fun Context.isRestarting(): Boolean = generateSequence(this) { (it as? Co
 private fun messageOf(change: PickChange): Int = when (change) {
     is PickChange.Failed -> R.string.pick_not_saved
     is PickChange.Edited -> when (change.edit) {
-        PlanEdit.Dismissed -> R.string.plan_dismissed
+        PlanEdit.Dismissed -> R.string.session_dismissed
         PlanEdit.ShownAgain -> R.string.plan_shown_again
         PlanEdit.OwnSaved -> R.string.plan_own_saved
         PlanEdit.OwnDeleted -> R.string.plan_own_deleted

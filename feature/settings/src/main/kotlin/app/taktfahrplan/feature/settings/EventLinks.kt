@@ -8,12 +8,10 @@ import android.content.pm.PackageManager.ResolveInfoFlags
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.net.toUri
+import app.taktfahrplan.core.model.hubEventUrl
 
 /** The Fahrplan app. The CCC confirms it for links to its events, so Android opens them there unless told otherwise. */
 private const val FAHRPLAN_APP = "info.metadude.android.congress.schedule"
-
-/** Any address of an event will do, because the system decides by its form. */
-private const val EVENT_LINK = "https://events.ccc.de/congress/2026/hub/event/any/"
 
 /** What opens a link to an event in the hub. */
 enum class LinkOpener { ThisApp, FahrplanApp, Other }
@@ -29,7 +27,8 @@ interface EventLinks {
 /** Android lets a visitor choose this app only after the links of the Fahrplan app are turned off. */
 class SystemEventLinks(private val context: Context) : EventLinks {
     override fun current(): LinkOpener {
-        val link = Intent(Intent.ACTION_VIEW, EVENT_LINK.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+        // Any address of an event will do, because the system decides by its form.
+        val link = Intent(Intent.ACTION_VIEW, hubEventUrl("any").toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
         val flags = ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
         return when (context.packageManager.resolveActivity(link, flags)?.activityInfo?.packageName) {
             context.packageName -> LinkOpener.ThisApp

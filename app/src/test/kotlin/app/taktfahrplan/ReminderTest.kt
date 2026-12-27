@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -27,6 +28,7 @@ import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.setPick
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -42,7 +44,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
-import kotlin.time.Duration.Companion.minutes
 
 /** The reminders in the whole app, from a pick to the screen that a tap on the notification opens. */
 @RunWith(RobolectricTestRunner::class)
@@ -99,11 +100,21 @@ class ReminderTest {
     }
 
     @Test
-    fun eventIntent_roomSheetOpen_opensTheEventWithoutIt() = openEventOverTheRoomSheet()
+    fun eventIntent_roomSheetOpen_goesBackToIt() {
+        openEventOverTheRoomSheet()
+        closeSheet()
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Hacking trains") and isHeading()).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNode(hasText("Where are you?") and isHeading()).assertIsDisplayed()
+    }
 
     @Test
     @Config(qualifiers = "w600dp-h960dp-320dpi")
-    fun eventIntent_roomSheetOpenOnMediumWidth_opensTheEventWithoutIt() = openEventOverTheRoomSheet()
+    fun eventIntent_roomSheetOpenOnMediumWidth_closesItForTheEventBesideIt() {
+        openEventOverTheRoomSheet()
+
+        composeRule.onNode(hasText("Where are you?") and isHeading()).assertDoesNotExist()
+    }
 
     private fun openEventOverTheRoomSheet() {
         val activity = launch(Intent(Intent.ACTION_MAIN))
@@ -113,7 +124,6 @@ class ReminderTest {
         activity.pause().newIntent(eventIntent(application, talk.id)).resume()
 
         waitFor(hasText("Hacking trains") and isHeading())
-        composeRule.onNode(hasText("Where are you?") and isHeading()).assertDoesNotExist()
     }
 
     @Test
@@ -230,7 +240,7 @@ class ReminderTest {
     }
 
     private fun closeSheet() = composeRule.runOnIdle {
-        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        (ShadowDialog.getShownDialogs().last { it.isShowing } as ComponentDialog).onBackPressedDispatcher.onBackPressed()
     }
 
     private fun go() {

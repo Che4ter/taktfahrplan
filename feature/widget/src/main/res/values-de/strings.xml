@@ -13,7 +13,6 @@
     <string name="widget_badge_leave">los um</string>
     <string name="widget_badge_leave_about">los\netwa um</string>
     <string name="widget_badge_starts">Beginn</string>
-    <string name="widget_badge_running">läuft seit</string>
 
     <!-- An estimated time in front of a picture, where there is no room for words. The argument is a time such as 14:11. -->
     <string name="widget_about">~%1$s</string>
@@ -23,9 +22,6 @@
 
     <!-- Time between two events. The argument is one of the durations below, with a space that does not break the line. -->
     <string name="widget_free">%1$s frei</string>
-    <string name="widget_minutes">%1$d\u00A0min</string>
-    <string name="widget_hours">%1$d\u00A0h</string>
-    <string name="widget_hours_minutes">%1$d\u00A0h %2$d\u00A0min</string>
 
     <!-- Instead of the next event -->
     <string name="widget_nothing_left">Für heute ist nichts mehr geplant.</string>

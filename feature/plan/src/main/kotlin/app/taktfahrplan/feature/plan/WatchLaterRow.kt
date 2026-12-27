@@ -47,6 +47,7 @@ internal fun WatchLaterRow(
                 onSetPick = { onSetPick(session, it) },
                 onTurnDown = { onTurnDown(session) },
                 onGestureKnown = onGestureKnown,
+                outlinesPick = false,
                 lead = outlook?.let {
                     { Text(it, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall) }
                 },

@@ -14,10 +14,10 @@ import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.berlinDate
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.dayAt
 import app.taktfahrplan.core.model.filteredBy
@@ -26,6 +26,7 @@ import app.taktfahrplan.core.model.isSigned
 import app.taktfahrplan.core.model.mainStageNames
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.plannedDays
+import app.taktfahrplan.core.model.speakerNames
 import app.taktfahrplan.core.model.wayTo
 import app.taktfahrplan.feature.schedule.calendar.CalendarBuilder
 import app.taktfahrplan.feature.schedule.calendar.CalendarDay
@@ -220,7 +221,7 @@ private class Grouping(
     fun row(session: Session) = ScheduleRow(
         id = session.id,
         title = session.title,
-        speakers = session.speakers.joinToString().ifEmpty { null },
+        speakers = session.speakerNames(),
         start = session.start,
         end = session.end,
         room = schedule.rooms[session.roomId],

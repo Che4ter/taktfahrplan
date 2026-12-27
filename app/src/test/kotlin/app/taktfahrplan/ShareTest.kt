@@ -129,6 +129,7 @@ class ShareTest {
         waitFor("Import 2")
         composeRule.onNodeWithText("Import 2").performClick()
         waitFor("2 events imported")
+        composeRule.onNodeWithContentDescription("Watch later", substring = true).performClick()
         val canBeMarked = SemanticsMatcher("can be marked") { it.pickAction("Maybe") != null }
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(canBeMarked).fetchSemanticsNodes().isNotEmpty() }
 

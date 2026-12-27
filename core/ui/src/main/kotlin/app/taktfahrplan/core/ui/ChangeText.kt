@@ -4,9 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.berlinDate
 import app.taktfahrplan.core.model.oldPlace
-import kotlin.time.Instant
-import kotlin.time.toJavaInstant
 
 /**
  * What changed, with the old time, place or title, such as `Moved, was 14:20 to 15:00`. It is meant to stand beside the
@@ -47,5 +46,3 @@ private fun oldPlaceText(unseen: UnseenChange): String? {
     val hasName = unseen.oldRoom != null || !place.locationText.isNullOrBlank()
     return if (hasName) placeText(unseen.oldRoom, place.locationText) else null
 }
-
-private fun Instant.berlinDate() = toJavaInstant().atZone(berlin).toLocalDate()

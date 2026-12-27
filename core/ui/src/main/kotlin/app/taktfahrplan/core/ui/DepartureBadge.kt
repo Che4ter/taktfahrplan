@@ -148,6 +148,20 @@ private fun countdown(
 private fun single(@StringRes text: Int, @StringRes spoken: Int) =
     BadgeText(before = null, stringResource(text), after = null, stringResource(spoken))
 
+/** Such as `45 min`, `2 h` or `1 h 20 min`, or in full words if it [isSpoken]. */
+@Composable
+public fun durationText(duration: Duration, isSpoken: Boolean = false): String = if (isSpoken) {
+    spokenDuration(duration)
+} else {
+    duration.toComponents { hours, minutes, _, _ ->
+        when {
+            hours == 0L -> stringResource(R.string.duration_minutes, minutes)
+            minutes == 0 -> stringResource(R.string.duration_hours, hours)
+            else -> stringResource(R.string.duration_hours_minutes, hours, minutes)
+        }
+    }
+}
+
 /** In full words for the screen reader, such as `1 hour, 20 minutes`. */
 @Composable
 public fun spokenDuration(duration: Duration): String {

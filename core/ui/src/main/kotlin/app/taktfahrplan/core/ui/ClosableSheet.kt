@@ -9,22 +9,22 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import app.taktfahrplan.core.designsystem.showsTwoPanes
@@ -66,35 +66,49 @@ public fun rememberClosableSheet(stopsHalfway: Boolean = false): ClosableSheet {
     return rememberSaveable(state, scope, saver = saver) { ClosableSheet(state, scope) }
 }
 
+/** The event the visitor has in front of them, on top of a screen or beside it. */
+public val LocalOpenEvent: ProvidableCompositionLocal<SessionId?> = compositionLocalOf { null }
+
 /**
  * A sheet over the screen, which looks the same everywhere. Starts with a [SheetTitle]. [onClosed] has to remove it.
  * If an event is open on top of the screen when it is restored, the sheet waits until that is closed.
+ * It would cover an event that opens beside the screen, for example from a reminder, and so it closes then. With
+ * [staysOverEvent] it does not, because somebody is typing.
  */
 @OptIn(ExperimentalMaterial3Api::class) // reason: the only modal sheet of Material 3
 @Composable
-public fun ContentSheet(sheet: ClosableSheet, onClosed: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+public fun ContentSheet(
+    sheet: ClosableSheet,
+    onClosed: () -> Unit,
+    staysOverEvent: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val event = LocalOpenEvent.current?.value
+    val eventBefore = rememberSaveable { mutableStateOf(event) }.value
+    val coversEvent = !staysOverEvent && showsTwoPanes() && event != null && event != eventBefore
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     var hasOpened by remember(sheet) { mutableStateOf(false) }
-    if (sheet.isGone) {
+    if (sheet.isGone || coversEvent) {
         LaunchedEffect(sheet) { onClosed() }
     } else if (hasOpened || lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
         SideEffect { hasOpened = true }
+        LocalPickMessages.current?.let { messages ->
+            DisposableEffect(messages) {
+                messages.openSheets++
+                onDispose { messages.openSheets-- }
+            }
+        }
         ModalBottomSheet(onClosed, sheetState = sheet.state, containerColor = MaterialTheme.colorScheme.surface, content = content)
     }
 }
 
 /**
  * Opens a session from within a sheet. It goes on top, so that back returns to the sheet. Beside a list the sheet would
- * cover it, and is closed first with [onClosed]. The same goes for an event that a reminder opens there.
+ * cover it, and is closed first with [onClosed].
  */
 @Composable
 public fun openFromSheet(onClosed: () -> Unit, onOpenSession: (SessionId) -> Unit): (SessionId) -> Unit {
     val coversEvent = showsTwoPanes()
-    val context = LocalContext.current
-    val currentOnClosed by rememberUpdatedState(onClosed)
-    LifecycleResumeEffect(context, coversEvent) {
-        onPauseOrDispose { if (coversEvent && !context.isRestarting()) currentOnClosed() }
-    }
     return { id ->
         if (coversEvent) onClosed()
         onOpenSession(id)

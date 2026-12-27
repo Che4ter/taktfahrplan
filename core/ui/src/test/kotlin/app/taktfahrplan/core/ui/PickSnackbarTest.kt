@@ -123,6 +123,29 @@ class PickSnackbarTest {
     }
 
     @Test
+    fun pickSnackbar_closedOverAnOpenSheet_waitsUntilThatIsClosed() {
+        val change = PickChange.Saved(1, PickState.Going)
+        val report = PickReport(MutableStateFlow(change), undo = {}, onShown = shown::add)
+        val messages = PickMessages().apply { openSheets = 1 }
+        var isEventOpen by mutableStateOf(true)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalPickMessages provides messages) {
+                Column {
+                    Host(change = null)
+                    if (isEventOpen) Host(change, report)
+                }
+            }
+        }
+        isEventOpen = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
+
+        composeRule.runOnIdle { messages.openSheets = 0 }
+
+        composeRule.onNodeWithText("Undo").assertIsDisplayed()
+    }
+
+    @Test
     fun pickSnackbar_closedAndTimeIsUp_countsAsShown() {
         val change = PickChange.Saved(1, PickState.Going)
         val report = PickReport(flowOf(change), undo = { undone++ }, onShown = shown::add)

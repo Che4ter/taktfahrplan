@@ -1,7 +1,7 @@
 package app.taktfahrplan.core.model
 
 /** How many sessions of one shared text are used. The rest is counted, see [SharedSessions.omitted]. */
-public const val MAX_SHARED_SESSIONS: Int = 500
+internal const val MAX_SHARED_SESSIONS: Int = 500
 
 /** In characters of all sessions together. They go into the saved state of a screen, and the system limits its size. */
 private const val MAX_SHARED_LENGTH = 100_000

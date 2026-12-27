@@ -9,7 +9,6 @@ import org.robolectric.android.controller.ActivityController
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -39,7 +38,7 @@ class SettingsNavigationTest {
     fun settings_fromTheGear_changesTheColoursOfTheSchedule() {
         launch()
         composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
-        waitFor(hasStateDescription("Kind"))
+        waitFor(hasText("Workshop"))
         composeRule.onNode(hasText("Now") and hasClickAction() and isSelectable()).performClick()
         composeRule.onNodeWithContentDescription("Settings").performClick()
         waitFor(hasText("By track"))
@@ -50,7 +49,7 @@ class SettingsNavigationTest {
 
         composeRule.onNode(isScreen("Now")).assertIsDisplayed()
         composeRule.onNode(hasText("Schedule") and hasClickAction()).performClick()
-        waitFor(hasStateDescription("Track"))
+        waitFor(hasText("Security"))
     }
 
     /** The build writes the licenses, so only a test of the whole app can see that they are there. */

@@ -9,14 +9,13 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.taktfahrplan.core.data.db.PlanDao
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.berlinDate
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.toLocalDateTime
 import okio.IOException
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 private val untoldKey = stringSetPreferencesKey("recordings_untold")
 private val toldAtKey = longPreferencesKey("recordings_told_at")
@@ -81,5 +80,3 @@ internal class StoredRecordingNews(
         }
     }
 }
-
-private fun Instant.berlinDate() = toLocalDateTime(TimeZoneContext.System.get("Europe/Berlin")).date

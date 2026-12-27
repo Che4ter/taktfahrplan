@@ -23,12 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.scene.SceneStrategy
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 
 private val ListWidthOnMedium = 300.dp
 
 /**
- * Shows a [listPane] beside its [detailPane] from medium width, and one of them at a time below that.
+ * Shows a [listPane] beside its [detailPane] from medium width, and one of them at a time below that or in a low window.
  * Back removes one entry at every width.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class) // reason: Material has no stable list-detail scene yet
@@ -47,6 +48,8 @@ public fun <T : Any> rememberListDetailStrategy(): SceneStrategy<T> {
 internal fun paneDirective(windowInfo: WindowAdaptiveInfo): PaneScaffoldDirective {
     val material = calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(windowInfo)
     return material.copy(
+        // Beside each other in a low window, neither would show more than a few lines.
+        maxHorizontalPartitions = if (windowInfo.isLow) 1 else material.maxHorizontalPartitions,
         // Screens bring their own margins.
         horizontalPartitionSpacerSize = 0.dp,
         defaultPanePreferredWidth =
@@ -57,6 +60,17 @@ internal fun paneDirective(windowInfo: WindowAdaptiveInfo): PaneScaffoldDirectiv
             },
     )
 }
+
+private val WindowAdaptiveInfo.isLow: Boolean
+    get() = !windowSizeClass.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND)
+
+/** Whether height is what the window lacks, as on a phone on its side. */
+@Composable
+public fun isLowWindow(): Boolean = currentWindowAdaptiveInfoV2().isLow
+
+/** Whether the window has no room for a [listPane] and a [detailPane] side by side. */
+@Composable
+public fun hasOnePane(): Boolean = paneDirective(currentWindowAdaptiveInfoV2()).maxHorizontalPartitions == 1
 
 /** Metadata of an entry that lists things. Entries with the same [sceneKey] belong together. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class) // reason: Material has no stable list-detail scene yet

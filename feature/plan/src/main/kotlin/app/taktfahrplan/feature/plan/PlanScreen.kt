@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -31,9 +33,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -47,7 +48,9 @@ import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.speakerNames
 import app.taktfahrplan.core.model.wayTo
+import app.taktfahrplan.core.ui.CountTab
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.DayTabsDefaults
 import app.taktfahrplan.core.ui.EmptyState
@@ -63,9 +66,9 @@ import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
 import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.core.ui.share.toShare
-import app.taktfahrplan.core.ui.R as UiR
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun PlanScreen(
@@ -92,6 +95,8 @@ internal fun PlanScreen(
     val content = uiState as? PlanUiState.Content
     // Up here, so that the positions outlive the moment without content after a restart.
     val listStates = CongressDay.entries.associateWith { day -> key(day) { rememberLazyListState() } }
+    val watchLaterState = rememberLazyListState()
+    var showsWatchLater by rememberSaveable { mutableStateOf(false) }
     var openGap by rememberSaveable { mutableStateOf<String?>(null) }
     var openOwnEntry by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -102,11 +107,22 @@ internal fun PlanScreen(
                 TaktfahrplanTopAppBar(
                     title = stringResource(R.string.plan_title),
                     actions = {
-                        if (content != null) ShareDayButton(content.day, content.rows, content.watchLater)
+                        if (content != null && !showsWatchLater) ShareDayButton(content.day, content.now, content.rows, content.watchLater)
                         SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings))
                     },
                 )
-                if (content != null) Days(content.day, onSelectDay, content.plannedDays)
+                if (content != null) {
+                    Tabs(
+                        day = content.day.takeIf { !showsWatchLater },
+                        onSelectDay = {
+                            showsWatchLater = false
+                            onSelectDay(it)
+                        },
+                        plannedDays = content.plannedDays,
+                        watchLaterCount = content.watchLater.size,
+                        onShowWatchLater = { showsWatchLater = true },
+                    )
+                }
             }
         },
         snackbarHost = { PickSnackbarHost(content?.lastChange, onUndo, onChangeShown, hostState = snackbarHostState) },
@@ -127,13 +143,24 @@ internal fun PlanScreen(
             return@Scaffold
         }
         CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbarHostState)) {
+            if (showsWatchLater) {
+                WatchLater(
+                    content = content,
+                    listState = watchLaterState,
+                    onRetry = onRetry,
+                    onSetPick = onSetPick,
+                    onTurnDown = onTurnDown,
+                    onGestureKnown = onGestureKnown,
+                    onChangesSeen = onChangesSeen,
+                    onOpenSession = onOpenSession,
+                    modifier = Modifier.padding(padding),
+                )
+                return@CompositionLocalProvider
+            }
             Day(
                 content = content,
                 listState = listStates.getValue(content.day),
                 onRetry = onRetry,
-                onSetPick = onSetPick,
-                onTurnDown = onTurnDown,
-                onGestureKnown = onGestureKnown,
                 onRemovePick = onRemovePick,
                 onChangesSeen = onChangesSeen,
                 onOpenSession = onOpenSession,
@@ -175,15 +202,38 @@ internal fun PlanScreen(
     }
 }
 
+/** The days, and beside them where the program has its buttons, what to watch later. Without a [day] that is selected. */
 @Composable
-private fun Days(selected: CongressDay, onSelect: (CongressDay) -> Unit, marked: Set<CongressDay>) {
+private fun Tabs(
+    day: CongressDay?,
+    onSelectDay: (CongressDay) -> Unit,
+    plannedDays: Set<CongressDay>,
+    watchLaterCount: Int,
+    onShowWatchLater: () -> Unit,
+) {
+    val watchLater = @Composable { modifier: Modifier ->
+        CountTab(
+            label = stringResource(UiR.string.pick_watch_later),
+            icon = TaktfahrplanIcons.Play,
+            count = watchLaterCount,
+            description = pluralStringResource(R.plurals.plan_watch_later_count, watchLaterCount, watchLaterCount),
+            isSelected = day == null,
+            onClick = onShowWatchLater,
+            modifier = modifier,
+        )
+    }
     BoxWithConstraints {
-        val place = if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
-            Modifier.padding(DayTabsDefaults.SharedRowPadding).padding(end = DayTabsDefaults.ButtonsWidth)
+        if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
+            Row(Modifier.padding(DayTabsDefaults.SharedRowPadding), verticalAlignment = Alignment.CenterVertically) {
+                DayTabs(day, onSelectDay, Modifier.weight(1f), marked = plannedDays)
+                watchLater(Modifier.width(DayTabsDefaults.ButtonsWidth))
+            }
         } else {
-            Modifier.padding(DayTabsDefaults.OwnRowPadding)
+            Column(Modifier.padding(DayTabsDefaults.OwnRowPadding)) {
+                DayTabs(day, onSelectDay, marked = plannedDays)
+                watchLater(Modifier.fillMaxWidth())
+            }
         }
-        DayTabs(selected, onSelect, place, marked = marked)
     }
 }
 
@@ -198,9 +248,6 @@ private fun Day(
     content: PlanUiState.Content,
     listState: LazyListState,
     onRetry: () -> Unit,
-    onSetPick: (Session, PickState?) -> Unit,
-    onTurnDown: (Session) -> Unit,
-    onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
     onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
@@ -221,7 +268,7 @@ private fun Day(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp),
+        contentPadding = ListPadding,
     ) {
         items(items, key = { it.key }, contentType = { it.contentType }) { item ->
             when (item) {
@@ -232,10 +279,8 @@ private fun Day(
                     PlanTiles(
                         openCount = content.openCount,
                         conflictCount = content.conflictCount,
-                        watchLaterCount = content.watchLater.size,
                         onOpenShortlist = onOpenShortlist,
                         onShowConflict = { scrollTo { ((it as? DayItem.Row)?.row as? PlanRow.Conflict)?.isAhead == true } },
-                        onShowWatchLater = { scrollTo { it == DayItem.WatchLaterHeading } },
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
                     val noSchedule = content.noSchedule
@@ -243,12 +288,8 @@ private fun Day(
                         FirstStartFailedLine(noSchedule.error, noSchedule.retrying, onRetry, Modifier.padding(start = 4.dp, bottom = 8.dp))
                     }
                 }
-                DayItem.Empty -> when (val noSchedule = content.noSchedule) {
-                    null -> EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist, onImport)
-                    NoSchedule.Loading ->
-                        Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), Alignment.Center) { ScheduleLoading() }
-                    is NoSchedule.Failed ->
-                        FirstStartFailed(noSchedule.error, noSchedule.retrying, onRetry, Modifier.fillMaxWidth())
+                DayItem.Empty -> NoSchedule(content.noSchedule, onRetry) {
+                    EmptyDay(hasOpen = content.openCount > 0, onOpenShortlist, onImport)
                 }
                 is DayItem.Row -> TimelineRow(
                     row = item.row,
@@ -269,18 +310,59 @@ private fun Day(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
                     shape = MaterialTheme.shapes.medium,
                 ) { Text(stringResource(UiR.string.import_events), textAlign = TextAlign.Center) }
-                DayItem.WatchLaterHeading -> Text(
-                    text = stringResource(R.string.plan_watch_later),
-                    modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                is DayItem.WatchLater -> {
-                    val modifier = Modifier.animateItem().padding(bottom = 3.dp)
-                    WatchLaterRow(item.event, content.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown, modifier)
-                }
             }
         }
     }
+}
+
+private val ListPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp)
+
+/** What to watch later, from all days. */
+@Composable
+private fun WatchLater(
+    content: PlanUiState.Content,
+    listState: LazyListState,
+    onRetry: () -> Unit,
+    onSetPick: (Session, PickState?) -> Unit,
+    onTurnDown: (Session) -> Unit,
+    onGestureKnown: () -> Unit,
+    onChangesSeen: (List<UnseenChange>) -> Unit,
+    onOpenSession: (SessionId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier.fillMaxSize(), listState, ListPadding) {
+        if (content.changes.isNotEmpty()) {
+            item(key = "changes", contentType = "changes") {
+                PlanChanges(content.changes, onOpenSession, onChangesSeen, Modifier.padding(bottom = 12.dp))
+            }
+        }
+        if (content.watchLater.isEmpty()) {
+            item(key = "empty", contentType = "empty") {
+                NoSchedule(content.noSchedule, onRetry) {
+                    EmptyState(TaktfahrplanIcons.Play, stringResource(R.string.plan_watch_later_empty)) {}
+                }
+            }
+        }
+        items(content.watchLater, key = { it.event.session.id.value }, contentType = { "event" }) { event ->
+            WatchLaterRow(
+                item = event,
+                colorMode = content.colorMode,
+                onOpenSession = onOpenSession,
+                onSetPick = onSetPick,
+                onTurnDown = onTurnDown,
+                onGestureKnown = onGestureKnown,
+                modifier = Modifier.animateItem().padding(bottom = 3.dp),
+            )
+        }
+    }
+}
+
+/** Says why there is no schedule, or shows what is [otherwise] in its place. */
+@Composable
+private fun NoSchedule(reason: NoSchedule?, onRetry: () -> Unit, otherwise: @Composable () -> Unit) = when (reason) {
+    null -> otherwise()
+    NoSchedule.Loading -> Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), Alignment.Center) { ScheduleLoading() }
+    is NoSchedule.Failed -> FirstStartFailed(reason.error, reason.retrying, onRetry, Modifier.fillMaxWidth())
 }
 
 /** What stands in the list. Whoever scrolls looks for the goal in [dayItems]. */
@@ -294,10 +376,6 @@ private sealed class DayItem(val key: String, val contentType: Any) {
     data object AddOwn : DayItem("add own", "button")
 
     data object Import : DayItem("import", "button")
-
-    data object WatchLaterHeading : DayItem("watch later", "heading")
-
-    data class WatchLater(val event: WatchLaterEvent) : DayItem("watch later ${event.event.session.id.value}", "event")
 }
 
 /** From top to bottom. */
@@ -308,8 +386,6 @@ private fun PlanUiState.Content.dayItems(): List<DayItem> = buildList {
     add(DayItem.AddOwn)
     // An empty day offers it further up.
     if (rows.isNotEmpty()) add(DayItem.Import)
-    if (watchLater.isNotEmpty()) add(DayItem.WatchLaterHeading)
-    watchLater.mapTo(this, DayItem::WatchLater)
 }
 
 /**
@@ -351,6 +427,7 @@ internal fun EventRow(
     onTurnDown: () -> Unit,
     onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
+    outlinesPick: Boolean = true,
     lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
@@ -358,7 +435,7 @@ internal fun EventRow(
     SessionRow(
         state = SessionRowState(
             title = session.title,
-            speakers = session.speakers.joinToString().ifEmpty { null },
+            speakers = session.speakerNames(),
             timeText = timeText,
             placeText = placeText(event.room, session.locationText),
             languages = session.languages,
@@ -380,6 +457,7 @@ internal fun EventRow(
         onShare = { share(session.toShare(event.room)) },
         way = session.wayTo(event.room),
         onGestureKnown = onGestureKnown,
+        outlinesPick = outlinesPick,
         lead = lead,
     )
 }

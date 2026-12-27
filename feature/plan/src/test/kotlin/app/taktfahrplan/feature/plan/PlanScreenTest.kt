@@ -22,6 +22,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -218,22 +220,57 @@ class PlanScreenTest {
         composeRule.onNodeWithContentDescription("Plan, 2 open events").performClick()
         assertEquals(listOf<Any?>(CongressDay.Day1), events)
         composeRule.onNodeWithContentDescription("2 conflicts").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Watch later, 2 events").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "w411dp-h500dp-420dpi")
-    fun planScreen_conflictAndWatchLaterTile_scrollThere() {
+    fun planScreen_conflictTile_scrollsThere() {
         show(content)
         scrollToTop()
 
         composeRule.onNodeWithContentDescription("2 conflicts").performClick()
         composeRule.onNodeWithText(fab.title).assertIsDisplayed()
-
-        scrollToTop()
-        composeRule.onNodeWithContentDescription("Watch later, 2 events").performClick()
-        composeRule.onNodeWithText(later.title).assertIsDisplayed()
     }
+
+    private fun showWatchLater(name: String = "Watch later") {
+        composeRule.onNodeWithContentDescription(name, substring = true).performClick()
+        // Else a picture shows the tab shortly before it has its last colour.
+        composeRule.mainClock.advanceTimeBy(2_000)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun planScreen_watchLater_isATabBesideTheDays() {
+        show(content)
+        composeRule.onNodeWithText(later.title).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("Watch later, 2 events").assertIsNotSelected().performClick()
+
+        composeRule.onNodeWithContentDescription("Watch later, 2 events").assertIsSelected()
+        composeRule.onNodeWithText(later.title).assertIsDisplayed()
+        composeRule.onNodeWithText(fab.title).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Share day").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("Sunday, December 27", substring = true).assertIsNotSelected().performClick()
+        assertEquals(listOf<Any?>(CongressDay.Day1), events)
+        composeRule.onNodeWithText(fab.title).assertExists()
+    }
+
+    @Test
+    fun planScreen_nothingToWatchLater_saysWhatComesThere() {
+        show(contentOf(emptyMap(), emptyList()))
+        showWatchLater()
+
+        composeRule.onNodeWithText("Nothing here yet", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-night-420dpi")
+    fun planScreen_watchLater_germanDark() = capture(content) { showWatchLater("Nachschauen") }
+
+    @Test
+    @Config(qualifiers = "de-w320dp-h700dp-320dpi", fontScale = 2f)
+    fun planScreen_watchLater_smallPhoneFontScale200() = capture(content) { showWatchLater("Nachschauen") }
 
     /** The lecture was earlier and in another room, and one entry is cancelled. */
     private val changed = run {
@@ -313,6 +350,7 @@ class PlanScreenTest {
             }
         }
         composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides browser) { Screen(content) } }
+        showWatchLater()
 
         composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").performScrollTo().performClick()
         assertEquals(listOf("https://media.ccc.de/v/40c3-over"), opened)
@@ -321,6 +359,7 @@ class PlanScreenTest {
     @Test
     fun planScreen_watchLaterStar_opensTheMenuAndChangesNothing() {
         show(content)
+        showWatchLater()
         composeRule.onNodeWithContentDescription("Plan “${over.title}”").performScrollTo().performClick()
         assertTrue(events.isEmpty())
 
@@ -335,6 +374,7 @@ class PlanScreenTest {
             override fun openUri(uri: String) = throw IllegalArgumentException("No app for $uri")
         }
         composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides noBrowser) { Screen(content) } }
+        showWatchLater()
 
         composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").performScrollTo().performClick()
         composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
@@ -345,7 +385,6 @@ class PlanScreenTest {
         show(contentOf(emptyMap(), emptyList()))
 
         composeRule.onNodeWithContentDescription("0 conflicts").assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription("Watch later, 0 events").assertIsNotEnabled()
     }
 
     @Test
@@ -414,7 +453,7 @@ class PlanScreenTest {
         assertEquals(scheme.surfaceContainer.toArgb(), colourOf(gone.title))
     }
 
-    /** Of the card, where nothing is written. An event to watch later has a row of its own further down. */
+    /** Of the card, where nothing is written. */
     private fun colourOf(title: String): Int {
         val card = composeRule.onAllNodes(hasText(title) and hasClickAction()).onFirst().captureToImage()
         return card.toPixelMap()[card.width / 2, 8].toArgb()
@@ -450,9 +489,9 @@ class PlanScreenTest {
     fun planScreen_tooLittleTimeToWalk_saysSo() {
         show(content)
 
-        composeRule.onNodeWithText("9 min walk to fork · B7").assertIsDisplayed()
+        composeRule.onNodeWithText("9\u00A0min walk to fork · B7").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("9 minutes walk to fork, B7").assertIsDisplayed()
-        composeRule.onNodeWithText("9 min walk, you only have 5 min").assertIsDisplayed()
+        composeRule.onNodeWithText("9\u00A0min walk, you only have 5 min").assertIsDisplayed()
     }
 
     private val estimatedWalk = content.rows.firstNotNullOf { it as? PlanRow.Walk }.copy(minutes = 9, isEstimate = true, isOver = false)
@@ -469,9 +508,9 @@ class PlanScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("about 9 min walk").assertIsDisplayed()
-        composeRule.onNodeWithText("about 9 min walk to Hall B1").assertIsDisplayed()
-        composeRule.onNodeWithText("about 9 min walk, you only have 5 min").assertIsDisplayed()
+        composeRule.onNodeWithText("about 9\u00A0min walk").assertIsDisplayed()
+        composeRule.onNodeWithText("about 9\u00A0min walk to Hall B1").assertIsDisplayed()
+        composeRule.onNodeWithText("about 9\u00A0min walk, you only have 5 min").assertIsDisplayed()
     }
 
     @Test
@@ -479,7 +518,7 @@ class PlanScreenTest {
     fun planScreen_estimatedWalkInGerman_saysThatItIsOne() {
         show(content.copy(rows = listOf(estimatedWalk.copy(to = null, available = null))))
 
-        composeRule.onNodeWithText("etwa 9 min Weg").assertIsDisplayed()
+        composeRule.onNodeWithText("etwa 9\u00A0min Weg").assertIsDisplayed()
     }
 
     @Test
@@ -699,10 +738,10 @@ class PlanScreenTest {
         restoration.setContent { Screen(content) }
         composeRule.onNodeWithContentDescription("Now, 12:00").assertIsDisplayed()
 
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(later.title))
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Import events"))
         restoration.emulateSavedInstanceStateRestore()
 
-        composeRule.onNodeWithText(later.title).assertIsDisplayed()
+        composeRule.onNodeWithText("Import events").assertIsDisplayed()
     }
 
     @Test
@@ -724,8 +763,9 @@ class PlanScreenTest {
         composeRule.setContent { Screen(state) }
     }
 
-    private fun capture(uiState: PlanUiState) {
+    private fun capture(uiState: PlanUiState, before: () -> Unit = {}) {
         show(uiState)
+        before()
         scrollToTop()
         composeRule.capture()
     }
@@ -773,6 +813,7 @@ class PlanScreenTest {
         val rows = rowsOf(CongressDay.Day1, Moment(now, outlook))
         return PlanUiState.Content(
             day = CongressDay.Day1,
+            now = now,
             plannedDays = plan.plannedDays(),
             changes = emptyList(),
             openCount = shortlistOf(CongressDay.Day1, sessions.toList(), plan, now).count { it.isOpen },

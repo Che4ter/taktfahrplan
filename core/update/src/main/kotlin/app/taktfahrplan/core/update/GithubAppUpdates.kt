@@ -78,7 +78,10 @@ internal class GithubAppUpdates(
 
     private suspend fun check() {
         val stored = store.updates.first()
-        if (stored.enabled && !isRecent(stored.lastCheck) && !isRecent(stored.lastFailure)) ask()
+        if (!stored.enabled || isRecent(stored.lastCheck) || isRecent(stored.lastFailure)) return
+        // What the visitor searched for earlier may not be true any more.
+        search.value = UpdateSearch.None
+        ask()
     }
 
     /** Returns whether there was an answer. */

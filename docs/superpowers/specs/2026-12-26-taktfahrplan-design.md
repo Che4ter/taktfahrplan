@@ -31,13 +31,16 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | `:core:designsystem` | Android | Theme, Farbrollen, Icons, Bausteine, Liste und Detail nebeneinander. Kennt keine Fachtypen. | `navigation3-ui`, kein Modul |
 | `:core:navigation` | KMP (android, jvm) | Navigation-Keys aller Screens, damit Features einander öffnen können, ohne voneinander abzuhängen | model |
 | `:core:ui` | Android | geteilte Event-Zeile, Farbe und Icon pro Art und Track, Formatierung von Zeit und Ort | designsystem, model |
-| `:core:notifications` | Android | Alarme, Live Update, Kanäle | model, data |
+| `:core:notifications` | Android | Alarme, Live Update, Kanäle | model, data, ui |
+| `:core:update` | Android | Updates der App aus den Releases auf GitHub, nur in der Variante `github` | model |
 | `:core:testing` | KMP (android, jvm) | Fakes, übersetzte Fixture des echten Feeds als `List<Session>`, Testuhr | model, data |
 | `:feature:schedule` | Android | Kalender, Liste, Filter | core:ui, data |
 | `:feature:event` | Android | Detail | core:ui, data |
 | `:feature:plan` | Android | Mein Tag, Vorsortieren, Nachschauen | core:ui, data |
 | `:feature:now` | Android | Nächster Termin, Spontansuche | core:ui, data |
 | `:feature:settings` | Android | Sprache, Benachrichtigungen, Position, Assistent | core:ui, data |
+| `:feature:widget` | Android | Widget mit dem nächsten Event und dem Rest des Tages | core:ui, data |
+| `:feature:update` | Android | Hinweis auf eine neue Version, nur in der Variante `github` | core:update |
 | `:feature:assistant` | Android | AppFunctions für Gemini | data |
 
 `:core:data` ist KMP, weil Room-Tests so ohne Emulator auf der JVM laufen (KTTEST-18). In dieser Umgebung gibt es keinen Emulator.
@@ -65,7 +68,10 @@ Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim
 - **Kalender:** Hauptbühnen einzeln. Hallen mit mehr als 2 Spuren klappen auf eine Spalte zusammen, sobald der Tag mehr als 14 Spuren hat. Die Spalte zeigt pro Stunde Icon und Titel der Events, mit der Uhrzeit davor, wenn eines nicht zur vollen Stunde beginnt. Was nicht passt, steht als «+ 3 weitere» darunter, und in der Übersicht steht nur die Anzahl. Tippen öffnet die Liste oder das einzige Event. Der Kopf der Spalte klappt die Halle auf.
 - **Zurück:** führt dorthin, wo der Besucher vorher war, auch von einem Event aus einer Benachrichtigung oder einem Link. Wer einen Tab verlässt, schliesst dessen Unterseiten wie Einstellungen oder Import. Ein Tab zeigt darum immer seine eigene Seite, nur Events neben der Liste bleiben offen.
 - **Zoom:** drei Stufen, stufenlos mit Pinch. Übersicht, Titel und Speaker, Detail mit Zeit.
-- **Farbe:** Gelb nur für den eigenen Plan. Sonst nach Art oder Track, gleiche Helligkeit, immer mit Icon.
+- **Farbe:** Gelb nur für den eigenen Plan. Sonst nach Art oder Track, gleiche Helligkeit, immer mit Icon. Ob Art oder Track, steht nur in den Einstellungen.
+- **Gemerktes in Listen:** die ganze Zeile hat einen gelben Rand, bei «Nachschauen» gestrichelt. Im Widget ist nur das nächste Event gelb, die anderen haben einen gelben Streifen, und ein «Vielleicht» hat keine eigene Fläche.
+- **Mein Tag:** Neben den vier Tagen steht der Tab «Nachschauen» für alle Tage zusammen. Freie Zeit steht ab 30 min dazwischen, als schmale Zeile, wenn nichts hineinpasst. Teilen nimmt heute nur, was noch läuft oder kommt, und sonst den ganzen Tag.
+- **Querformat auf dem Telefon:** eine Spalte statt zwei, die Navigation am Rand statt unten und nur eine Zeile über dem Kalender. Das gilt unter 480 dp Höhe.
 - **Kamera durchgestrichen:** nur im Hauptprogramm, wenn keine Aufzeichnung geplant ist (12 Events).
 - **Nein beim Vorsortieren** gilt auch für Wiederholungen (gleicher normalisierter Titel). Im Hauptprogramm gibt es keine Wiederholungen, «Lightning Talks – Tag 2» und «Tag 3» sind verschiedene Events.
 - **Ohne Halle:** Events ohne Raum bekommen die Spalte «Ohne Raum» mit ihrem Ortstext, ohne beides steht «Ort offen».
@@ -89,7 +95,7 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
 ## Benachrichtigungen
 
 - **Loslaufen (Live Update):** nur für «Dabei», ab 15 min vor dem Loslaufen bis zum Beginn. Google schliesst normale Kalendertermine für Live Updates aus und erlaubt sie bei zugesagten Events kurz vor Beginn.
-  - Android 17: `MetricStyle` mit «Los in», «Raum», «Weg».
+  - Android 17: `MetricStyle` mit «Los in» und «Raum». Bei drei Werten schneidet das System sie ab, und der Weg steckt schon im Countdown.
   - Android 16: Live Update mit Countdown. Android 14 und 15: normale Benachrichtigung.
   - Aktion: «Auslassen». Ein Tipp auf die Benachrichtigung öffnet das Event. «Bin unterwegs» ist per Entscheid gestrichen.
   - Kurz vor der Erinnerung lädt die App das Programm neu, damit Zeit und Raum stimmen. Ohne Netz kommt die Erinnerung trotzdem pünktlich, und das System holt das Laden nach, sobald es wieder ein Netz gibt. Ist das Programm älter als 2 Stunden, steht dabei, von wann es ist.

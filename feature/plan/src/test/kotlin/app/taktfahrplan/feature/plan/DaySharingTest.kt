@@ -21,6 +21,7 @@ import app.taktfahrplan.core.model.parseSharedText
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.util.TimeZone
+import kotlin.time.Instant
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -60,8 +61,12 @@ class DaySharingTest {
 
     private fun later(session: Session, pick: PickState?) = WatchLaterEvent(PlannedEvent(session, fork, pick), MediaState.None)
 
-    private fun show(vararg rows: PlanRow, watchLater: List<WatchLaterEvent> = emptyList()) = composeRule.setContent {
-        TaktfahrplanTheme { ShareDayButton(CongressDay.Day1, rows.toList(), watchLater) }
+    private fun show(
+        vararg rows: PlanRow,
+        watchLater: List<WatchLaterEvent> = emptyList(),
+        now: Instant? = null,
+    ) = composeRule.setContent {
+        TaktfahrplanTheme { ShareDayButton(CongressDay.Day1, now, rows.toList(), watchLater) }
     }
 
     private fun tapShare() = composeRule.onNodeWithContentDescription("Share day").performClick()
@@ -108,6 +113,26 @@ class DaySharingTest {
             fork · B7
         """.trimIndent()
         assertEquals(expected, sharedText())
+    }
+
+    @Test
+    fun shareDay_today_leavesOutWhatIsOver() {
+        show(
+            PlanRow.Conflict(listOf(talk, film), isAhead = false), PlanRow.Entry(party),
+            watchLater = listOf(later(session("missed", title = "Missed"), PickState.WatchLater)),
+            now = berlin("27T15:00"),
+        )
+        tapShare()
+
+        val text = sharedText()
+        assertEquals(text, listOf("Film", "Party"), listOf("Celestial navigation", "Film", "Party", "Missed").filter { it in text })
+    }
+
+    @Test
+    fun shareDay_todayAllOver_isNotThere() {
+        show(PlanRow.Entry(talk), now = berlin("27T15:00"))
+
+        composeRule.onNodeWithContentDescription("Share day").assertDoesNotExist()
     }
 
     @Test

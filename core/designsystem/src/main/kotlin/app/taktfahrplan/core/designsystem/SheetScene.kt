@@ -1,6 +1,5 @@
 package app.taktfahrplan.core.designsystem
 
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -24,7 +23,7 @@ public fun sheet(): Map<String, Any> = mapOf(SHEET to true)
  */
 @Composable
 public fun <T : Any> rememberSheetStrategy(): SceneStrategy<T> {
-    val hasOnePane = paneDirective(currentWindowAdaptiveInfoV2()).maxHorizontalPartitions == 1
+    val hasOnePane = hasOnePane()
     return remember(hasOnePane) { if (hasOnePane) SheetStrategy() else SceneStrategy { null } }
 }
 

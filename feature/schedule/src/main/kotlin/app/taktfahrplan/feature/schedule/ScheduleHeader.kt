@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -62,11 +63,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
+import app.taktfahrplan.core.designsystem.isLowWindow
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.ScheduleView
@@ -83,6 +84,7 @@ import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayTimeText
+import app.taktfahrplan.core.ui.widthOf
 import kotlin.math.roundToInt
 import app.taktfahrplan.core.ui.R as UiR
 
@@ -108,11 +110,18 @@ internal fun ScheduleHeader(
     onToggleNew: () -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
-    onSetColorMode: (ColorMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var topHeight by remember { mutableIntStateOf(0) }
     var bottomHeight by remember { mutableIntStateOf(0) }
+    // Its height belongs to the events. The sheet with the filters also says how old the schedule is.
+    val isLow = isLowWindow()
+    val filters = @Composable { modifier: Modifier ->
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            FilterButton(state.filter.activeCount, onOpenFilter, Modifier.padding(start = 8.dp))
+            ChipRow(state, onToggleNew, onToggleKind, onToggleTrack, Modifier.weight(1f))
+        }
+    }
     val updateLimit = { collapse.heightOffsetLimit = -(topHeight + bottomHeight).toFloat() }
 
     Surface(modifier, color = MaterialTheme.colorScheme.surface) {
@@ -125,24 +134,29 @@ internal fun ScheduleHeader(
             ) {
                 if (searchField != null) SearchBar(searchField, searchTakesFocus, onSearch, onCloseSearch)
             }
-            DaysAndViews(state, selectedDay, onSelectDay, onSetView, onOpenSearch = onOpenSearch.takeIf { searchField == null })
+            DaysAndViews(
+                state = state,
+                selectedDay = selectedDay,
+                onSelectDay = onSelectDay,
+                onSetView = onSetView,
+                onOpenSearch = onOpenSearch.takeIf { searchField == null },
+                filters = filters.takeIf { isLow },
+            )
             Column(
                 Modifier.collapsing(collapse).onSizeChanged {
                     bottomHeight = it.height
                     updateLimit()
                 },
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterButton(state.filter.activeCount, onOpenFilter, Modifier.padding(start = 8.dp))
-                    ChipRow(state, onToggleNew, onToggleKind, onToggleTrack, onSetColorMode, Modifier.weight(1f))
-                }
+                if (isLow) return@Column
+                filters(Modifier)
                 state.lastUpdate?.takeIf { it.error != null }?.let { LastUpdateLine(it, isRefreshing = state.refreshing, onRefresh) }
             }
         }
     }
 }
 
-/** One row, or two in a pane that is narrower than any phone. */
+/** One row, or two in a pane that is narrower than any phone. In a low window the [filters] are in it as well. */
 @Composable
 private fun DaysAndViews(
     state: ScheduleUiState.Content,
@@ -150,6 +164,7 @@ private fun DaysAndViews(
     onSelectDay: (CongressDay) -> Unit,
     onSetView: (ScheduleView) -> Unit,
     onOpenSearch: (() -> Unit)?,
+    filters: @Composable ((Modifier) -> Unit)?,
 ) {
     val days = @Composable { modifier: Modifier ->
         DayTabs(
@@ -161,10 +176,17 @@ private fun DaysAndViews(
         )
     }
     val view = if (state.calendar == null) ScheduleView.List else ScheduleView.Calendar
-    val namedSwitch = textWidth(stringResource(R.string.view_calendar)) + textWidth(stringResource(R.string.view_list)) + 120.dp
+    val namedSwitch = widthOf(listOf(stringResource(R.string.view_calendar))) + widthOf(listOf(stringResource(R.string.view_list))) + 120.dp
     val row = Modifier.fillMaxWidth().padding(DayTabsDefaults.SharedRowPadding)
     BoxWithConstraints {
-        if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
+        if (filters != null) {
+            Row(row, verticalAlignment = Alignment.CenterVertically) {
+                days(Modifier.width(DayTabsDefaults.NarrowestSharedRow - DayTabsDefaults.ButtonsWidth))
+                filters(Modifier.weight(1f))
+                if (onOpenSearch != null) SearchButton(onOpenSearch)
+                ViewSwitch(view, hasNames = false, onSetView)
+            }
+        } else if (maxWidth >= DayTabsDefaults.NarrowestSharedRow) {
             Row(row, verticalAlignment = Alignment.CenterVertically) {
                 days(Modifier.weight(1f))
                 if (onOpenSearch != null) SearchButton(onOpenSearch)
@@ -304,21 +326,19 @@ private fun ChipRow(
     onToggleNew: () -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onToggleTrack: (Track) -> Unit,
-    onSetColorMode: (ColorMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 6.dp, end = 8.dp),
+        contentPadding = PaddingValues(end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Together, because the row stays at its first item and would hide a chip that comes before it.
+        // Always there, because the row stays at its first item and would hide a chip that comes before it.
         item(key = "start") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Also with 0, so that the way back is where the way in was.
-                if (state.counts.new > 0 || state.filter.onlyNew) NewChip(state.counts.new, state.filter.onlyNew, onToggleNew)
-                ColorModeButton(state.colorMode, onSetColorMode)
+            // Also with 0, so that the way back is where the way in was.
+            if (state.counts.new > 0 || state.filter.onlyNew) {
+                NewChip(state.counts.new, state.filter.onlyNew, onToggleNew, Modifier.padding(start = 6.dp))
             }
         }
         when (state.colorMode) {
@@ -355,40 +375,20 @@ private fun FilterButton(active: Int, onClick: () -> Unit, modifier: Modifier = 
 
 /** Leaves only what joined the schedule lately. */
 @Composable
-private fun NewChip(count: Int, selected: Boolean, onClick: () -> Unit) {
+private fun NewChip(count: Int, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val name = stringResource(UiR.string.session_new)
     val description = pluralStringResource(R.plurals.topic_count, count, name, count)
     ChoiceChip(
         label = name,
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = description },
+        modifier = modifier.semantics { contentDescription = description },
         trailingIcon = { Text(count.toString(), Modifier.clearAndSetSemantics {}) },
     )
 }
 
 @Composable
-private fun ColorModeButton(mode: ColorMode, onChange: (ColorMode) -> Unit) {
-    val description = stringResource(R.string.color_by)
-    val current = stringResource(if (mode == ColorMode.Kind) R.string.color_by_kind else R.string.color_by_track)
-    // An assist chip could not change its shape below the finger.
-    Button(
-        onClick = { onChange(if (mode == ColorMode.Kind) ColorMode.Track else ColorMode.Kind) },
-        shapes = ButtonDefaults.shapes(MorphingShapes.rest, MorphingShapes.pressed),
-        modifier = Modifier.heightIn(min = FilterChipDefaults.Height).semantics {
-            contentDescription = description
-            stateDescription = current
-        },
-        colors = with(MaterialTheme.colorScheme) { ButtonDefaults.buttonColors(surfaceContainer, onSurface) },
-        contentPadding = PaddingValues(start = 8.dp, end = 16.dp),
-    ) {
-        Icon(painterResource(TaktfahrplanIcons.Palette), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
-        Text(current, Modifier.padding(start = 8.dp).clearAndSetSemantics {})
-    }
-}
-
-@Composable
-internal fun KindChip(kind: SessionKind, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null) {
+internal fun KindChip(kind: SessionKind, selected: Boolean, onClick: () -> Unit, count: Int? = null) {
     TopicChip(
         name = stringResource(kindName(kind)),
         icon = sessionIcon(kind, track = null, ColorMode.Kind),
@@ -396,12 +396,11 @@ internal fun KindChip(kind: SessionKind, selected: Boolean, onClick: () -> Unit,
         selected = selected,
         count = count,
         onClick = onClick,
-        modifier = modifier,
     )
 }
 
 @Composable
-internal fun TrackChip(track: Track, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null) {
+internal fun TrackChip(track: Track, selected: Boolean, onClick: () -> Unit, count: Int? = null) {
     TopicChip(
         name = stringResource(trackName(track)),
         icon = sessionIcon(SessionKind.MainStage, track, ColorMode.Track),
@@ -409,7 +408,6 @@ internal fun TrackChip(track: Track, selected: Boolean, onClick: () -> Unit, mod
         selected = selected,
         count = count,
         onClick = onClick,
-        modifier = modifier,
     )
 }
 
@@ -421,14 +419,13 @@ private fun TopicChip(
     selected: Boolean,
     count: Int?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val description = if (count == null) name else pluralStringResource(R.plurals.topic_count, count, name, count)
     ChoiceChip(
         label = name,
         selected = selected,
         onClick = onClick,
-        modifier = modifier.semantics { contentDescription = description },
+        modifier = Modifier.semantics { contentDescription = description },
         icon = icon,
         accent = accent,
         trailingIcon = count?.let { { Text(it.toString(), Modifier.clearAndSetSemantics {}) } },

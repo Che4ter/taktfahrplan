@@ -26,8 +26,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -284,6 +284,39 @@ class EventSheetTest {
 
         assertNoSheet()
         assertBehind("My day")
+    }
+
+    @Test
+    fun eventSheet_phoneTurnedOnItsSide_staysASheet() {
+        val activity = launch()
+        showList()
+        val title = titleInTheUpperPart()
+        composeRule.onNode(hasText(title) and hasClickAction()).activate()
+        assertSheet(title)
+
+        rotate(activity, PHONE_ON_ITS_SIDE)
+
+        assertSheet(title)
+        composeRule.onNodeWithText("Choose an event from the list.").assertDoesNotExist()
+    }
+
+    @Test
+    fun eventSheet_fromAGapThenRotated_isNotCoveredByItsSheet() {
+        data = small()
+        plan("early")
+        plan("yoga1")
+        val activity = launch()
+        tab("My day").performClick()
+        waitFor(hasText("free", substring = true) and hasClickAction())
+        composeRule.onNode(hasText("free", substring = true) and hasClickAction()).performClick()
+        waitFor(inSheet and hasText("Event"))
+        composeRule.onNode(inSheet and hasText("Event") and hasClickAction()).performClick()
+        waitFor(inSheet and hasText("Event") and isHeading())
+
+        rotate(activity, TWO_PANES)
+
+        assertNoSheet()
+        composeRule.onNode(hasText("Event") and isHeading()).assertIsDisplayed()
     }
 
     @Test
@@ -589,7 +622,7 @@ class EventSheetTest {
         assertNoSheet()
         waitFor(hasText("Undo"))
 
-        rotate(activity, LANDSCAPE)
+        rotate(activity, TWO_PANES)
         waitFor(hasText("Undo"))
         composeRule.onNodeWithText("Undo").performClick()
 
@@ -615,7 +648,7 @@ class EventSheetTest {
         val activity = launch()
         val title = openLongEvent()
 
-        rotate(activity, LANDSCAPE)
+        rotate(activity, TWO_PANES)
         waitFor(hasText(title) and isHeading())
         assertNoSheet()
         composeRule.onNode(isScreen("Now")).assertIsDisplayed()
@@ -893,7 +926,8 @@ class EventSheetTest {
 }
 
 private const val PORTRAIT = "w411dp-h891dp-port-420dpi"
-private const val LANDSCAPE = "w891dp-h411dp-land-420dpi"
+private const val TWO_PANES = "w960dp-h600dp-land-420dpi"
+private const val PHONE_ON_ITS_SIDE = "w891dp-h411dp-land-420dpi"
 private val WINDOW_HEIGHT = 891.dp
 
 private val inSheet = hasAnyAncestor(isDialog())

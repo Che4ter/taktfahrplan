@@ -110,6 +110,9 @@ private fun SessionRowState.toMenuState() =
  * has seen that, and with every swipe or long press.
  *
  * What matters most right now can stand above the time, as the [lead].
+ *
+ * A yellow outline tells what the visitor has picked from everything else. Without [outlinesPick] there is none, for a
+ * list in which everything is picked.
  */
 @Composable
 public fun SessionRow(
@@ -123,6 +126,7 @@ public fun SessionRow(
     way: Way? = null,
     nudge: Boolean = false,
     onGestureKnown: () -> Unit = {},
+    outlinesPick: Boolean = true,
     lead: @Composable (() -> Unit)? = null,
 ) {
     val menuState = state.toMenuState()
@@ -141,6 +145,8 @@ public fun SessionRow(
             onStar = { if (opensMenu) menuOpen = true else onPick() },
             onLongPress = onLongPress,
             actions = pickActions(menuState, onSetPick, onSetTurnedDown, onShare, way),
+            // A cancelled session is no longer in the plan of the day.
+            outlined = state.pick.takeIf { outlinesPick && !state.cancelled },
             lead = lead,
         ) { PickMenu(menuOpen, menuState, onSetPick, onSetTurnedDown, onDismiss = { menuOpen = false }, onShare = onShare, way = way) }
     }
@@ -154,13 +160,18 @@ private fun RowSurface(
     onStar: () -> Unit,
     onLongPress: () -> Unit,
     actions: List<CustomAccessibilityAction>,
+    outlined: PickState?,
     lead: @Composable (() -> Unit)?,
     menu: @Composable () -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.small
+    val yellow = TaktfahrplanTheme.colors.planOutline
+    val dashes = if (outlined == PickState.WatchLater) Modifier.dashedOutline(yellow, shape) else Modifier
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth().then(dashes),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(2.dp, yellow).takeIf { outlined == PickState.Going || outlined == PickState.Maybe },
     ) {
         Row {
             Row(

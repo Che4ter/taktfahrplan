@@ -4,7 +4,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private val shortestGap = 40.minutes
+private val shortestGap = 30.minutes
 
 /** One row in the timeline of a day. */
 public sealed interface TimelineEntry {
@@ -24,7 +24,7 @@ public sealed interface TimelineEntry {
         val isEstimate: Boolean = false,
     ) : TimelineEntry
 
-    /** At least 40 minutes without a planned item. */
+    /** At least 30 minutes without a planned item. */
     public data class Gap(
         val from: Instant,
         val until: Instant,

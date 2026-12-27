@@ -33,7 +33,7 @@ Levels go by their short name. Everything else makes the whole link invalid.
 | `from` | only if the visitor chose their room by hand and that still counts. Without it Congress Navi takes the place it knows. |
 | `free=1` | not yet, for ways without stairs |
 
-The link goes to the package `app.congressnavi` only, so no other app can catch it. Where that app is missing, `https://40c3.c3nav.de/l/<target>/` opens in the browser. An event without a target has no button.
+The link goes to the package `app.congressnavi` only, so no other app can catch it. Where that app is missing, `https://40c3.c3nav.de/l/<target>/` opens in the browser. Before the first way in the app Taktfahrplan suggests Congress Navi then, once, and a reminder never does. An event without a target has no button.
 
 ## Open something in Taktfahrplan
 

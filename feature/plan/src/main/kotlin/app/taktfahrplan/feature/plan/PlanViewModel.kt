@@ -31,6 +31,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.chosenAt
+import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.dayAt
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.plannedDays
@@ -91,6 +92,7 @@ class PlanViewModel(
         val rows = rowsOf(day, moment, changesById)
         return PlanUiState.Content(
             day = day,
+            now = now.takeIf { congressDayOf(it) == day },
             plannedDays = plan.plannedDays(),
             changes = changes.mapNotNull { change ->
                 sessions.find { it.id == change.id }?.let {

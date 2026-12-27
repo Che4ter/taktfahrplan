@@ -25,11 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
@@ -39,11 +37,10 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
-import app.taktfahrplan.core.ui.R as UiR
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SettingsButton
-import app.taktfahrplan.core.ui.isRestarting
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
+import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun NowScreen(
@@ -85,11 +82,6 @@ internal fun NowScreen(
 
             is NowUiState.Content -> CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbars)) {
                 var choosesRoom by rememberSaveable { mutableStateOf(false) }
-                val context = LocalContext.current
-                // A reminder can open an event here, which the sheet would cover.
-                LifecycleResumeEffect(context) {
-                    onPauseOrDispose { if (!context.isRestarting()) choosesRoom = false }
-                }
                 NowPane(
                     state = uiState,
                     onOpenSession = onOpenSession,

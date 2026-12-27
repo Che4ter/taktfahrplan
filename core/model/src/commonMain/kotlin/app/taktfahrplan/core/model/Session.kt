@@ -66,3 +66,6 @@ public data class LocalizedText(val de: String?, val en: String?) {
         return preferred.firstOrNull { !it.isNullOrBlank() }
     }
 }
+
+/** All speakers in one line, or `null` if there are none. */
+public fun Session.speakerNames(): String? = speakers.joinToString().ifEmpty { null }

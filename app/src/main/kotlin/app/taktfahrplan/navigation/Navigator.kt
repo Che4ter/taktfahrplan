@@ -126,6 +126,11 @@ internal class Navigator(
         selected = destination
     }
 
+    /** Closes the events in the destinations out of sight. Without a second pane they would cover the list there. */
+    fun closeEventsOutOfSight() {
+        backStacks.forEach { (destination, stack) -> if (destination != selected) stack.keepFirst(1) }
+    }
+
     /** Closes the current screen. From the root of a destination it returns to the start. */
     fun goBack() {
         val stack = stackOf(selected)
@@ -144,10 +149,11 @@ internal class Navigator(
 
     /**
      * The entries on screen or behind it. Those of the start come first, so that back leaves the app from there.
-     * All stacks keep their state, also those that are not in the list.
+     * All stacks keep their state, also those that are not in the list. [entryOf] also learns whether the entry lies over
+     * a page without a list, such as the settings, and so has nothing to stand beside.
      */
     @Composable
-    fun entries(entryOf: (TopLevelDestination, NavKey) -> NavEntry<NavKey>): List<NavEntry<NavKey>> {
+    fun entries(entryOf: (TopLevelDestination, NavKey, isOverPage: Boolean) -> NavEntry<NavKey>): List<NavEntry<NavKey>> {
         val entries = backStacks.mapValues { (destination, stack) ->
             rememberDecoratedNavEntries(
                 backStack = stack,
@@ -156,13 +162,16 @@ internal class Navigator(
                     rememberViewModelStoreNavEntryDecorator(),
                     rememberPaneInsetsDecorator(),
                 ),
-                entryProvider = { key -> entryOf(destination, key) },
+                entryProvider = { key -> entryOf(destination, key, stack.isOverPage(key)) },
             )
         }
         return setOf(TopLevelDestination.Start, selected).flatMap(entries::getValue)
     }
 
     private fun stackOf(destination: TopLevelDestination) = backStacks.getValue(destination)
+
+    private fun List<NavKey>.isOverPage(key: NavKey): Boolean =
+        take(indexOf(key).coerceAtLeast(0)).lastOrNull { it !is EventKey }?.let { !(it as TaktfahrplanKey).isList } ?: false
 
     private fun NavBackStack<NavKey>.keepFirst(count: Int) {
         while (size > count) removeAt(lastIndex)

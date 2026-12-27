@@ -9,10 +9,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** How long a position counts at most. */
-public val positionCountsFor: Duration = 3.hours
+internal val positionCountsFor: Duration = 3.hours
 
 /** How long a position from Congress Navi counts at most. It knows no better place than the last one it had open. */
-public val naviPositionCountsFor: Duration = 15.minutes
+internal val naviPositionCountsFor: Duration = 15.minutes
 
 /** Where the visitor is. It stays on this device, and only the last place is kept. */
 public interface PositionRepository {

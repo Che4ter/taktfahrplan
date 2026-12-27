@@ -9,7 +9,6 @@ import androidx.savedstate.serialization.encodeToSavedState
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.model.CalendarGroup
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.HallGroup
@@ -279,22 +278,13 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun setColorMode_track_isStored() = runTest(dispatcher) {
-        val screen = Screen(this)
-        screen.act { setColorMode(ColorMode.Track) }
-
-        assertEquals(ColorMode.Track, screen.content.colorMode)
-        assertEquals(ColorMode.Track, screen.settings.settings.first().colorMode)
-    }
-
-    @Test
-    fun setColorMode_storageFails_keepsTheModeAndSaysSo() = runTest(dispatcher) {
+    fun setView_storageFails_saysSo() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.settings.failing = true
 
-        screen.act { setColorMode(ColorMode.Track) }
+        screen.act { setView(ScheduleView.List) }
 
-        assertEquals(ColorMode.Kind, screen.content.colorMode)
+        assertEquals(ScheduleView.Calendar, screen.settings.settings.first().scheduleView)
         assertTrue(screen.content.lastChange is PickChange.Failed)
     }
 

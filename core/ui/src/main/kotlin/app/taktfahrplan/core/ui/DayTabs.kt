@@ -1,17 +1,21 @@
 package app.taktfahrplan.core.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -30,6 +34,7 @@ import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,18 +53,20 @@ import app.taktfahrplan.core.model.CongressDay
 
 /**
  * The days of the congress. The selected one is a filled tile, as rows and chips are. With [hits] each day also says how
- * many results a search has on it. The [marked] days have a dot, because something is planned on them.
+ * many results a search has on it. The [marked] days have a dot, because something is planned on them. No day is
+ * selected while a [CountTab] beside them is.
  */
 @Composable
 public fun DayTabs(
-    selected: CongressDay,
+    selected: CongressDay?,
     onSelect: (CongressDay) -> Unit,
     modifier: Modifier = Modifier,
     hits: Map<CongressDay, Int>? = null,
     marked: Set<CongressDay> = emptySet(),
 ) {
     SecondaryTabRow(
-        selectedTabIndex = selected.ordinal,
+        // Only the indicator needs it, and there is none.
+        selectedTabIndex = selected?.ordinal ?: 0,
         modifier = modifier,
         containerColor = Color.Transparent,
         indicator = {},
@@ -73,6 +80,29 @@ public fun DayTabs(
                 isMarked = day in marked,
                 onClick = { onSelect(day) },
             )
+        }
+    }
+}
+
+/**
+ * A tab beside the [DayTabs] for what belongs to no single day, with how much there is behind it. Screen readers say the
+ * [description] instead of the [label] and the [count].
+ */
+@Composable
+public fun CountTab(
+    label: String,
+    @DrawableRes icon: Int,
+    count: Int,
+    description: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TileTab(description, isSelected, isMarked = false, onClick, modifier) { color ->
+        ShrinkingText(label, color)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), color, contentDescription = null, Modifier.size(18.dp))
+            BasicText(count.toString(), style = MaterialTheme.typography.titleMedium, color = color)
         }
     }
 }
@@ -98,6 +128,27 @@ private fun DayTab(day: CongressDay, hits: Int?, isSelected: Boolean, isMarked: 
     val hitsText = hits?.let { pluralStringResource(R.plurals.day_hits, it, it) }
     val described = if (hitsText == null) date else stringResource(R.string.day_with_hits, date, hitsText)
     val description = if (isMarked) stringResource(R.string.day_with_plan, described) else described
+    TileTab(description, isSelected, isMarked, onClick) { color ->
+        val weekday = weekdayText(day.start)
+        if (hitsText == null) {
+            ShrinkingText(weekday, color)
+            BasicText(dayOfMonth(day.start), style = MaterialTheme.typography.titleMedium, color = color)
+        } else {
+            ShrinkingText("$weekday ${dayOfMonth(day.start)}", color)
+            ShrinkingText(hitsText, color)
+        }
+    }
+}
+
+@Composable
+private fun TileTab(
+    description: String,
+    isSelected: Boolean,
+    isMarked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (ColorProducer) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val isPressed by interactions.collectIsPressedAsState()
@@ -108,7 +159,7 @@ private fun DayTab(day: CongressDay, hits: Int?, isSelected: Boolean, isMarked: 
     Tab(
         selected = isSelected,
         onClick = onClick,
-        modifier = Modifier
+        modifier = modifier
             .padding(1.5f.dp)
             .graphicsLayer {
                 shape = RoundedCornerShape(corners.radius(size, this, selection.value, press.value))
@@ -126,16 +177,7 @@ private fun DayTab(day: CongressDay, hits: Int?, isSelected: Boolean, isMarked: 
             modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 4.dp).clearAndSetSemantics {},
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val weekday = weekdayText(day.start)
-            if (hitsText == null) {
-                ShrinkingText(weekday, textColor)
-                BasicText(dayOfMonth(day.start), style = MaterialTheme.typography.titleMedium, color = textColor)
-            } else {
-                ShrinkingText("$weekday ${dayOfMonth(day.start)}", textColor)
-                ShrinkingText(hitsText, textColor)
-            }
-        }
+        ) { content(textColor) }
     }
 }
 

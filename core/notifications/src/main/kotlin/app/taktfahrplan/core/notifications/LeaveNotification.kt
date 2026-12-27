@@ -11,15 +11,13 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.Metric
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.Way
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import app.taktfahrplan.core.model.berlinDate
+import app.taktfahrplan.core.ui.formatTime
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 import app.taktfahrplan.core.ui.R as UiR
 
 private const val REMINDER = "app.taktfahrplan.reminder"
-
-private val clockTime = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/Berlin"))
 
 /**
  * Shows reminders as Live Updates where the system and the visitor allow it, and as usual notifications elsewhere.
@@ -44,7 +42,7 @@ internal class SystemReminderNotifications(
         manager.activeNotifications.mapNotNull { it.notification.extras.getBundle(REMINDER)?.toReminder() }
 
     override fun show(reminder: Reminder, now: Instant, alert: Boolean, skipFailed: Boolean, scheduleFrom: Instant?): Boolean {
-        if (!manager.areNotificationsEnabled() || !manager.isReminderChannelOn) return false
+        if (!manager.canShow(REMINDER_CHANNEL)) return false
         manager.notify(reminder.code, build(reminder, now, alert, skipFailed, scheduleFrom))
         return true
     }
@@ -87,7 +85,7 @@ internal class SystemReminderNotifications(
     private fun publicVersion(reminder: Reminder, phase: Phase, target: Instant): Notification {
         val text = when (phase) {
             Phase.LeaveLater, Phase.StartsSoon -> reminder.headline(phase)
-            Phase.LeaveNow -> context.getString(R.string.reminder_leave_now)
+            Phase.LeaveNow -> context.getString(UiR.string.leave_now)
         }
         return NotificationCompat.Builder(context, REMINDER_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_walk)
@@ -110,7 +108,7 @@ internal class SystemReminderNotifications(
         if (phase == Phase.LeaveNow) setShortCriticalText(context.getString(R.string.reminder_chip_leave_now))
         if (Build.VERSION.SDK_INT >= 37) {
             // This style has no room for the text.
-            val leaveNow = if (phase == Phase.LeaveNow) context.getString(R.string.reminder_leave_now) else null
+            val leaveNow = if (phase == Phase.LeaveNow) context.getString(UiR.string.leave_now) else null
             joined(note, leaveNow, age).takeIf { it.isNotEmpty() }?.let(::setSubText)
             setStyle(metrics(reminder, phase, target))
         } else {
@@ -119,6 +117,7 @@ internal class SystemReminderNotifications(
         }
     }
 
+    /** Only two values, because the system cuts them off with three beside each other. The countdown already has the walk in it. */
     @RequiresApi(37)
     private fun metrics(reminder: Reminder, phase: Phase, target: Instant): NotificationCompat.MetricStyle {
         val label = if (phase == Phase.LeaveLater) R.string.reminder_metric_leave_in else R.string.reminder_metric_starts_in
@@ -127,20 +126,11 @@ internal class SystemReminderNotifications(
         reminder.place?.let {
             style.addMetric(Metric(Metric.FixedText(it), context.getString(R.string.reminder_metric_room)))
         }
-        reminder.walkMinutes?.let {
-            val unit = context.getString(R.string.reminder_metric_minutes)
-            val minutes = if (reminder.isEstimate) {
-                Metric.FixedText(context.getString(R.string.reminder_metric_about, it), unit)
-            } else {
-                Metric.FixedInt(it, unit)
-            }
-            style.addMetric(Metric(minutes, context.getString(R.string.reminder_metric_walk)))
-        }
         return style
     }
 
     private fun ageText(scheduleFrom: Instant, now: Instant): String {
-        val time = clockTime.format(scheduleFrom.toJavaInstant())
+        val time = formatTime(scheduleFrom)
         val isToday = scheduleFrom.berlinDate() == now.berlinDate()
         return context.getString(R.string.reminder_schedule_from, if (isToday) time else "${context.weekday(scheduleFrom)} $time")
     }
@@ -154,10 +144,10 @@ internal class SystemReminderNotifications(
     private fun Reminder.headline(phase: Phase): String = when (phase) {
         Phase.LeaveLater -> context.getString(
             if (isEstimate) R.string.reminder_leave_at_about else R.string.reminder_leave_at,
-            clockTime.format((leaveAt ?: start).toJavaInstant()),
+            formatTime(leaveAt ?: start),
         )
-        Phase.LeaveNow -> context.getString(R.string.reminder_leave_now_starts_at, clockTime.format(start.toJavaInstant()))
-        Phase.StartsSoon -> context.getString(R.string.reminder_starts_at, clockTime.format(start.toJavaInstant()))
+        Phase.LeaveNow -> context.getString(R.string.reminder_leave_now_starts_at, formatTime(start))
+        Phase.StartsSoon -> context.getString(R.string.reminder_starts_at, formatTime(start))
     }
 
     private fun skip(reminder: Reminder): NotificationCompat.Action {

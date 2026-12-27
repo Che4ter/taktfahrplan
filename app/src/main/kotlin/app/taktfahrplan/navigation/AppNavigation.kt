@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.inset
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,11 +39,14 @@ import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import app.taktfahrplan.AppContainer
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.StorageException
 import app.taktfahrplan.core.designsystem.ProvideOpenSheets
 import app.taktfahrplan.core.designsystem.detailPane
+import app.taktfahrplan.core.designsystem.hasOnePane
+import app.taktfahrplan.core.designsystem.isLowWindow
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.designsystem.rememberSheetStrategy
@@ -59,10 +61,11 @@ import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
 import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
+import app.taktfahrplan.core.ui.LocalOpenEvent
 import app.taktfahrplan.core.ui.LocalPickMessages
 import app.taktfahrplan.core.ui.LocalShowWay
 import app.taktfahrplan.core.ui.PickMessages
-import app.taktfahrplan.wayIntent
+import app.taktfahrplan.rememberShowWay
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -113,11 +116,16 @@ private fun RememberShownChanges(planNews: PlanNewsRepository, showsPlan: Boolea
     }
 }
 
-/** A bar up to medium width, which leaves two panes their room, and a rail beyond it. */
+/**
+ * A bar up to medium width, which leaves two panes their room, and a rail beyond it. Also a rail on a phone on its side,
+ * where a bar would take a fifth of the height.
+ */
 @Composable
 private fun navigationSuiteType(): NavigationSuiteType {
     val windowInfo = currentWindowAdaptiveInfoV2()
     return when {
+        isLowWindow() && windowInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND) ->
+            NavigationSuiteType.WideNavigationRailCollapsed
         windowInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND) ->
             NavigationSuiteScaffoldDefaults.navigationSuiteType(windowInfo)
         // Large text does not fit beside the icon.
@@ -181,18 +189,21 @@ private fun Screens(container: AppContainer, navigator: Navigator) {
         featureEntries(container, navigator)
         importEntries(container, navigator)
     }
+    val hasOnePane = hasOnePane()
+    // After the phone was turned upright.
+    LaunchedEffect(hasOnePane, navigator) { if (hasOnePane) navigator.closeEventsOutOfSight() }
     val motion = rememberScreenMotion()
     val sceneState = rememberSceneState(
-        entries = navigator.entries { destination, key -> screens(key).placedIn(destination, key) },
+        entries = navigator.entries { destination, key, isOverPage -> screens(key).placedIn(destination, key, isOverPage) },
         sceneStrategies = listOf(rememberSheetStrategy(), rememberListDetailStrategy()),
         onBack = navigator::goBack,
     )
     val backState = rememberNavigationEventState(sceneState)
     NavigationBackHandler(sceneState, backState, onBackCompleted = navigator::goBack)
-    val context = LocalContext.current
     CompositionLocalProvider(
         LocalPickMessages provides viewModel<RetainedMessages>().messages,
-        LocalShowWay provides { way -> context.startActivity(wayIntent(context, way)) },
+        LocalOpenEvent provides (navigator.backStack.last() as? EventKey)?.sessionId,
+        LocalShowWay provides rememberShowWay(container.data.settingsRepository),
     ) {
         ProvideOpenSheets(sceneState) {
             NavDisplay(
@@ -217,20 +228,30 @@ private const val DESTINATION = "app.taktfahrplan.destination"
 
 /**
  * Marks an entry with the [destination] it is open in. The same event can be open in two of them,
- * and each needs its own state and its own pair of panes.
+ * and each needs its own state and its own pair of panes. One [isOverPage] fills the window, because no list is beside it.
  */
-internal fun NavEntry<NavKey>.placedIn(destination: TopLevelDestination, key: NavKey): NavEntry<NavKey> = NavEntry(
+internal fun NavEntry<NavKey>.placedIn(
+    destination: TopLevelDestination,
+    key: NavKey,
+    isOverPage: Boolean = false,
+): NavEntry<NavKey> = NavEntry(
     key = key,
     contentKey = "$destination/$contentKey",
-    metadata = metadata + paneOf(key, destination) + (DESTINATION to destination),
+    metadata = metadata + paneOf(key, destination, isOverPage) + (DESTINATION to destination),
 ) { Content() }
 
-private fun paneOf(key: NavKey, destination: TopLevelDestination): Map<String, Any> = when (key as TaktfahrplanKey) {
-    NowKey, ScheduleKey, PlanKey, is ShortlistKey -> listPane(destination) { NoEventSelected() }
-    is EventKey -> detailPane(destination) + sheet()
-    is ImportKey -> emptyMap()
-    ImportSourceKey, SettingsKey, LicensesKey -> emptyMap()
+private fun paneOf(key: NavKey, destination: TopLevelDestination, isOverPage: Boolean): Map<String, Any> = when {
+    (key as TaktfahrplanKey).isList -> listPane(destination) { NoEventSelected() }
+    key is EventKey -> if (isOverPage) sheet() else detailPane(destination) + sheet()
+    else -> emptyMap()
 }
+
+/** Whether an event can stand beside it. */
+internal val TaktfahrplanKey.isList: Boolean
+    get() = when (this) {
+        NowKey, ScheduleKey, PlanKey, is ShortlistKey -> true
+        is EventKey, is ImportKey, ImportSourceKey, SettingsKey, LicensesKey -> false
+    }
 
 internal val Scene<NavKey>.destination: TopLevelDestination
     get() = entries.last().metadata.getValue(DESTINATION) as TopLevelDestination

@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.speakerNames
 import app.taktfahrplan.core.ui.R
 import app.taktfahrplan.core.ui.berlin
 import app.taktfahrplan.core.ui.isHubUrl
@@ -36,7 +37,7 @@ public data class SessionToShare(
 /** This session, which takes place in [room], as others get to know it. */
 public fun Session.toShare(room: Room?): SessionToShare = SessionToShare(
     title = title,
-    speakers = speakers.joinToString().ifEmpty { null },
+    speakers = speakerNames(),
     start = start,
     end = end,
     room = room,

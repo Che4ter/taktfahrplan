@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.model
 
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -7,11 +8,14 @@ import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atTime
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
-import kotlin.time.Instant
+import kotlinx.datetime.toLocalDateTime
 
 internal val berlin = TimeZoneContext.System.get("Europe/Berlin")
 
 internal const val DAY_STARTS_AT_HOUR = 6
+
+/** The date in Berlin. */
+public fun Instant.berlinDate(): LocalDate = toLocalDateTime(berlin).date
 
 /** A day of the congress. It runs from 06:00 to 06:00 Berlin time, so the night belongs to the day before. */
 public enum class CongressDay(date: LocalDate) {

@@ -17,4 +17,10 @@
     <string name="reminder_permission_reason">Taktfahrplan can tell you when it is time to leave for the events you are going to, and needs your permission for that. You can also turn reminders on later in the settings.</string>
     <string name="reminder_permission_allow">Allow</string>
     <string name="reminder_permission_decline">Not now</string>
+
+    <!-- Before the first way, if Congress Navi is not installed. The title is the name of that app. -->
+    <string name="navi_title">Congress Navi</string>
+    <string name="navi_reason">Congress Navi is our other app. It shows the way on the map of the venue and knows where you are. Without it the place opens in c3nav.</string>
+    <string name="navi_download">Download</string>
+    <string name="navi_decline">Open c3nav</string>
 </resources>

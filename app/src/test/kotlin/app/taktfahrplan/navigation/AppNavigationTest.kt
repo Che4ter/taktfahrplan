@@ -41,9 +41,9 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isOn
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -82,6 +82,7 @@ import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
+import app.taktfahrplan.core.navigation.SettingsKey
 import app.taktfahrplan.core.navigation.ShortlistKey
 import app.taktfahrplan.core.navigation.TaktfahrplanKey
 import app.taktfahrplan.core.testing.FakeClock
@@ -140,7 +141,8 @@ class AppNavigationTest {
     }
 
     @Test
-    fun navigation_topLevelSwitch_keepsBackStack() {
+    @Config(qualifiers = "w600dp-h960dp-320dpi")
+    fun navigation_topLevelSwitch_keepsTheEventBesideTheList() {
         showApp()
         open(from = ScheduleKey, to = event)
         assertScreen("Event")
@@ -154,6 +156,7 @@ class AppNavigationTest {
     }
 
     @Test
+    @Config(qualifiers = "w600dp-h960dp-320dpi")
     fun navigation_processDeath_restoresEveryBackStack() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { App() }
@@ -468,7 +471,7 @@ class AppNavigationTest {
     }
 
     private fun rotate(activity: ActivityController<MainActivity>) {
-        RuntimeEnvironment.setQualifiers("w891dp-h411dp-land-420dpi")
+        RuntimeEnvironment.setQualifiers("w960dp-h600dp-land-420dpi")
         activity.recreate()
         composeRule.waitForIdle()
     }
@@ -517,7 +520,7 @@ class AppNavigationTest {
         val content = @Composable {
             navigator = rememberNavigator()
             NavDisplay(
-                entries = navigator.entries { destination, key ->
+                entries = navigator.entries { destination, key, _ ->
                     NavEntry(key) {
                         val name = "$destination $key"
                         viewModel { ProbeViewModel(name, cleared).also { created += name } }
@@ -584,6 +587,20 @@ class AppNavigationTest {
         click(hasContentDescription("Back"))
 
         assertScreen("My day")
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h960dp-320dpi")
+    fun navigation_twoPanesEventOverTheSettings_fillsTheWindowAndGoesBack() {
+        showApp()
+        open(from = ScheduleKey, to = SettingsKey)
+        composeRule.runOnIdle { navigator.openEvent(event) }
+
+        assertScreen("Event")
+        screen("Schedule").assertDoesNotExist()
+        click(hasContentDescription("Back"))
+
+        assertScreen("Settings")
     }
 
     @Test
@@ -742,7 +759,7 @@ class AppNavigationTest {
         composeRule.setContent {
             navigator = rememberNavigator()
             NavDisplay(
-                entries = navigator.entries { destination, key ->
+                entries = navigator.entries { destination, key, _ ->
                     NavEntry(key, contentKey = "$destination") {
                         var taps by rememberSaveable { mutableIntStateOf(0) }
                         Text("$destination $taps", Modifier.clickable { taps++ })
@@ -783,6 +800,14 @@ class AppNavigationTest {
     fun appNavigation_germanFontScale200() {
         showApp()
         listOf("Jetzt", "Programm", "Mein Tag").forEach(::assertLabelFits)
+        capture()
+    }
+
+    /** The rail and the calendar share the height that a bar and a second pane would take. */
+    @Test
+    @Config(qualifiers = "+de-w891dp-h411dp-land-420dpi")
+    fun appNavigation_phoneOnItsSide() {
+        showApp()
         capture()
     }
 

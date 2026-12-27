@@ -60,9 +60,10 @@ import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.start
-import app.taktfahrplan.core.ui.WithDepartureBadge
 import app.taktfahrplan.core.model.title
+import app.taktfahrplan.core.ui.WithDepartureBadge
 import app.taktfahrplan.core.ui.changeText
+import app.taktfahrplan.core.ui.durationText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.hallName
 import app.taktfahrplan.core.ui.placeText
@@ -71,6 +72,7 @@ import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.titleText
+import app.taktfahrplan.core.ui.widthOf
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant

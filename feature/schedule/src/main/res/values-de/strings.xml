@@ -18,10 +18,6 @@
     <string name="now">Jetzt</string>
     <!-- Read out for the same button, which would otherwise sound like the Now tab of the app -->
     <string name="now_description">Jetzt, zu den laufenden Events</string>
-    <!-- Switch for what the colours stand for, followed by its state Kind or Track -->
-    <string name="color_by">Farben nach Art oder Track</string>
-    <string name="color_by_kind">Art</string>
-    <string name="color_by_track">Track</string>
     <!-- Read out for a chip: the kind or track, then the number of its sessions -->
     <plurals name="topic_count">
         <item quantity="one">%1$s, %2$d Event</item>

@@ -34,7 +34,7 @@ internal class SystemNotificationAccess(private val context: Context) : Notifica
 
     override fun current(): NotificationState = NotificationState(
         onlyRemindersOff = manager.areNotificationsEnabled() && !manager.isReminderChannelOn,
-        allowed = manager.areNotificationsEnabled() && manager.isReminderChannelOn,
+        allowed = manager.canShow(REMINDER_CHANNEL),
         liveUpdates = if (hasLiveUpdates) canPromote() else null,
     )
 

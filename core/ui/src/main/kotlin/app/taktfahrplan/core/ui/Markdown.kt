@@ -47,7 +47,7 @@ public fun markdown(text: String): AnnotatedString = buildAnnotatedString {
  * Whether [url] is a complete `http` or `https` address, the only kind a text of the schedule may open.
  * Addresses that can pretend to lead somewhere else, with a user name or invisible characters, are not.
  */
-public fun isWebUrl(url: String): Boolean {
+internal fun isWebUrl(url: String): Boolean {
     val host = webSchemes.firstOrNull { url.startsWith(it, ignoreCase = true) }?.length ?: return false
     return host < url.length && (url[host].isLetterOrDigit() || url[host] == '[') &&
         '@' !in url.substring(host).substringBefore('/') &&

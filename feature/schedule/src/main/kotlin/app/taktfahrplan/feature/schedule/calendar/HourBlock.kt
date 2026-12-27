@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.PAST_FADE
 import app.taktfahrplan.core.model.CalendarGroup
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.ui.formatTime
@@ -101,7 +102,7 @@ internal data class HourEvent(val row: ScheduleRow, val icon: Int, val accent: C
 /** The colours of an hour. They are those of its most frequent topic, which has [accent], and stronger with a larger [count]. */
 internal class CrowdColors(accent: Color, count: Int, isPast: Boolean, scheme: ColorScheme) {
     private val strength = (LEAST_STRENGTH + count * STRENGTH_PER_SESSION).coerceAtMost(HIGHEST_STRENGTH)
-    private val fading = if (isPast) PAST else 0f
+    private val fading = if (isPast) PAST_FADE else 0f
 
     /** Below [number] alone. */
     val bar: Color = lerp(lerp(scheme.surface, accent, strength), scheme.surface, fading)
@@ -143,7 +144,9 @@ internal class HourPainter(
     private val titleStyles = events.map { (row) -> style.title.copy(localeList = row.languages.firstOrNull()?.let { LocaleList(it) }) }
 
     private var width = 0
-    private var needs: List<Int> = emptyList()
+
+    /** How many lines each title needs in this [width]. Only known once all of them can be shown. */
+    private var needs: List<Int>? = null
     private var plan: HourText? = null
 
     /** The laid out texts in the order from top to bottom, the last one tells what is missing if [HourText.more] is set. */
@@ -193,9 +196,10 @@ internal class HourPainter(
         if (newWidth != width) {
             width = newWidth
             plan = null
-            needs = texts.zip(titleStyles) { text, title -> style.measure(text, title, width, MOST_LINES).lineCount }
+            needs = null
         }
-        val newPlan = hourText(linesIn(height, style.lineHeight), needs)
+        val room = linesIn(height, style.lineHeight)
+        val newPlan = if (texts.size > room) hourText(room, texts.map { 1 }) else hourText(room, needs ?: measureTitles())
         if (newPlan != plan) {
             plan = newPlan
             lines = newPlan.titles.mapIndexed { index, count -> style.measure(texts[index], titleStyles[index], width, count) } +
@@ -203,6 +207,9 @@ internal class HourPainter(
         }
         return lines.isNotEmpty()
     }
+
+    private fun measureTitles(): List<Int> =
+        texts.zip(titleStyles) { text, title -> style.measure(text, title, width, MOST_LINES).lineCount }.also { needs = it }
 
     private val iconWidth = style.iconSize + with(style.density) { 4.dp.toPx() }
 

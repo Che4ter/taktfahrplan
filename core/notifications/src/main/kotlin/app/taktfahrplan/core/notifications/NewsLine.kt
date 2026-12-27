@@ -6,19 +6,17 @@ import android.os.Bundle
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import app.taktfahrplan.core.model.berlinDate
+import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.core.ui.weekdayText
 import kotlin.time.Instant
-import kotlin.time.toJavaInstant
+import app.taktfahrplan.core.ui.R as UiR
 
 private const val IDS = "app.taktfahrplan.news.ids"
 private const val TITLES = "app.taktfahrplan.news.titles"
 private const val WHATS = "app.taktfahrplan.news.whats"
 private const val CANCELLED = "app.taktfahrplan.news.cancelled"
 private const val RENAMED = "app.taktfahrplan.news.renamed"
-
-private val berlin = ZoneId.of("Europe/Berlin")
-private val clockTime = DateTimeFormatter.ofPattern("HH:mm").withZone(berlin)
 
 /** What a notification says about one session. */
 internal data class NewsLine(
@@ -50,31 +48,31 @@ internal fun UnseenChange.toLine(context: Context): NewsLine {
 }
 
 private fun Context.newsText(unseen: UnseenChange): String? = when (val change = unseen.change) {
-    is PlanChange.Cancelled -> getString(R.string.changes_cancelled)
-    is PlanChange.Reinstated -> joined(getString(R.string.changes_reinstated), timeText(change.start), unseen.place)
+    is PlanChange.Cancelled -> getString(UiR.string.session_cancelled)
+    is PlanChange.Reinstated -> joined(getString(UiR.string.change_reinstated), formatTime(change.start), unseen.place)
     is PlanChange.Moved -> {
-        val time = timeText(change.newStart)
+        val time = formatTime(change.newStart)
         val isOnlyEnd = change.newStart == change.oldStart
         val day = if (change.oldStart.berlinDate() == change.newStart.berlinDate()) null else weekday(change.newStart)
         when {
             unseen.isTakenBack -> joined(
                 when {
-                    isOnlyEnd -> getString(R.string.changes_end_back, timeText(change.newEnd))
-                    day == null -> getString(R.string.changes_moved_back, time)
+                    isOnlyEnd -> getString(UiR.string.change_end_back, formatTime(change.newEnd))
+                    day == null -> getString(UiR.string.change_moved_back, time)
                     else -> getString(R.string.changes_moved_back_day, day, time)
                 },
                 unseen.place.takeIf { change.place != null },
             )
             isOnlyEnd ->
-                getString(R.string.changes_moved, joined(getString(R.string.changes_range, time, timeText(change.newEnd)), unseen.place))
+                getString(R.string.changes_moved, joined(getString(UiR.string.time_range, time, formatTime(change.newEnd)), unseen.place))
             else -> getString(R.string.changes_moved, joined(listOfNotNull(day, time).joinToString(" "), unseen.place))
         }
     }
     is PlanChange.RoomChanged -> {
         val place = unseen.place
         when {
-            unseen.isTakenBack -> joined(getString(R.string.changes_place_back), place)
-            place == null -> getString(R.string.changes_place)
+            unseen.isTakenBack -> joined(getString(UiR.string.change_place_back), place)
+            place == null -> getString(UiR.string.change_place)
             else -> getString(R.string.changes_place_now, place)
         }
     }
@@ -84,12 +82,7 @@ private fun Context.newsText(unseen: UnseenChange): String? = when (val change =
 
 private fun joined(vararg parts: String?): String = parts.filterNotNull().joinToString()
 
-private fun timeText(instant: Instant): String = clockTime.format(instant.toJavaInstant())
-
-internal fun Context.weekday(instant: Instant): String =
-    DateTimeFormatter.ofPattern("ccc", resources.configuration.locales[0]).withZone(berlin).format(instant.toJavaInstant())
-
-internal fun Instant.berlinDate() = toJavaInstant().atZone(berlin).toLocalDate()
+internal fun Context.weekday(instant: Instant): String = weekdayText(instant, resources.configuration.locales[0])
 
 /** For the extras of a notification, so that it can change also after a restart of the app. */
 internal fun List<NewsLine>.toBundle(): Bundle = Bundle().also { bundle ->

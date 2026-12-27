@@ -19,6 +19,8 @@ internal sealed interface PlanUiState {
 
     data class Content(
         val day: CongressDay,
+        /** The current time if [day] is today, else `null`. */
+        val now: Instant?,
         /** The days with something at a fixed time. */
         val plannedDays: Set<CongressDay>,
         /** What changed about the plan since the visitor looked at it, from all days, ordered by start. */

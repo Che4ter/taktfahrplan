@@ -17,7 +17,6 @@ import app.taktfahrplan.core.data.SettingsRepository
 import app.taktfahrplan.core.data.WhatsNext
 import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.model.CalendarGroup
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -159,8 +158,6 @@ class ScheduleViewModel(
     internal fun toggleHall(group: CalendarGroup) = change { it.copy(unfolded = it.unfolded.toggled(group)) }
 
     internal fun toggleEarlier() = change { it.copy(showEarlier = !it.showEarlier) }
-
-    internal fun setColorMode(mode: ColorMode) = store { it.copy(colorMode = mode) }
 
     private fun store(edit: (Settings) -> Settings) {
         viewModelScope.launch { picks.attempt { settingsRepository.update(edit) } }

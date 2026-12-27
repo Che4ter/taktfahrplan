@@ -87,7 +87,7 @@ class NowNavigationTest {
         assertTrue(position > 0)
         assertEquals(position, scrollPosition())
 
-        rotate(activity, "w891dp-h411dp-land-420dpi")
+        rotate(activity, "w960dp-h600dp-land-420dpi")
         assertTrue(scrollPosition() > 0)
         rotate(activity, "w411dp-h891dp-port-420dpi")
         composeRule.onNodeWithText("Running now").assertIsDisplayed()

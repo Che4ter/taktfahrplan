@@ -192,6 +192,18 @@ class NavigatorTest {
         assertEquals(listOf(ScheduleKey), navigator.backStack)
     }
 
+    @Test
+    fun closeEventsOutOfSight_eventsInTwoDestinations_leavesTheOneInView() {
+        navigator.navigate(from = ScheduleKey, to = eventA)
+        navigator.select(TopLevelDestination.Plan)
+        navigator.navigate(from = PlanKey, to = eventB)
+        navigator.closeEventsOutOfSight()
+
+        assertEquals(listOf(PlanKey, eventB), navigator.backStack)
+        navigator.select(TopLevelDestination.Schedule)
+        assertEquals(listOf(ScheduleKey), navigator.backStack)
+    }
+
     /** Beside the list on a large screen, where the bar stays in reach. */
     @Test
     fun select_eventOpen_keepsIt() {

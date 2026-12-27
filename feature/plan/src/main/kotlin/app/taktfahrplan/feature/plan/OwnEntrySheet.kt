@@ -87,7 +87,7 @@ internal fun OwnEntrySheet(
     // What the sheet was opened with. The next day can begin in the meantime, and the plan then shows that one.
     val openedDay = rememberSaveable { day }
     val openedEntry = rememberSaveable { entry?.id ?: NEW_ENTRY }
-    ContentSheet(sheet, onClosed) {
+    ContentSheet(sheet, onClosed, staysOverEvent = true) {
         OwnEntryForm(
             input = input,
             entryId = openedEntry.takeIf { it != NEW_ENTRY },

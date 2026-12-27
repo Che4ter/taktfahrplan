@@ -218,6 +218,20 @@ class GithubAppUpdatesTest {
     }
 
     @Test
+    fun checkIfDue_afterASearchWithoutResult_noLongerSaysSo() {
+        server.enqueue(MockResponse(body = manifest("5", "0.0.5")))
+        updates.searchNow()
+        runBlocking { updates.awaitIdle() }
+        assertEquals(UpdateSearch.UpToDate, stateWhen { true }.search)
+
+        clock.advanceBy(1.hours)
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
+        updates.checkIfDue()
+
+        assertEquals(UpdateSearch.None, stateWhen { it.offer?.versionName == "0.0.7" }.search)
+    }
+
+    @Test
     fun searchNow_turnedOff_contactsNobody() {
         updates.setEnabled(false)
         stateWhen { !it.enabled }

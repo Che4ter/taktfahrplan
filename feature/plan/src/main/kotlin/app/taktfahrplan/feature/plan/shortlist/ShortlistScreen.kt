@@ -53,15 +53,15 @@ import app.taktfahrplan.core.ui.EmptyState
 import app.taktfahrplan.core.ui.EmptyStateButton
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
-import app.taktfahrplan.core.ui.R as UiR
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.sessionColors
 import app.taktfahrplan.core.ui.sessionIcon
 import app.taktfahrplan.core.ui.trackName
+import app.taktfahrplan.core.ui.widthOf
 import app.taktfahrplan.feature.plan.R
-import app.taktfahrplan.feature.plan.widthOf
+import app.taktfahrplan.core.ui.R as UiR
 
 @Composable
 internal fun ShortlistScreen(
@@ -275,9 +275,9 @@ private fun VoteButton(vote: Vote, label: String, isIconAbove: Boolean, onClick:
 @get:StringRes
 internal val Vote.label: Int
     get() = when (this) {
-        Vote.No -> R.string.shortlist_no
-        Vote.Maybe -> R.string.shortlist_maybe
-        Vote.Going -> R.string.shortlist_going
+        Vote.No -> UiR.string.pick_no
+        Vote.Maybe -> UiR.string.pick_maybe
+        Vote.Going -> UiR.string.pick_going
         Vote.Skip -> R.string.shortlist_skip
     }
 

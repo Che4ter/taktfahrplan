@@ -55,6 +55,7 @@
     <string name="settings_navi">Standort aus Congress Navi</string>
     <string name="settings_navi_details">Weiss Congress Navi, wo du bist, zählen die Wege von dort. Das bleibt auf diesem Handy und wird nicht gespeichert.</string>
     <string name="settings_navi_missing">Congress Navi ist nicht installiert</string>
+    <string name="settings_navi_download">Herunterladen</string>
 
     <string name="settings_updates">Updates</string>
 

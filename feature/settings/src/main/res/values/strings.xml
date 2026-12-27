@@ -58,6 +58,7 @@
     <string name="settings_navi">Position from Congress Navi</string>
     <string name="settings_navi_details">If Congress Navi knows where you are, walking times start there. That stays on this phone and is not stored.</string>
     <string name="settings_navi_missing">Congress Navi is not installed</string>
+    <string name="settings_navi_download">Download</string>
 
     <string name="settings_updates">Updates</string>
 

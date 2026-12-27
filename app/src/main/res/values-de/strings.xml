@@ -17,4 +17,10 @@
     <string name="reminder_permission_reason">Taktfahrplan kann dir sagen, wann du zu den Events losmusst, bei denen du dabei bist, und braucht dafür deine Erlaubnis. Du kannst Erinnerungen auch später in den Einstellungen einschalten.</string>
     <string name="reminder_permission_allow">Erlauben</string>
     <string name="reminder_permission_decline">Jetzt nicht</string>
+
+    <!-- Before the first way, if Congress Navi is not installed. The title is the name of that app. -->
+    <string name="navi_title">Congress Navi</string>
+    <string name="navi_reason">Congress Navi ist unsere andere App. Sie zeigt den Weg auf der Karte und weiss, wo du bist. Ohne sie öffnet sich der Ort in c3nav.</string>
+    <string name="navi_download">Herunterladen</string>
+    <string name="navi_decline">c3nav öffnen</string>
 </resources>

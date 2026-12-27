@@ -22,6 +22,7 @@ import app.taktfahrplan.core.model.departureAt
 import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.model.reachable
 import app.taktfahrplan.core.model.roomId
+import app.taktfahrplan.core.model.speakerNames
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.model.wayTo
@@ -110,8 +111,6 @@ private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: 
         way = wayTo(rooms[item.roomId]),
     )
 }
-
-private fun Session.speakerNames(): String? = speakers.joinToString().ifEmpty { null }
 
 /** Finds what the visitor can join, or why there is nothing. */
 private class Search(

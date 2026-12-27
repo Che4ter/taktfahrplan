@@ -25,4 +25,6 @@ public data class Settings(
     val scheduleView: ScheduleView = ScheduleView.Calendar,
     /** Whether the visitor has seen or used the gestures that plan a session. */
     val pickHintShown: Boolean = false,
+    /** Whether the visitor was told about Congress Navi, the other app that shows ways. */
+    val naviSuggested: Boolean = false,
 )

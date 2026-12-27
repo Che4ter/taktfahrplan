@@ -42,6 +42,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanPalette
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.ui.dayText
+import app.taktfahrplan.core.ui.durationText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.spokenPlace
@@ -237,9 +238,12 @@ private fun NextCard(state: NextUpWidgetState.Next, isWide: Boolean) {
     }
 }
 
-private val OutlineWidth = 2.dp
+private val StripeWidth = 4.dp
 
-/** What [isMaybe] has only an outline, as in the app, and says it in words too. */
+/**
+ * Yellow only as a stripe, so that the next event stands out. What [isMaybe] has no surface of its own, and says it in
+ * words too.
+ */
 @Composable
 private fun EventRow(event: WidgetEvent, isMaybe: Boolean, isWide: Boolean) {
     val colors = LocalColors.current
@@ -249,45 +253,33 @@ private fun EventRow(event: WidgetEvent, isMaybe: Boolean, isWide: Boolean) {
                 Text(formatTime(event.start), style = typography.titleSmall.inWidget(colors.text))
                 Text(formatTime(event.end), style = typography.bodySmall.inWidget(colors.textVariant))
             }
-            Spacer(GlanceModifier.width(8.dp))
+            Spacer(GlanceModifier.width(TimeSpace))
         }
-        if (isMaybe) {
-            // There are no borders here, so a smaller surface lies on a larger one.
-            Box(
-                GlanceModifier
-                    .defaultWeight()
-                    .background(colors.planOutline)
-                    .cornerRadius(TaktfahrplanPalette.rowRadius)
-                    .padding(OutlineWidth),
-            ) {
-                Column(
-                    GlanceModifier
-                        .fillMaxWidth()
-                        .background(colors.background)
-                        .cornerRadius(TaktfahrplanPalette.rowRadius - OutlineWidth)
-                        .padding(horizontal = 10.dp - OutlineWidth, vertical = 7.dp - OutlineWidth),
-                ) {
+        val surface = if (isMaybe) colors.background else colors.card
+        // Nothing here can be as high as the texts beside it, so the stripe is what the texts leave of a surface below
+        // them. It ends before the corners at the end, where it would shine through.
+        Box(
+            GlanceModifier
+                .defaultWeight()
+                .background(surface)
+                .cornerRadius(TaktfahrplanPalette.rowRadius)
+                .padding(end = RowPadding),
+        ) {
+            Box(GlanceModifier.fillMaxWidth().background(colors.planOutline).padding(start = StripeWidth)) {
+                Column(GlanceModifier.fillMaxWidth().background(surface).padding(start = RowPadding, top = 7.dp, bottom = 7.dp)) {
                     Text(event.title, style = typography.titleSmall.inWidget(colors.text), maxLines = TITLE_LINES)
-                    val place = stringResource(R.string.widget_time_place, stringResource(UiR.string.pick_maybe), placeOf(event))
-                    val detail = if (isWide) place else stringResource(R.string.widget_time_place, formatTime(event.start), place)
+                    val place = placeOf(event)
+                    val state = if (isMaybe) stringResource(R.string.widget_time_place, stringResource(UiR.string.pick_maybe), place) else place
+                    val detail = if (isWide) state else stringResource(R.string.widget_time_place, formatTime(event.start), state)
                     Detail(detail, colors.textVariant)
                 }
-            }
-        } else {
-            Column(
-                GlanceModifier
-                    .defaultWeight()
-                    .background(colors.plan)
-                    .cornerRadius(TaktfahrplanPalette.rowRadius)
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-            ) {
-                Text(event.title, style = typography.titleSmall.inWidget(colors.onPlan), maxLines = TITLE_LINES)
-                if (isWide) Detail(placeOf(event)) else TimeAndPlace(event)
             }
         }
     }
 }
 
+private val RowPadding = 10.dp
+private val TimeSpace = 8.dp
 private val TimeWidth = 44.dp
 
 @Composable
@@ -297,8 +289,8 @@ private fun Free(time: Duration, isWide: Boolean) {
         modifier = GlanceModifier
             .fillMaxWidth()
             .clickable(actionStartActivity(LocalLinks.current.now()))
-            .padding(start = if (isWide) TimeWidth + 18.dp else 10.dp, top = 8.dp, bottom = 8.dp),
-        style = typography.titleSmall.inWidget(LocalColors.current.textVariant),
+            .padding(start = StripeWidth + RowPadding + if (isWide) TimeWidth + TimeSpace else 0.dp, top = 2.dp, bottom = 2.dp),
+        style = typography.bodySmall.inWidget(LocalColors.current.textVariant),
     )
 }
 
@@ -354,7 +346,7 @@ private fun badgeLabel(lead: Lead): String = stringResource(
     when (lead) {
         is Lead.LeaveAt -> if (lead.isEstimate) R.string.widget_badge_leave_about else R.string.widget_badge_leave
         is Lead.StartsAt -> R.string.widget_badge_starts
-        is Lead.RunningSince -> R.string.widget_badge_running
+        is Lead.RunningSince -> UiR.string.badge_running_before
     },
 )
 
@@ -535,15 +527,6 @@ private fun messageText(state: NextUpWidgetState.NothingNext): String = when (st
     Reason.AfterCongress -> stringResource(R.string.widget_congress_after)
     Reason.NoSchedule -> stringResource(R.string.widget_no_schedule)
     Reason.Unreadable -> stringResource(R.string.widget_plan_unreadable)
-}
-
-@Composable
-private fun durationText(duration: Duration): String = duration.toComponents { hours, minutes, _, _ ->
-    when {
-        hours == 0L -> stringResource(R.string.widget_minutes, minutes)
-        minutes == 0 -> stringResource(R.string.widget_hours, hours)
-        else -> stringResource(R.string.widget_hours_minutes, hours, minutes)
-    }
 }
 
 /** The surface of the whole widget. With its own corners the launcher does not cut larger ones. */

@@ -140,13 +140,13 @@ class PlanTimelineTest {
     }
 
     @Test
-    fun timeline_gap_startsAtFortyMinutes() {
+    fun timeline_gap_startsAtThirtyMinutes() {
         val before = own(1, "15:00", "16:00")
-        val short = own(2, "16:39", "17:00")
-        val long = own(3, "17:40", "18:00")
+        val short = own(2, "16:29", "17:00")
+        val long = own(3, "17:30", "18:00")
 
         assertEquals(
-            listOf(Single(before), Single(short), Gap(at("17:00"), at("17:40"), emptyList()), Single(long)),
+            listOf(Single(before), Single(short), Gap(at("17:00"), at("17:30"), emptyList()), Single(long)),
             timeline(listOf(before, short, long)),
         )
     }
@@ -222,7 +222,7 @@ class PlanTimelineTest {
     fun timeline_gapMostlyOrFullyPast_isDropped() {
         val items = listOf(own(1, "15:00", "16:00"), own(2, "18:00", "19:00"))
 
-        assertEquals(items.map(::Single), timeline(items, now = "17:21"))
+        assertEquals(items.map(::Single), timeline(items, now = "17:31"))
         assertEquals(items.map(::Single), timeline(items, now = "20:00"))
     }
 
@@ -319,13 +319,13 @@ class PlanTimelineTest {
     }
 
     @Test
-    fun timeline_fortyMinutesLeftAfterNow_isStillAGap() {
+    fun timeline_thirtyMinutesLeftAfterNow_isStillAGap() {
         val items = listOf(own(1, "15:00", "16:00"), own(2, "18:00", "19:00"))
         val candidates = listOf(session("x", "17:30", "18:00"))
 
-        val gaps = timeline(items, candidates, now = "17:20").filterIsInstance<Gap>()
+        val gaps = timeline(items, candidates, now = "17:30").filterIsInstance<Gap>()
 
-        assertEquals(listOf(Gap(at("17:20"), at("18:00"), listOf(SessionId("x")))), gaps)
+        assertEquals(listOf(Gap(at("17:30"), at("18:00"), listOf(SessionId("x")))), gaps)
     }
 
     @Test

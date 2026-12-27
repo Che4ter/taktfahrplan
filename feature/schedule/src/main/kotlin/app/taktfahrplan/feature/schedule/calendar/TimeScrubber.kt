@@ -159,7 +159,7 @@ private fun Strip(
     )
 }
 
-private fun Float.roundTo(step: Int): Float = (this / step).roundToInt() * step.toFloat()
+internal fun Float.roundTo(step: Int): Float = (this / step).roundToInt() * step.toFloat()
 
 /** A finger on the strip. Inside of what is in view it holds on to that, elsewhere the view jumps to it. */
 internal class Scrub(

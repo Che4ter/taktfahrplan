@@ -343,12 +343,13 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun settingsScreen_withoutNavi_saysSo() {
+    fun settingsScreen_withoutNavi_saysSoAndOffersIt() {
         show(content)
 
         composeRule.onNodeWithText("Position from Congress Navi").performScrollTo().performClick()
 
         composeRule.onNodeWithText("Congress Navi is not installed").assertIsDisplayed()
+        composeRule.onNodeWithText("Download").assertIsDisplayed()
     }
 
     @Test

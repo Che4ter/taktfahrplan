@@ -9,14 +9,14 @@ import kotlin.math.hypot
 private const val MAX_METERS = 50.0
 
 /** The room next to a point, see [nearestRoom]. */
-public data class NearestRoom(
+internal data class NearestRoom(
     val id: RoomId,
     /** How far the point is from the second nearest room on the level, or `null` if there is only one. */
     val metersToSecond: Double?,
 )
 
 /** The room closest to [point] on the same level, or `null` if none is near. Rooms without a known place do not count. */
-public fun nearestRoom(point: MapPoint, rooms: Collection<Room>): NearestRoom? {
+internal fun nearestRoom(point: MapPoint, rooms: Collection<Room>): NearestRoom? {
     val byDistance = rooms
         .mapNotNull { room -> room.point?.takeIf { it.level == point.level }?.let { room.id to it.metersTo(point) } }
         .sortedBy { (_, meters) -> meters }

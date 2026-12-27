@@ -2,7 +2,6 @@ package app.taktfahrplan.feature.schedule
 
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.ScheduleFilter
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
@@ -60,5 +59,3 @@ internal fun nextTwoHours(now: Instant, day: CongressDay): StartWindow {
 private val berlin = TimeZoneContext.System.get("Europe/Berlin")
 
 private fun Instant.berlinMinute(): LocalTime = toLocalDateTime(berlin).let { LocalTime(it.hour, it.minute) }
-
-internal fun Instant.berlinDate(): LocalDate = toLocalDateTime(berlin).date

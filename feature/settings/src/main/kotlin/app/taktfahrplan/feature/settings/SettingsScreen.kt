@@ -23,6 +23,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,11 +53,12 @@ import app.taktfahrplan.core.model.Appearance
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.notifications.NotificationPage
 import app.taktfahrplan.core.notifications.NotificationState
+import app.taktfahrplan.core.ui.NAVI_DOWNLOAD
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.openNavi
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
-import app.taktfahrplan.core.ui.R as UiR
 import kotlinx.coroutines.launch
+import app.taktfahrplan.core.ui.R as UiR
 
 /** Keeps lines at a length that reads well in a wide window. */
 internal val MaxContentWidth = 560.dp
@@ -94,6 +96,7 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val naviMissing = stringResource(R.string.settings_navi_missing)
+    val naviDownload = stringResource(R.string.settings_navi_download)
     Scaffold(
         modifier = modifier,
         topBar = { TaktfahrplanTopAppBar(stringResource(R.string.settings_title), navigationIcon = { BackButton(onBack) }) },
@@ -118,7 +121,13 @@ internal fun SettingsScreen(
                 if (onAddWidget != null) WidgetSection(onAddWidget)
                 if (updates != null) Section(R.string.settings_updates, updates)
                 // What can be set comes first, what is only there to read comes last.
-                DataSection(onImport = dropUnlessResumed(block = onImport), onOpenNavi = { if (!context.openNavi()) scope.launch { snackbars.showSnackbar(naviMissing) } })
+                DataSection(onImport = dropUnlessResumed(block = onImport), onOpenNavi = {
+                    if (!context.openNavi()) {
+                        scope.launch {
+                            if (snackbars.showSnackbar(naviMissing, naviDownload) == SnackbarResult.ActionPerformed) uriHandler.openUri(NAVI_DOWNLOAD)
+                        }
+                    }
+                })
                 Section(R.string.settings_about) {
                     CompositionLocalProvider(LocalUriHandler provides uriHandler) { AboutSection(about) }
                 }
@@ -141,13 +150,8 @@ private fun LanguageSection(selected: AppLanguage, onChoose: (AppLanguage) -> Un
             AppLanguage.entries.forEach { language ->
                 val name = stringResource(nameOf(language))
                 // A screen reader pronounces the name of a language in that language.
-                val text = if (language == AppLanguage.System) {
-                    AnnotatedString(name)
-                } else {
-                    AnnotatedString(name).inLanguage(language.tag)
-                }
                 Choice(
-                    text = text,
+                    text = AnnotatedString(name).inLanguage(language.tag),
                     selected = language == selected,
                     onClick = { onChoose(language) },
                     topic = stringResource(R.string.settings_language).takeIf { language == AppLanguage.System },
