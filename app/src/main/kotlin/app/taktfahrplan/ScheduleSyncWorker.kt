@@ -2,6 +2,7 @@ package app.taktfahrplan
 
 import android.content.Context
 import android.content.pm.PackageManager.PackageInfoFlags
+import android.database.SQLException
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -44,8 +45,17 @@ class ScheduleSyncWorker(context: Context, parameters: WorkerParameters) : Corou
  * Lets [ScheduleSyncWorker] run as often as there can be something new at [now]. The app itself does the first sync.
  *
  * Work that is there already stays as it is, unless it comes from another [version] of the app or has another rhythm.
+ * If the storage fails, nothing changes until the next start of the app.
  */
 internal suspend fun Context.scheduleSync(now: Instant, version: Long = versionCode()) {
+    try {
+        updateWork(now, version)
+    } catch (e: SQLException) {
+        logFailure(e)
+    }
+}
+
+private suspend fun Context.updateWork(now: Instant, version: Long) {
     val workManager = WorkManager.getInstance(this)
     val interval = BackgroundPhase.at(now).interval
     if (interval == null) {

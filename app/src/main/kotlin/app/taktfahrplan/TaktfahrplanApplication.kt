@@ -1,9 +1,11 @@
 package app.taktfahrplan
 
 import android.app.Application
+import android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.work.Configuration
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.notifications.NotificationsContainer
@@ -13,9 +15,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-open class TaktfahrplanApplication : Application(), AppContainerOwner {
+open class TaktfahrplanApplication : Application(), AppContainerOwner, Configuration.Provider {
     /** For work that no screen owns. It ends with the process. */
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val applicationScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + backgroundFailures { applicationInfo.flags and FLAG_DEBUGGABLE != 0 },
+    )
+
+    /** Without the handler, the library ends the app if it cannot open its database. The next start tries again. */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setInitializationExceptionHandler(::logFailure).build()
 
     override val container: AppContainer by lazy {
         val clock = ScreenClock()
