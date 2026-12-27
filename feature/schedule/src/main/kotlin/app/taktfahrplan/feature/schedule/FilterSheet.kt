@@ -60,6 +60,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.buildingText
 import app.taktfahrplan.core.ui.hallName
 import kotlinx.coroutines.launch
