@@ -4,8 +4,9 @@
     <string name="widget_name">Next up</string>
     <string name="widget_description">Where you are going next, and when to leave</string>
 
-    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11, or about 14:11. -->
+    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11. The second one is for an estimate. -->
     <string name="widget_leave_at">Leave at %1$s</string>
+    <string name="widget_leave_at_about">Leave at about %1$s</string>
     <string name="widget_starts_at">Starts at %1$s</string>
     <!-- The event has begun a few minutes ago -->
     <string name="widget_running_since">Started at %1$s</string>
@@ -13,6 +14,7 @@
     <string name="widget_badge_leave">leave at</string>
     <string name="widget_badge_leave_about">leave\nabout</string>
     <string name="widget_badge_starts">starts at</string>
+    <string name="widget_badge_running">started at</string>
 
     <!-- An estimated time in front of a picture, where there is no room for words. The argument is a time such as 14:11. -->
     <string name="widget_about">~%1$s</string>
@@ -29,7 +31,7 @@
     <string name="widget_only_maybes">Nothing else is firmly planned for today.</string>
     <string name="widget_plan_empty">Your plan is still empty.</string>
     <!-- Below that one, looks like a button -->
-    <string name="widget_to_schedule">Open the schedule</string>
+    <string name="widget_to_schedule">Schedule</string>
     <!-- The argument is a date such as Sunday, December 27. -->
     <string name="widget_congress_before">40C3 starts on %1$s.</string>
     <string name="widget_congress_after">40C3 is over.</string>

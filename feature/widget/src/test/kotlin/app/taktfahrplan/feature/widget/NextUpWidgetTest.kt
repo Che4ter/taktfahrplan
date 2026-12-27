@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.widget
 
+import android.app.Activity
 import android.content.Context
 import android.widget.ListView
 import androidx.compose.ui.unit.Dp
@@ -305,8 +306,75 @@ class NextUpWidgetTest {
     @Test
     fun widget_emptyPlanFlat_showsTheWholeButton() {
         listOf(DpSize(170.dp, OneRow), DpSize(Large.width, 80.dp)).forEach { size ->
-            activity.show(size).assertWhole("Open the schedule")
+            activity.show(size).assertWhole("Schedule")
         }
+    }
+
+    @Test
+    fun widget_emptyPlanInEveryLanguage_showsTheWholeButton() = assertWholeButtons()
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun widget_emptyPlanInEveryLanguageFontScale130_showsTheWholeButton() = assertWholeButtons()
+
+    private fun assertWholeButtons() {
+        val buttons = mapOf(
+            "en" to "Schedule", "de" to "Programm", "es" to "Programa", "fr" to "Programme",
+            "it" to "Programma", "nl" to "Programma", "pl" to "Program",
+        )
+        buttons.forEach { (language, button) -> inLanguage(language).show(Small).assertWhole(button) }
+    }
+
+    /** The badge has a time of day below its words, not a duration. */
+    @Test
+    fun widget_justStartedInEveryLanguage_saysSinceWhen() {
+        go(testTalk, from = access)
+        app.clock.advanceBy(at("27T14:22") - app.clock.now())
+
+        val labels = mapOf(
+            "en" to "started at", "de" to "läuft seit", "es" to "en curso\ndesde las", "fr" to "depuis",
+            "it" to "in corso\ndalle", "nl" to "bezig sinds", "pl" to "trwa od",
+        )
+        labels.forEach { (language, label) ->
+            assertEquals(language, listOf(label, "14:20"), inLanguage(language).show(DpSize(Large.width, 110.dp)).texts().take(2))
+        }
+    }
+
+    @Test
+    fun widget_estimateInEveryLanguage_isOneSentence() {
+        go(testTalk, testWorkshop)
+        app.clock.advanceBy(at("27T14:40") - app.clock.now())
+
+        val sentences = mapOf(
+            "en" to "Leave at about 14:51", "de" to "Los etwa um 14:51", "es" to "Sal hacia las 14:51", "fr" to "Pars vers 14:51",
+            "it" to "Parti verso le 14:51", "nl" to "Vertrek rond 14:51", "pl" to "Wyjdź około 14:51",
+        )
+        sentences.forEach { (language, sentence) ->
+            val spoken = inLanguage(language).show(Small).all().mapNotNull { it.contentDescription?.toString() }
+            assertTrue("$language: $spoken", sentence in spoken)
+        }
+    }
+
+    private fun inLanguage(language: String): Activity {
+        RuntimeEnvironment.setQualifiers("+$language")
+        app.restart()
+        return emptyActivity()
+    }
+
+    @Test
+    @Config(fontScale = 1.15f)
+    fun widget_largeFontScale115_showsTheTimesInOneLine() = assertWholeTimes()
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun widget_largeFontScale130_showsTheTimesInOneLine() = assertWholeTimes()
+
+    private fun assertWholeTimes() {
+        go(testTalk, testWorkshop, testLate)
+
+        val view = activity.show(Large)
+
+        listOf("15:00", "16:00", "20:00", "21:00").forEach { view.assertWhole(it) }
     }
 
     /** What does not fit can be scrolled to. */

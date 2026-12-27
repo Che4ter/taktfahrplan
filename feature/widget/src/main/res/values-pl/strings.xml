@@ -4,8 +4,9 @@
     <string name="widget_name">Co dalej</string>
     <string name="widget_description">Dokąd teraz idziesz i kiedy wyjść</string>
 
-    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11, or about 14:11. -->
+    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11. The second one is for an estimate. -->
     <string name="widget_leave_at">Wyjdź o %1$s</string>
+    <string name="widget_leave_at_about">Wyjdź około %1$s</string>
     <string name="widget_starts_at">Start o %1$s</string>
     <!-- The event has begun a few minutes ago -->
     <string name="widget_running_since">Trwa od %1$s</string>
@@ -13,6 +14,7 @@
     <string name="widget_badge_leave">wyjdź o</string>
     <string name="widget_badge_leave_about">wyjdź\nokoło</string>
     <string name="widget_badge_starts">start o</string>
+    <string name="widget_badge_running">trwa od</string>
 
     <!-- An estimated time in front of a picture, where there is no room for words. The argument is a time such as 14:11. -->
     <string name="widget_about">~%1$s</string>
@@ -24,12 +26,12 @@
     <string name="widget_free">%1$s wolnego</string>
 
     <!-- Instead of the next event -->
-    <string name="widget_nothing_left">Na dziś nic więcej nie zaplanowano.</string>
+    <string name="widget_nothing_left">Dziś nic więcej w planie.</string>
     <!-- The same while events marked as Maybe are left, which follow below -->
-    <string name="widget_only_maybes">Na dziś nic więcej na pewno.</string>
+    <string name="widget_only_maybes">Dziś już nic pewnego.</string>
     <string name="widget_plan_empty">Twój plan jest jeszcze pusty.</string>
     <!-- Below that one, looks like a button -->
-    <string name="widget_to_schedule">Otwórz program</string>
+    <string name="widget_to_schedule">Program</string>
     <!-- The argument is a date such as Sunday, December 27. -->
     <string name="widget_congress_before">Początek 40C3: %1$s.</string>
     <string name="widget_congress_after">40C3 już się skończył.</string>

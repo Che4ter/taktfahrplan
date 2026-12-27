@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 (not released yet)
+
+- Widget: times stay in one line in a larger font
+- Widget: better texts in Spanish, Italian, Dutch, Polish and French, and no button that is cut off
+
 ## 0.3.0 (2026-12-27)
 
 - Also in French, Italian, Spanish, Dutch and Polish. Tell us if a text sounds wrong

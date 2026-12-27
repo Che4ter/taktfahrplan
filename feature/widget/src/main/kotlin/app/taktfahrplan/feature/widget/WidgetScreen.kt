@@ -249,7 +249,7 @@ private fun EventRow(event: WidgetEvent, isMaybe: Boolean, isWide: Boolean) {
     val colors = LocalColors.current
     Row(GlanceModifier.fillMaxWidth().opens(event), verticalAlignment = Alignment.CenterVertically) {
         if (isWide) {
-            Column(GlanceModifier.width(TimeWidth), horizontalAlignment = Alignment.End) {
+            Column(GlanceModifier.width(timeWidth()), horizontalAlignment = Alignment.End) {
                 Text(formatTime(event.start), style = typography.titleSmall.inWidget(colors.text))
                 Text(formatTime(event.end), style = typography.bodySmall.inWidget(colors.textVariant))
             }
@@ -280,7 +280,11 @@ private fun EventRow(event: WidgetEvent, isMaybe: Boolean, isWide: Boolean) {
 
 private val RowPadding = 10.dp
 private val TimeSpace = 8.dp
-private val TimeWidth = 44.dp
+private val MinTimeWidth = 44.dp
+
+/** Wide enough for a time of day in one line, also in a larger font. Every digit is as wide as the others. */
+@Composable
+private fun timeWidth(): Dp = (LocalContext.current.widthOf("00:00", typography.titleSmall.fontSize) + 1.dp).coerceAtLeast(MinTimeWidth)
 
 @Composable
 private fun Free(time: Duration, isWide: Boolean) {
@@ -289,7 +293,7 @@ private fun Free(time: Duration, isWide: Boolean) {
         modifier = GlanceModifier
             .fillMaxWidth()
             .clickable(actionStartActivity(LocalLinks.current.now()))
-            .padding(start = StripeWidth + RowPadding + if (isWide) TimeWidth + TimeSpace else 0.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = StripeWidth + RowPadding + if (isWide) timeWidth() + TimeSpace else 0.dp, top = 2.dp, bottom = 2.dp),
         style = typography.bodySmall.inWidget(LocalColors.current.textVariant),
     )
 }
@@ -346,7 +350,7 @@ private fun badgeLabel(lead: Lead): String = stringResource(
     when (lead) {
         is Lead.LeaveAt -> if (lead.isEstimate) R.string.widget_badge_leave_about else R.string.widget_badge_leave
         is Lead.StartsAt -> R.string.widget_badge_starts
-        is Lead.RunningSince -> UiR.string.badge_running_before
+        is Lead.RunningSince -> R.string.widget_badge_running
     },
 )
 
@@ -404,12 +408,11 @@ private fun Chip(lead: Lead, width: Dp) {
 @Composable
 private fun leadText(lead: Lead): String {
     val text = when (lead) {
-        is Lead.LeaveAt -> R.string.widget_leave_at
+        is Lead.LeaveAt -> if (lead.isEstimate) R.string.widget_leave_at_about else R.string.widget_leave_at
         is Lead.StartsAt -> R.string.widget_starts_at
         is Lead.RunningSince -> R.string.widget_running_since
     }
-    val time = formatTime(lead.time)
-    return stringResource(text, if (lead.isEstimate) stringResource(UiR.string.about, time) else time)
+    return stringResource(text, formatTime(lead.time))
 }
 
 @Composable

@@ -84,6 +84,17 @@ class NextUpWidgetScreenshotTest {
     fun widget_large_german() = capture(Large)
 
     @Test
+    @Config(qualifiers = "+pl", fontScale = 1.3f)
+    fun widget_large_polishFontScale130() = capture(Large)
+
+    @Test
+    @Config(qualifiers = "+es")
+    fun widget_wide_justStartedSpanish() {
+        app.clock.advanceBy(at("27T14:22") - app.clock.now())
+        capture(DpSize(Large.width, Small.height), listOf(opening))
+    }
+
+    @Test
     @Config(qualifiers = "+de", fontScale = 2f)
     fun widget_small_germanFontScale200() = capture(Small)
 

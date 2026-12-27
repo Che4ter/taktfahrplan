@@ -4,8 +4,9 @@
     <string name="widget_name">Hierna</string>
     <string name="widget_description">Waar je hierna heen gaat en wanneer je moet vertrekken</string>
 
-    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11, or about 14:11. -->
+    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11. The second one is for an estimate. -->
     <string name="widget_leave_at">Vertrek om %1$s</string>
+    <string name="widget_leave_at_about">Vertrek rond %1$s</string>
     <string name="widget_starts_at">Begint om %1$s</string>
     <!-- The event has begun a few minutes ago -->
     <string name="widget_running_since">Bezig sinds %1$s</string>
@@ -13,6 +14,7 @@
     <string name="widget_badge_leave">vertrek om</string>
     <string name="widget_badge_leave_about">vertrek\nrond</string>
     <string name="widget_badge_starts">begint om</string>
+    <string name="widget_badge_running">bezig sinds</string>
 
     <!-- An estimated time in front of a picture, where there is no room for words. The argument is a time such as 14:11. -->
     <string name="widget_about">~%1$s</string>
@@ -24,12 +26,12 @@
     <string name="widget_free">%1$s vrij</string>
 
     <!-- Instead of the next event -->
-    <string name="widget_nothing_left">Voor vandaag staat niets meer gepland.</string>
+    <string name="widget_nothing_left">Vandaag staat niets meer gepland.</string>
     <!-- The same while events marked as Maybe are left, which follow below -->
-    <string name="widget_only_maybes">Voor vandaag staat niets meer vast.</string>
+    <string name="widget_only_maybes">Vandaag staat niets meer vast.</string>
     <string name="widget_plan_empty">Je plan is nog leeg.</string>
     <!-- Below that one, looks like a button -->
-    <string name="widget_to_schedule">Programma openen</string>
+    <string name="widget_to_schedule">Programma</string>
     <!-- The argument is a date such as Sunday, December 27. -->
     <string name="widget_congress_before">40C3 begint op %1$s.</string>
     <string name="widget_congress_after">40C3 is voorbij.</string>
