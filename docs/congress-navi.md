@@ -56,14 +56,15 @@ The link goes to the package `app.congressnavi` only, so no other app can catch 
 |---|---|---|
 | `level` | text | short name, see above |
 | `x`, `y` | real | place on the map |
-| `accuracy_m` | real | radius in metres |
-| `measured_at` | integer | epoch milliseconds |
-| `source` | text | `hand` or `steps`, not read by Taktfahrplan |
+| `accuracy_m` | real | radius in metres, the circle that Congress Navi shows. It grows with steps and when the app is opened after a break, but not while it is closed. |
+| `measured_at` | integer | epoch milliseconds, when the place was last known for sure, see below |
+| `source` | text | `hand`, `steps` or `wifi`, not read by Taktfahrplan |
 | `speed_mps` | real | walking pace in metres per second, 0.3 to 2.0, may be missing |
 
 - The permission is `app.congressnavi.permission.READ_POSITION`. Congress Navi gives it to the certificate of Taktfahrplan, so nobody is asked. Builds with another key, such as debug builds, get nothing.
 - Taktfahrplan reads when it comes to the foreground and right before a reminder, and never observes.
 - It checks every value. A position counts for 15 minutes from `measured_at` and not at all if that is in the future or if no room is within 50 metres.
+- While Congress Navi counts steps, `measured_at` is the moment of the question. If it was closed for more than 30 seconds, `measured_at` stays at the start of that break until Wi-Fi or the visitor says where they are. Before Congress Navi 0.13.2 it could be too recent after a break.
 - An empty answer means that the last position no longer counts either.
 - No app, an old one, no permission, no row and a crash over there all look the same: Taktfahrplan works as it does alone.
 - Nothing of it leaves the phone, and no place is stored.

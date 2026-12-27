@@ -1,4 +1,4 @@
-> **Status (2026-12-27):** freigegeben. Teil A umgesetzt bis auf Task 2 Step 2 und 3, Teil B auf der Roadmap ab dem 31.12.
+> **Status (2026-12-27):** freigegeben. Teil A umgesetzt, Teil B auf der Roadmap ab dem 31.12.
 
 # Aufräumen nach 0.3.1 Implementation Plan
 
@@ -104,15 +104,15 @@ fun way_roomWithoutTarget_isNone() {
 - Modify: `docs/congress-navi.md`, Tabelle unter «Read the position from Congress Navi»
 
 - [x] **Step 1: Der Session von Congress Navi schreiben**, was Taktfahrplan braucht: `measured_at` ist der Zeitpunkt, an dem der Ort wirklich bekannt war, auch nach einem Neustart der App. Fehlt er, gibt es keine Zeile. `accuracy_m` gilt für diesen Zeitpunkt.
-- [ ] **Step 2: Nach dem Fix dort die Tabelle anpassen**, weil beide Seiten zusammen geändert werden.
+- [x] **Step 2: Nach dem Fix dort die Tabelle anpassen**, weil beide Seiten zusammen geändert werden. Behoben in Congress Navi 0.13.2. `accuracy_m` ist dort der angezeigte Kreis und kann mit Schritten wachsen, die Doku sagt darum das statt der ersten Zeile unten.
   - `accuracy_m`: `radius in metres at measured_at, it does not grow with age`
   - `measured_at`: `epoch milliseconds, when the place was really known, also after a restart of Congress Navi`
   - `source`: die Werte, die Congress Navi dann nennt, `not read by Taktfahrplan`
-- [ ] **Step 3: Commit.** `docs: say what the time of a position means`
+- [x] **Step 3: Commit.** `docs: say what the time of a position means`
 
 ### Release 0.3.2
 
-- [ ] Version `0.3.2` in `gradle/libs.versions.toml`, Push auf `main` und `release`, dann `bin/release-draft 0.3.2 <run id>`. Task 2 hält die Release nicht auf. Veröffentlicht wird von Hand.
+- [x] Version `0.3.2` in `gradle/libs.versions.toml`, Push auf `main` und `release`, dann `bin/release-draft 0.3.2 <run id>`. Task 2 hält die Release nicht auf. Veröffentlicht wird von Hand.
 
 ---
 
