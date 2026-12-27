@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.9 (2026-12-27)
 
 - Filter by a single room, such as the c3lounge
 - Marks for every quarter of an hour beside the calendar
