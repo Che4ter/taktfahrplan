@@ -22,13 +22,18 @@ private val leadingHall = Regex("""^(?:(?:Hall|Halle)\s+)?([AB]\d)\b(.*)""")
 private val leadingConference = Regex("""^Conference\s+(?:[Rr]oom\s+)?[A-Z]\b(.*)""")
 
 private val groundFloor = Regex("""\bEG\b|\b(?i:Erdgeschoss|ground floor)\b""")
-private val numberedFloor = Regex("""\b(\d)(?:\.\s*(?:OG|Obergeschoss|Stock|Etage)|(?:st|nd|rd|th) floor)\b""", RegexOption.IGNORE_CASE)
-private val upperFloor = Regex("""\bOG\b|\b(?i:Obergeschoss|upper floor)\b""")
+private val numberedFloor = Regex(
+    """\b(?:(\d)(?:\.\s*(?:OG|Obergeschoss|Stock|Etage)|(?:st|nd|rd|th) floor)|(?:level|Ebene)\s+(\d))\b""",
+    RegexOption.IGNORE_CASE,
+)
+private val spelledFloor = Regex("""\b(first|second|third|fourth) floor\b""", RegexOption.IGNORE_CASE)
+private val spelledNumbers = listOf("first", "second", "third", "fourth")
+private val upperFloor = Regex("""\bOG\b|\b(?i:Obergeschoss|upper floor|upstairs)\b""")
 
 /** Anything that sounds like a hall or a floor. */
 private val anyPlace = Regex(
     """\b(?:[AB]\d|[EOU]G|Conference\s+(?:[Rr]oom\s+)?[A-Z\d])\b""" +
-        """|(?i)\b(?:(?:hall|halle|saal|level|ebene)\s+\w?\d|foyer|entrance|eingang|basement|keller|etage|\d\.\s*stock)\b""" +
+        """|(?i)\b(?:(?:hall|halle|saal|level|ebene)\s+\w?\d|upstairs|foyer|entrance|eingang|basement|keller|etage|\d\.\s*stock)\b""" +
         """|geschoss\b|\b(?:ground|lower|upper|top|first|second|third|fourth|\d(?:st|nd|rd|th))\s+floor\b""",
 )
 
@@ -53,13 +58,13 @@ private fun placeIn(description: String): StatedPlace? {
     val (name, rest) = leadingHall.find(text)?.destructured ?: return null
     val hall = hallsByName[name] ?: return null
     val floor = floorIn(rest, hall)
-    val isAbove = numberedFloor in rest || upperFloor in rest
+    val isAbove = if (floor == null) upperFloor in rest else floor > 0
     return StatedPlace(if (hall == Hall.A4 && isAbove) Hall.A4Upper else hall, floor)
 }
 
-private fun floorIn(text: String, hall: Hall): Int? = when {
-    groundFloor in text -> 0
-    numberedFloor in text -> numberedFloor.find(text)?.groupValues?.get(1)?.toInt()
-    upperFloor in text && hall in hallsWithOneUpperFloor -> 1
-    else -> null
+private fun floorIn(text: String, hall: Hall): Int? {
+    if (groundFloor in text) return 0
+    numberedFloor.find(text)?.let { return it.groupValues.drop(1).first(String::isNotEmpty).toInt() }
+    spelledFloor.find(text)?.let { return spelledNumbers.indexOf(it.groupValues[1].lowercase()) + 1 }
+    return if (upperFloor in text && hall in hallsWithOneUpperFloor) 1 else null
 }

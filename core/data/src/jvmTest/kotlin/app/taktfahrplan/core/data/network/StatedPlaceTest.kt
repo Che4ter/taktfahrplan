@@ -39,6 +39,13 @@ class StatedPlaceTest {
             "B3 OG" to (Hall.B3 to 1),
             "B2, ground floor" to (Hall.B2 to 0),
             "A4, 1. Etage" to (Hall.A4Upper to 1),
+            "A4 first floor" to (Hall.A4Upper to 1),
+            "A4 Second floor" to (Hall.A4Upper to 2),
+            "A4 third floor" to (Hall.A4Upper to 3),
+            "A4, level 3" to (Hall.A4Upper to 3),
+            "A4, level 0" to (Hall.A4 to 0),
+            "Halle A4, Ebene 2" to (Hall.A4Upper to 2),
+            "Hall B2, upstairs" to (Hall.B2 to 1),
             "Conference A, 3rd floor\\n" to (Hall.A4Upper to 3),
             "Conference B" to (Hall.A4Upper to null),
         )
@@ -50,6 +57,7 @@ class StatedPlaceTest {
     fun place_upperFloorWithoutNumber_isOnlyNumberedWhereThereIsOne() {
         assertEquals(Hall.A4Upper to null, described("A4 OG"))
         assertEquals(Hall.A4Upper to null, described("A4, upper floor"))
+        assertEquals(Hall.A4Upper to null, described("Hall A4, upstairs"))
         assertEquals(Hall.A1 to null, described("A1, upper floor"))
     }
 
@@ -77,7 +85,7 @@ class StatedPlaceTest {
     @Test
     fun place_descriptionNamesAnotherPlaceOrFloor_isUnknownInsteadOfTheBuilding() {
         val unreadable = listOf(
-            "Hall C3", "Saal 3", "Foyer East", "3rd floor", "Second floor, left", "Behind the stairs, 2. OG", "Im Untergeschoss",
+            "Hall C3", "Saal 3", "Foyer East", "3rd floor", "Second floor, left", "Behind the stairs, 2. OG", "Upstairs", "Im Untergeschoss",
             "Level 2", "Next to Conference A", "Workshops\\nin hall B4", "Opposite of B2",
         )
 
