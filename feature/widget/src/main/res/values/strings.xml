@@ -4,9 +4,8 @@
     <string name="widget_name">Next up</string>
     <string name="widget_description">Where you are going next, and when to leave</string>
 
-    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11. -->
+    <!-- When to leave for the next event, or when it starts if the way is unknown. The argument is a time such as 14:11, or about 14:11. -->
     <string name="widget_leave_at">Leave at %1$s</string>
-    <string name="widget_leave_at_about">Leave at about %1$s</string>
     <string name="widget_starts_at">Starts at %1$s</string>
     <!-- The event has begun a few minutes ago -->
     <string name="widget_running_since">Started at %1$s</string>
@@ -21,8 +20,6 @@
 
     <!-- The start of the event such as 14:20, then its place -->
     <string name="widget_time_place">%1$s · %2$s</string>
-    <!-- Stands where other events have a place -->
-    <string name="widget_own_entry">Own entry</string>
 
     <!-- Time between two events. The argument is one of the durations below, with a space that does not break the line. -->
     <string name="widget_free">%1$s free</string>
@@ -42,8 +39,8 @@
     <string name="widget_plan_unreadable">Your plan could not be read. Open the app to try again.</string>
     <!-- Below the first ones. The next event on another day: weekday such as Mon, time such as 11:00, title -->
     <string name="widget_later">%1$s %2$s: %3$s</string>
-    <!-- How many events are only marked as Maybe -->
-    <string name="widget_maybe">%1$d × Maybe</string>
+    <!-- How many events are only marked as Maybe. The second argument is that word. -->
+    <string name="widget_maybe">%1$d × %2$s</string>
 
     <!-- Made-up events for the preview in the list of widgets -->
     <string name="widget_sample_1">Opening ceremony</string>

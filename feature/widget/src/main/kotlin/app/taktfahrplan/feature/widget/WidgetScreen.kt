@@ -49,6 +49,7 @@ import app.taktfahrplan.core.ui.weekdayText
 import app.taktfahrplan.feature.widget.NextUpWidgetState.Reason
 import kotlin.time.Duration
 import androidx.compose.ui.platform.LocalContext as LocalUiContext
+import app.taktfahrplan.core.ui.R as UiR
 
 /** From these heights on there is room for the next three events, and for the rest of the day. */
 private val MediumHeight = 180.dp
@@ -296,7 +297,7 @@ private fun Chip(lead: Lead, width: Dp) {
     val iconSize = context.inDp(style.fontSize)
     val spoken = leadText(lead)
     val time = formatTime(lead.time)
-    val marked = if (lead is Lead.LeaveAt && lead.isEstimate) stringResource(R.string.widget_about, time) else time
+    val marked = if (lead.isEstimate) stringResource(R.string.widget_about, time) else time
 
     fun fits(text: String, hasIcon: Boolean): Boolean {
         val icon = if (hasIcon) iconSize + ChipIconSpace else 0.dp
@@ -334,11 +335,12 @@ private fun Chip(lead: Lead, width: Dp) {
 @Composable
 private fun leadText(lead: Lead): String {
     val text = when (lead) {
-        is Lead.LeaveAt -> if (lead.isEstimate) R.string.widget_leave_at_about else R.string.widget_leave_at
+        is Lead.LeaveAt -> R.string.widget_leave_at
         is Lead.StartsAt -> R.string.widget_starts_at
         is Lead.RunningSince -> R.string.widget_running_since
     }
-    return stringResource(text, formatTime(lead.time))
+    val time = formatTime(lead.time)
+    return stringResource(text, if (lead.isEstimate) stringResource(UiR.string.about, time) else time)
 }
 
 @Composable
@@ -358,7 +360,7 @@ private fun Detail(text: String) = Text(
 
 @Composable
 private fun placeOf(event: WidgetEvent): String =
-    if (event.id == null && event.room == null) stringResource(R.string.widget_own_entry) else placeText(event.room, event.locationText)
+    if (event.id == null && event.room == null) stringResource(UiR.string.own_entry) else placeText(event.room, event.locationText)
 
 private val MessagePadding = 12.dp
 private val MessageSidePadding = 16.dp
@@ -409,7 +411,7 @@ private fun MessageParts(state: NextUpWidgetState.NothingNext, text: String, has
     Text(text, style = typography.titleSmall.inWidget(colors.text))
     if (hasMaybes && state.maybes > 0) {
         Text(
-            text = stringResource(R.string.widget_maybe, state.maybes),
+            text = stringResource(R.string.widget_maybe, state.maybes, stringResource(UiR.string.pick_maybe)),
             modifier = GlanceModifier.padding(top = MessageSpace),
             style = typography.labelMedium.inWidget(colors.text),
             maxLines = 1,
