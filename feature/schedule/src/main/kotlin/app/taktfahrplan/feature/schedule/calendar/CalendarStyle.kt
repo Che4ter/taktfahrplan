@@ -29,8 +29,10 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanColors
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.pickIcon
 import app.taktfahrplan.core.ui.sessionIcon
 import kotlin.math.floor
 
@@ -108,8 +110,9 @@ internal fun rememberCalendarStyle(): CalendarStyle {
 private val calendarIcons: List<Int> = (
     SessionKind.entries.map { sessionIcon(it, null, ColorMode.Kind) } +
         Track.entries.map { sessionIcon(SessionKind.MainStage, it, ColorMode.Track) } +
+        PickState.entries.map { pickIcon(it) } +
         listOf(
-            TaktfahrplanIcons.NotRecorded, TaktfahrplanIcons.Play, TaktfahrplanIcons.Close,
+            TaktfahrplanIcons.NotRecorded, TaktfahrplanIcons.Close,
             TaktfahrplanIcons.UnfoldMore, TaktfahrplanIcons.UnfoldLess,
         )
     ).distinct()

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.model.PickState
 import kotlinx.coroutines.CoroutineStart
@@ -18,8 +19,11 @@ private val Pop: AnimationSpec<Float> = spring(dampingRatio = 0.6f, stiffness = 
 
 /** How single blocks move while the calendar rests. */
 class BlockMotionTest {
-    private val green = BlockLook(Color.Green, Color.Green, Color.Black, Color.Black, outline = 0.dp)
-    private val yellow = BlockLook(Color.Yellow, Color.Yellow, Color.Black, Color.Black, outline = 1.dp)
+    private val green = lookOf(Color.Green, outlineWidth = 0.dp)
+    private val yellow = lookOf(Color.Yellow, outlineWidth = 1.dp)
+
+    private fun lookOf(fill: Color, outlineWidth: Dp) =
+        BlockLook(fill, fill, title = Color.Black, text = Color.Black, icon = Color.Black, outline = Color.Black, outlineWidth)
 
     @Test
     fun pick_new_popsOnceAndChangesColour() {

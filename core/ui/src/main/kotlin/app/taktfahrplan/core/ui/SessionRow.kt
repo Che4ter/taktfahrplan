@@ -211,7 +211,7 @@ private fun CategoryTile(state: SessionRowState) {
     ) {
         Icon(
             painter = painterResource(sessionIcon(state.kind, state.track, state.colorMode)),
-            // The kind and the track are written out in the row.
+            // The row reads out the kind and writes out the track.
             contentDescription = null,
             tint = colors.onContainer,
         )
@@ -254,8 +254,7 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
             Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
         }
         lead?.invoke()
-        val timeAndPlace = state.timeText + SEPARATOR + state.placeText
-        Detail(withStrongPlace(timeAndPlace, state.placeText), Modifier.speaksPlace(timeAndPlace))
+        TimeAndPlace(state)
         state.change?.let { changeText(it) }?.let {
             Detail(
                 text = AnnotatedString(it),
@@ -265,7 +264,7 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
                 weight = FontWeight.SemiBold,
             )
         }
-        CategoryDetail(state)
+        state.track?.takeIf { state.colorMode == ColorMode.Track }?.let { Detail(stringResource(trackName(it))) }
         if (state.repeatHint != null) Detail(state.repeatHint, icon = TaktfahrplanIcons.Repeat)
     }
 }
@@ -282,18 +281,28 @@ private fun NewMark() {
     )
 }
 
+/** A dot that keeps a short text after it from standing alone on the next line. */
+private const val STICKY_SEPARATOR = "\u00A0·\u00A0"
+
+/**
+ * Also with the languages, which stay together on a line. The tile shows the kind and the icon that there is no recording,
+ * so both are only read out.
+ */
 @Composable
-private fun CategoryDetail(state: SessionRowState) {
-    val track = state.track?.takeIf { state.colorMode == ColorMode.Track }
+private fun TimeAndPlace(state: SessionRowState) {
+    val timeAndPlace = state.timeText + SEPARATOR + state.placeText
     val languages = state.languages.joinToString { it.uppercase() }.ifEmpty { stringResource(R.string.language_not_set) }
+    val isNotRecorded = canOnlyBeSeenLive(state.kind, state.recordingPlanned)
+    val spoken = listOfNotNull(
+        timeAndPlace,
+        languages,
+        stringResource(kindName(state.kind)),
+        stringResource(R.string.session_not_recorded).takeIf { isNotRecorded },
+    )
     Detail(
-        text = listOfNotNull(
-            stringResource(kindName(state.kind)),
-            track?.let { stringResource(trackName(it)) },
-            languages,
-        ).joinToString(SEPARATOR),
-        icon = TaktfahrplanIcons.NotRecorded.takeIf { canOnlyBeSeenLive(state.kind, state.recordingPlanned) },
-        iconDescription = stringResource(R.string.session_not_recorded),
+        text = withStrongPlace(timeAndPlace, state.placeText) + AnnotatedString(STICKY_SEPARATOR + languages.replace(", ", ",\u00A0")),
+        modifier = Modifier.speaksPlace(spoken.joinToString(SEPARATOR)),
+        icon = TaktfahrplanIcons.NotRecorded.takeIf { isNotRecorded },
     )
 }
 
@@ -301,17 +310,16 @@ private fun CategoryDetail(state: SessionRowState) {
 private fun Detail(
     text: String,
     @DrawableRes icon: Int? = null,
-    iconDescription: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     weight: FontWeight? = null,
-) = Detail(AnnotatedString(text), Modifier, icon, iconDescription, color, weight)
+) = Detail(AnnotatedString(text), Modifier, icon, color, weight)
 
+/** A line whose [icon] says nothing by itself. */
 @Composable
 private fun Detail(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
-    iconDescription: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     weight: FontWeight? = null,
 ) {
@@ -319,7 +327,7 @@ private fun Detail(
         if (icon != null) {
             // Grows with the text and sits on its first line.
             val size = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
-            Icon(painterResource(icon), iconDescription, Modifier.size(size), tint = color)
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = color)
         }
         Text(text, color = color, fontWeight = weight, style = MaterialTheme.typography.bodySmall)
     }

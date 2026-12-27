@@ -2,12 +2,14 @@ package app.taktfahrplan.feature.plan
 
 import android.app.Application
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.espresso.Espresso
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
@@ -135,7 +137,8 @@ class DaySharingTest {
     @Config(qualifiers = "de-w360dp-h640dp-420dpi", fontScale = 2f)
     fun shareDay_question_germanFontScale200() {
         show(PlanRow.Entry(talk), PlanRow.Entry(dinner))
-        composeRule.onNodeWithContentDescription("Tag teilen").performClick()
+        // Without a touch, whose ripple would still be fading in the picture.
+        composeRule.onNodeWithContentDescription("Tag teilen").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         captureScreenRoboImage()
     }
