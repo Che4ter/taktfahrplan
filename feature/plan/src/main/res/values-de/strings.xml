@@ -34,6 +34,13 @@
     <!-- The first one is shown above a button named Shortlist, the second one when the day has nothing left to choose. -->
     <string name="plan_empty_day">Für diesen Tag ist noch nichts geplant. Am schnellsten geht es mit Vorsortieren.</string>
     <string name="plan_empty_past">Für diesen Tag ist nichts geplant.</string>
+    <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->
+    <string name="plan_share_day">Tag teilen</string>
+    <string name="plan_share_title">Mein 40C3 am %1$s</string>
+    <!-- A checkbox, shown before a day with own entries is shared -->
+    <string name="plan_share_own">Eigene Einträge auch teilen</string>
+    <!-- Instead of a day, after a restore from a phone with a newer version of the app -->
+    <string name="plan_from_newer_app">Dein Plan stammt aus einer neueren Version der App. Aktualisiere sie, dann siehst du ihn wieder.</string>
     <!-- Actions on entries of the timeline -->
     <string name="plan_add_own">Eigenen Eintrag hinzufügen</string>
     <!-- The way between two entries. The first argument is the time it takes, such as 9 min or about 9 min, the number what there is. The text is a stage or a hall. -->

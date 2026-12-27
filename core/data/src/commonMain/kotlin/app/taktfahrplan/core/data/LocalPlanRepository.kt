@@ -8,6 +8,7 @@ import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.PlanRows
 import app.taktfahrplan.core.data.db.ScheduleDao
 import app.taktfahrplan.core.data.db.SessionCopy
+import app.taktfahrplan.core.data.db.isNewerPlan
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -57,7 +58,7 @@ internal class LocalPlanRepository(
         // One read for all tables, because a flow per table would show half of a change that touches several.
         flow { emitAll(database.invalidationTracker.createFlow(*PlanDatabase.tables)) }
             .map { read() }
-            .retryStorage(PlanState.Unreadable)
+            .retryStorage { if (it.isNewerPlan()) PlanState.FromNewerApp else PlanState.Unreadable }
             // A plan that was read is shown already. While it cannot be read, the last one stays.
             .collect { shown.compareAndSet(null, it) }
     }
@@ -65,7 +66,7 @@ internal class LocalPlanRepository(
     override val planState: Flow<PlanState> = flow {
         following.start()
         // The next attempt can be far away, because timers stand still while the phone sleeps.
-        if (shown.value == PlanState.Unreadable) refresh()
+        if (shown.value.let { it != null && it !is PlanState.Readable }) refresh()
         emitAll(shown.filterNotNull())
     }
 

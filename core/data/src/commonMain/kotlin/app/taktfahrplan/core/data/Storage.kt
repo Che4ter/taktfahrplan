@@ -42,7 +42,10 @@ internal fun preferencesStore(scope: CoroutineScope, file: () -> Path): DataStor
  * Reads this flow again after a failure, instead of ending its collector. [initial] stands in for the content until
  * there is any.
  */
-internal fun <T> Flow<T>.retryStorage(initial: T): Flow<T> = flow {
+internal fun <T> Flow<T>.retryStorage(initial: T): Flow<T> = retryStorage { initial }
+
+/** Like the other one, for an [initial] that depends on the failure. */
+internal fun <T> Flow<T>.retryStorage(initial: (Throwable) -> T): Flow<T> = flow {
     val pauses = RetryPauses()
     var empty = true
     val content = onEach {
@@ -52,7 +55,7 @@ internal fun <T> Flow<T>.retryStorage(initial: T): Flow<T> = flow {
     emitAll(
         content.retryWhen { cause, _ ->
             if (cause !is Exception || cause is CancellationException) return@retryWhen false
-            if (empty) emit(initial)
+            if (empty) emit(initial(cause))
             empty = false
             delay(pauses.next())
             true

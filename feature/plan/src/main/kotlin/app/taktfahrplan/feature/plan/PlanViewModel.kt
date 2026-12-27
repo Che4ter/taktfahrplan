@@ -12,6 +12,7 @@ import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.PickEditor
 import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
+import app.taktfahrplan.core.data.PlanState
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
 import app.taktfahrplan.core.data.SettingsRepository
@@ -63,7 +64,7 @@ class PlanViewModel(
     private val chosenDay = MutableStateFlow(savedState.chosenDay())
 
     internal val uiState: StateFlow<PlanUiState> = combine(
-        combine(whatsNext.moments, planNews.changes, ::Pair),
+        combine(whatsNext.moments, planNews.changes, planRepository.isFromNewerApp(), ::Triple),
         mediaRepository.media,
         scheduleRepository.firstLoad(),
         combine(settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(), editor.lastChange, ::Pair),
@@ -74,13 +75,13 @@ class PlanViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUiState.Loading)
 
     private fun contentOf(
-        momentWithChanges: Pair<Moment, List<UnseenChange>>,
+        planned: Triple<Moment, List<UnseenChange>, Boolean>,
         media: Media,
         firstLoad: SyncState?,
         screen: Pair<ColorMode, PickChange?>,
         chosenDay: ChosenDay?,
     ): PlanUiState.Content {
-        val (moment, changes) = momentWithChanges
+        val (moment, changes, isPlanFromNewerApp) = planned
         val now = moment.now
         val sessions = moment.outlook.sessions
         val rooms = moment.outlook.rooms
@@ -106,6 +107,7 @@ class PlanViewModel(
             colorMode = colorMode,
             lastChange = lastChange,
             noSchedule = missingSchedule(firstLoad, sessions),
+            isPlanFromNewerApp = isPlanFromNewerApp,
         )
     }
 
@@ -152,6 +154,8 @@ class PlanViewModel(
     }
 
     fun onChangeShown(change: PickChange) = editor.forget(change)
+
+    private fun PlanRepository.isFromNewerApp() = planState.map { it == PlanState.FromNewerApp }.distinctUntilChanged()
 
     /** `null` once there is a schedule. */
     private fun missingSchedule(firstLoad: SyncState?, sessions: List<Session>): NoSchedule? =

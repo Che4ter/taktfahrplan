@@ -71,7 +71,6 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.PlanItem
-import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
@@ -85,11 +84,11 @@ import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.changeText
-import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.isHubUrl
 import app.taktfahrplan.core.ui.kindName
+import app.taktfahrplan.core.ui.languageNames
 import app.taktfahrplan.core.ui.mediaText
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
@@ -99,8 +98,8 @@ import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.core.ui.weekdayText
+import app.taktfahrplan.core.ui.whenText
 import app.taktfahrplan.core.ui.withStrongPlace
-import java.util.Locale
 import app.taktfahrplan.core.ui.R as UiR
 
 /** Keeps lines at a length that reads well in a wide pane. */
@@ -114,7 +113,7 @@ internal fun EventScreen(
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     onOpenSession: (SessionId) -> Unit,
-    onShare: (title: String, text: String) -> Unit,
+    onShare: (EventUiState.Content) -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     report: PickReport? = null,
@@ -175,7 +174,7 @@ private val SheetNoticeHeight = 240.dp
 private fun EventSheetHead(
     content: EventUiState.Content?,
     sides: PaddingValues,
-    onShare: (title: String, text: String) -> Unit,
+    onShare: (EventUiState.Content) -> Unit,
     onBack: (() -> Unit)?,
 ) {
     val colors = content?.let { sessionColors(it.session, it.colorMode) }
@@ -207,17 +206,16 @@ private fun BackButton(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ShareButton(content: EventUiState.Content, onShare: (title: String, text: String) -> Unit) {
-    val text = shareText(content.session, content.room)
-    IconButton(onClick = dropUnlessResumed { onShare(content.session.title, text) }, shape = MaterialTheme.shapes.medium) {
-        Icon(painterResource(TaktfahrplanIcons.Share), stringResource(R.string.event_share))
+private fun ShareButton(content: EventUiState.Content, onShare: (EventUiState.Content) -> Unit) {
+    IconButton(onClick = dropUnlessResumed { onShare(content) }, shape = MaterialTheme.shapes.medium) {
+        Icon(painterResource(TaktfahrplanIcons.Share), stringResource(UiR.string.share))
     }
 }
 
 @Composable
 private fun EventTopBar(
     content: EventUiState.Content?,
-    onShare: (title: String, text: String) -> Unit,
+    onShare: (EventUiState.Content) -> Unit,
     onBack: (() -> Unit)?,
 ) {
     val colors = content?.let { sessionColors(it.session, it.colorMode) }
@@ -375,7 +373,7 @@ private fun Facts(content: EventUiState.Content, onOpenSession: (SessionId) -> U
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val change = content.change?.let { changeText(it) }
         val isOnlyPlace = content.change?.change is PlanChange.RoomChanged
-        Fact(TaktfahrplanIcons.Schedule, whenText(session), detail = change.takeUnless { isOnlyPlace })
+        Fact(TaktfahrplanIcons.Schedule, whenText(session.start, session.end), detail = change.takeUnless { isOnlyPlace })
         val place = placeText(content.room, session.locationText)
         IconLine(TaktfahrplanIcons.Place) {
             Column {
@@ -442,15 +440,6 @@ private fun Languages(session: Session) {
                 Detail(stringResource(R.string.event_interpretation, interpretation))
             }
         }
-    }
-}
-
-/** The names of the [languages], without codes that are not well-formed. */
-@Composable
-private fun languageNames(languages: List<String>): String {
-    val locale = LocalLocale.current.platformLocale
-    return remember(languages, locale) {
-        languages.map { Locale.forLanguageTag(it).getDisplayLanguage(locale) }.filter { it.isNotEmpty() }.joinToString()
     }
 }
 
@@ -532,16 +521,3 @@ private fun HubLink(url: String) {
         Text(stringResource(R.string.event_open_in_hub), Modifier.padding(start = 8.dp))
     }
 }
-
-@Composable
-private fun whenText(session: Session): String =
-    stringResource(R.string.event_when, dayText(session.start), timeRangeText(session.start, session.end))
-
-@Composable
-private fun shareText(session: Session, room: Room?): String = listOfNotNull(
-    session.title,
-    stringResource(R.string.event_cancelled).takeIf { session.cancelled },
-    whenText(session),
-    placeText(room, session.locationText),
-    session.hubUrl.takeIf(::isHubUrl),
-).joinToString("\n")

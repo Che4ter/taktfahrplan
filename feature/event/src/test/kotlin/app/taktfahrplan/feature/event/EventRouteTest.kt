@@ -18,6 +18,7 @@ import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
+import app.taktfahrplan.core.testing.startShareProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,10 +50,14 @@ class EventRouteTest {
 
     @Test
     fun eventRoute_share_opensTheChooser() {
+        RuntimeEnvironment.getApplication().startShareProvider()
         showRoute()
         composeRule.onNodeWithContentDescription("Share").performClick()
 
-        val chooser = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        // It draws the preview first.
+        composeRule.waitUntil(10_000) { app.peekNextStartedActivity() != null }
+        val chooser = app.nextStartedActivity
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         val message = checkNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java))
         assertEquals(Intent.ACTION_SEND, message.action)

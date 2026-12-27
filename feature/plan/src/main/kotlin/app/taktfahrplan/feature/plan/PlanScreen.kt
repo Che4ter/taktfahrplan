@@ -58,6 +58,8 @@ import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.rememberReportingUriHandler
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
+import app.taktfahrplan.core.ui.share.toShare
 import app.taktfahrplan.core.ui.R as UiR
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -96,7 +98,10 @@ internal fun PlanScreen(
             Column {
                 TaktfahrplanTopAppBar(
                     title = stringResource(R.string.plan_title),
-                    actions = { SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings)) },
+                    actions = {
+                        if (content != null) ShareDayButton(content.day, content.rows)
+                        SettingsButton(onClick = dropUnlessResumed(block = onOpenSettings))
+                    },
                 )
                 if (content != null) {
                     DayTabs(content.day, onSelectDay, Modifier.padding(horizontal = 10.dp), marked = content.plannedDays)
@@ -107,6 +112,17 @@ internal fun PlanScreen(
     ) { padding ->
         if (content == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { ScheduleLoading() }
+            return@Scaffold
+        }
+        // Nothing could be saved, so nothing is offered.
+        if (content.isPlanFromNewerApp) {
+            Box(Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.plan_from_newer_app),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
             return@Scaffold
         }
         CompositionLocalProvider(LocalUriHandler provides rememberReportingUriHandler(snackbarHostState)) {
@@ -335,6 +351,7 @@ internal fun EventRow(
     lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
+    val share = rememberSessionSharing(colorMode)
     SessionRow(
         state = SessionRowState(
             title = session.title,
@@ -357,6 +374,7 @@ internal fun EventRow(
         modifier = modifier,
         // It is not turned down yet, else it would not be here.
         onSetTurnedDown = { onTurnDown() },
+        onShare = { share(session.toShare(event.room)) },
         onGestureKnown = onGestureKnown,
         lead = lead,
     )
