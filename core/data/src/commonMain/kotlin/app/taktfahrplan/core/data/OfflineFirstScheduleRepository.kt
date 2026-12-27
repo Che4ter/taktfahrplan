@@ -73,6 +73,8 @@ internal class OfflineFirstScheduleRepository(
     private val mapping: CoroutineDispatcher = Dispatchers.Default,
     /** Sees what every new schedule changes. */
     private val news: PlanNewsStore? = null,
+    /** Hears that the plan has new times or places. */
+    private val onPlanUpdated: suspend () -> Unit = {},
 ) : ScheduleRepository {
     /** Goes up with every stored schedule, and to read again. */
     private val revision = MutableStateFlow(0)
@@ -268,7 +270,9 @@ internal class OfflineFirstScheduleRepository(
             storage { planDao.updateCopies(outdated) }
         } catch (_: StorageException) {
             // The next update tries again.
+            return
         }
+        onPlanUpdated()
     }
 
     private data class Progress(

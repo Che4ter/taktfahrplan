@@ -86,6 +86,7 @@ class StoredPlanNewsTest {
         private var answer: FeedResult = FeedResult.NotModified
         val scheduleDao = FullScheduleDao(scheduleDatabase.dao())
         val planDao = LockedPlanDao(planDatabase.dao())
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, scope, store::forget)
         val schedule = OfflineFirstScheduleRepository(
             fetch = { answer },
             scheduleDao = scheduleDao,
@@ -97,8 +98,8 @@ class StoredPlanNewsTest {
             appVersion = 1,
             mapping = StandardTestDispatcher(test.testScheduler),
             news = store,
+            onPlanUpdated = plan::refresh,
         )
-        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, store::forget)
         val news = StoredPlanNewsRepository(store, scheduleDatabase.dao(), planDatabase.dao(), schedule, plan, clock)
 
         suspend fun sync(vararg sessions: Session) = assertEquals(SyncResult.Updated, trySync(*sessions))

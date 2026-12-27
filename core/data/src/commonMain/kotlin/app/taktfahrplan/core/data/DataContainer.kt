@@ -47,6 +47,9 @@ internal class StoredDataContainer(
 
     private val newsMemory = PlanNewsStore(newsStore, clock)
 
+    private val storedPlan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, scope, newsMemory::forget)
+    override val planRepository: PlanRepository = storedPlan
+
     override val scheduleRepository: ScheduleRepository = OfflineFirstScheduleRepository(
         fetch = fetchSchedule,
         scheduleDao = scheduleDatabase.dao(),
@@ -57,10 +60,8 @@ internal class StoredDataContainer(
         clock = clock,
         appVersion = appVersion,
         news = newsMemory,
+        onPlanUpdated = storedPlan::refresh,
     )
-
-    override val planRepository: PlanRepository =
-        LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying, newsMemory::forget)
 
     override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsStore)
 

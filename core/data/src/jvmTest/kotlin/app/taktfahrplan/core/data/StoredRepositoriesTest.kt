@@ -103,6 +103,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         val sentEtags = mutableListOf<String?>()
         private val copying = Mutex()
 
+        override val plan = LocalPlanRepository(planDatabase, scheduleDao, copying, scope.backgroundScope)
         override val schedule = OfflineFirstScheduleRepository(
             fetch = { etag ->
                 sentEtags += etag
@@ -117,8 +118,8 @@ class StoredRepositoriesTest : RepositoryContract() {
             clock = clock,
             appVersion = appVersion,
             mapping = StandardTestDispatcher(scope.testScheduler),
+            onPlanUpdated = plan::refresh,
         )
-        override val plan = LocalPlanRepository(planDatabase, scheduleDao, copying)
         override val requests get() = sentEtags.size
 
         override fun serve(sessions: List<Session>, rooms: List<Room>, duration: Duration) {
@@ -514,7 +515,7 @@ class StoredRepositoriesTest : RepositoryContract() {
         val scheduleDatabase = with(databases) { scheduleDatabase() }
         stored(scheduleDatabase, planDatabase).sync(fresh(listOf(a, b)))
         val reports = mutableListOf<Pair<Set<SessionId>, Set<String>>>()
-        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex()) { new ->
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex(), backgroundScope) { new ->
             reports += new to planDatabase.dao().picks().map { it.id }.toSet()
         }
 
