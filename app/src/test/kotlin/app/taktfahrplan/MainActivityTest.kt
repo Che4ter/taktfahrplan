@@ -11,11 +11,14 @@ import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -31,6 +34,19 @@ class MainActivityTest {
     @Test
     fun mainActivity_launch_showsNow() {
         composeRule.onNode(isScreen("Now")).assertIsDisplayed()
+    }
+
+    /** The system measures the start until then. */
+    @Test
+    fun mainActivity_firstScheduleOnTheScreen_isFullyDrawn() {
+        composeRule.waitForIdle()
+        assertFalse(shadowOf(composeRule.activity).reportFullyDrawn)
+
+        schedule.syncError = null
+        schedule.serve(listOf(session("talk")))
+        runBlocking { schedule.sync() }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { shadowOf(composeRule.activity).reportFullyDrawn }
     }
 
     @Test
