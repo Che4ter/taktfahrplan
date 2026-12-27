@@ -716,7 +716,7 @@ class EventSheetTest {
     private fun showList() {
         tab("Schedule").performClick()
         waitFor(hasContentDescription("Show as list"))
-        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        composeRule.onNodeWithContentDescription("Show as list").activate()
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStar))
     }
 
