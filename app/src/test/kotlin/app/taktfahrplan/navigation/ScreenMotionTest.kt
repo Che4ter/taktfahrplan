@@ -11,11 +11,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -136,6 +141,27 @@ class ScreenMotionTest {
         assertGone("Now")
     }
 
+    /** What the gesture is for: to see where it leads. */
+    @Test
+    fun gestureBack_fromSettings_showsTheScreenBelowClearly() {
+        launch()
+        val below = pixels()
+        val rest = left("Now")
+        openSettings()
+        composeRule.waitForIdle()
+
+        drag(0f)
+        drag(0.2f)
+
+        val strip = below.width / 5 - 4
+        val points = (0 until strip step 3).flatMap { x -> (0 until below.height * 3 / 4 step 3).map { y -> x to y } }
+        val now = pixels()
+        val away = (left("Now") - rest).let { with(composeRule.density) { it.roundToPx() } }
+        val seen = points.map { (x, y) -> now[x, y].toArgb() }
+        assertTrue("nothing there", seen.toSet().size > 1)
+        assertEquals(points.map { (x, y) -> below[x - away, y].toArgb() }, seen)
+    }
+
     @Test
     fun gestureBack_fromTheRightEdge_movesToTheLeft() {
         launch()
@@ -193,6 +219,8 @@ class ScreenMotionTest {
         val bounds = composeRule.onNodeWithTag("icon").fetchSemanticsNode().boundsInRoot
         with(composeRule.density) { bounds.width.toDp() }
     }
+
+    private fun pixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
 
     private var isDragging = false
 

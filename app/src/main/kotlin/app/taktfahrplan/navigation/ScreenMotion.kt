@@ -51,7 +51,7 @@ internal class ScreenMotion(scheme: MotionScheme, hasMotion: Boolean) {
     }
 
     val close: ScreenChange.() -> ContentTransform = {
-        if (staysInDestination) pop(animated, SlideDirection.End) else switch(animated)
+        if (staysInDestination) pop(animated, SlideDirection.End, fadeIn(animated.appear)) else switch(animated)
     }
 
     /** The screen goes away from the edge that the finger came from. */
@@ -64,7 +64,8 @@ internal class ScreenMotion(scheme: MotionScheme, hasMotion: Boolean) {
         when {
             // Everything else has no duration then, but this would still follow the finger.
             !hasMotion -> EnterTransition.None togetherWith ExitTransition.None
-            staysInDestination -> pop(dragged, towards)
+            // The screen below is what the gesture shows, so it is there from the start.
+            staysInDestination -> pop(dragged, towards, EnterTransition.None)
             else -> switch(dragged)
         }
     }
@@ -73,8 +74,8 @@ internal class ScreenMotion(scheme: MotionScheme, hasMotion: Boolean) {
         slideIntoContainer(SlideDirection.Start, specs.cover) togetherWith
             slideOutOfContainer(SlideDirection.Start, specs.cover) { it / PARALLAX } + fadeOut(specs.vanish)
 
-    private fun ScreenChange.pop(specs: Specs, towards: SlideDirection): ContentTransform =
-        slideIntoContainer(towards, specs.cover) { it / PARALLAX } + fadeIn(specs.appear) togetherWith
+    private fun ScreenChange.pop(specs: Specs, towards: SlideDirection, appear: EnterTransition): ContentTransform =
+        slideIntoContainer(towards, specs.cover) { it / PARALLAX } + appear togetherWith
             slideOutOfContainer(towards, specs.cover)
 
     private fun ScreenChange.switch(specs: Specs): ContentTransform {
