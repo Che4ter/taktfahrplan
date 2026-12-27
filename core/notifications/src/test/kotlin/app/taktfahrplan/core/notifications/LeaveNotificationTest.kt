@@ -220,7 +220,7 @@ class LeaveNotificationTest {
     fun channel_reminders_canInterrupt() {
         show(talk, "13:55")
 
-        val channel = manager.notificationChannels.single()
+        val channel = manager.getNotificationChannel("leave")
         assertEquals("Time to leave", channel.name)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
         assertTrue(channel.shouldVibrate())

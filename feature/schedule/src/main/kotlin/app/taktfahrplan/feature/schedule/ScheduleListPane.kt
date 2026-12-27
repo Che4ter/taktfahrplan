@@ -156,6 +156,7 @@ internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean
     notRecorded = row.notRecorded,
     repeatHint = row.nextRepeat?.let { stringResource(R.string.repeats_at, weekdayTimeText(it)) },
     cancelled = row.cancelled,
+    change = row.change,
 )
 
 @Composable

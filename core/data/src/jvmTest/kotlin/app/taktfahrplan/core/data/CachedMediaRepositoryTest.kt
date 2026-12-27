@@ -165,6 +165,57 @@ class CachedMediaRepositoryTest {
     }
 
     @Test
+    fun refresh_offlineForHours_keepsTryingEveryFiveMinutes() = runTest {
+        feed.streams = MediaResult.Offline
+        val repository = repository()
+
+        val requests = minutesWithRequest(24, { feed.streamRequests }) { repository.refreshStreams(5.minutes) }
+
+        assertEquals(listOf(0, 1, 3, 8, 13, 18, 23), requests)
+    }
+
+    @Test
+    fun refresh_connectionLostInBetween_countsApartFromTheServer() = runTest {
+        feed.streams = MediaResult.Offline
+        val repository = repository()
+        minutesWithRequest(8, { feed.streamRequests }) { repository.refreshStreams(5.minutes) }
+        feed.streams = MediaResult.Failed()
+        clock.advanceBy(5.minutes)
+
+        assertEquals(listOf(0, 1, 3), minutesWithRequest(5, { feed.streamRequests }) { repository.refreshStreams(5.minutes) })
+    }
+
+    @Test
+    fun onAppOpened_triesAtOnceOnlyAfterALostConnection() = runTest {
+        feed.streams = MediaResult.Offline
+        feed.recordings = MediaResult.Failed()
+        val repository = repository()
+        suspend fun refresh(): Pair<Int, Int> {
+            repository.refreshStreams(5.minutes)
+            repository.refreshRecordings(30.minutes)
+            return feed.streamRequests to feed.etags.size
+        }
+        assertEquals(1 to 1, refresh())
+        assertEquals(1 to 1, refresh())
+
+        repository.onAppOpened()
+
+        assertEquals(2 to 1, refresh())
+    }
+
+    @Test
+    fun refreshStreams_slowAnswer_countsFromTheRequest() = runTest {
+        val repository = repository()
+        val asked = clock.now()
+        feed.whileLoading = { clock.advanceBy(20.seconds) }
+
+        repository.refreshStreams()
+        repository.refreshRecordings()
+
+        assertEquals(asked, repository.media.first().streamsLoaded)
+    }
+
+    @Test
     fun refresh_worksAgain_startsWithShortPauses() = runTest {
         feed.streams = MediaResult.Failed()
         val repository = repository()
@@ -233,10 +284,12 @@ private class TestMediaFeed : MediaFeed {
     var recordings: MediaResult<Map<SessionId, String>> = MediaResult.Fresh(emptyMap(), etag = null)
     var streamRequests = 0
     val etags = mutableListOf<String?>()
+    var whileLoading: () -> Unit = {}
 
     override suspend fun streams(): MediaResult<Map<RoomId, StreamRoom>> {
         streamRequests++
         delay(1.seconds)
+        whileLoading()
         return streams
     }
 

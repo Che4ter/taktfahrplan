@@ -3,13 +3,16 @@ package app.taktfahrplan.core.notifications
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Application
 import android.content.Intent
+import app.taktfahrplan.core.data.BackgroundSync
 import app.taktfahrplan.core.data.DataContainer
 import app.taktfahrplan.core.data.MediaSync
 import app.taktfahrplan.core.data.ScheduleSync
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
+import app.taktfahrplan.core.testing.FakeRecordingNews
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -25,8 +28,8 @@ class TestApplication : Application(), NotificationsOwner {
     val data = InMemoryData(schedule, scope.backgroundScope, clock)
 
     override val notifications by lazy {
-        NotificationsContainer(this, data, reminderStore(this, scope.backgroundScope), scope.backgroundScope, clock) { id ->
-            Intent("open").putExtra("id", id.value)
+        NotificationsContainer(this, data, reminderStore(this, scope.backgroundScope), scope.backgroundScope, clock, { id -> Intent("open").putExtra("id", id.value) }) {
+            Intent("plan")
         }
     }
 
@@ -44,5 +47,8 @@ class InMemoryData(override val scheduleRepository: FakeScheduleRepository, scop
     override val mediaRepository = FakeMediaRepository(clock = clock)
     override val scheduleSync = ScheduleSync(scheduleRepository, scope, clock)
     override val mediaSync = MediaSync(mediaRepository, scheduleRepository, scope, clock)
+    override val planNews = FakePlanNewsRepository()
+    override val recordingNews = FakeRecordingNews()
+    override val backgroundSync = BackgroundSync(scheduleSync, scheduleRepository, planRepository, mediaRepository, clock)
     override val measuredWalks = measured
 }

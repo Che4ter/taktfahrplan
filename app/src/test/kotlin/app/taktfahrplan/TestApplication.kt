@@ -27,10 +27,13 @@ class TestApplication : Application(), AppContainerOwner {
 private var process: Job = Job()
 
 /** A container with real notifications, which reach only the system of the test. It ends the process of the last one. */
-internal fun AppContainer(data: DataContainer, clock: FakeClock): AppContainer {
-    val context = ApplicationProvider.getApplicationContext<Context>()
+internal fun AppContainer(
+    data: DataContainer,
+    clock: FakeClock,
+    context: Context = ApplicationProvider.getApplicationContext(),
+): AppContainer {
     runBlocking { process.cancelAndJoin() }
     process = SupervisorJob()
     val scope = CoroutineScope(process + Dispatchers.Unconfined)
-    return AppContainer(data, clock, NotificationsContainer(context, data, scope, clock) { eventIntent(context, it) })
+    return AppContainer(data, clock, NotificationsContainer(context, data, scope, clock, { eventIntent(context, it) }) { planIntent(context) })
 }

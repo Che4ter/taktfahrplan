@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -18,14 +19,21 @@ import app.taktfahrplan.navigation.AppNavigation
 import app.taktfahrplan.navigation.rememberNavigator
 import kotlinx.coroutines.launch
 
+/** Outlives the activity in a rotation, so that this does not look like a return to the app. */
+internal class Visit : ViewModel() {
+    var isRotating = false
+}
+
 class MainActivity : ComponentActivity() {
     private val shareInbox: ShareInbox by viewModels()
     private val eventInbox: EventInbox by viewModels()
+    private val visit: Visit by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val isNew = intent.isNewFor(savedInstanceState)
         val sharedText = if (isNew) intent.sharedText() else null
         val event = if (isNew) intent.eventToOpen() else null
+        val opensPlan = isNew && intent.opensPlan
         // Every ViewModel gets the extras of this intent as its first saved state. Any app can start this activity,
         // and the system brings the original intent back each time, so this comes before anything else.
         intent = intent.withoutContent()
@@ -33,6 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (sharedText != null) shareInbox.receive(sharedText)
         if (event != null) eventInbox.receive(event)
+        if (opensPlan) eventInbox.receivePlan()
         val container = (application as AppContainerOwner).container
         val uiModeManager = getSystemService(UiModeManager::class.java)
         lifecycleScope.launch { uiModeManager.follow(container.data.settingsRepository.settings) }
@@ -55,6 +64,13 @@ class MainActivity : ComponentActivity() {
                     eventInbox.onOpened()
                 }
             }
+            val opensPlan = eventInbox.opensPlan
+            LaunchedEffect(opensPlan) {
+                if (opensPlan) {
+                    navigator.openPlan()
+                    eventInbox.onOpened()
+                }
+            }
             TaktfahrplanTheme {
                 AppNavigation(container, navigator)
                 ReminderPermission(container.notifications)
@@ -64,8 +80,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         // The lifecycle of the process is no help here, because it also waits with a timer before it stops.
-        (application as AppContainerOwner).container.clock.onAppVisible()
+        val container = (application as AppContainerOwner).container
+        container.clock.onAppVisible()
+        if (!visit.isRotating) {
+            container.data.mediaRepository.onAppOpened()
+            container.data.scheduleSync.start()
+        }
         super.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        visit.isRotating = isChangingConfigurations
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -73,5 +99,6 @@ class MainActivity : ComponentActivity() {
         // The activity keeps its first intent, so nothing else sees the extras of this one.
         intent.sharedText()?.let(shareInbox::receive)
         intent.eventToOpen()?.let(eventInbox::receive)
+        if (intent.opensPlan) eventInbox.receivePlan()
     }
 }

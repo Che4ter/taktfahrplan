@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.MediaRepository
 import app.taktfahrplan.core.data.PickEditor
+import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
@@ -21,6 +22,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.stateOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,7 @@ class EventViewModel(
     planRepository: PlanRepository,
     settingsRepository: SettingsRepository,
     mediaRepository: MediaRepository,
+    planNews: PlanNewsRepository,
     clock: ScreenClock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -63,7 +66,7 @@ class EventViewModel(
             scheduleRepository.unloadedState(),
             ::Schedule,
         ),
-        planRepository.plan,
+        combine(planRepository.plan, planNews.changes, ::Pair),
         settingsRepository.settings.map { it.colorMode }.distinctUntilChanged(),
         picks.lastChange,
         clock.everyMinute(),
@@ -74,11 +77,12 @@ class EventViewModel(
 
     private fun stateOf(
         schedule: Schedule,
-        plan: Plan,
+        planWithChanges: Pair<Plan, List<UnseenChange>>,
         colorMode: ColorMode,
         lastChange: PickChange?,
         now: Instant,
     ): EventUiState {
+        val (plan, changes) = planWithChanges
         val session = schedule.sessions.find { it.id == sessionId }?.also { lastSeen = it }
             ?: lastSeen?.copy(cancelled = true)
             ?: return schedule.unloaded ?: EventUiState.NotFound
@@ -91,6 +95,7 @@ class EventViewModel(
             room = schedule.rooms[session.roomId],
             pick = plan.picks[session.id]?.state,
             media = schedule.media.stateOf(session, now),
+            change = changes.find { it.id == session.id },
             colorMode = colorMode,
             overlaps = overlapsOf(session, schedule.sessions, plan),
             repeats = repeatsOf(session, schedule.sessions, now),
@@ -131,10 +136,13 @@ class EventViewModel(
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
             mediaRepository: MediaRepository,
+            planNews: PlanNewsRepository,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                EventViewModel(sessionId, scheduleRepository, planRepository, settingsRepository, mediaRepository, clock)
+                EventViewModel(
+                    sessionId, scheduleRepository, planRepository, settingsRepository, mediaRepository, planNews, clock,
+                )
             }
         }
     }

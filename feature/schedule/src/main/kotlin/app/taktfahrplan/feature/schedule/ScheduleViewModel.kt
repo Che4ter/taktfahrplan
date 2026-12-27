@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.PickEditor
+import app.taktfahrplan.core.data.PlanNewsRepository
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.ScheduleRepository
 import app.taktfahrplan.core.data.ScreenClock
@@ -51,6 +52,7 @@ class ScheduleViewModel(
     private val scheduleRepository: ScheduleRepository,
     planRepository: PlanRepository,
     private val settingsRepository: SettingsRepository,
+    planNews: PlanNewsRepository,
     private val clock: ScreenClock,
     private val savedStateHandle: SavedStateHandle,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -66,7 +68,9 @@ class ScheduleViewModel(
     }.distinctUntilChanged()
 
     private val shown: Flow<ScheduleUiState> = combine(
-        combine(scheduleRepository.sessions, scheduleRepository.rooms, ::Schedule),
+        combine(scheduleRepository.sessions, scheduleRepository.rooms, planNews.changes) { sessions, rooms, changes ->
+            Schedule(sessions, rooms, changes.associateBy { it.id })
+        },
         planRepository.plan,
         shownSettings,
         scheduleRepository.syncState,
@@ -177,6 +181,7 @@ class ScheduleViewModel(
             scheduleRepository: ScheduleRepository,
             planRepository: PlanRepository,
             settingsRepository: SettingsRepository,
+            planNews: PlanNewsRepository,
             clock: ScreenClock,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -184,6 +189,7 @@ class ScheduleViewModel(
                     scheduleRepository,
                     planRepository,
                     settingsRepository,
+                    planNews,
                     clock,
                     createSavedStateHandle(),
                 )

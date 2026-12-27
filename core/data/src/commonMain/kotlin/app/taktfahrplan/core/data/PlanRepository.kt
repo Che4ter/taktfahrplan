@@ -18,6 +18,7 @@ public interface PlanRepository {
      * are and returns them as they should be. It only computes, and it can run more than once.
      *
      * What a new pick says about its session comes from the schedule, or from [known] if the schedule does not have it.
+     * One that is [known] counts as returned, so what the schedule has changed about it stays unread.
      * A pick that neither of them knows is left out. An own entry with the ID 0 is new and gets an ID.
      *
      * @throws StorageException if the plan cannot be read or stored, or the schedule for a pick that is not [known].

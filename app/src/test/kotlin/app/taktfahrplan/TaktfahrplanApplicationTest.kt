@@ -1,15 +1,16 @@
 package app.taktfahrplan
 
 import android.app.AlarmManager
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.notifications.NotificationsContainer
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.setPick
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,32 +26,53 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The start of a process without any screen, as an alarm or a restart of the device causes it. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = StartedApplication::class)
+@Config(application = TaktfahrplanApplicationTest.StartedApplication::class)
 class TaktfahrplanApplicationTest {
+    /** The real start on fake data, because the real data would open native libraries that the host lacks. */
+    class StartedApplication : TaktfahrplanApplication() {
+        private val clock = FakeClock()
+        internal val talk = session("talk")
+
+        override val container by lazy {
+            AppContainer(FakeDataContainer(FakeScheduleRepository(listOf(talk), clock = clock), clock), clock, context = this)
+        }
+
+        override fun onCreate() {
+            WorkManagerTestInitHelper.initializeTestWorkManager(this)
+            super.onCreate()
+        }
+    }
+
+    private val app = RuntimeEnvironment.getApplication() as StartedApplication
+
     @Test
-    fun onCreate_withoutAnyScreen_keepsTheRemindersUpToDate() {
+    fun application_start_schedulesTheBackgroundSync() {
+        val works = runBlocking {
+            withTimeout(10.seconds) {
+                WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow("schedule-sync").first { it.isNotEmpty() }
+            }
+        }
+
+        assertEquals(1, works.size)
+    }
+
+    @Test
+    fun application_start_keepsTheRemindersUpToDate() {
         ShadowAlarmManager.setAutoSchedule(false)
-        val app = RuntimeEnvironment.getApplication() as StartedApplication
         val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
-        assertEquals(0, alarms.scheduledAlarms.size)
 
         runBlocking {
             app.container.data.planRepository.setPick(app.talk.id, PickState.Going)
-            withTimeoutOrNull(5.seconds) { while (alarms.scheduledAlarms.isEmpty()) delay(10.milliseconds) }
+            withTimeoutOrNull(5.seconds) { while (reminderAlarms(alarms) == 0) delay(10.milliseconds) }
         }
 
-        assertTrue("The reminders do not follow the plan", alarms.scheduledAlarms.isNotEmpty())
+        assertTrue("The reminders do not follow the plan", reminderAlarms(alarms) > 0)
     }
-}
 
-/** The real application, except for the data, which would open native libraries that the host lacks. */
-internal class StartedApplication : TaktfahrplanApplication() {
-    private val clock = FakeClock()
-    val talk = session("talk")
-
-    override val container by lazy {
-        val data = FakeDataContainer(FakeScheduleRepository(listOf(talk), clock = clock), clock)
-        val scope = CoroutineScope(Dispatchers.Unconfined)
-        AppContainer(data, clock, NotificationsContainer(this, data, scope, clock) { eventIntent(this, it) })
+    /** Only those of the reminders, because the background work can set some of its own. */
+    @Suppress("DEPRECATION") // reason: Robolectric offers nothing else
+    private fun reminderAlarms(alarms: ShadowAlarmManager): Int = alarms.scheduledAlarms.count {
+        val receiver = shadowOf(checkNotNull(it.operation)).savedIntent.component?.className
+        receiver == "app.taktfahrplan.core.notifications.ReminderReceiver"
     }
 }
