@@ -1,8 +1,9 @@
 package app.taktfahrplan.feature.widget
 
 import android.content.Context
-import android.graphics.Paint
 import android.graphics.Typeface
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.TypedValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -55,19 +56,30 @@ internal fun ComposeTextStyle.inWidget(color: ColorProvider, align: TextAlign? =
 )
 
 /** The size of a text in the font size that the visitor has chosen. */
-internal fun Context.inDp(size: TextUnit): Dp {
-    val metrics = resources.displayMetrics
-    return (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.value, metrics) / metrics.density).dp
-}
+internal fun Context.inDp(size: TextUnit): Dp = toDp(inPixels(size))
 
 /** How wide this [text] is in one line of a bold [size]. */
-internal fun Context.widthOf(text: String, size: TextUnit): Dp {
-    val paint = Paint().apply {
-        typeface = Typeface.DEFAULT_BOLD
-        textSize = inDp(size).value
-    }
-    return paint.measureText(text).dp
+internal fun Context.widthOf(text: String, size: TextUnit): Dp = toDp(boldPaint(size).measureText(text))
+
+/** How many lines this [text] takes in a bold [size] within this [width]. */
+internal fun Context.linesOf(text: String, size: TextUnit, width: Dp): Int =
+    layOut(text, size, (width.value * resources.displayMetrics.density).toInt()).lineCount
+
+private fun Context.inPixels(size: TextUnit): Float =
+    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.value, resources.displayMetrics)
+
+private fun Context.toDp(pixels: Float): Dp = (pixels / resources.displayMetrics.density).dp
+
+private fun Context.boldPaint(size: TextUnit) = TextPaint().apply {
+    typeface = Typeface.DEFAULT_BOLD
+    textSize = inPixels(size)
 }
+
+/** The way a text view of the launcher does it. */
+private fun Context.layOut(text: String, size: TextUnit, width: Int): StaticLayout =
+    StaticLayout.Builder.obtain(text, 0, text.length, boldPaint(size), width.coerceAtLeast(1))
+        .setUseLineSpacingFromFallbacks(true)
+        .build()
 
 /** Hands out the height of a widget that does not scroll, the most important lines first. */
 internal class HeightLeft(private val context: Context, private var left: Dp) {
@@ -78,12 +90,7 @@ internal class HeightLeft(private val context: Context, private var left: Dp) {
         return lines
     }
 
-    /** With the space that a text view adds above the first line and below the last one. */
-    private fun heightOf(size: TextUnit, lines: Int): Dp = context.inDp(size) * (LINE_HEIGHT * lines + EXTRA_HEIGHT)
-
-    private companion object {
-        // Of the system font, in parts of its size.
-        const val LINE_HEIGHT = 1.18f
-        const val EXTRA_HEIGHT = 0.16f
+    private fun heightOf(size: TextUnit, lines: Int): Dp = with(context) {
+        toDp(layOut(List(lines) { "0" }.joinToString("\n"), size, Int.MAX_VALUE / 2).height.toFloat())
     }
 }

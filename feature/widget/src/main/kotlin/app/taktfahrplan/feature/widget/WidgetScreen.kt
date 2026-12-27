@@ -54,7 +54,7 @@ import androidx.compose.ui.platform.LocalContext as LocalUiContext
 private val MediumHeight = 180.dp
 private val LargeHeight = 300.dp
 
-/** Below this width nothing stands beside a title. */
+/** Below this width nothing stands beside a title. In a larger font it takes more. */
 private val WideWidth = 200.dp
 private const val MAX_FONT_SCALE_BESIDE_TITLE = 1.3f
 
@@ -81,11 +81,11 @@ internal fun WidgetScreen(content: WidgetContent, links: WidgetLinks) {
         ) {
             val state = content.state
             val size = LocalSize.current
-            val isWide = size.width >= WideWidth && content.fontScale <= MAX_FONT_SCALE_BESIDE_TITLE
+            val isWide = size.width >= WideWidth * content.fontScale && content.fontScale <= MAX_FONT_SCALE_BESIDE_TITLE
             when {
                 state is NextUpWidgetState.NothingNext -> Message(state)
                 state is NextUpWidgetState.Next && size.height < MediumHeight ->
-                    if (isWide) WideEvent(state) else NarrowEvent(state)
+                    if (isWide && badgeFits(state.lead)) WideEvent(state) else NarrowEvent(state)
                 state is NextUpWidgetState.Next ->
                     Events(state, if (size.height < LargeHeight) state.nextFew() else state.today, isWide)
             }
@@ -99,19 +99,20 @@ private fun NextUpWidgetState.Next.nextFew(): List<WidgetRow> {
     return (next + others.filter { !it.isRunning }).take(EVENTS_IN_MEDIUM)
 }
 
-/** Only the next event, on the whole surface. */
+/** Only the next event, on the whole surface. Where the badge fits, two lines of the title and the place do too. */
 @Composable
 private fun WideEvent(state: NextUpWidgetState.Next) {
     val colors = LocalColors.current
     val height = HeightLeft(LocalContext.current, LocalSize.current.height - SinglePadding * 2)
-    val lines = height.takeLines(typography.titleMedium.fontSize, max = 3)
-    val hasPlace = height.takeLines(typography.bodySmall.fontSize, max = 1) > 0
+    height.takeLines(typography.titleMedium.fontSize, TITLE_LINES)
+    height.takeLines(typography.bodySmall.fontSize, max = 1)
+    val more = height.takeLines(typography.titleMedium.fontSize, max = 1)
     Row(GlanceModifier.singleSurface(state), verticalAlignment = Alignment.CenterVertically) {
         Badge(state.lead)
         Spacer(GlanceModifier.width(12.dp))
         Column(GlanceModifier.defaultWeight()) {
-            Text(state.event.title, style = typography.titleMedium.inWidget(colors.onPlan), maxLines = lines.coerceAtLeast(1))
-            if (hasPlace) TimeAndPlace(state.event)
+            Text(state.event.title, style = typography.titleMedium.inWidget(colors.onPlan), maxLines = TITLE_LINES + more)
+            TimeAndPlace(state.event)
         }
     }
 }
@@ -119,19 +120,23 @@ private fun WideEvent(state: NextUpWidgetState.Next) {
 /** Only the next event, with the title below the time to leave. In a very large font it can be scrolled. */
 @Composable
 private fun NarrowEvent(state: NextUpWidgetState.Next) {
-    val height = HeightLeft(LocalContext.current, LocalSize.current.height - SinglePadding * 2)
-    val hasLead = height.takeLines(typography.titleSmall.fontSize, max = 1, padding = ChipPadding * 2) > 0
-    val lines = height.takeLines(typography.titleSmall.fontSize, TITLE_LINES)
-    if (!hasLead || lines < TITLE_LINES) {
+    val context = LocalContext.current
+    val size = LocalSize.current
+    val width = size.width - CardPadding * 2
+    val titleSize = typography.titleSmall.fontSize
+    val height = HeightLeft(context, size.height - SinglePadding * 2)
+    val hasLead = height.takeLines(titleSize, max = 1, padding = ChipPadding * 2) > 0
+    val needed = context.linesOf(state.event.title, titleSize, width).coerceAtMost(TITLE_LINES)
+    if (!hasLead || height.takeLines(titleSize, needed) < needed) {
         Events(state, state.today.filter { it is WidgetRow.Event && it.isNext }, isWide = false)
         return
     }
     // What is left is for the place first, and then for more of the title.
     val hasPlace = height.takeLines(typography.bodySmall.fontSize, max = 1) > 0
-    val more = height.takeLines(typography.titleSmall.fontSize, TITLE_LINES)
+    val more = height.takeLines(titleSize, TITLE_LINES)
     Column(GlanceModifier.singleSurface(state), verticalAlignment = Alignment.CenterVertically) {
-        Chip(state.lead, LocalSize.current.width - CardPadding * 2)
-        Text(state.event.title, style = typography.titleSmall.inWidget(LocalColors.current.onPlan), maxLines = lines + more)
+        Chip(state.lead, width)
+        Text(state.event.title, style = typography.titleSmall.inWidget(LocalColors.current.onPlan), maxLines = needed + more)
         if (hasPlace) TimeAndPlace(state.event)
     }
 }
@@ -237,6 +242,8 @@ private fun Free(time: Duration, isWide: Boolean) {
     )
 }
 
+private val BadgePadding = 8.dp
+
 /** Says when to leave beside the title, with the time large. */
 @Composable
 private fun Badge(lead: Lead) {
@@ -246,49 +253,81 @@ private fun Badge(lead: Lead) {
         modifier = GlanceModifier
             .background(colors.onPlan)
             .cornerRadius(TaktfahrplanPalette.cardRadius)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = BadgePadding)
             .semantics { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val label = when (lead) {
-            is Lead.LeaveAt -> if (lead.isEstimate) R.string.widget_badge_leave_about else R.string.widget_badge_leave
-            is Lead.StartsAt -> R.string.widget_badge_starts
-            is Lead.RunningSince -> R.string.widget_badge_running
-        }
-        Text(stringResource(label), style = typography.labelSmall.inWidget(colors.plan, TextAlign.Center))
+        Text(badgeLabel(lead), style = typography.labelSmall.inWidget(colors.plan, TextAlign.Center))
         Text(formatTime(lead.time), style = typography.headlineSmall.inWidget(colors.plan, TextAlign.Center))
     }
 }
 
+/** Whether the [Badge] has room above each other in a widget that shows only one event. */
+@Composable
+private fun badgeFits(lead: Lead): Boolean {
+    val height = HeightLeft(LocalContext.current, LocalSize.current.height - (SinglePadding + BadgePadding) * 2)
+    val labelLines = badgeLabel(lead).lines().size
+    return height.takeLines(typography.headlineSmall.fontSize, max = 1) == 1 &&
+        height.takeLines(typography.labelSmall.fontSize, labelLines) == labelLines
+}
+
+@Composable
+private fun badgeLabel(lead: Lead): String = stringResource(
+    when (lead) {
+        is Lead.LeaveAt -> if (lead.isEstimate) R.string.widget_badge_leave_about else R.string.widget_badge_leave
+        is Lead.StartsAt -> R.string.widget_badge_starts
+        is Lead.RunningSince -> R.string.widget_badge_running
+    },
+)
+
 private val ChipPadding = 2.dp
 private val ChipSidePadding = 8.dp
+private val ChipIconSpace = 4.dp
 
-/** Says when to leave above the title, in one line of up to this [width]. A picture stands for words that do not fit. */
+/**
+ * Says when to leave above the title, in one line of up to this [width]. A picture stands for words that do not fit, and
+ * where there is no room for that either, only the time is left.
+ */
 @Composable
 private fun Chip(lead: Lead, width: Dp) {
     val colors = LocalColors.current
     val context = LocalContext.current
     val style = typography.titleSmall
-    val text = leadText(lead)
-    val isShort = context.widthOf(text, style.fontSize) + ChipSidePadding * 2 > width
+    val iconSize = context.inDp(style.fontSize)
+    val spoken = leadText(lead)
+    val time = formatTime(lead.time)
+    val marked = if (lead is Lead.LeaveAt && lead.isEstimate) stringResource(R.string.widget_about, time) else time
+
+    fun fits(text: String, hasIcon: Boolean): Boolean {
+        val icon = if (hasIcon) iconSize + ChipIconSpace else 0.dp
+        return context.widthOf(text, style.fontSize) + icon + ChipSidePadding * 2 <= width
+    }
+
+    val isShort = !fits(spoken, hasIcon = false)
+    val hasIcon = isShort && fits(time, hasIcon = true)
     Row(
         modifier = GlanceModifier
             .background(colors.onPlan)
             .cornerRadius(TaktfahrplanPalette.rowRadius)
             .padding(horizontal = ChipSidePadding, vertical = ChipPadding)
-            .semantics { contentDescription = text },
+            .semantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isShort) {
+        if (hasIcon) {
             Image(
                 provider = ImageProvider(if (lead is Lead.LeaveAt) TaktfahrplanIcons.Walk else TaktfahrplanIcons.Schedule),
                 contentDescription = null,
-                modifier = GlanceModifier.size(context.inDp(style.fontSize)),
+                modifier = GlanceModifier.size(iconSize),
                 colorFilter = ColorFilter.tint(colors.plan),
             )
-            Spacer(GlanceModifier.width(4.dp))
+            Spacer(GlanceModifier.width(ChipIconSpace))
         }
-        Text(if (isShort) formatTime(lead.time) else text, style = style.inWidget(colors.plan), maxLines = 1)
+        val text = when {
+            !isShort -> spoken
+            fits(marked, hasIcon) -> marked
+            else -> time
+        }
+        Text(text, style = style.inWidget(colors.plan), maxLines = 1)
     }
 }
 
@@ -321,55 +360,82 @@ private fun Detail(text: String) = Text(
 private fun placeOf(event: WidgetEvent): String =
     if (event.id == null && event.room == null) stringResource(R.string.widget_own_entry) else placeText(event.room, event.locationText)
 
-/** Says why there is no next event, and what comes instead. */
+private val MessagePadding = 12.dp
+private val MessageSidePadding = 16.dp
+private val MessageSpace = 6.dp
+private val ButtonPadding = 6.dp
+private val ButtonSpace = 8.dp
+
+/** Says why there is no next event, and what comes instead. A message that is too long for the widget can be scrolled. */
 @Composable
 private fun Message(state: NextUpWidgetState.NothingNext) {
-    val colors = LocalColors.current
-    val links = LocalLinks.current
-    val padding = 12.dp
-    val height = HeightLeft(LocalContext.current, LocalSize.current.height - padding * 2)
+    val context = LocalContext.current
+    val size = LocalSize.current
     val offersSchedule = state.reason == Reason.EmptyPlan
-    val lines = height.takeLines(typography.titleSmall.fontSize, max = 3)
-    val hasMaybes = state.maybes > 0 && height.takeLines(typography.labelMedium.fontSize, max = 1, padding = 6.dp) > 0
-    val laterLines = if (state.later == null) 0 else height.takeLines(typography.bodySmall.fontSize, max = 2, padding = 6.dp)
-    Column(
-        modifier = GlanceModifier
-            .widgetSurface(colors.background)
-            .clickable(actionStartActivity(if (offersSchedule) links.schedule() else links.now()))
-            .padding(horizontal = 16.dp, vertical = padding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(messageText(state.reason), style = typography.titleSmall.inWidget(colors.text), maxLines = lines.coerceAtLeast(1))
-        if (hasMaybes) {
-            Text(
-                text = stringResource(R.string.widget_maybe, state.maybes),
-                modifier = GlanceModifier.padding(top = 6.dp),
-                style = typography.labelMedium.inWidget(colors.text),
-                maxLines = 1,
-            )
+    val text = messageText(state.reason)
+    val height = HeightLeft(context, size.height - MessagePadding * 2)
+    val lines = context.linesOf(text, typography.titleSmall.fontSize, size.width - MessageSidePadding * 2)
+    val hasButton = offersSchedule &&
+        height.takeLines(typography.labelLarge.fontSize, max = 1, padding = ButtonPadding * 2 + ButtonSpace) > 0
+    val fits = height.takeLines(typography.titleSmall.fontSize, lines) == lines && hasButton == offersSchedule
+
+    val surface = GlanceModifier.widgetSurface(LocalColors.current.background)
+    val links = LocalLinks.current
+    val tap = GlanceModifier.clickable(actionStartActivity(if (offersSchedule) links.schedule() else links.now()))
+    val padding = GlanceModifier.padding(horizontal = MessageSidePadding, vertical = MessagePadding)
+    if (fits) {
+        // What else there is to say only gets what is left.
+        val hasMaybes = height.takeLines(typography.labelMedium.fontSize, max = 1, padding = MessageSpace) > 0
+        val laterLines = height.takeLines(typography.bodySmall.fontSize, max = 2, padding = MessageSpace)
+        Column(surface.then(tap).then(padding), verticalAlignment = Alignment.CenterVertically) {
+            MessageParts(state, text, hasMaybes, laterLines)
         }
-        if (state.later != null && laterLines > 0) {
-            val event = state.later
-            val locale = LocalConfiguration.current.locales[0]
-            Text(
-                text = stringResource(R.string.widget_later, weekdayText(event.start, locale), formatTime(event.start), event.title),
-                modifier = GlanceModifier.padding(top = 6.dp),
-                style = typography.bodySmall.inWidget(colors.textVariant),
-                maxLines = laterLines,
-            )
+    } else {
+        Box(surface.then(tap)) {
+            LazyColumn(GlanceModifier.fillMaxWidth()) {
+                item {
+                    Column(GlanceModifier.fillMaxWidth().then(tap).then(padding)) {
+                        MessageParts(state, text, hasMaybes = true, laterLines = 2)
+                    }
+                }
+            }
         }
-        if (offersSchedule) {
-            Spacer(GlanceModifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.widget_to_schedule),
-                modifier = GlanceModifier
-                    .background(colors.button)
-                    .cornerRadius(TaktfahrplanPalette.cardRadius)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                style = typography.labelLarge.inWidget(colors.onButton),
-                maxLines = 1,
-            )
-        }
+    }
+}
+
+@Composable
+private fun MessageParts(state: NextUpWidgetState.NothingNext, text: String, hasMaybes: Boolean, laterLines: Int) {
+    val colors = LocalColors.current
+    Text(text, style = typography.titleSmall.inWidget(colors.text))
+    if (hasMaybes && state.maybes > 0) {
+        Text(
+            text = stringResource(R.string.widget_maybe, state.maybes),
+            modifier = GlanceModifier.padding(top = MessageSpace),
+            style = typography.labelMedium.inWidget(colors.text),
+            maxLines = 1,
+        )
+    }
+    if (state.later != null && laterLines > 0) {
+        val event = state.later
+        val locale = LocalConfiguration.current.locales[0]
+        Text(
+            text = stringResource(R.string.widget_later, weekdayText(event.start, locale), formatTime(event.start), event.title),
+            modifier = GlanceModifier.padding(top = MessageSpace),
+            style = typography.bodySmall.inWidget(colors.textVariant),
+            maxLines = laterLines,
+        )
+    }
+    if (state.reason == Reason.EmptyPlan) {
+        Spacer(GlanceModifier.height(ButtonSpace))
+        Text(
+            text = stringResource(R.string.widget_to_schedule),
+            modifier = GlanceModifier
+                .background(colors.button)
+                .cornerRadius(TaktfahrplanPalette.cardRadius)
+                .padding(horizontal = 12.dp, vertical = ButtonPadding),
+            style = typography.labelLarge.inWidget(colors.onButton),
+            maxLines = 1,
+        )
     }
 }
 

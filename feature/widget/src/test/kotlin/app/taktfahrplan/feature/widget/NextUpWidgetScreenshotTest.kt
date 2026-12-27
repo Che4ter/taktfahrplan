@@ -19,6 +19,7 @@ import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
 import app.taktfahrplan.core.designsystem.TaktfahrplanPalette
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.testing.setPick
@@ -100,6 +101,48 @@ class NextUpWidgetScreenshotTest {
     fun widget_wide() = capture(DpSize(Large.width, Small.height))
 
     @Test
+    fun widget_oneRow() = capture(NextUpWidget.SmallPreview)
+
+    @Test
+    @Config(fontScale = 1.15f)
+    fun widget_oneRow_fontScale115() = capture(NextUpWidget.SmallPreview)
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun widget_oneRow_wideFontScale130() = capture(DpSize(Large.width, OneRow))
+
+    @Test
+    fun widget_oneRow_estimate() = captureEstimate(DpSize(Large.width, OneRow))
+
+    @Test
+    @Config(qualifiers = "+de", fontScale = 1.3f)
+    fun widget_oneRow_estimateGermanFontScale130() = captureEstimate(DpSize(Large.width, OneRow))
+
+    /** As flat as the launcher allows. */
+    @Test
+    fun widget_flat_estimate() = captureEstimate(DpSize(Large.width, app.smallestWidget().height))
+
+    @Test
+    fun widget_smallest() = capture(app.smallestWidget())
+
+    @Test
+    fun widget_smallest_estimate() = captureEstimate(app.smallestWidget())
+
+    @Test
+    @Config(qualifiers = "+de", fontScale = 2f)
+    fun widget_smallest_germanFontScale200() = capture(app.smallestWidget())
+
+    @Test
+    fun widget_emptyPlan_flat() = capture(DpSize(Small.width, app.smallestWidget().height), emptyList())
+
+    @Test
+    @Config(qualifiers = "+de", fontScale = 2f)
+    fun widget_unreadable_germanFontScale200() {
+        app.plan.unreadable = true
+        draw(Small)
+    }
+
+    @Test
     fun widget_emptyPlan() = capture(Small, emptyList())
 
     @Test
@@ -110,10 +153,20 @@ class NextUpWidgetScreenshotTest {
         draw(Small)
     }
 
-    private fun capture(size: DpSize, going: List<Session> = listOf(opening, lockpicking, soldering, evening)) {
+    /** During the opening ceremony, so that where the visitor is follows from the plan. */
+    private fun captureEstimate(size: DpSize) {
+        app.clock.advanceBy(at("27T14:40") - app.clock.now())
+        capture(size, room = null)
+    }
+
+    private fun capture(
+        size: DpSize,
+        going: List<Session> = listOf(opening, lockpicking, soldering, evening),
+        room: Room? = access,
+    ) {
         serve(going.ifEmpty { listOf(opening) })
         runBlocking {
-            app.position.setRoom(access.id)
+            if (room != null) app.position.setRoom(room.id)
             going.forEach { app.plan.setPick(it.id, PickState.Going) }
         }
         draw(size)

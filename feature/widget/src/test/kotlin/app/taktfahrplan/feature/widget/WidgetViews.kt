@@ -3,6 +3,7 @@ package app.taktfahrplan.feature.widget
 import android.app.Activity
 import android.appwidget.AppWidgetHostView
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -20,6 +21,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
@@ -87,6 +90,18 @@ internal fun Activity.touch(view: View, aboveBottom: Dp): Intent? {
     }
     shadowOf(Looper.getMainLooper()).idle()
     return shadowOf(application).nextStartedActivity
+}
+
+/** Fails if a part of the text with this [part] in it is cut off, or if it does not fit in one line. */
+internal fun View.assertWhole(part: String) {
+    val text = checkNotNull(all().filterIsInstance<TextView>().find { part in it.text }) { "No $part in ${texts()}" }
+    val visible = Rect()
+    assertTrue("$part is not on the screen", text.getLocalVisibleRect(visible))
+    assertEquals("What is visible of $part", Rect(0, 0, text.width, text.height), visible)
+    assertEquals("Lines of ${text.text}", 1, text.lineCount)
+    val needed = text.layout.height + text.compoundPaddingTop + text.compoundPaddingBottom
+    assertTrue("$part needs $needed of ${text.height} pixels", needed <= text.height)
+    assertEquals("Left out of ${text.text}", 0, text.layout.getEllipsisCount(0))
 }
 
 /** Lets everything happen that is about to, until it [isDone] or five seconds are over. */

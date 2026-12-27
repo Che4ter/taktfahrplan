@@ -16,6 +16,9 @@
     <string name="widget_badge_starts">starts at</string>
     <string name="widget_badge_running">started</string>
 
+    <!-- An estimated time in front of a picture, where there is no room for words. The argument is a time such as 14:11. -->
+    <string name="widget_about">~%1$s</string>
+
     <!-- The start of the event such as 14:20, then its place -->
     <string name="widget_time_place">%1$s · %2$s</string>
     <!-- Stands where other events have a place -->
