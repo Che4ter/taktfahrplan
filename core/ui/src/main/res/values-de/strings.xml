@@ -97,6 +97,9 @@
     <string name="recording_pending">Aufzeichnung folgt</string>
     <!-- Shown for a few seconds, usually because the device has no browser -->
     <string name="no_app_for_link">Keine App kann diesen Link öffnen</string>
+    <string name="share">Teilen</string>
+    <!-- An action in the share sheet of Android, for social media -->
+    <string name="share_as_picture">Als Bild teilen</string>
     <!-- Behind a date or a time in a shared text, if the phone is in another time zone. The congress is in Hamburg. -->
     <string name="share_congress_zone">%1$s (Zeit in Hamburg)</string>
     <!-- Read out for the shared picture. The arguments are a title, a date with a time range, and a place. -->

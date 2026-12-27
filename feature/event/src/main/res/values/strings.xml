@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="event_back">Back</string>
-    <string name="event_share">Share</string>
     <!-- Shown when a link leads to an event that is not in the schedule -->
     <string name="event_not_found">This event is not in the schedule.</string>
     <string name="event_cancelled">This event is cancelled</string>
-    <!-- The arguments are a date such as Sunday, December 27 and a time range such as 14:20 to 15:00. -->
-    <string name="event_when">%1$s, %2$s</string>
     <string name="event_recording_planned">Recording planned</string>
     <!-- The argument is a list of languages such as German, English. -->
     <string name="event_interpretation">Interpreted into %1$s</string>

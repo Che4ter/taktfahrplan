@@ -7,4 +7,6 @@ dependencies {
     api(project(":core:model"))
     api(project(":core:designsystem"))
     implementation(libs.androidx.core)
+
+    testImplementation(project(":core:testing"))
 }

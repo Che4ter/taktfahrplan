@@ -23,6 +23,7 @@ public object TaktfahrplanIcons {
     @DrawableRes public val Flag: Int = R.drawable.ic_tour
     @DrawableRes public val Forum: Int = R.drawable.ic_forum
     @DrawableRes public val Groups: Int = R.drawable.ic_groups
+    @DrawableRes public val Image: Int = R.drawable.ic_image
     @DrawableRes public val List: Int = R.drawable.ic_view_agenda
     @DrawableRes public val Lock: Int = R.drawable.ic_lock
     @DrawableRes public val Memory: Int = R.drawable.ic_memory

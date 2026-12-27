@@ -356,35 +356,21 @@ class EventScreenTest {
     }
 
     @Test
-    fun eventScreen_share_namesWhatWhenAndWhere() {
-        val shared = mutableListOf<String>()
-        show(content, onShare = { _, text -> shared += text })
+    fun eventScreen_share_isAboutTheEvent() {
+        val shared = mutableListOf<EventUiState.Content>()
+        show(content, onShare = { shared += it })
         composeRule.onNodeWithContentDescription("Share").performClick()
 
-        val expected = """
-            Celestial navigation with lots of math
-            Sunday, December 27, 14:20 to 15:00
-            fork · B7
-            https://events.ccc.de/congress/2026/hub/event/celestial-navigation/
-        """.trimIndent()
-        assertEquals(listOf(expected), shared)
+        assertEquals(listOf(content), shared)
     }
 
     @Test
     fun eventScreen_knownOnlyFromThePlan_hasPlaceButNoLink() {
-        val shared = mutableListOf<String>()
         val planned = talk.copy(roomId = null, locationText = "Hall 3, next to the stairs", hubUrl = "")
-        show(content.copy(session = planned, room = null), onShare = { _, text -> shared += text })
+        show(content.copy(session = planned, room = null))
 
         composeRule.onNodeWithText("Hall 3, next to the stairs").assertIsDisplayed()
         composeRule.onNodeWithText("Open in the Hub").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Share").performClick()
-        val expected = """
-            Celestial navigation with lots of math
-            Sunday, December 27, 14:20 to 15:00
-            Hall 3, next to the stairs
-        """.trimIndent()
-        assertEquals(listOf(expected), shared)
     }
 
     @Test
@@ -431,7 +417,7 @@ class EventScreenTest {
         onPick: (PickState) -> Unit = {},
         onUndo: () -> Unit = {},
         onOpenSession: (SessionId) -> Unit = {},
-        onShare: (String, String) -> Unit = { _, _ -> },
+        onShare: (EventUiState.Content) -> Unit = {},
         onBack: (() -> Unit)? = {},
     ) = composeRule.setContent { Screen(uiState, onPick, onUndo, onOpenSession, onShare, onBack) }
 
@@ -441,7 +427,7 @@ class EventScreenTest {
         onPick: (PickState) -> Unit = {},
         onUndo: () -> Unit = {},
         onOpenSession: (SessionId) -> Unit = {},
-        onShare: (String, String) -> Unit = { _, _ -> },
+        onShare: (EventUiState.Content) -> Unit = {},
         onBack: (() -> Unit)? = {},
         onRetry: () -> Unit = {},
     ) = TaktfahrplanTheme {
