@@ -62,6 +62,14 @@
     <string name="pick_watch_later">Watch later</string>
     <string name="pick_none">Not planned</string>
     <string name="pick_remove">Remove from plan</string>
+    <!-- What changed for a planned session. The new time and place stand beside it. The old time is a range such as
+         14:20 to 15:00, the old place is a room or a text. -->
+    <string name="change_moved">Moved, was %1$s</string>
+    <string name="change_moved_place">Moved, was %1$s, %2$s</string>
+    <string name="change_place">Other place</string>
+    <string name="change_place_from">Other place, was %1$s</string>
+    <!-- The session was cancelled for a while -->
+    <string name="change_reinstated">Back in the schedule</string>
     <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
     <string name="stream_watch">Watch stream</string>
     <string name="stream_from">Stream from %1$s</string>

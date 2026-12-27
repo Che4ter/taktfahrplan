@@ -26,13 +26,20 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.LocalizedText
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlaceChange
+import app.taktfahrplan.core.model.PlanChange
+import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.model.UnseenChange
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker.CheckLevel
@@ -79,6 +86,7 @@ class EventScreenTest {
         englishTexts = talk.textsIn("en"),
         pick = PickState.Going,
         media = MediaState.StreamFrom(talk.start),
+        change = null,
         colorMode = ColorMode.Kind,
         overlaps = emptyList(),
         repeats = emptyList(),
@@ -96,6 +104,7 @@ class EventScreenTest {
         englishTexts = yoga.textsIn("en"),
         pick = PickState.Maybe,
         media = MediaState.None,
+        change = null,
         overlaps = listOf(
             Overlap("Celestial navigation with lots of math", berlin("27T14:20"), berlin("27T15:00")),
             Overlap("Dinner", berlin("27T14:45"), berlin("27T15:30")),
@@ -128,6 +137,25 @@ class EventScreenTest {
     @Test
     @Config(qualifiers = "w800dp-h900dp-320dpi")
     fun eventScreen_widePane() = capture(workshop, onBack = null)
+
+    private val moved = PlanChange.Moved(talk.id, talk.title, berlin("27T13:00"), berlin("27T13:40"), talk.start, talk.end, place = null)
+
+    @Test
+    fun eventScreen_moved() = capture(content.copy(change = UnseenChange(moved, oldRoom = null)))
+
+    @Test
+    fun eventScreen_changed_showsOldAndNew() {
+        var uiState by mutableStateOf(content.copy(change = UnseenChange(moved, oldRoom = null)))
+        composeRule.setContent { Screen(uiState) }
+        composeRule.onNodeWithText("Sunday, December 27, 14:20 to 15:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Moved, was 13:00 to 13:40").assertIsDisplayed()
+
+        val place = PlaceChange(SessionPlace(RoomId("dive"), null), SessionPlace(fork.id, null))
+        val dive = Room(RoomId("dive"), "dive", Hall.B1, point = null)
+        uiState = content.copy(change = UnseenChange(PlanChange.RoomChanged(talk.id, talk.title, place), dive))
+        composeRule.onNodeWithText("fork · B7").assertIsDisplayed()
+        composeRule.onNodeWithText("Other place, was dive · B1").assertIsDisplayed()
+    }
 
     @Test
     @Config(qualifiers = "+night")

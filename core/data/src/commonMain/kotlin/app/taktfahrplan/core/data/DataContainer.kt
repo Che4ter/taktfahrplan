@@ -17,6 +17,7 @@ public interface DataContainer {
     public val settingsRepository: SettingsRepository
     public val positionRepository: PositionRepository
     public val mediaRepository: MediaRepository
+    public val planNews: PlanNewsRepository
     public val scheduleSync: ScheduleSync
     public val mediaSync: MediaSync
 
@@ -30,6 +31,7 @@ internal class StoredDataContainer(
     planDatabase: PlanDatabase,
     settingsStore: DataStore<Preferences>,
     positionStore: DataStore<Preferences>,
+    newsStore: DataStore<Preferences>,
     fetchSchedule: suspend (etag: String?) -> FeedResult,
     mediaFeed: MediaFeed,
     scope: CoroutineScope,
@@ -38,6 +40,8 @@ internal class StoredDataContainer(
     /** Held while session data is copied from the schedule to the plan. */
     private val copying = Mutex()
 
+    private val newsMemory = PlanNewsStore(newsStore, clock)
+
     override val scheduleRepository: ScheduleRepository = OfflineFirstScheduleRepository(
         fetch = fetchSchedule,
         scheduleDao = scheduleDatabase.dao(),
@@ -45,6 +49,7 @@ internal class StoredDataContainer(
         copying = copying,
         scope = scope,
         clock = clock,
+        beforeReplace = newsMemory::beforeReplace,
     )
 
     override val planRepository: PlanRepository = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), copying)
@@ -54,6 +59,15 @@ internal class StoredDataContainer(
     override val positionRepository: PositionRepository = LocalPositionRepository(positionStore, clock)
 
     override val mediaRepository: MediaRepository = CachedMediaRepository(mediaFeed, scheduleDatabase.mediaDao(), clock)
+
+    override val planNews: PlanNewsRepository = StoredPlanNewsRepository(
+        store = newsMemory,
+        scheduleDao = scheduleDatabase.dao(),
+        planDao = planDatabase.dao(),
+        schedule = scheduleRepository,
+        plan = planRepository,
+        clock = clock,
+    )
 
     override val scheduleSync: ScheduleSync = ScheduleSync(scheduleRepository, scope, clock)
 

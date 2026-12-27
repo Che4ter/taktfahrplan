@@ -1,7 +1,6 @@
 package app.taktfahrplan.feature.event
 
 import androidx.compose.ui.text.AnnotatedString
-import app.taktfahrplan.core.data.PlanChange
 import app.taktfahrplan.core.data.PlanDecisions
 import app.taktfahrplan.core.data.PlanRepository
 import app.taktfahrplan.core.data.StorageException
@@ -11,21 +10,26 @@ import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.PlanItem
 import app.taktfahrplan.core.model.PlannedSession
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.model.SyncError
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.core.data.PlanChange as StoredChange
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -56,6 +60,7 @@ class EventViewModelTest {
     private val talk = session("talk", "27T14:00", "27T15:00", SessionKind.MainStage).copy(recordingPlanned = true)
 
     private val media = FakeMediaRepository(clock = clock)
+    private val news = FakePlanNewsRepository()
 
     private lateinit var schedule: FakeScheduleRepository
     private lateinit var plan: FakePlanRepository
@@ -373,6 +378,17 @@ class EventViewModelTest {
     }
 
     @Test
+    fun change_ofThisSession_isShown() = runTest {
+        given(talk)
+        val viewModel = open("talk")
+        val change = UnseenChange(PlanChange.Reinstated(talk.id, talk.title, talk.start, talk.end, SessionPlace(fork.id, null)), null)
+        news.report(listOf(UnseenChange(PlanChange.Cancelled(SessionId("other"), "Other"), null), change))
+        runCurrent()
+
+        assertEquals(change, viewModel.content.change)
+    }
+
+    @Test
     fun media_duringSession_isLive() = runTest {
         given(talk)
         val page = "https://streaming.media.ccc.de/40c3/fork"
@@ -418,6 +434,7 @@ class EventViewModelTest {
         planRepository = storage,
         settingsRepository = FakeSettingsRepository(Settings(colorMode = ColorMode.Track)),
         mediaRepository = media,
+        planNews = news,
         clock = clock,
         dispatcher = dispatcher,
     )
@@ -439,7 +456,7 @@ private class FailingPlanRepository(private val delegate: PlanRepository) : Plan
     override suspend fun change(
         known: Collection<PlannedSession>,
         next: (PlanDecisions) -> PlanDecisions,
-    ): PlanChange {
+    ): StoredChange {
         if (isFailing) throw StorageException(IllegalStateException("The test asked for it"))
         return delegate.change(known, next)
     }

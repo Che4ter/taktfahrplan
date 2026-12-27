@@ -2,6 +2,12 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The plan of the visitor -->
     <string name="plan_title">Mein Tag</string>
+    <!-- Above a list of planned events that were moved or cancelled, and the button that takes the list away -->
+    <plurals name="plan_changes">
+        <item quantity="one">%d Änderung in deinem Plan</item>
+        <item quantity="other">%d Änderungen in deinem Plan</item>
+    </plurals>
+    <string name="plan_changes_seen">Verstanden</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
     <string name="plan_shortlist">Vorsortieren</string>
     <plurals name="plan_conflicts">

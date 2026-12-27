@@ -109,7 +109,7 @@ private fun PlanRows.toPlan() = Plan(
     dismissed = dismissed.map { it.repeatKey }.toSet(),
 )
 
-private fun PickEntity.toPlannedSession() = PlannedSession(SessionId(id), state, title, startTime, endTime, place)
+internal fun PickEntity.toPlannedSession() = PlannedSession(SessionId(id), state, title, startTime, endTime, place)
 
 private fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place)
 

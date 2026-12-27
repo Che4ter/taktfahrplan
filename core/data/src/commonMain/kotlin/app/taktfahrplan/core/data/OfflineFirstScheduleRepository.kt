@@ -59,6 +59,8 @@ internal class OfflineFirstScheduleRepository(
     scope: CoroutineScope,
     private val clock: Clock,
     private val mapping: CoroutineDispatcher = Dispatchers.Default,
+    /** Sees what is stored and what replaces it a moment later. */
+    private val beforeReplace: suspend (old: ScheduleRows, new: ScheduleRows, picks: List<PickEntity>) -> Unit = { _, _, _ -> },
 ) : ScheduleRepository {
     /** Goes up with every stored schedule, and to read again. */
     private val revision = MutableStateFlow(0)
@@ -160,6 +162,11 @@ internal class OfflineFirstScheduleRepository(
         // Cancelled in between, the readers and the plan would keep the old schedule, and the server does not send this
         // one again.
         withContext(NonCancellable) {
+            try {
+                beforeReplace(old, rows, picks)
+            } catch (_: StorageException) {
+                // The schedule is worth more than the news about it.
+            }
             storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, lastSuccess = clock.now())) }
             revision.update { it + 1 }
             updatePlan()
@@ -269,10 +276,7 @@ private class StoredSchedule(rows: ScheduleRows) {
     /** Nothing was loaded yet, because a feed without sessions is never stored. */
     val isEmpty: Boolean = rows.sessions.isEmpty()
 
-    val rooms: Map<RoomId, Room> = rows.rooms.associate { row ->
-        val id = RoomId(row.id)
-        id to Room(id, row.name, RoomPlaces.bundled.hallOf(id), RoomPlaces.bundled.pointOf(id))
-    }
+    val rooms: Map<RoomId, Room> = roomsOf(rows)
 
     init {
         val (cancelledRows, listedRows) = rows.sessions.partition { it.cancelled }

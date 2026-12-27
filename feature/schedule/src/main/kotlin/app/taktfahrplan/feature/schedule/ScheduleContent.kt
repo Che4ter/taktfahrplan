@@ -10,9 +10,11 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
@@ -42,7 +44,11 @@ internal data class ScheduleInput(
 )
 
 /** The whole schedule with what the list looks up in it. */
-internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
+internal class Schedule(
+    val sessions: List<Session>,
+    val rooms: Map<RoomId, Room>,
+    val changes: Map<SessionId, UnseenChange> = emptyMap(),
+) {
     val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
 
     /** Where the other rooms are. */
@@ -181,6 +187,7 @@ private class Grouping(
         notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
+        change = schedule.changes[session.id],
     )
 
     private companion object {
