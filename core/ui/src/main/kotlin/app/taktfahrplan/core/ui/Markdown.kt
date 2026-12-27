@@ -84,7 +84,8 @@ private fun String.pretendsToBeOtherThan(url: String): Boolean {
     val visible = filter { it.category != CharCategory.FORMAT }.map { if (it.isWhitespace()) ' ' else it }.joinToString("")
     return visible.split(' ').any { word ->
         val host = word.trimStart { !it.isLetterOrDigit() }.host().trimEnd { !it.isLetterOrDigit() }
-        val isAddress = webSchemes.any { word.contains(it, ignoreCase = true) } || bareHost.matches(host)
+        // A name like @user.example is an account and not an address.
+        val isAddress = webSchemes.any { word.contains(it, ignoreCase = true) } || !word.startsWith('@') && bareHost.matches(host)
         isAddress && !host.withoutWww().equals(real, ignoreCase = true)
     }
 }

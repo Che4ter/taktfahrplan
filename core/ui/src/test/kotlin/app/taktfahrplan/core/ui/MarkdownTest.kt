@@ -168,6 +168,7 @@ class MarkdownTest {
         listOf(
             "other.example", "https://other.example", "www.Other.example/y", "Slides e. V.", "Version 1.2", "and/or", "v2.0",
             "see other.example, page 2", "https://other.example/file.html", "(https://other.example).",
+            "@user.example",
         ).forEach { assertEquals(it, listOf(it to address), markdown("[$it]($address)").links()) }
     }
 
