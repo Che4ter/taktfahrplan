@@ -161,5 +161,6 @@
     <string name="spoken_starts_now">Starts now</string>
     <string name="spoken_running">Started %1$s ago</string>
     <!-- How to get favourites from another app, whose name is Fahrplan. Shown in the settings and on a day without a plan. -->
+    <string name="import_shared">Import into Taktfahrplan</string>
     <string name="import_events">Import events</string>
 </resources>

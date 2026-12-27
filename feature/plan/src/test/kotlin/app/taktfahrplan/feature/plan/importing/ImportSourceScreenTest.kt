@@ -1,5 +1,6 @@
 package app.taktfahrplan.feature.plan.importing
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.feature.plan.capture
@@ -16,15 +17,19 @@ class ImportSourceScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun importSource_light() = capture(problem = null)
+    fun importSource_light() = capture()
 
     @Test
-    @Config(qualifiers = "de-w360dp-h900dp-night-420dpi", fontScale = 2f)
-    fun importSource_germanDarkFontScale200() = capture(ImportProblem.Unreadable)
+    @Config(qualifiers = "de-w360dp-h900dp-night-420dpi")
+    fun importSource_germanDarkNothingFound() = capture("Milch und Brot", ImportProblem.NothingFound)
 
-    private fun capture(problem: ImportProblem?) {
+    @Test
+    @Config(qualifiers = "de-w360dp-h1500dp-night-420dpi", fontScale = 2f)
+    fun importSource_germanDarkFontScale200() = capture(problem = ImportProblem.EmptyClipboard)
+
+    private fun capture(text: String = "", problem: ImportProblem? = null) {
         composeRule.setContent {
-            TaktfahrplanTheme { ImportSourceScreen(problem, onChooseFile = {}, onPaste = {}, onBack = {}) }
+            TaktfahrplanTheme { ImportSourceScreen(TextFieldState(text), problem, onContinue = {}, onPaste = {}, onBack = {}) }
         }
         composeRule.capture()
     }

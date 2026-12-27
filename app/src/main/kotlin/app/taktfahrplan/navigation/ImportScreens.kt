@@ -2,7 +2,6 @@ package app.taktfahrplan.navigation
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -19,9 +18,8 @@ import app.taktfahrplan.feature.plan.importing.ImportedPicksViewModel
 /** The screens for sessions from another app. */
 internal fun EntryProviderScope<NavKey>.importEntries(container: AppContainer, navigator: Navigator) {
     entry<ImportSourceKey> { key ->
-        val context = LocalContext.current
         ImportSourceRoute(
-            viewModel = viewModel<ImportSourceViewModel>(factory = ImportSourceViewModel.factory(context)),
+            viewModel = viewModel { ImportSourceViewModel() },
             onShared = {
                 // What was found takes the place of the page, so going back does not return to it.
                 navigator.close(key)

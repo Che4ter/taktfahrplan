@@ -91,9 +91,7 @@ class ImportScreenTest {
     fun importScreen_nothingShared_namesWhatWorks() {
         capture(ImportUiState.NothingShared)
 
-        listOf("«Als Text teilen»", "JSON").forEach {
-            composeRule.onNodeWithText(it, substring = true).assertIsDisplayed()
-        }
+        composeRule.onNodeWithText("«Als Text teilen»", substring = true).assertIsDisplayed()
     }
 
     @Test

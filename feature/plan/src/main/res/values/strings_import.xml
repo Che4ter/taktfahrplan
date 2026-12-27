@@ -35,7 +35,7 @@
         <item quantity="other">%d more events were left out, because one import takes 500 at most.</item>
     </plurals>
     <!-- Fahrplan is the name of the other app. The quoted words are its menu entry. -->
-    <string name="import_nothing_shared">This contains no events of 40C3. In the Fahrplan app, open your favourites, tap the share icon and choose “Share as text” or JSON. A saved JSON file of your favourites works too.</string>
+    <string name="import_nothing_shared">This contains no events of 40C3. In the Fahrplan app, open your favourites, tap the share icon and choose “Share as text”.</string>
     <string name="import_too_long">This is too long to import. One import takes 500 events at most.</string>
     <string name="import_understood">Got it</string>
     <string name="import_needs_schedule">The events are looked up in the schedule, which is not on this device yet.</string>
@@ -44,10 +44,15 @@
         <item quantity="one">%d event imported</item>
         <item quantity="other">%d events imported</item>
     </plurals>
-    <string name="import_source_how">In the Fahrplan app, open your favourites and tap share. Choose “Import into Taktfahrplan” there, or bring the saved file or the copied text here. A day that somebody shared from Taktfahrplan works too.</string>
-    <string name="import_source_file">Choose file</string>
+    <string name="import_source_share">Share from the Fahrplan app</string>
+    <string name="import_source_open">1. Open your favourites there.</string>
+    <string name="import_source_as_text">2. Tap the share icon and choose “Share as text”.</string>
+    <string name="import_source_choose">3. In the list of apps, choose “%1$s”.</string>
+    <string name="import_source_or_paste">Or paste a text</string>
+    <string name="import_source_what">Your copied favourites, or a day that somebody shared from Taktfahrplan.</string>
+    <string name="import_source_text">Copied text</string>
     <string name="import_source_paste">Paste</string>
-    <string name="import_source_too_large">This file is too large.</string>
-    <string name="import_source_unreadable">This file could not be read.</string>
-    <string name="import_source_no_text">The clipboard holds no text.</string>
+    <string name="import_source_continue">Continue</string>
+    <string name="import_source_empty_clipboard">The clipboard holds no text.</string>
+    <string name="import_source_nothing_found">This text contains no events of 40C3.</string>
 </resources>

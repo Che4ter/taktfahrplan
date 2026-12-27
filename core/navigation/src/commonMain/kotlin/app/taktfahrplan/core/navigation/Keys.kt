@@ -66,7 +66,7 @@ public data object SettingsKey : TaktfahrplanKey
 @Serializable
 public data object LicensesKey : TaktfahrplanKey
 
-/** Where the visitor hands over favourites as a file or a copied text. */
+/** Where the visitor hands over favourites as a copied text. */
 @Serializable
 public data object ImportSourceKey : TaktfahrplanKey
 

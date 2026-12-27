@@ -70,7 +70,7 @@ class ImportNavigationTest {
         waitFor(hasText("Import events"))
         composeRule.onNodeWithText("Import events").performScrollTo().performClick()
         waitFor(hasText("Paste"))
-        composeRule.onNodeWithText("Paste").performClick()
+        composeRule.onNodeWithText("Paste").performScrollTo().performClick()
         waitFor(hasText("1 event found"))
 
         composeRule.onNodeWithContentDescription("Back").performClick()
@@ -80,7 +80,7 @@ class ImportNavigationTest {
 
     private fun pasteAndImport() {
         waitFor(hasText("Paste"))
-        composeRule.onNodeWithText("Paste").performClick()
+        composeRule.onNodeWithText("Paste").performScrollTo().performClick()
         waitFor(hasText("Import 1"))
         composeRule.onNodeWithText("Import 1").performClick()
 

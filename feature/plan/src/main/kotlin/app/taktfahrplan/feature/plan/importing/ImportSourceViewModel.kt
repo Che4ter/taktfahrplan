@@ -1,12 +1,8 @@
 package app.taktfahrplan.feature.plan.importing
 
-import android.content.Context
-import android.net.Uri
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taktfahrplan.core.data.parseSharedSessions
 import app.taktfahrplan.core.model.SharedSessions
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,53 +18,41 @@ import kotlinx.coroutines.withContext
 /** [found] waits here until the screen for it is open. It is never saved, only what the import screen needs of it. */
 internal data class ImportSourceUiState(val problem: ImportProblem? = null, val found: SharedSessions? = null)
 
-internal enum class ImportProblem { TooLarge, Unreadable, NoText }
+internal enum class ImportProblem { EmptyClipboard, NothingFound }
 
-/** Takes a file or a text from the visitor and finds the sessions in it. */
-class ImportSourceViewModel(
-    private val read: suspend (Uri) -> ImportFile,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-) : ViewModel() {
+/** Takes a text from the visitor and finds the sessions in it. */
+class ImportSourceViewModel(private val dispatcher: CoroutineDispatcher = Dispatchers.Default) : ViewModel() {
+    /** Here and not in the saved state, because a long text is more than the system takes there. */
+    internal val text = TextFieldState()
+
     private val state = MutableStateFlow(ImportSourceUiState())
     internal val uiState: StateFlow<ImportSourceUiState> = state.asStateFlow()
 
     private var reading: Job? = null
 
-    internal fun onFile(uri: Uri) = take { read(uri) }
+    /** Looks for sessions in what is in the field. */
+    internal fun onContinue() = take(text.text.toString())
 
+    /** Looks for sessions in what the clipboard holds. */
     internal fun onPasted(text: String?) {
-        if (text.isNullOrBlank()) fail(ImportProblem.NoText) else take { ImportFile.Text(text) }
-    }
-
-    /** There is no app on the phone to choose a file with. */
-    internal fun onNoPicker() = fail(ImportProblem.Unreadable)
-
-    internal fun onOpened() = state.update { it.copy(found = null) }
-
-    private fun fail(problem: ImportProblem) {
-        reading?.cancel()
-        state.value = ImportSourceUiState(problem)
-    }
-
-    /** Only the latest of what the visitor chose counts. */
-    private fun take(source: suspend () -> ImportFile) {
-        reading?.cancel()
-        state.value = ImportSourceUiState()
-        reading = viewModelScope.launch {
-            state.value = when (val file = source()) {
-                is ImportFile.Text ->
-                    ImportSourceUiState(found = withContext(dispatcher) { parseSharedSessions(file.text) })
-                ImportFile.TooLarge -> ImportSourceUiState(ImportProblem.TooLarge)
-                ImportFile.Unreadable -> ImportSourceUiState(ImportProblem.Unreadable)
-            }
+        if (text.isNullOrBlank()) {
+            reading?.cancel()
+            state.value = ImportSourceUiState(ImportProblem.EmptyClipboard)
+        } else {
+            take(text)
         }
     }
 
-    companion object {
-        /** Reads files with the rights of the app of this [context]. */
-        fun factory(context: Context): ViewModelProvider.Factory {
-            val application = context.applicationContext
-            return viewModelFactory { initializer { ImportSourceViewModel(application::readImportFile) } }
+    internal fun onOpened() = state.update { it.copy(found = null) }
+
+    /** Only the latest text counts. */
+    private fun take(text: String) {
+        reading?.cancel()
+        state.value = ImportSourceUiState()
+        reading = viewModelScope.launch {
+            val found = withContext(dispatcher) { parseSharedSessions(text) }
+            // The visitor stays where another text can go in.
+            state.value = if (found == SharedSessions.None) ImportSourceUiState(ImportProblem.NothingFound) else ImportSourceUiState(found = found)
         }
     }
 }

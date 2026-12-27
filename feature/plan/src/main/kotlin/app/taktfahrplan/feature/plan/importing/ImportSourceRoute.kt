@@ -1,10 +1,7 @@
 package app.taktfahrplan.feature.plan.importing
 
-import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,9 +11,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import app.taktfahrplan.core.model.SharedSessions
-
-/** JSON and text as file managers know them, and what they call a file they do not know. */
-private val FileTypes = arrayOf("application/json", "text/*", "application/octet-stream")
 
 /** Where the visitor hands over favourites. [onShared] is called with the sessions found in them. */
 @Composable
@@ -36,16 +30,10 @@ fun ImportSourceRoute(
         }
     }
     val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri -> uri?.let(viewModel::onFile) }
     ImportSourceScreen(
+        text = viewModel.text,
         problem = uiState.problem,
-        onChooseFile = dropUnlessResumed {
-            try {
-                picker.launch(FileTypes)
-            } catch (_: ActivityNotFoundException) {
-                viewModel.onNoPicker()
-            }
-        },
+        onContinue = viewModel::onContinue,
         // The system tells the visitor that the clipboard was read, so only their tap does.
         onPaste = { viewModel.onPasted(context.clipboardText()) },
         onBack = dropUnlessResumed(block = onBack),
