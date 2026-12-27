@@ -114,7 +114,10 @@ class StoredPlanNewsTest {
         /** Tells the visitor about these. */
         suspend fun announce(): List<UnseenChange> {
             var told = emptyList<UnseenChange>()
-            news.tellNew { told = it }
+            news.tellNew { changes ->
+                told = changes
+                changes.mapTo(HashSet()) { it.id }
+            }
             return told
         }
 
@@ -362,6 +365,17 @@ class StoredPlanNewsTest {
 
         assertEquals(1, app.announce().size)
         assertEquals(0, app.announce().size)
+    }
+
+    @Test
+    fun tellNew_onlyOneShown_keepsTheOtherNew() = runTest {
+        val app = app()
+        app.sync(moved, other)
+
+        app.news.tellNew { setOf(b.id) }
+
+        assertEquals(listOf(a.id, b.id), app.announce().map { it.id })
+        assertEquals(emptyList(), app.announce())
     }
 
     @Test

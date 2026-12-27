@@ -40,8 +40,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * How long before a reminder, and before it is time to leave, the schedule is loaded again, so that time and room are
- * right from the start. Each device adds its [ReminderMemory.refreshOffset].
+ * How long before a reminder, before it is time to leave and before a start without a way the schedule is loaded again, so
+ * that it is right at that moment. Each device adds its [ReminderMemory.refreshOffset].
  */
 private val refreshBefore = 5.minutes
 
@@ -94,8 +94,11 @@ internal class LeaveReminders(
     /** The sessions with a reminder on screen, which the system lists only later, or `null` before the first look. */
     private var onScreen: Set<SessionId>? = null
 
-    /** The sessions that were cancelled while their reminder was on screen, until [takeCancelled] returns them. */
-    private val cancelledOnScreen = mutableSetOf<SessionId>()
+    /** The start of the sessions that were cancelled with their reminder on screen, until [takeCancelled] returns them. */
+    private val cancelledOnScreen = mutableMapOf<SessionId, Instant>()
+
+    /** The last moment that a load now is for, or `null` if none comes so soon. */
+    private var refreshedFor: Instant? = null
 
     private val readings = AtomicLong()
     private var appliedReading = 0L
@@ -143,8 +146,10 @@ internal class LeaveReminders(
         val updated = update(alarmReadingLimit)
         if (!updated && reminder != null) showUnchecked(reminder)
 
+        // An older one would be out of date at the moment itself, and then all phones would ask the server at once.
+        val untilNeeded = refreshedFor?.takeIf { updated }?.let { it - clock.now() } ?: Duration.ZERO
         // It goes on after the limit, as long as the system keeps the process.
-        val refresh = scope.launch { scheduleSync.syncIfOutdated(scheduleCurrentFor) }
+        val refresh = scope.launch { scheduleSync.syncIfOutdated(scheduleCurrentFor - untilNeeded) }
         withTimeoutOrNull(refreshLimit) { refresh.join() }
         update(alarmReadingLimit)
     }
@@ -155,18 +160,20 @@ internal class LeaveReminders(
     }
 
     /**
-     * Returns those of the [cancelled] sessions whose reminder was on screen until now, each only once. The visitor may
-     * be on the way already.
+     * Returns those of the [cancelled] sessions whose reminder was on screen until now, each only once and only before
+     * its start. The visitor may be on the way already.
      */
     suspend fun takeCancelled(cancelled: Set<SessionId>): Set<SessionId> = oneAtATime.withLock {
+        val now = clock.now()
         val shown = shownIds()
+        val begun = notifications.shown().filter { it.start <= now }.mapTo(HashSet()) { it.sessionId }
         // Usually these are gone already, unless the plan could not be read since.
         val outdated = shown intersect cancelled
         outdated.forEach(notifications::cancel)
         onScreen = shown - outdated
-        val taken = outdated + (cancelledOnScreen intersect cancelled)
-        cancelledOnScreen -= taken
-        taken
+        val remembered = cancelledOnScreen.filter { (id, start) -> id in cancelled && start > now }.keys
+        cancelledOnScreen -= cancelled
+        outdated - begun + remembered
     }
 
     private fun shownIds(): Set<SessionId> = onScreen ?: notifications.shown().mapTo(HashSet()) { it.sessionId }
@@ -216,21 +223,26 @@ internal class LeaveReminders(
         val shown = notifications.shown().associateBy { it.sessionId }
         val reminders = when (sources) {
             Sources.Off -> emptyList()
-            is Sources.On -> sources.reminders(now).withKnownWays(sources)
+            is Sources.On -> sources.reminders(now).withKnownWays(sources, now)
         }
         // What is shown stays until the start, also if the visitor has come nearer since.
         val (due, later) = reminders.partition { it.showFrom <= now || shown[it.sessionId]?.start == it.start }
         val dismissed = memory.dismissed()
         val wanted = due.filter { it.appointment !in dismissed }
         val cancelled = sources.cancelled()
-        cancelledOnScreen += shown.values.filter { it.start > now }.map { it.sessionId }.filter { it in cancelled }
-        cancelledOnScreen.retainAll(cancelled)
+        shown.values.filter { it.sessionId in cancelled }.associateTo(cancelledOnScreen) { it.sessionId to it.start }
+        cancelledOnScreen.keys.retainAll(cancelled)
 
         (shown.keys - wanted.mapTo(HashSet()) { it.sessionId }).forEach(notifications::cancel)
         remember(wanted.filter { show(it, now, before = shown[it.sessionId]) }.mapTo(HashSet()) { it.sessionId })
         // One that comes back later, for example because the clock was wrong, is news again.
         alerted.retainAll(wanted.mapTo(HashSet()) { it.appointment })
-        alarms.set(later.sortedBy { it.showFrom }, nextUpdate(wanted, later, now, refreshBefore + memory.refreshOffset()))
+        val leaving = wanted.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
+        val starting = wanted.filter { it.phaseAt(now) == Phase.StartsSoon }.map { it.start }
+        val lead = refreshBefore + memory.refreshOffset()
+        val refreshes = (leaving + starting + later.map { it.showFrom }).associateWith { it - lead }
+        refreshedFor = refreshes.filter { (moment, refresh) -> refresh <= now && moment > now }.keys.maxOrNull()
+        alarms.set(later.sortedBy { it.showFrom }, updateAt = (leaving + refreshes.values).filter { it > now }.minOrNull())
         memory.rememberWays(reminders.knownWays())
     }
 
@@ -253,13 +265,6 @@ internal class LeaveReminders(
         }
     }
 
-    /** When it is time to leave for one of the [shown], or to load the schedule for that or for one that comes [later]. */
-    private fun nextUpdate(shown: List<Reminder>, later: List<Reminder>, now: Instant, refreshBefore: Duration): Instant? {
-        val leaving = shown.filter { it.phaseAt(now) == Phase.LeaveLater }.mapNotNull { it.leaveAt }
-        val refreshing = (leaving + later.map { it.showFrom }).map { it - refreshBefore }
-        return (leaving + refreshing).filter { it > now }.minOrNull()
-    }
-
     private fun Sources.On.reminders(now: Instant): List<Reminder> =
         // The rooms come along, because some were added after the walking times were measured.
         plannedAhead(sessions, now, rooms[position?.roomId]?.id, plan, measuredWalks().among(rooms.values))
@@ -270,8 +275,9 @@ internal class LeaveReminders(
      * A position counts only for some time. Without a new one, reminders that come soon after keep the leaving times they
      * had with it. Later ones do not, because by then the visitor is probably elsewhere.
      */
-    private suspend fun List<Reminder>.withKnownWays(sources: Sources.On): List<Reminder> {
-        val setAt = sources.positionSetAt
+    private suspend fun List<Reminder>.withKnownWays(sources: Sources.On, now: Instant): List<Reminder> {
+        // A position from the future means that the clock was set back, so nobody knows how old it is.
+        val setAt = sources.positionSetAt?.takeIf { it <= now }
         if (sources.position != null || setAt == null) return this
         val ways = memory.knownWays()
         val lastDue = setAt + positionCountsFor + waysOutlastPosition

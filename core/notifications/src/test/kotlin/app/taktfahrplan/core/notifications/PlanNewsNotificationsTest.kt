@@ -115,7 +115,9 @@ class PlanNewsNotificationsTest {
             cancelled("a") to "Cancelled",
             moved("a") to "Now 15:00, fork",
             moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.oldStart - 1.days)) to "Now Sun 15:00, fork",
+            moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.newStart)) to "Now 15:00 to 15:40, fork",
             moved("a").copy(isTakenBack = true) to "Back to 15:00",
+            moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.oldStart - 1.days), isTakenBack = true) to "Back to Sun 15:00",
             UnseenChange(PlanChange.RoomChanged(SessionId("a"), "Title of a", place), here, "fork") to "Other place, now fork",
             UnseenChange(back, oldRoom = null, place = "fork") to "Back in the schedule, 15:00, fork",
         )
@@ -178,6 +180,64 @@ class PlanNewsNotificationsTest {
         manager.cancelAll()
         app.data.planNews.report(listOf(cancelled("talk"), cancelled("late"), moved("a")))
         news.announce()
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+    }
+
+    @Test
+    fun announce_loudCancellationStillOnScreen_isNotShownTwice() = app.scope.runTest {
+        remind()
+        cancelTalk()
+        app.data.planNews.report(listOf(cancelled("talk")))
+        news.announce()
+
+        app.data.planNews.report(listOf(cancelled("talk"), moved("a")))
+        news.announce()
+
+        assertEquals(listOf("changes", "leave"), shown.map { it.channelId }.sorted())
+        assertEquals(setOf("Title of talk", "Title of a"), titles.toSet())
+        assertEquals(listOf("Now 15:00, fork"), texts())
+    }
+
+    @Test
+    fun announce_changesTurnedOff_onlyTheLoudCancellationComes() = app.scope.runTest {
+        val channel = manager.getNotificationChannel("changes")
+        channel.importance = NotificationManager.IMPORTANCE_NONE
+        remind()
+        cancelTalk()
+        app.data.planNews.report(listOf(cancelled("talk"), cancelled("late")))
+        news.announce()
+        assertEquals(listOf("leave"), shown.map { it.channelId })
+        assertEquals(listOf("Title of talk"), titles)
+
+        manager.cancelAll()
+        news.announce()
+        assertEquals(emptyList<String>(), titles)
+
+        channel.importance = NotificationManager.IMPORTANCE_LOW
+        news.announce()
+        assertEquals(listOf("Title of talk · Title of late"), texts())
+    }
+
+    @Test
+    fun announce_cancelledSessionHasBegun_isQuiet() = app.scope.runTest {
+        remind()
+        cancelTalk()
+        app.clock.advanceBy(at("14:20") - app.clock.now())
+        app.data.planNews.report(listOf(cancelled("talk")))
+
+        news.announce()
+
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+    }
+
+    @Test
+    fun announce_begunWhileTheReminderStays_isQuiet() = app.scope.runTest {
+        remind()
+        app.clock.advanceBy(at("14:20") - app.clock.now())
+        app.data.planNews.report(listOf(cancelled("talk")))
+
+        news.announce()
+
         assertEquals(listOf("changes"), shown.map { it.channelId })
     }
 

@@ -1,5 +1,6 @@
 package app.taktfahrplan.core.data
 
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
 import kotlinx.coroutines.flow.Flow
 
@@ -23,9 +24,9 @@ public interface PlanNewsRepository {
     /**
      * Calls [show] with all [changes] if this has not told the visitor about every one of them before.
      *
-     * They count as told only afterwards, also after a restart. So if the process ends in between, they are shown twice
-     * rather than never. Of several calls at the same time only one shows them. It throws a [StorageException] if the
-     * device cannot store that they were shown.
+     * Those whose IDs it returns count as told, but only afterwards, also after a restart. So if the process ends in
+     * between, they are shown twice rather than never. Of several calls at the same time only one shows them. It throws a
+     * [StorageException] if the device cannot store that they were shown.
      */
-    public suspend fun tellNew(show: suspend (List<UnseenChange>) -> Unit)
+    public suspend fun tellNew(show: suspend (List<UnseenChange>) -> Set<SessionId>)
 }
