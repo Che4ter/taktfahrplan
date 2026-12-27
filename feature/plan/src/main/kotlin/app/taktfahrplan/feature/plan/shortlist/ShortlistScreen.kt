@@ -21,8 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,6 +49,7 @@ import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.FirstStartFailed
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
@@ -155,32 +154,12 @@ private fun TopicChips(selected: Topic, onSelect: (Topic) -> Unit) {
 
 @Composable
 private fun TopicChip(topic: Topic, isSelected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     val (icon, accent) = when (topic) {
         is Topic.OfKind -> sessionIcon(topic.kind, null, ColorMode.Kind) to sessionColors(topic.kind, null, ColorMode.Kind).accent
         is Topic.OfTrack -> sessionIcon(SessionKind.MainStage, topic.track, ColorMode.Track) to
             sessionColors(SessionKind.MainStage, topic.track, ColorMode.Track).accent
     }
-    FilterChip(
-        selected = isSelected,
-        onClick = onClick,
-        label = { Text(stringResource(topicName(topic))) },
-        leadingIcon = {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                tint = if (isSelected) scheme.onPrimary else accent,
-            )
-        },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = scheme.surfaceContainer,
-            labelColor = scheme.onSurface,
-            selectedContainerColor = scheme.primary,
-            selectedLabelColor = scheme.onPrimary,
-        ),
-        border = null,
-    )
+    ChoiceChip(stringResource(topicName(topic)), isSelected, onClick, icon = icon, accent = accent)
 }
 
 @StringRes

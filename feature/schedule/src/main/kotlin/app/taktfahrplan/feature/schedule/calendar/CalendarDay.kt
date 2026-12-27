@@ -8,10 +8,12 @@ import app.taktfahrplan.core.model.HallGroup
 import app.taktfahrplan.core.model.HourCell
 import app.taktfahrplan.core.model.KindCount
 import app.taktfahrplan.core.model.PlacedSession
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Track
 import app.taktfahrplan.core.model.layoutCalendar
@@ -85,6 +87,8 @@ internal data class SessionItem(
     override val isPast: Boolean,
     /** Set if this is a pick on top of its folded hall. */
     val overlay: Overlay? = null,
+    /** Whether the visitor goes there next. */
+    val isNext: Boolean = false,
 ) : CalendarItem {
     override val key: String
         get() = row.id.value
@@ -132,6 +136,7 @@ internal class CalendarBuilder(
     private val rooms: Map<RoomId, Room>,
     private val plan: Plan,
     private val now: Instant,
+    private val next: SessionId?,
     private val colorMode: ColorMode,
     private val rowOf: (Session) -> ScheduleRow,
 ) {
@@ -170,7 +175,15 @@ internal class CalendarBuilder(
         val from = minuteOf(session.start)
         val until = minuteOf(session.end)
         val shortest = (from + SHORTEST_BLOCK).coerceAtMost(maxOf(limit, until))
-        return SessionItem(rowOf(session), column, from, maxOf(until, shortest), isPast = session.end <= now, overlay)
+        return SessionItem(
+            row = rowOf(session),
+            column = column,
+            from = from,
+            until = maxOf(until, shortest),
+            isPast = session.end <= now,
+            overlay = overlay,
+            isNext = session.id == next,
+        )
     }
 
     private fun cells(group: HallGroup.Collapsed, picks: List<SessionItem>): List<HourItem> {
@@ -207,8 +220,10 @@ internal class CalendarBuilder(
     }
 
     private fun stripOf(shown: List<Session>, first: Int, last: Int): DayStrip {
-        val picks = plan.picks.values.filter { it.state in timedPicks }.map { it.start to it.end }
-        val own = plan.own.map { it.start to it.end }
+        fun spanOf(start: Instant, end: Instant, isFirm: Boolean) =
+            if (start < day.end && end > day.start) PlanSpan(minuteOf(start), minuteOf(end), isFirm) else null
+        val picks = plan.picks.values.filter { it.state in timedPicks }.map { spanOf(it.start, it.end, isFirm = it.state == PickState.Going) }
+        val own = plan.own.map { spanOf(it.start, it.end, isFirm = true) }
         return DayStrip(
             layers = stripLayers(
                 shown.filter { !it.cancelled }.map { StripSession(it.kind, it.track, minuteOf(it.start), minuteOf(it.end)) },
@@ -216,8 +231,7 @@ internal class CalendarBuilder(
                 first,
                 last,
             ),
-            plan = (picks + own).filter { (start, end) -> start < day.end && end > day.start }
-                .map { (start, end) -> MinuteSpan(minuteOf(start), minuteOf(end)) }
+            plan = (picks + own).filterNotNull()
                 .filter { it.until > first && it.from < last }
                 .sortedBy { it.from },
         )

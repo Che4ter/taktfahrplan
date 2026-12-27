@@ -24,11 +24,9 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +73,7 @@ import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.Track
+import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.DayTabs
 import app.taktfahrplan.core.ui.SettingsButton
 import app.taktfahrplan.core.ui.formatTime
@@ -363,7 +362,7 @@ private fun ColorModeButton(mode: ColorMode, onChange: (ColorMode) -> Unit) {
         colors = with(MaterialTheme.colorScheme) { ButtonDefaults.buttonColors(surfaceContainer, onSurface) },
         contentPadding = PaddingValues(start = 8.dp, end = 16.dp),
     ) {
-        ChipIcon(TaktfahrplanIcons.Palette)
+        Icon(painterResource(TaktfahrplanIcons.Palette), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
         Text(current, Modifier.padding(start = 8.dp).clearAndSetSemantics {})
     }
 }
@@ -410,47 +409,10 @@ private fun TopicChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = description },
-        leadingIcon = { ChipIcon(icon, tint = if (selected) MaterialTheme.colorScheme.onPrimary else accent) },
+        icon = icon,
+        accent = accent,
         trailingIcon = count?.let { { Text(it.toString(), Modifier.clearAndSetSemantics {}) } },
     )
-}
-
-/** A chip that is on or off. */
-@Composable
-internal fun ChoiceChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leadingIcon: @Composable (() -> Unit)? = null,
-    trailingIcon: @Composable (() -> Unit)? = null,
-) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        shapes = MorphingShapes.chip(),
-        modifier = modifier,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        colors = with(MaterialTheme.colorScheme) {
-            FilterChipDefaults.filterChipColors(
-                containerColor = surfaceContainer,
-                labelColor = onSurface,
-                iconColor = onSurfaceVariant,
-                selectedContainerColor = primary,
-                selectedLabelColor = onPrimary,
-                selectedLeadingIconColor = onPrimary,
-                selectedTrailingIconColor = onPrimary,
-            )
-        },
-        border = null,
-    )
-}
-
-@Composable
-private fun ChipIcon(@DrawableRes icon: Int, tint: Color = LocalContentColor.current) {
-    Icon(painterResource(icon), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize), tint)
 }
 
 /** With a button, because only the list can be pulled down for a new try. In the calendar that would be in the way. */

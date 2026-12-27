@@ -104,9 +104,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         get() = (size.height - headerHeight).coerceAtLeast(0f)
 
     val maxScrollX: Float
-        get() = (totalColumns * scale.columnWidth - bodyWidth).coerceAtLeast(0f)
+        get() = (totalColumns * scale.columnWidth + (metrics?.endPadding ?: 0f) - bodyWidth).coerceAtLeast(0f)
     val maxScrollY: Float
-        get() = ((day?.minutes ?: 0) * scale.minuteHeight + (metrics?.endPadding ?: 0f) - bodyHeight).coerceAtLeast(0f)
+        get() = ((day?.minutes ?: 0) * scale.minuteHeight + (metrics?.bottomPadding ?: 0f) - bodyHeight).coerceAtLeast(0f)
     val scrollX: Float
         get() = (left * scale.columnWidth).coerceIn(0f, maxScrollX)
     val scrollY: Float
@@ -449,7 +449,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** The body without what the toolbar covers. */
     private val uncoveredHeight: Float
-        get() = bodyHeight - (metrics?.endPadding ?: 0f)
+        get() = bodyHeight - (metrics?.bottomPadding ?: 0f)
 
     private fun isWideInView(bounds: Rect) = isInView(bounds.left, bounds.right, scrollX, bodyWidth)
 

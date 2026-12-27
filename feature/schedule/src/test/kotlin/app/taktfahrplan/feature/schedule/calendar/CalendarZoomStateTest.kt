@@ -88,6 +88,18 @@ class CalendarZoomStateTest {
     }
 
     @Test
+    fun lastColumn_atEveryLevel_doesNotTouchTheEdge() {
+        for (level in ZoomLevel.entries) {
+            val state = stateFor(zoom = level.zoom())
+            state.scrollBy(Offset(100_000f, 0f))
+
+            val end = congressDay().items.maxOf { state.boundsOf(it).right } - state.scrollX
+            val margin = phone.width - metrics().railWidth - end
+            assertTrue("$level: $margin", margin in 6f..8f)
+        }
+    }
+
+    @Test
     fun overview_wholeDay_fitsIntoThePane() {
         val state = stateFor(zoom = 0f)
 

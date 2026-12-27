@@ -9,12 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +40,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.congressDayOf
+import app.taktfahrplan.core.ui.ChoiceChip
 import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.formatTime
@@ -106,7 +104,7 @@ internal fun Choices(
         val spacing = Arrangement.spacedBy(6.dp)
         FlowRow(Modifier.padding(horizontal = ScreenMargin).selectableGroup(), horizontalArrangement = spacing) {
             FreeTime.entries.forEach { choice ->
-                Chip(
+                ChoiceChip(
                     label = stringResource(choice.label),
                     selected = choice == freeTime,
                     onClick = { onSetFreeTime(choice) },
@@ -116,45 +114,16 @@ internal fun Choices(
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = ScreenMargin), horizontalArrangement = spacing) {
             SessionKind.entries.forEach { kind ->
-                val selected = kind in kinds
-                val accent = sessionColors(kind, track = null, ColorMode.Kind).accent
-                Chip(stringResource(kindName(kind)), selected, onClick = { onToggleKind(kind) }) {
-                    Icon(
-                        painter = painterResource(sessionIcon(kind, track = null, ColorMode.Kind)),
-                        contentDescription = null,
-                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else accent,
-                    )
-                }
+                ChoiceChip(
+                    label = stringResource(kindName(kind)),
+                    selected = kind in kinds,
+                    onClick = { onToggleKind(kind) },
+                    icon = sessionIcon(kind, track = null, ColorMode.Kind),
+                    accent = sessionColors(kind, track = null, ColorMode.Kind).accent,
+                )
             }
         }
     }
-}
-
-@Composable
-private fun Chip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: @Composable (() -> Unit)? = null,
-) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        modifier = modifier,
-        leadingIcon = icon,
-        colors = with(MaterialTheme.colorScheme) {
-            FilterChipDefaults.filterChipColors(
-                containerColor = surfaceContainer,
-                labelColor = onSurface,
-                selectedContainerColor = primary,
-                selectedLabelColor = onPrimary,
-            )
-        },
-        border = null,
-    )
 }
 
 @Composable
