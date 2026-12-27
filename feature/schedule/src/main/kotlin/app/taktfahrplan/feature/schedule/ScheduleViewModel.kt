@@ -34,6 +34,7 @@ import app.taktfahrplan.core.model.nearestCongressDay
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
@@ -168,7 +170,10 @@ class ScheduleViewModel(
     internal fun setTurnedDown(id: SessionId, turnedDown: Boolean) = edit(id) { if (turnedDown) turnDown(it) else showAgain(it) }
 
     private fun edit(id: SessionId, change: suspend PickEditor.(Session) -> Unit) {
-        viewModelScope.launch { scheduleRepository.session(id).first()?.let { picks.change(it) } }
+        // Leaving the screen does not take back what the visitor just did.
+        viewModelScope.launch {
+            withContext(NonCancellable) { scheduleRepository.session(id).first()?.let { picks.change(it) } }
+        }
     }
 
     internal fun endPickHint() {

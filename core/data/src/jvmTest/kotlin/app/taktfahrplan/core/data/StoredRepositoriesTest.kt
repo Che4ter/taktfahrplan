@@ -34,6 +34,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -450,6 +452,35 @@ class StoredRepositoriesTest : RepositoryContract() {
             stored.sync(whole)
         }
         assertEquals(7, stored.schedule.sessions.first().size)
+    }
+
+    @Test
+    fun change_cancelledWhileAnotherRuns_isStored() = runTest {
+        val stored = stored()
+        stored.sync(fresh(listOf(a, b)))
+        val running = launch(start = CoroutineStart.UNDISPATCHED) { stored.plan.setPick(a.id, PickState.Going) }
+        val waiting = launch(start = CoroutineStart.UNDISPATCHED) { stored.plan.setPick(b.id, PickState.Going) }
+
+        waiting.cancel()
+        joinAll(running, waiting)
+
+        assertEquals(setOf(a.id, b.id), stored.plan.plan.first().picks.keys)
+    }
+
+    @Test
+    fun change_newPick_isReportedOnceStored() = runTest {
+        val planDatabase = with(databases) { planDatabase() }
+        val scheduleDatabase = with(databases) { scheduleDatabase() }
+        stored(scheduleDatabase, planDatabase).sync(fresh(listOf(a, b)))
+        val reports = mutableListOf<Pair<Set<SessionId>, Set<String>>>()
+        val plan = LocalPlanRepository(planDatabase, scheduleDatabase.dao(), Mutex()) { new ->
+            reports += new to planDatabase.dao().picks().map { it.id }.toSet()
+        }
+
+        plan.setPick(a.id, PickState.Going)
+        plan.setPick(a.id, PickState.Maybe)
+
+        assertEquals(listOf(setOf(a.id) to setOf("a")), reports.toList())
     }
 
     /** An app update also places rooms that were cached before it, whatever the feed said. */

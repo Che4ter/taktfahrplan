@@ -32,6 +32,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Goes through the open sessions of one [day], one after the other. */
 class ShortlistViewModel(
@@ -210,8 +212,9 @@ class ShortlistViewModel(
         }
     }
 
+    /** Also runs [block] if the visitor leaves the screen while it waits. */
     private fun inOrder(block: suspend () -> Unit) {
-        viewModelScope.launch { oneAtATime.withLock { block() } }
+        viewModelScope.launch { withContext(NonCancellable) { oneAtATime.withLock { block() } } }
     }
 
     fun onFailureShown(failure: PickChange.Failed) = editor.forget(failure)

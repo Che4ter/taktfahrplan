@@ -32,7 +32,7 @@ internal class LocalPlanRepository(
     private val database: PlanDatabase,
     private val scheduleDao: ScheduleDao,
     private val copying: Mutex,
-    /** Hears of the sessions that are new in the plan, just before they are in it. */
+    /** Hears of the sessions that are new in the plan, once they are stored. */
     private val onPicked: suspend (Set<SessionId>) -> Unit = {},
 ) : PlanRepository {
     private val dao = database.dao()
@@ -50,12 +50,25 @@ internal class LocalPlanRepository(
     override suspend fun change(
         known: Collection<PlannedSession>,
         next: (PlanDecisions) -> PlanDecisions,
-    ): PlanChange = copying.withLock {
-        // Room tells the readers of the plan only after the commit. Cancelled in between, they would keep the old plan.
-        withContext(NonCancellable) {
+    ): PlanChange = withContext(NonCancellable) {
+        // Closing a screen must not lose a change that waits. Also, Room tells the readers of the plan only after the
+        // commit. Cancelled in between, they would keep the old plan.
+        copying.withLock {
             storage { database.withWriteTransaction { changeInTransaction(known, next) } }
+                .onSuccess { change -> reportPicks(change, known) }
         }
     }.getOrThrow()
+
+    /** One that the caller remembers was in the plan before and only returns, so it is not new. */
+    private suspend fun reportPicks(change: PlanChange, known: Collection<PlannedSession>) {
+        val new = change.after.picks.keys - change.before.picks.keys - known.mapTo(HashSet()) { it.id }
+        if (new.isEmpty()) return
+        try {
+            onPicked(new)
+        } catch (_: StorageException) {
+            // The pick is worth more than the news about it.
+        }
+    }
 
     /** A failure of [next] is a result, because everything thrown in here counts as a failure of the storage. */
     private suspend fun changeInTransaction(
@@ -83,12 +96,6 @@ internal class LocalPlanRepository(
         }
         // Without the schedule nobody knows what the others are.
         if (picks.size < changed.size) copies.exceptionOrNull()?.let { throw it }
-        try {
-            // One that the caller remembers was in the plan before and only returns.
-            onPicked(changed.keys - remembered.keys)
-        } catch (_: StorageException) {
-            // The pick is worth more than the news about it.
-        }
         dao.upsertPicks(picks)
     }
 
