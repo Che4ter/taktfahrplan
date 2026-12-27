@@ -2,7 +2,6 @@ package app.taktfahrplan.feature.widget
 
 import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.Outlook
-import app.taktfahrplan.core.data.positionCountsFor
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.NextUp
@@ -106,18 +105,18 @@ internal fun nextUpWidgetState(moment: Moment): NextUpWidgetState {
  */
 internal fun Outlook.nextChangeAfter(now: Instant): Instant? {
     val current = nextUpWidgetState(Moment(now, this))
-    // Afterwards nobody knows any more where the visitor is. This outlook goes on with a position, so it cannot tell.
-    val placeEnds = lastStayAt(now)?.let { it.endInclusive + positionCountsFor }
+    // Then something else says where the visitor is, or nothing. This outlook goes on with its position, so it cannot tell.
+    val placeEnds = staysAt(now).map { it.countsUntil }
     val planned = plannedAhead(now).flatMap {
         listOf(it.leaveAt, it.item.start, it.item.start + justStarted, it.item.end)
     }
     val maybes = sessions.filter { plan.picks[it.id]?.state == PickState.Maybe }.map { it.start }
     val days = CongressDay.entries.flatMap { listOf(it.start, it.end) }
-    return (planned + maybes + days + listOfNotNull(placeEnds))
+    return (planned + maybes + days + placeEnds)
         .filter { it > now }
         .distinct()
         .sorted()
-        .firstOrNull { it == placeEnds || nextUpWidgetState(Moment(it, this)) != current }
+        .firstOrNull { it in placeEnds || nextUpWidgetState(Moment(it, this)) != current }
 }
 
 /** A schedule that does not list a pick could not be read: it has every pick, also those that were cancelled. */

@@ -146,14 +146,15 @@ public class Outlook(
         nextUp(sessions, now, placeAt(now)?.room?.id, plan, walking)?.seenAt(now)
 
     /**
-     * From when to when the visitor was last somewhere for sure or by plan, whether or not that place still counts: from
-     * the start to the end of a session, or the moment at which the position was set or measured. `null` if there was
-     * nothing before [now], and if the position is from the future, because then nobody knows how old it is.
+     * Everything known at [now] about where the visitor was, and until when it says where they are: the room they chose,
+     * the last position of Congress Navi and the last session of the plan, whether or not they still count. What is from
+     * the future is left out, because then nobody knows how old it is.
      */
-    public fun lastStayAt(now: Instant): ClosedRange<Instant>? {
-        val moments = listOfNotNull(positionSetAt, positionMeasuredAt).filter { it <= now }.map { it..it }
-        return (listOfNotNull(lastVisitAt(now)?.let { it.start..it.end }) + moments).maxByOrNull { it.start }
-    }
+    public fun staysAt(now: Instant): List<Stay> = listOfNotNull(
+        positionSetAt?.takeIf { it <= now }?.let { Stay(it, it + positionCountsFor) },
+        positionMeasuredAt?.takeIf { it <= now }?.let { Stay(it, it + naviPositionCountsFor) },
+        lastVisitAt(now)?.let { Stay(it.start, it.end + positionCountsFor) },
+    )
 
     private fun lastVisitAt(now: Instant, before: Session? = null): Session? = visits
         .lastOrNull { it.start <= now && it != before }
@@ -179,6 +180,13 @@ public class Outlook(
         return copy(walk = way?.minutes?.minutes, isWalkEstimate = way != null && (way.isEstimate || from?.isEstimate == true))
     }
 }
+
+/** That the visitor was somewhere, for sure or by plan. */
+public data class Stay(
+    val start: Instant,
+    /** From when on nobody knows any more whether they are still there. Another day of the congress ends it too. */
+    val countsUntil: Instant,
+)
 
 /** Where the visitor is. */
 public data class Place(

@@ -1095,6 +1095,7 @@ class LeaveRemindersTest {
     /** The place itself is in no file, so after a restart only what followed from it is left. */
     @Test
     fun alarm_naviPlaceExpired_keepsTheLeavingTime() = runTest {
+        moveTo("13:00")
         val reminders = planned(talk, from = null)
         position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
         position.refresh()
@@ -1108,6 +1109,44 @@ class LeaveRemindersTest {
         reminders().onAlarm(alarm)
 
         assertEquals(at("14:10"), notifications["talk"]?.leaveAt)
+    }
+
+    /** Measured at 12:00, so it counts until 12:15, and its ways for the reminders up to 13:15. */
+    @Test
+    fun reminder_longAfterTheNaviPlaceExpired_isBackToTenMinutesBefore() = runTest {
+        val inTime = session("in time", "13:40")
+        val tooLate = session("too late", "13:41")
+        schedule(inTime, tooLate)
+        val reminders = planned(inTime, tooLate, from = null)
+        position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
+        position.refresh()
+        reminders.reschedule()
+        assertEquals(mapOf("in time" to at("13:15"), "too late" to at("13:16")), alarms.times)
+
+        position.expire()
+        reminders().reschedule()
+
+        assertEquals(mapOf("in time" to at("13:15"), "too late" to at("13:31")), alarms.times)
+    }
+
+    /** The room was chosen at 12:00, so it outlasts what Congress Navi said at 14:50, and its ways count up to 16:00. */
+    @Test
+    fun reminder_naviMeasuredAfterTheRoomWasChosen_keepsTheWaysAsLongAsTheLatestOfBoth() = runTest {
+        val inTime = session("in time", "16:25")
+        val tooLate = session("too late", "16:36")
+        schedule(inTime, tooLate)
+        val reminders = planned(inTime, tooLate)
+        moveTo("14:50")
+        position.navi = Position(here.id, PositionSource.Navi, precisionMeters = 5.0)
+        position.refresh()
+        reminders.reschedule()
+        assertEquals(mapOf("in time" to at("16:00"), "too late" to at("16:11")), alarms.times)
+
+        position.expire()
+        moveTo("15:06")
+        reminders().reschedule()
+
+        assertEquals(mapOf("in time" to at("16:00"), "too late" to at("16:26")), alarms.times)
     }
 
     @Test

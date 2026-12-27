@@ -202,6 +202,22 @@ class NextUpWidgetStateTest {
         assertEquals(at("27T15:00"), outlook.nextChangeAfter(at("27T13:00")))
     }
 
+    /** Afterwards the way counts from the room of the session that has begun. */
+    @Test
+    fun nextChange_positionFromNavi_countsForFifteenMinutes() {
+        val outlook = outlookOf(listOf(talk, late), planOf(talk, late), room = access, setAt = null, measuredAt = "27T14:15")
+
+        assertEquals(at("27T14:30"), outlook.nextChangeAfter(at("27T14:25")))
+    }
+
+    @Test
+    fun nextChange_roomChosenBeforeNaviMeasured_isWhenEachOfThemNoLongerCounts() {
+        val outlook = outlookOf(listOf(late), planOf(late), room = access, setAt = "27T12:00", measuredAt = "27T14:55")
+
+        assertEquals(at("27T15:00"), outlook.nextChangeAfter(at("27T14:56")))
+        assertEquals(at("27T15:10"), outlook.nextChangeAfter(at("27T15:00")))
+    }
+
     /** Where the visitor probably is follows from the last session for some time, and with it the time to leave. */
     @Test
     fun nextChange_afterTheEndOfASession_isWhenItsPlaceNoLongerCounts() {

@@ -34,21 +34,25 @@ internal val walking = MeasuredWalks(
 /** [time] is in Berlin, such as `27T14:00` in December 2026. */
 internal fun at(time: String) = Instant.parse("2026-12-$time:00+01:00")
 
-/** What is known by a visitor who said at [setAt] to be in this [room], or nothing. */
+/** What is known by a visitor who said at [setAt] to be in this [room] or was seen there by Congress Navi at [measuredAt]. */
 internal fun outlookOf(
     sessions: List<Session>,
     plan: Plan,
     room: Room? = null,
-    setAt: String = "27T12:00",
+    setAt: String? = "27T12:00",
+    measuredAt: String? = null,
     isPlanRead: Boolean = true,
 ) = Outlook(
     plan = plan,
     sessions = sessions,
     rooms = rooms,
-    position = room?.let { Position(it.id, PositionSource.Manual, precisionMeters = null) },
-    positionSetAt = room?.let { at(setAt) },
+    position = room?.let {
+        Position(it.id, if (measuredAt == null) PositionSource.Manual else PositionSource.Navi, precisionMeters = null)
+    },
+    positionSetAt = setAt?.takeIf { room != null }?.let(::at),
     measuredWalks = walking,
     isPlanRead = isPlanRead,
+    positionMeasuredAt = measuredAt?.let(::at),
 )
 
 internal fun Outlook.stateAt(time: String): NextUpWidgetState = nextUpWidgetState(Moment(at(time), this))
