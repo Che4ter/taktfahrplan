@@ -88,12 +88,14 @@ internal interface PlanDao {
     @Update(entity = PickEntity::class)
     suspend fun updateCopies(copies: List<SessionCopy>)
 
-    /** Lets the picks belong to other sessions, from the old to the new ID. One that was removed in the meantime stays away. */
+    /** Changes the picks as they are now, so that one that was removed in the meantime stays away. */
     @Transaction
-    suspend fun movePicks(moves: Map<String, String>) = moves.forEach { (old, new) -> movePick(old, new) }
-
-    @Query("UPDATE OR IGNORE pick SET id = :new, previousId = id WHERE id = :old")
-    suspend fun movePick(old: String, new: String)
+    suspend fun changePicks(change: (List<PickEntity>) -> List<PickEntity>) {
+        val before = picks()
+        val after = change(before)
+        deletePicks(before.map { it.id } - after.mapTo(HashSet()) { it.id })
+        upsertPicks(after - before.toSet())
+    }
 
     @Query("DELETE FROM pick WHERE id IN (:ids)")
     suspend fun deletePicks(ids: List<String>)

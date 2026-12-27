@@ -132,7 +132,7 @@ private fun PlanRows.toPlan() = Plan(
 internal fun PickEntity.toPlannedSession() =
     PlannedSession(SessionId(id), state, title, startTime, endTime, place, previousId?.let(::SessionId))
 
-private fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place, previousId?.value)
+internal fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place, previousId?.value)
 
 private fun SessionCopy.toPick(state: PickState, previousId: String?) =
     PickEntity(id, state, title, startTime, endTime, place, previousId)

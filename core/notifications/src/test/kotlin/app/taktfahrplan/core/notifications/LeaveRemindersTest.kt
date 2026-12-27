@@ -646,6 +646,19 @@ class LeaveRemindersTest {
     }
 
     @Test
+    fun twinPicked_reminderOnScreen_staysWithoutASound() = runTest {
+        schedule(talk, talkAgain, late)
+        val reminders = shown(talk)
+        plan.setPick(talkAgain.id, PickState.Maybe)
+
+        enterAgain()
+        reminders.reschedule()
+
+        assertEquals(listOf("talk again"), notifications.ids)
+        assertEquals(listOf("talk"), notifications.alerts)
+    }
+
+    @Test
     fun enteredAgain_reminderSwipedAway_staysAway() = runTest {
         val reminders = shown(talk)
         reminders.onDismissed(notifications.swipeAway("talk"))

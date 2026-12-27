@@ -51,23 +51,31 @@ internal class PlanNewsStore(private val store: DataStore<Preferences>, private 
      * Has to be called before [new] replaces [old], because afterwards nobody knows any more what was true before. Until
      * then the additional entries say nothing new.
      *
-     * [picks] is `null` if the plan cannot be read. Then every session can be in it. [enteredAgain] has the new IDs of the
-     * picks that have moved to another session, by the old ones.
+     * [picks] is `null` if the plan cannot be read. Then every session can be in it. They are as they are after the
+     * [moves].
      */
     suspend fun beforeReplace(
         old: ScheduleRows,
         new: ScheduleRows,
         picks: List<PickEntity>?,
-        enteredAgain: Map<String, String> = emptyMap(),
+        moves: PickMoves = PickMoves(),
     ) {
         val before = old.sessions.associateBy { it.id }
         val after = new.sessions.associateBy { it.id }
         val roomNames = old.roomNames()
         val newRoomNames = new.roomNames()
         val picksById = picks?.associateBy { it.id }
-        val previousIds = enteredAgain.entries.associate { (old, new) -> new to old }
+        val previousIds = moves.enteredAgain.entries.associate { (old, new) -> new to old }
         edit { stored ->
-            val known = stored.map { entry -> enteredAgain[entry.id]?.let(entry::enteredAgainAs) ?: entry }
+            val storedById = stored.associateBy { it.id }
+            fun knownBefore(id: String) = storedById[id] ?: before[id]?.toKnown(roomNames)
+            val joined = moves.joined.mapNotNull { (old, new) ->
+                knownBefore(old)?.let { knownBefore(new)?.inPlaceOf(it) }
+            }
+            // Something can be left of the time when the visitor had picked the new one.
+            val replaced = joined.mapTo(HashSet()) { it.id } + previousIds.keys
+            val known = joined + stored.filter { it.id !in replaced }
+                .map { entry -> moves.enteredAgain[entry.id]?.let(entry::enteredAgainAs) ?: entry }
             val changed = (picksById ?: before).keys - known.mapTo(HashSet()) { it.id }
             known + changed.mapNotNull { id ->
                 val current = after[id]?.toKnown(newRoomNames) ?: return@mapNotNull null
@@ -172,6 +180,15 @@ internal data class KnownSession(
     /** Whatever was announced has to be so once more, because the notification with the old ID goes. */
     fun enteredAgainAs(newId: String): KnownSession =
         copy(id = newId, announced = null, told = told?.copy(id = newId), enteredAgain = true)
+
+    /** This session for a visitor who went by its twin [other]. All that they have to hear is another place. */
+    fun inPlaceOf(other: KnownSession): KnownSession {
+        val there = at(other)
+        return if (there.saysTheSameAs(this)) this else there.copy(announced = null, told = other.told?.let(::at))
+    }
+
+    private fun at(other: KnownSession) =
+        copy(roomId = other.roomId, roomName = other.roomName, locationText = other.locationText)
 
     private fun onlyState() =
         copy(roomName = null, announced = null, told = null, takenBack = false, enteredAgain = false, title = null)

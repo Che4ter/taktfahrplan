@@ -8,7 +8,7 @@ class SuccessorsTest {
     private val gone = session("old", "15:00", "16:00").copy(title = "Emacs helpdesk")
     private val new = gone.copy(id = SessionId("new"))
 
-    private fun successor(vararg added: Session) = successorsOf(listOf(gone), added.toList())[gone.id]
+    private fun successor(vararg left: Session) = successorsOf(listOf(gone), left.toList())[gone.id]
 
     @Test
     fun successorsOf_sameTitleAndStart_isTheNewOne() {
@@ -29,8 +29,12 @@ class SuccessorsTest {
     @Test
     fun successorsOf_severalFit_isNone() {
         assertEquals(null, successor(new, new.copy(id = SessionId("new too"))))
+    }
 
+    @Test
+    fun successorsOf_twoTwinsGone_shareTheOneThatIsLeft() {
         val goneToo = gone.copy(id = SessionId("old too"))
-        assertEquals(emptyMap(), successorsOf(listOf(gone, goneToo), listOf(new)))
+
+        assertEquals(mapOf(gone.id to new.id, goneToo.id to new.id), successorsOf(listOf(gone, goneToo), listOf(new)))
     }
 }

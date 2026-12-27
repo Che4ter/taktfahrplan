@@ -2,7 +2,7 @@ package app.taktfahrplan.core.model
 
 import kotlin.time.Instant
 
-/** How firmly a session is planned. */
+/** How firmly a session is planned, the firmest first. */
 public enum class PickState { Going, Maybe, WatchLater }
 
 /** An entry of the visitor's plan. */
@@ -29,7 +29,7 @@ public data class PlannedSession(
     val start: Instant,
     val end: Instant,
     val place: String?,
-    /** Its ID before the host entered it again, or `null` if that never happened. */
+    /** Its ID before the host deleted that one and left or entered this one, or `null` if that never happened. */
     val previousId: SessionId? = null,
 )
 

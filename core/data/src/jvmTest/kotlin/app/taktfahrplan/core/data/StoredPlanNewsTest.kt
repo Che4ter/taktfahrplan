@@ -549,6 +549,64 @@ class StoredPlanNewsTest {
         assertEquals(emptyList(), app.announce())
     }
 
+    private val twin = a.copy(id = SessionId("twin"), roomId = dive.id)
+
+    /** The picked one of two sessions with the same title and start is deleted. */
+    private suspend fun TestScope.leftWithTwin(
+        state: PickState,
+        twinState: PickState?,
+        twin: Session = this@StoredPlanNewsTest.twin,
+    ): App {
+        val app = App(this)
+        app.sync(a, twin, b, other)
+        app.plan.setPick(a.id, state)
+        app.plan.setPick(twin.id, twinState)
+        app.sync(twin, b, other)
+        return app
+    }
+
+    private fun UnseenChange.rooms() = oldRoom?.name to place
+
+    @Test
+    fun twinLeft_notPicked_isEnteredAgain() = runTest {
+        val change = leftWithTwin(PickState.Maybe, twinState = null).announce().single()
+
+        assertEquals(PlanChange.RoomChanged::class, change.change::class)
+        assertEquals("fork" to "dive", change.rooms())
+        assertTrue(change.isEnteredAgain)
+    }
+
+    @Test
+    fun twinLeft_pickedToo_tellsOnlyTheOtherRoom() = runTest {
+        val change = leftWithTwin(PickState.Going, PickState.Maybe).announce().single()
+
+        assertEquals(PlanChange.RoomChanged::class, change.change::class)
+        assertEquals("fork" to "dive", change.rooms())
+        assertEquals(false, change.isEnteredAgain)
+    }
+
+    @Test
+    fun twinLeft_pickedInTheSameRoom_isSilent() = runTest {
+        val app = leftWithTwin(PickState.Going, PickState.Maybe, twin.copy(roomId = a.roomId, end = a.end + 1.hours))
+
+        assertEquals(emptyList(), app.changes())
+    }
+
+    /** The visitor goes by that one already. */
+    @Test
+    fun twinLeft_pickedMoreFirmly_isSilent() = runTest {
+        assertEquals(emptyList(), leftWithTwin(PickState.Maybe, PickState.Going).changes())
+    }
+
+    @Test
+    fun twinLeft_roomChangesBack_isGone() = runTest {
+        val app = leftWithTwin(PickState.Going, PickState.Maybe)
+
+        app.sync(twin.copy(roomId = a.roomId), b, other)
+
+        assertEquals(emptyList(), app.changes())
+    }
+
     @Test
     fun enteredAgain_thenCancelled_isCancelled() = runTest {
         val app = app()
