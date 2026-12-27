@@ -54,6 +54,9 @@ internal sealed interface ScheduleUiState {
     ) : ScheduleUiState {
         val searching: Boolean
             get() = filter.query.isNotBlank()
+
+        /** The list from top to bottom. Kept, because scrolling looks into it for every row. */
+        val listItems: List<ListItem> by lazy { listItemsOf(this) }
     }
 }
 

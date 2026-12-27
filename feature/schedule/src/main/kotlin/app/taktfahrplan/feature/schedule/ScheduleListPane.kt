@@ -58,7 +58,7 @@ import app.taktfahrplan.core.ui.weekdayTimeText
 import kotlin.time.Instant
 import app.taktfahrplan.core.ui.R as UiR
 
-private enum class ItemType { Earlier, Header, Session, More, Empty }
+internal enum class ItemType { Earlier, Header, Session, More, Empty }
 
 @Composable
 internal fun ScheduleListPane(
@@ -81,7 +81,7 @@ internal fun ScheduleListPane(
         state = listState,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = ToolbarClearance),
     ) {
-        state.listItems().forEach { entry ->
+        state.listItems.forEach { entry ->
             when (entry) {
                 is ListItem.EarlierButton -> item(entry.key, entry.type) { EarlierButton(entry.earlier, onToggleEarlier) }
                 is ListItem.Header -> stickyHeader(entry.key, entry.type) { GroupHeader(entry.group, showDay = state.searching) }
@@ -127,8 +127,8 @@ private fun rowToNudge(state: ScheduleUiState.Content, listState: LazyListState)
     return nudged
 }
 
-/** What stands in the list. Whoever scrolls looks for the goal in [listItems]. */
-private sealed class ListItem(val key: String, val type: ItemType) {
+/** What stands in the list. Whoever scrolls looks for the goal in [ScheduleUiState.Content.listItems]. */
+internal sealed class ListItem(val key: String, val type: ItemType) {
     /** `null` for what stands above or instead of the groups. */
     open val group: SessionGroup? = null
 
@@ -145,19 +145,18 @@ private sealed class ListItem(val key: String, val type: ItemType) {
 
 private fun headerKey(groupId: String?) = "header $groupId"
 
-/** From top to bottom. */
-private fun ScheduleUiState.Content.listItems(): List<ListItem> = buildList {
-    if (earlier != null) add(ListItem.EarlierButton(earlier))
-    listGroups.forEach { group ->
+internal fun listItemsOf(content: ScheduleUiState.Content): List<ListItem> = buildList {
+    content.earlier?.let { add(ListItem.EarlierButton(it)) }
+    content.listGroups.forEach { group ->
         add(ListItem.Header(group))
         group.rows.mapTo(this) { ListItem.Row(group, it) }
         if (group.hiddenCount > 0) add(ListItem.More(group))
     }
-    if (counts.hits == 0) add(ListItem.Empty)
+    if (content.counts.hits == 0) add(ListItem.Empty)
 }
 
 private fun ScheduleUiState.Content.indexOfGroup(id: String?): Int? =
-    listItems().indexOfFirst { it.key == headerKey(id) }.takeIf { it >= 0 }
+    listItems.indexOfFirst { it.key == headerKey(id) }.takeIf { it >= 0 }
 
 /** Where in the list the current time is, or `null` if it is not in it. */
 internal fun ScheduleUiState.Content.indexOfNow(): Int? = indexOfGroup(nowGroupId)
@@ -174,7 +173,7 @@ internal fun ScheduleUiState.Content.indexAt(time: Instant): Int {
 
 /** The group at [itemIndex], or the first one if that is above all groups. */
 internal fun ScheduleUiState.Content.groupAt(itemIndex: Int): SessionGroup? =
-    listItems().drop(itemIndex).firstNotNullOfOrNull { it.group }
+    (itemIndex..listItems.lastIndex).firstNotNullOfOrNull { listItems[it].group }
 
 @Composable
 private fun Modifier.animatedIn(scope: LazyItemScope): Modifier = with(scope) {
