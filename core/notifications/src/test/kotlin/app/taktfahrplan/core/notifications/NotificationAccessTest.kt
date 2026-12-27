@@ -27,10 +27,13 @@ class NotificationAccessTest {
 
         shadowOf(manager).setNotificationsEnabled(false)
         assertEquals(false, access.current().allowed)
+        assertEquals(false, access.current().onlyRemindersOff)
 
         shadowOf(manager).setNotificationsEnabled(true)
+        assertEquals(false, access.current().onlyRemindersOff)
         manager.getNotificationChannel(REMINDER_CHANNEL).importance = NotificationManager.IMPORTANCE_NONE
         assertEquals(false, access.current().allowed)
+        assertTrue(access.current().onlyRemindersOff)
     }
 
     @Test

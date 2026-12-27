@@ -22,6 +22,7 @@ import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.setPick
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -110,6 +111,13 @@ class StoredPlanNewsTest {
 
         suspend fun changes() = news.changes.first()
 
+        /** Tells the visitor about these. */
+        suspend fun announce(): List<UnseenChange> {
+            var told = emptyList<UnseenChange>()
+            news.tellNew { told = it }
+            return told
+        }
+
         suspend fun close() {
             job.cancel()
             job.join()
@@ -125,7 +133,7 @@ class StoredPlanNewsTest {
     }
 
     private fun Session.movedTo(new: Session) =
-        UnseenChange(PlanChange.Moved(id, title, start, end, new.start, new.end, place = null), oldRoom = null)
+        UnseenChange(PlanChange.Moved(id, title, start, end, new.start, new.end, place = null), oldRoom = null, place = "fork")
 
     @Test
     fun changes_unplannedSession_isSilent() = runTest {
@@ -134,7 +142,7 @@ class StoredPlanNewsTest {
         app.sync(a, b, other.copy(start = other.start + 1.hours, end = other.end + 1.hours))
 
         assertEquals(emptyList(), app.changes())
-        assertEquals(emptyList(), app.news.takeUnannounced())
+        assertEquals(emptyList(), app.announce())
     }
 
     @Test
@@ -162,21 +170,21 @@ class StoredPlanNewsTest {
 
         val change = app.changes().first()
         assertEquals(PlaceChange(SessionPlace(fork.id, a.locationText), SessionPlace(dive.id, a.locationText)), (change.change as PlanChange.RoomChanged).place)
-        assertEquals("fork", change.oldRoom?.name)
+        assertEquals("fork" to "dive", change.oldRoom?.name to change.place)
     }
 
     @Test
     fun changes_cancelledAndBackAgain_areBothNews() = runTest {
         val app = app()
         app.sync(b, other)
-        val cancelled = app.news.takeUnannounced()
+        val cancelled = app.announce()
         assertEquals(listOf(PlanChange.Cancelled(a.id, a.title)), cancelled.map { it.change })
         app.news.markSeen(cancelled)
 
         app.sync(a, b, other)
 
         assertEquals(PlanChange.Reinstated::class, app.changes().single().change::class)
-        assertEquals(1, app.news.takeUnannounced().size)
+        assertEquals(1, app.announce().size)
     }
 
     @Test
@@ -198,7 +206,7 @@ class StoredPlanNewsTest {
         app.sync(a, b, other)
 
         assertEquals(emptyList(), app.changes())
-        assertEquals(emptyList(), app.news.takeUnannounced())
+        assertEquals(emptyList(), app.announce())
     }
 
     @Test
@@ -210,9 +218,24 @@ class StoredPlanNewsTest {
 
         app.sync(a, b, other)
 
-        assertEquals(listOf(moved.movedTo(a)), app.changes())
-        assertEquals(listOf(moved.movedTo(a)), app.news.takeUnannounced())
-        assertEquals(emptyList(), app.news.takeUnannounced())
+        assertEquals(listOf(moved.movedTo(a).copy(isTakenBack = true)), app.changes())
+        assertEquals(listOf(moved.movedTo(a).copy(isTakenBack = true)), app.announce())
+        assertEquals(emptyList(), app.announce())
+    }
+
+    @Test
+    fun changes_movedAgainAfterItWasTakenBack_areAMove() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.news.markShown(app.changes())
+        app.sync(a, b, other)
+        app.sync(a, b, other)
+        assertEquals(listOf(moved.movedTo(a).copy(isTakenBack = true)), app.changes())
+
+        val last = a.copy(start = a.start + 3.hours, end = a.end + 3.hours)
+        app.sync(last, b, other)
+
+        assertEquals(listOf(moved.movedTo(last)), app.changes())
     }
 
     @Test
@@ -235,7 +258,7 @@ class StoredPlanNewsTest {
 
         app.sync(a, b, other)
 
-        assertEquals(listOf(moved.movedTo(a)), app.changes())
+        assertEquals(listOf(moved.movedTo(a).copy(isTakenBack = true)), app.changes())
     }
 
     @Test
@@ -298,11 +321,11 @@ class StoredPlanNewsTest {
     fun changes_takenBackAfterTheVisitorWasTold_areNews() = runTest {
         val app = app()
         app.sync(moved, b, other)
-        app.news.takeUnannounced()
+        app.announce()
 
         app.sync(a, b, other)
 
-        assertEquals(listOf(moved.movedTo(a)), app.news.takeUnannounced())
+        assertEquals(listOf(moved.movedTo(a).copy(isTakenBack = true)), app.announce())
     }
 
     @Test
@@ -319,26 +342,37 @@ class StoredPlanNewsTest {
     }
 
     @Test
-    fun takeUnannounced_twoAtOnce_onlyOneGetsThem() = runTest {
+    fun tellNew_twoAtOnce_onlyOneGetsThem() = runTest {
         val app = app()
         app.sync(moved, b, other)
 
-        val taken = List(2) { async { app.news.takeUnannounced() } }.awaitAll()
+        val taken = List(2) { async { app.announce() } }.awaitAll()
 
         assertEquals(listOf(0, 1), taken.map { it.size }.sorted())
         app.close()
-        assertEquals(emptyList(), App(this).also { it.schedule.sync() }.news.takeUnannounced())
+        assertEquals(emptyList(), App(this).also { it.schedule.sync() }.announce())
     }
 
     @Test
-    fun takeUnannounced_oneMore_returnsAll() = runTest {
+    fun tellNew_endsWhileShowing_showsThemAgain() = runTest {
         val app = app()
         app.sync(moved, b, other)
-        app.news.takeUnannounced()
+
+        assertFailsWith<IllegalStateException> { app.news.tellNew { error("The process ended") } }
+
+        assertEquals(1, app.announce().size)
+        assertEquals(0, app.announce().size)
+    }
+
+    @Test
+    fun tellNew_oneMore_returnsAll() = runTest {
+        val app = app()
+        app.sync(moved, b, other)
+        app.announce()
 
         app.sync(moved, other)
 
-        assertEquals(listOf(a.id, b.id), app.news.takeUnannounced().map { it.id })
+        assertEquals(listOf(a.id, b.id), app.announce().map { it.id })
     }
 
     @Test
@@ -349,7 +383,7 @@ class StoredPlanNewsTest {
         clock.advanceBy(moved.end - clock.now())
 
         assertEquals(emptyList(), app.changes())
-        assertEquals(emptyList(), app.news.takeUnannounced())
+        assertEquals(emptyList(), app.announce())
     }
 
     @Test

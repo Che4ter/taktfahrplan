@@ -4,6 +4,7 @@ import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,7 +18,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.setPick
@@ -134,6 +137,27 @@ class ReminderTest {
         val asked = shadowOf(activity.get()).lastRequestedPermission
         assertEquals(listOf(POST_NOTIFICATIONS), asked.requestedPermissions.toList())
         waitForNo("Remind you to leave?")
+    }
+
+    @Test
+    @Suppress("DEPRECATION") // reason: this is how the system gives the answer
+    fun permission_given_announcesWhatWaited() {
+        shadowOf(manager).setNotificationsEnabled(false)
+        val change = PlanChange.Cancelled(SessionId("a"), "Fixing trains")
+        data.planNews.report(listOf(UnseenChange(change, oldRoom = null)))
+        go()
+        val activity = launch(Intent(Intent.ACTION_MAIN))
+        waitFor(hasText("Remind you to leave?"))
+        composeRule.onNodeWithText("Allow").performClick()
+        val asked = shadowOf(activity.get()).lastRequestedPermission
+
+        shadowOf(manager).setNotificationsEnabled(true)
+        activity.get().onRequestPermissionsResult(
+            asked.requestCode, asked.requestedPermissions, intArrayOf(PackageManager.PERMISSION_GRANTED),
+        )
+
+        composeRule.waitUntil(5_000) { notifications().isNotEmpty() }
+        assertEquals("Fixing trains", notifications().single().notification.extras.getString("android.title"))
     }
 
     @Test

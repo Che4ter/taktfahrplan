@@ -4,11 +4,16 @@ import android.app.Notification
 import android.app.NotificationManager
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlaceChange
 import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.PlannedSession
+import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionPlace
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.testing.setPick
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -29,6 +34,13 @@ class PlanNewsNotificationsTest {
     private val news = app.notifications.news
 
     private fun cancelled(id: String) = UnseenChange(PlanChange.Cancelled(SessionId(id), "Title of $id"), oldRoom = null)
+
+    /** Moved to 15:00 in the room fork. */
+    private fun moved(id: String, from: String = "14:20") = UnseenChange(
+        PlanChange.Moved(SessionId(id), "Title of $id", at(from), at(from) + 40.minutes, at("15:00"), at("15:40"), place = null),
+        oldRoom = null,
+        place = "fork",
+    )
 
     private fun recorded(id: String) =
         PlannedSession(SessionId(id), PickState.WatchLater, "Title of $id", at("10:00"), at("11:00"), place = null)
@@ -74,55 +86,167 @@ class PlanNewsNotificationsTest {
 
         shadowOf(manager).setNotificationsEnabled(true)
         news.announce()
-        assertEquals(setOf("1 change in your plan", "1 recording is out"), titles.toSet())
+        assertEquals(setOf("Title of a", "1 recording is out"), titles.toSet())
     }
 
     @Test
-    fun announce_deviceFull_triesAgainLater() = app.scope.runTest {
+    fun announce_deviceFull_showsThemAgain() = app.scope.runTest {
         app.data.planNews.report(listOf(cancelled("a")))
         app.data.planNews.failing = true
         news.announce()
-        assertEquals(emptyList<String>(), titles)
+        assertEquals(1, titles.size)
 
+        manager.cancelAll()
         app.data.planNews.failing = false
         news.announce()
         assertEquals(1, titles.size)
+
+        manager.cancelAll()
+        news.announce()
+        assertEquals(0, titles.size)
     }
 
     @Test
-    fun announce_sessionWithReminder_isLeftOut() = app.scope.runTest {
-        remind()
-        app.data.planNews.report(listOf(cancelled("talk"), cancelled("late")))
+    fun announce_oneChange_saysWhatChanged() = app.scope.runTest {
+        val place = PlaceChange(SessionPlace(here.id, null), SessionPlace(fork.id, null))
+        val back = PlanChange.Reinstated(SessionId("a"), "Title of a", at("15:00"), at("15:40"), place.new)
+        val dayBefore = moved("a", from = "14:20").change as PlanChange.Moved
+        val expected = listOf(
+            cancelled("a") to "Cancelled",
+            moved("a") to "Now 15:00, fork",
+            moved("a").copy(change = dayBefore.copy(oldStart = dayBefore.oldStart - 1.days)) to "Now Sun 15:00, fork",
+            moved("a").copy(isTakenBack = true) to "Back to 15:00",
+            UnseenChange(PlanChange.RoomChanged(SessionId("a"), "Title of a", place), here, "fork") to "Other place, now fork",
+            UnseenChange(back, oldRoom = null, place = "fork") to "Back in the schedule, 15:00, fork",
+        )
+
+        for ((change, text) in expected) {
+            app.data.planNews.report(listOf(change))
+            news.announce()
+
+            assertEquals(listOf("Title of a"), titles)
+            assertEquals(listOf(text), texts())
+            assertEquals("1 change in your plan", shown.single().publicVersion.extras.getString(Notification.EXTRA_TITLE))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun announce_severalChanges_haveOneLineEach() = app.scope.runTest {
+        app.data.planNews.report(listOf(cancelled("a"), moved("b"), moved("c").copy(isTakenBack = true)))
 
         news.announce()
 
-        assertEquals(setOf("Title of talk", "1 change in your plan"), titles.toSet())
-        assertEquals(listOf("Title of late"), texts())
+        val lines = shown.single().extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty().map { it.toString() }
+        assertEquals(listOf("3 Änderungen in deinem Plan"), titles)
+        assertEquals(listOf("Abgesagt · Title of a", "Jetzt 15:00, fork · Title of b", "Wieder um 15:00 · Title of c"), lines)
+    }
+
+    @Test
+    fun announce_movedSessionWithReminder_isLeftOut() = app.scope.runTest {
+        remind()
+        app.data.planNews.report(listOf(moved("talk"), moved("late")))
+
+        news.announce()
+
+        assertEquals(setOf("Title of talk", "Title of late"), titles.toSet())
+        assertEquals(listOf("Now 15:00, fork"), texts())
     }
 
     @Test
     fun announce_onlyTheSessionWithReminder_showsNothingMore() = app.scope.runTest {
         remind()
+        app.data.planNews.report(listOf(moved("talk")))
+
+        news.announce()
+
+        assertEquals(listOf("Title of talk"), titles)
+        assertEquals(emptyList<String>(), texts())
+    }
+
+    @Test
+    fun announce_sessionWithReminderCancelled_isLoudOnce() = app.scope.runTest {
+        remind()
+        cancelTalk()
+        app.data.planNews.report(listOf(cancelled("talk"), cancelled("late")))
+        news.announce()
+
+        val (loud, quiet) = shown.partition { it.channelId == "leave" }.let { it.first.single() to it.second.single() }
+        assertEquals("Title of talk" to "Cancelled", loud.extras.getString(Notification.EXTRA_TITLE) to loud.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("Title of late", quiet.extras.getString(Notification.EXTRA_TITLE))
+
+        manager.cancelAll()
+        app.data.planNews.report(listOf(cancelled("talk"), cancelled("late"), moved("a")))
+        news.announce()
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+    }
+
+    /** The reminder can still be there, if the plan could not be read since. */
+    @Test
+    fun announce_cancelledWhileTheReminderStays_replacesIt() = app.scope.runTest {
+        remind()
         app.data.planNews.report(listOf(cancelled("talk")))
 
         news.announce()
 
-        assertEquals(listOf("Title of talk"), titles)
+        assertEquals(listOf("leave"), shown.map { it.channelId })
+        assertEquals("Cancelled", shown.single().extras.getString(Notification.EXTRA_TEXT))
+    }
+
+    @Test
+    fun announce_cancelledAfterADismissedReminder_isQuiet() = app.scope.runTest {
+        remind()
+        manager.cancelAll()
+        app.notifications.launch { onDismissed(checkNotNull(app.talk.reminder())) }.join()
+        cancelTalk()
+        app.data.planNews.report(listOf(cancelled("talk")))
+
+        news.announce()
+
+        assertEquals(listOf("changes"), shown.map { it.channelId })
+    }
+
+    @Test
+    fun start_loudCancellationTakenBack_goesAgain() = app.scope.runTest {
+        remind()
+        app.notifications.start()
+        cancelTalk()
+        app.data.planNews.report(listOf(cancelled("talk")))
+        runCurrent()
+        assertEquals(listOf("Cancelled"), shown.map { it.extras.getString(Notification.EXTRA_TEXT) })
+
+        app.data.planNews.report(emptyList())
+        runCurrent()
+        assertEquals(emptyList<String>(), titles)
     }
 
     @Test
     fun reminder_afterTheChange_takesItsPlace() = app.scope.runTest {
-        app.data.planNews.report(listOf(cancelled("talk"), cancelled("late")))
+        app.data.planNews.report(listOf(moved("talk"), moved("late")))
         news.announce()
         assertEquals(listOf("Title of talk · Title of late"), texts())
 
         remind()
-        assertEquals(listOf("Title of late"), texts())
-        assertEquals(2, titles.size)
+        assertEquals(setOf("Title of talk", "Title of late"), titles.toSet())
+        assertEquals(listOf("Now 15:00, fork"), texts())
 
         manager.cancelAll()
         app.notifications.reminders.reschedule()
         assertEquals(listOf("Title of talk"), titles)
+    }
+
+    @Test
+    fun announce_yesterdaysRecordingUnread_staysInTheList() = app.scope.runTest {
+        app.data.recordingNews.report(listOf(recorded("a")))
+        news.announce()
+        app.data.recordingNews.report(listOf(recorded("b")))
+        news.announce()
+        assertEquals(listOf("2 recordings are out"), titles)
+
+        manager.cancelAll()
+        app.data.recordingNews.report(listOf(recorded("c")))
+        news.announce()
+        assertEquals(listOf("1 recording is out"), titles)
     }
 
     @Test
@@ -134,8 +258,7 @@ class PlanNewsNotificationsTest {
         app.data.planNews.report(listOf(cancelled("b")))
         runCurrent()
 
-        assertEquals(listOf("1 change in your plan"), titles)
-        assertEquals(listOf("Title of b"), texts())
+        assertEquals(listOf("Title of b"), titles)
     }
 
     /** Lets the reminder for the talk come. */
@@ -145,7 +268,16 @@ class PlanNewsNotificationsTest {
         app.notifications.reminders.reschedule()
     }
 
-    /** The titles of the sessions in the notifications about changes. */
+    /** What the schedule does with it, as far as the reminders see it. */
+    private suspend fun cancelTalk() {
+        app.schedule.serve(listOf(app.talk.copy(cancelled = true), session("late", "18:00")))
+        app.schedule.sync()
+        app.notifications.reminders.reschedule()
+    }
+
+    private fun Session.reminder() = Reminder(id, title, "fork", start, leaveAt = null)
+
+    /** What the notifications about changes say. */
     private fun texts(): List<String> =
         shown.filter { it.channelId == "changes" }.map { it.extras.getString(Notification.EXTRA_TEXT).orEmpty() }
 
@@ -155,7 +287,7 @@ class PlanNewsNotificationsTest {
         app.notifications.start()
         app.data.planNews.report(listOf(cancelled("a")))
         runCurrent()
-        assertEquals(listOf("1 Änderung in deinem Plan"), titles)
+        assertEquals(listOf("Abgesagt"), texts())
 
         app.data.planNews.markSeen(listOf(cancelled("a")))
         runCurrent()

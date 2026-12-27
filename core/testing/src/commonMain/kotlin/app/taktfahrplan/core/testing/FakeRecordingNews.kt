@@ -12,5 +12,8 @@ public class FakeRecordingNews : RecordingNews {
         untold = sessions
     }
 
-    override suspend fun takeUntold(): List<PlannedSession> = untold.also { untold = emptyList() }
+    override suspend fun tellNew(show: suspend (List<PlannedSession>) -> Unit) {
+        if (untold.isNotEmpty()) show(untold)
+        untold = emptyList()
+    }
 }

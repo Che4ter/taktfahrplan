@@ -52,6 +52,10 @@ public data class UnseenChange(
     val change: PlanChange,
     /** The room before, if it changed and is known. */
     val oldRoom: Room?,
+    /** Where the session is now, by the name of the room or else as the schedule says it, or `null` if it does not. */
+    val place: String? = null,
+    /** Whether the schedule went back to what the visitor knew before they heard of another time or place. */
+    val isTakenBack: Boolean = false,
 ) {
     /** The changed session. */
     val id: SessionId get() = change.id

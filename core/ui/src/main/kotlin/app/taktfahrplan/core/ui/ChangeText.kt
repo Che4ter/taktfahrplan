@@ -10,18 +10,22 @@ import kotlin.time.toJavaInstant
 
 /**
  * What changed, with the old time and place, such as `Moved, was 14:20 to 15:00`. It is meant to stand beside the new
- * ones. Every screen says on its own that a session is cancelled, so there it is `null`.
+ * ones. A change that was taken back says only that, such as `Back to 14:20`. Every screen says on its own that a session is cancelled, so there it is `null`.
  */
 @Composable
 public fun changeText(unseen: UnseenChange): String? = when (val change = unseen.change) {
-    is PlanChange.Moved -> {
+    is PlanChange.Moved -> if (unseen.isTakenBack) {
+        stringResource(R.string.change_moved_back, formatTime(change.newStart))
+    } else {
         val time = timeRangeText(change.oldStart, change.oldEnd)
         val isSameDay = change.oldStart.berlinDate() == change.newStart.berlinDate()
         val old = if (isSameDay) time else stringResource(R.string.weekday_time, weekdayText(change.oldStart), time)
         val place = oldPlaceText(unseen)
         if (place == null) stringResource(R.string.change_moved, old) else stringResource(R.string.change_moved_place, old, place)
     }
-    is PlanChange.RoomChanged -> {
+    is PlanChange.RoomChanged -> if (unseen.isTakenBack) {
+        stringResource(R.string.change_place_back)
+    } else {
         val place = oldPlaceText(unseen)
         if (place == null) stringResource(R.string.change_place) else stringResource(R.string.change_place_from, place)
     }

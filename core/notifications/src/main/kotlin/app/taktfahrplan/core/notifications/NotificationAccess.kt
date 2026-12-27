@@ -15,6 +15,8 @@ public data class NotificationState(
     val allowed: Boolean,
     /** Whether they can be Live Updates, or `null` if this Android version has none. */
     val liveUpdates: Boolean?,
+    /** Whether the reminders are the only thing that keeps [allowed] from being true. */
+    val onlyRemindersOff: Boolean = false,
 )
 
 /** A page about the notifications of this app in the settings of the system. */
@@ -31,6 +33,7 @@ internal class SystemNotificationAccess(private val context: Context) : Notifica
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     override fun current(): NotificationState = NotificationState(
+        onlyRemindersOff = manager.areNotificationsEnabled() && !manager.isReminderChannelOn,
         allowed = manager.areNotificationsEnabled() && manager.isReminderChannelOn,
         liveUpdates = if (Build.VERSION.SDK_INT >= 36) canPromote() else null,
     )

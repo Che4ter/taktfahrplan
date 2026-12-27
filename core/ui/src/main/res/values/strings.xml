@@ -66,6 +66,9 @@
     <string name="change_moved_place">Moved, was %1$s, %2$s</string>
     <string name="change_place">Other place</string>
     <string name="change_place_from">Other place, was %1$s</string>
+    <!-- The session was moved for a while. The argument is a time such as 14:00. -->
+    <string name="change_moved_back">Back to %1$s</string>
+    <string name="change_place_back">Back in the old place</string>
     <!-- The session was cancelled for a while -->
     <string name="change_reinstated">Back in the schedule</string>
     <!-- How to watch a session from elsewhere, during, before and after it. The argument is a time such as 14:20. -->
