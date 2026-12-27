@@ -15,3 +15,12 @@ public interface SettingsRepository {
      */
     public suspend fun update(transform: (Settings) -> Settings)
 }
+
+/** Remembers that the visitor knows the gestures that plan a session, so that no hint explains them any more. */
+public suspend fun SettingsRepository.endPickHint() {
+    try {
+        update { it.copy(pickHintShown = true) }
+    } catch (_: StorageException) {
+        // The hint comes again next time, which does no harm.
+    }
+}

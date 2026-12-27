@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
-import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
@@ -65,8 +64,9 @@ internal fun NowScreen(
     onSetFreeTime: (FreeTime) -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onResetKinds: () -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
+    onGestureKnown: () -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     modifier: Modifier = Modifier,
@@ -99,8 +99,9 @@ internal fun NowScreen(
                     onSetFreeTime = onSetFreeTime,
                     onToggleKind = onToggleKind,
                     onResetKinds = onResetKinds,
-                    onTogglePick = onTogglePick,
                     onSetPick = onSetPick,
+                    onTurnDown = onTurnDown,
+                    onGestureKnown = onGestureKnown,
                     modifier = Modifier.padding(padding).drawWithContent { if (showsContent()) drawContent() },
                 )
                 if (choosesRoom && uiState.spontaneous != null) {
@@ -135,8 +136,9 @@ private fun NowPane(
     onSetFreeTime: (FreeTime) -> Unit,
     onToggleKind: (SessionKind) -> Unit,
     onResetKinds: () -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onTurnDown: (SessionId) -> Unit,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Every minute brings a new state. Only what says how much time is left reads the new time, and the rows stay.
@@ -183,8 +185,10 @@ private fun NowPane(
             }
             val rows = if (showsAll) list.rows else list.rows.take(SHOWN_AT_FIRST)
             items(rows, key = { "$name ${it.id.value}" }, contentType = { ItemType.Session }) { row ->
-                val modifier = Modifier.animatedIn(this).then(margin)
-                NowSessionRow(row, now, isRunning, state.colorMode, onOpenSession, onTogglePick, onSetPick, modifier)
+                NowSessionRow(
+                    row, now, isRunning, state.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown,
+                    modifier = Modifier.animatedIn(this).then(margin),
+                )
             }
             if (rows.size < list.rows.size) {
                 item(key = "$name more", contentType = ItemType.More) {

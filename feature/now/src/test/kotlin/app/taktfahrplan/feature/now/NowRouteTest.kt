@@ -14,9 +14,9 @@ import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -32,6 +33,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -43,10 +47,10 @@ import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
-import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -96,7 +100,7 @@ class NowRouteTest {
         setContent: (content: @Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
         val viewModel = NowViewModel(
-            schedule, plan, position, FakeSettingsRepository(), media, { walking }, clock, SavedStateHandle(), dispatcher,
+            schedule, plan, position, FakeSettingsRepository(), media, FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
         )
         setContent {
             TaktfahrplanTheme {
@@ -304,6 +308,45 @@ class NowRouteTest {
     }
 
     @Test
+    fun swipe_bothWays_plansWithoutMovingTheRow() {
+        val plan = showPlanned()
+        val row = scrollTo(hasText("Running workshop"))
+
+        row.performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals(PickState.Maybe, plan.pickOf("running"))
+        composeRule.onNodeWithText("Undo").performClick()
+        assertNull(plan.pickOf("running"))
+
+        scrollTo(hasText("Running workshop")).performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        assertEquals(PickState.Going, plan.pickOf("running"))
+        assertEquals(emptyList<Any>(), opened)
+    }
+
+    @Test
+    fun longPress_no_canBeUndone() {
+        showPlanned()
+        scrollTo(hasText("Running workshop")).performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Running workshop").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Undo").performClick()
+
+        scrollTo(hasText("Running workshop")).assertExists()
+    }
+
+    @Test
+    fun places_areSpokenWithAComma() {
+        showPlanned()
+        chooseRoom("access")
+
+        composeRule.onNodeWithContentDescription("Choose your room").assert(hasContentDescription("access, A4"))
+        composeRule.onNodeWithText("Planned talk").assert(hasContentDescription("14:50, fork, B7"))
+    }
+
+    @Test
     fun star_cannotBeStored_saysSo() {
         showPlanned().failing = true
 
@@ -312,7 +355,10 @@ class NowRouteTest {
         composeRule.onNodeWithText("Could not be saved").assertIsDisplayed()
     }
 
-    private fun FakePlanRepository.pickOf(id: String) = runBlocking { plan.first().picks[SessionId(id)]?.state }
+    private fun FakePlanRepository.pickOf(id: String): PickState? {
+        composeRule.waitForIdle()
+        return runBlocking { plan.first().picks[SessionId(id)]?.state }
+    }
 
     @Test
     fun list_showsTheFirstFiveUntilAskedForMore() {

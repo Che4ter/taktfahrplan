@@ -22,6 +22,7 @@ private val reminders = booleanPreferencesKey("reminders")
 private val positioning = booleanPreferencesKey("positioning")
 private val assistant = booleanPreferencesKey("assistant")
 private val scheduleView = stringPreferencesKey("schedule_view")
+private val pickHintShown = booleanPreferencesKey("pick_hint_shown")
 
 /** Keeps the settings in a preferences file. What it lacks has the default value. */
 internal class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -46,6 +47,7 @@ private fun Preferences.toSettings(): Settings {
         positioning = this[positioning] ?: defaults.positioning,
         assistant = this[assistant] ?: defaults.assistant,
         scheduleView = ScheduleView.entries.find { it.name == this[scheduleView] } ?: defaults.scheduleView,
+        pickHintShown = this[pickHintShown] ?: defaults.pickHintShown,
     )
 }
 
@@ -56,4 +58,5 @@ private fun MutablePreferences.set(settings: Settings) {
     this[positioning] = settings.positioning
     this[assistant] = settings.assistant
     this[scheduleView] = settings.scheduleView.name
+    this[pickHintShown] = settings.pickHintShown
 }

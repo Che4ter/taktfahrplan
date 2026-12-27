@@ -16,6 +16,18 @@
     <string name="settings_colors_kind">Nach Art</string>
     <string name="settings_colors_track">Nach Track</string>
 
+    <string name="settings_notifications">Benachrichtigungen</string>
+    <string name="settings_reminders">Ans Loslaufen erinnern</string>
+    <string name="settings_reminders_details">15 Minuten bevor du losmusst, für jedes Event, bei dem du dabei bist</string>
+    <string name="settings_notifications_off">Benachrichtigungen sind aus</string>
+    <string name="settings_notifications_off_details">Android zeigt keine Erinnerungen dieser App, bis du sie erlaubst.</string>
+    <string name="settings_reminder_channel">Ton und Anzeige</string>
+    <string name="settings_reminder_channel_details">Was Android tut, wenn eine Erinnerung kommt</string>
+    <!-- The name Android uses for this kind of notification. -->
+    <string name="settings_live_updates">Live-Updates</string>
+    <string name="settings_live_updates_on">Der Countdown steht auch in der Statusleiste und auf dem Sperrbildschirm.</string>
+    <string name="settings_live_updates_off">Aus, deshalb kommen Erinnerungen als normale Benachrichtigungen</string>
+
     <string name="settings_data">Deine Daten</string>
     <string name="settings_data_private">Kein Account, kein Tracking. Plan und Einstellungen bleiben auf dem Handy. Die App lädt nur das öffentliche Programm.</string>
     <string name="settings_data_transfer">Der Gerätetransfer von Android nimmt Plan und Einstellungen auf ein neues Handy mit. In Cloud-Backups sind sie nicht enthalten.</string>

@@ -70,6 +70,7 @@ import app.taktfahrplan.AppContainer
 import app.taktfahrplan.FakeDataContainer
 import app.taktfahrplan.MainActivity
 import app.taktfahrplan.TestApplication
+import app.taktfahrplan.core.data.endPickHint
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickState
@@ -300,6 +301,8 @@ class AppNavigationTest {
 
     private fun showCongress() {
         data = FakeDataContainer(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock)
+        // The hint would cover some of the sessions.
+        runBlocking { data.settingsRepository.endPickHint() }
         showApp()
     }
 

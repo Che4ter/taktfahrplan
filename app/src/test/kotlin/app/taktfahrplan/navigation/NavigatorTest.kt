@@ -8,6 +8,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SharedSessions
 import app.taktfahrplan.core.navigation.EventKey
 import app.taktfahrplan.core.navigation.ImportKey
+import app.taktfahrplan.core.navigation.NowKey
 import app.taktfahrplan.core.navigation.PlanKey
 import app.taktfahrplan.core.navigation.ScheduleKey
 import app.taktfahrplan.core.navigation.SettingsKey
@@ -122,6 +123,21 @@ class NavigatorTest {
         navigator.finishImport()
 
         assertEquals(listOf(PlanKey), navigator.backStack)
+    }
+
+    @Test
+    fun openEvent_whateverIsOpen_showsItOnTopOfNow() {
+        navigator.navigate(from = ScheduleKey, to = SettingsKey)
+        navigator.openEvent(eventA)
+        navigator.openEvent(eventB)
+
+        assertEquals(TopLevelDestination.Now, navigator.selected)
+        assertEquals(listOf(NowKey, eventB), navigator.backStack)
+
+        navigator.goBack()
+        assertEquals(listOf(NowKey), navigator.backStack)
+        navigator.select(TopLevelDestination.Schedule)
+        assertEquals(listOf(ScheduleKey, SettingsKey), navigator.backStack)
     }
 
     @Test

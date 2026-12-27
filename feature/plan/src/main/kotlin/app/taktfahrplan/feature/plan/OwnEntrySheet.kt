@@ -60,6 +60,7 @@ import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.withStrongPlace
 import kotlin.time.Instant
 
@@ -270,13 +271,18 @@ private fun StartPicker(hour: Int, minute: Int, onPick: (hour: Int, minute: Int)
 private fun PlaceField(rooms: List<Room>, selected: Room?, onSelect: (Room?) -> Unit) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
     val noPlace = stringResource(R.string.own_no_place)
+    val label = stringResource(R.string.own_place)
+    val place = selected?.let { placeText(it, locationText = null) } ?: noPlace
     ExposedDropdownMenuBox(isOpen, onExpandedChange = { isOpen = it }) {
         OutlinedTextField(
-            value = selected?.let { placeText(it, locationText = null) } ?: noPlace,
+            value = place,
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                .speaksPlace("$label, $place"),
             readOnly = true,
-            label = { Text(stringResource(R.string.own_place)) },
+            label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
@@ -285,8 +291,8 @@ private fun PlaceField(rooms: List<Room>, selected: Room?, onSelect: (Room?) -> 
             (listOf(null) + rooms).forEach { room ->
                 DropdownMenuItem(
                     text = {
-                        val place = room?.let { placeText(it, locationText = null) }
-                        if (place == null) Text(noPlace) else Text(withStrongPlace(place, place))
+                        val name = room?.let { placeText(it, locationText = null) } ?: noPlace
+                        Text(withStrongPlace(name, name), Modifier.speaksPlace(name))
                     },
                     onClick = {
                         isOpen = false

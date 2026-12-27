@@ -10,9 +10,11 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.ScheduleFilter
 import app.taktfahrplan.core.model.ScheduleView
 import app.taktfahrplan.core.model.Session
+import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.Settings
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.filteredBy
 import app.taktfahrplan.core.model.isMainStage
@@ -42,7 +44,11 @@ internal data class ScheduleInput(
 )
 
 /** The whole schedule with what the list looks up in it. */
-internal class Schedule(val sessions: List<Session>, val rooms: Map<RoomId, Room>) {
+internal class Schedule(
+    val sessions: List<Session>,
+    val rooms: Map<RoomId, Room>,
+    val changes: Map<SessionId, UnseenChange> = emptyMap(),
+) {
     val stages: List<Room> = rooms.values.filter { it.isMainStage }.sortedBy { mainStageNames.indexOf(it.name) }
 
     /** Where the other rooms are. */
@@ -71,7 +77,9 @@ internal fun contentOf(
     val today = congressDayOf(now)
     val day = input.day ?: nearestCongressDay(now)
     val nextTwoHours = if (day == today) nextTwoHours(now, day) else null
-    val filter = if (input.followsNow && nextTwoHours != null) input.filter.with(nextTwoHours) else input.filter
+    // Nobody could take back a hall that is no longer offered.
+    val offered = input.filter.copy(halls = input.filter.halls.intersect(schedule.halls.toSet()))
+    val filter = if (input.followsNow && nextTwoHours != null) offered.with(nextTwoHours) else offered
     val searching = filter.query.isNotBlank()
     // What still runs belongs to today, even if it started before the day did.
     fun List<Session>.listed() = if (searching) {
@@ -180,6 +188,8 @@ private class Grouping(
         notRecorded = session.kind == SessionKind.MainStage && !session.recordingPlanned,
         nextRepeat = schedule.nextRepeat(session, now),
         cancelled = session.cancelled,
+        turnedDown = session.repeatKey in plan.dismissed && session.id !in plan.picks,
+        change = schedule.changes[session.id],
     )
 
     private companion object {

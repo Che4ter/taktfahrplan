@@ -56,11 +56,14 @@ internal fun ScheduleListPane(
     onOpenSession: (SessionId) -> Unit,
     onExpandGroup: (String) -> Unit,
     onToggleEarlier: () -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
     onResetFilter: () -> Unit,
+    nudges: Boolean,
+    onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val nudged = if (nudges) state.firstToSwipe else null
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -71,7 +74,7 @@ internal fun ScheduleListPane(
             item(key = "earlier", contentType = ItemType.Earlier) { EarlierButton(state.earlier, onToggleEarlier) }
         }
         state.listGroups.forEach { group ->
-            group(group, state, onOpenSession, onExpandGroup, onTogglePick, onSetPick)
+            group(group, state, onOpenSession, onExpandGroup, onSetPick, onSetTurnedDown, nudged, onGestureKnown)
         }
         if (state.counts.hits == 0) {
             item(key = "empty", contentType = ItemType.Empty) {
@@ -86,8 +89,10 @@ private fun LazyListScope.group(
     state: ScheduleUiState.Content,
     onOpenSession: (SessionId) -> Unit,
     onExpandGroup: (String) -> Unit,
-    onTogglePick: (SessionId) -> Unit,
     onSetPick: (SessionId, PickState?) -> Unit,
+    onSetTurnedDown: (SessionId, Boolean) -> Unit,
+    nudged: SessionId?,
+    onGestureKnown: () -> Unit,
 ) {
     stickyHeader(key = "header ${group.id}", contentType = ItemType.Header) {
         GroupHeader(group, showDay = state.searching)
@@ -96,9 +101,12 @@ private fun LazyListScope.group(
         SessionRow(
             state = rowState(row, state.colorMode, isRunning = group.start == null),
             onClick = { onOpenSession(row.id) },
-            onPick = { onTogglePick(row.id) },
+            onPick = { onSetPick(row.id, PickState.Going) },
             modifier = Modifier.animatedIn(this).padding(bottom = 3.dp),
             onSetPick = { onSetPick(row.id, it) },
+            onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+            nudge = row.id == nudged,
+            onGestureKnown = onGestureKnown,
         )
     }
     if (group.hiddenCount > 0) {
@@ -107,6 +115,10 @@ private fun LazyListScope.group(
         }
     }
 }
+
+/** The first session that a swipe can plan. */
+private val ScheduleUiState.Content.firstToSwipe: SessionId?
+    get() = listGroups.firstNotNullOfOrNull { group -> group.rows.firstOrNull { !it.cancelled } }?.id
 
 private val SessionGroup.itemCount: Int
     get() = 1 + rows.size + if (hiddenCount > 0) 1 else 0
@@ -156,6 +168,8 @@ internal fun rowState(row: ScheduleRow, colorMode: ColorMode, isRunning: Boolean
     notRecorded = row.notRecorded,
     repeatHint = row.nextRepeat?.let { stringResource(R.string.repeats_at, weekdayTimeText(it)) },
     cancelled = row.cancelled,
+    turnedDown = row.turnedDown,
+    change = row.change,
 )
 
 @Composable

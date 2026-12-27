@@ -1,7 +1,7 @@
 package app.taktfahrplan.core.data
 
 import app.taktfahrplan.core.model.PickState
-import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.Session
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,17 +27,17 @@ public class PlanImport(private val repository: PlanRepository) {
     }.distinctUntilChanged()
 
     /**
-     * Plans the sessions with these [ids] that are not in the plan yet as [state]. Once it has begun it also finishes
-     * if the caller is cancelled, so that there are no imported sessions without a way to undo it.
+     * Plans those [sessions] that are not in the plan yet as [state]. Once it has begun it also finishes if the caller
+     * is cancelled, so that there are no imported sessions without a way to undo it.
      *
      * @throws StorageException if none of them could be planned
      */
-    public suspend fun add(ids: Set<SessionId>, state: PickState): Unit = oneAtATime.withLock {
-        withContext(NonCancellable) { store(ids, state) }
+    public suspend fun add(sessions: Collection<Session>, state: PickState): Unit = oneAtATime.withLock {
+        withContext(NonCancellable) { store(sessions, state) }
     }
 
-    private suspend fun store(ids: Set<SessionId>, state: PickState) {
-        val stored = repository.change { it.withNewPicks(ids, state) }
+    private suspend fun store(sessions: Collection<Session>, state: PickState) {
+        val stored = repository.change { it.withNewPicks(sessions, state) }
         val count = stored.after.picks.size - stored.before.picks.size
         last.value = if (count == 0) null else Attempt(ImportedPicks(++attempts, count, undoFailed = false), stored)
     }

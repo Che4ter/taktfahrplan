@@ -7,6 +7,7 @@ import app.taktfahrplan.core.data.PositionRepository
 import app.taktfahrplan.core.model.Departure
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanEdit
 import app.taktfahrplan.core.model.Position
 import app.taktfahrplan.core.model.PositionSource
 import app.taktfahrplan.core.model.SessionId
@@ -14,6 +15,7 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
+import app.taktfahrplan.core.testing.FakePlanNewsRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakePositionRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
@@ -70,7 +72,7 @@ class NowViewModelTest {
         val plan = FakePlanRepository(schedule)
         val position = FakePositionRepository()
         val viewModel =
-            NowViewModel(schedule, plan, position, FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, savedState, dispatcher)
+            NowViewModel(schedule, plan, position, FakeSettingsRepository(), FakeMediaRepository(), FakePlanNewsRepository(), { walking }, clock, savedState, dispatcher)
 
         init {
             scope.backgroundScope.launch {
@@ -145,7 +147,7 @@ class NowViewModelTest {
         val clock = clockAt("27T14:04")
         val viewModel = NowViewModel(
             FakeScheduleRepository(sessions, rooms, clock), FakePlanRepository(), FakePositionRepository(),
-            FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            FakeSettingsRepository(), FakeMediaRepository(), FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
         )
         val screen = backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
@@ -163,7 +165,7 @@ class NowViewModelTest {
         val schedule = FakeScheduleRepository(sessions, rooms, clock)
         val plan = FakePlanRepository(schedule).apply { setPick(planned.id, PickState.Going) }
         val viewModel = NowViewModel(
-            schedule, plan, RoomUntil(at("27T14:30"), clock), FakeSettingsRepository(), FakeMediaRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
+            schedule, plan, RoomUntil(at("27T14:30"), clock), FakeSettingsRepository(), FakeMediaRepository(), FakePlanNewsRepository(), { walking }, clock, SavedStateHandle(), dispatcher,
         )
         val states = mutableListOf<NowUiState>()
         val screen = backgroundScope.launch { viewModel.uiState.toList(states) }
@@ -225,10 +227,10 @@ class NowViewModelTest {
     }
 
     @Test
-    fun togglePick_thenUndo_leavesThePlanAsItWas() = runTest(dispatcher) {
+    fun setPick_thenUndo_leavesThePlanAsItWas() = runTest(dispatcher) {
         val screen = Screen(this)
 
-        screen.act { togglePick(inFork.id) }
+        screen.act { setPick(inFork.id, PickState.Going) }
         assertEquals(PickState.Going, screen.pickOf(inFork.id))
         assertEquals(inFork.id, screen.content.next?.id)
         assertEquals(PickState.Going, (screen.content.lastChange as PickChange.Saved).state)
@@ -250,16 +252,28 @@ class NowViewModelTest {
     }
 
     @Test
-    fun togglePick_cannotBeStored_saysSo() = runTest(dispatcher) {
+    fun setPick_cannotBeStored_saysSo() = runTest(dispatcher) {
         val screen = Screen(this)
         screen.plan.failing = true
 
-        screen.act { togglePick(inFork.id) }
+        screen.act { setPick(inFork.id, PickState.Going) }
 
         assertTrue(screen.content.lastChange is PickChange.Failed)
         assertEquals(planned.id, screen.content.next?.id)
         screen.act { onChangeShown(checkNotNull(content.lastChange)) }
         assertNull(screen.content.lastChange)
+    }
+
+    @Test
+    fun turnDown_leavesTheListUntilUndone() = runTest(dispatcher) {
+        val screen = Screen(this)
+
+        screen.act { turnDown(inFork.id) }
+        assertTrue(screen.spontaneous.startingSoon.rows.none { it.id == inFork.id })
+        assertEquals(PlanEdit.Dismissed, (screen.content.lastChange as PickChange.Edited).edit)
+
+        screen.act { undo() }
+        assertTrue(screen.spontaneous.startingSoon.rows.any { it.id == inFork.id })
     }
 
     private val NowViewModel.content: NowUiState.Content
