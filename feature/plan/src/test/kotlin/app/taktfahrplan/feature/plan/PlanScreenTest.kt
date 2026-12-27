@@ -367,13 +367,13 @@ class PlanScreenTest {
     }
 
     @Test
-    fun planScreen_gapDraggedWhileItCloses_choosesOnce() {
+    fun planScreen_gapDraggedWhileItCloses_keepsTheChoice() {
         show(content)
         composeRule.onNodeWithText("1 event fits").performClick()
         composeRule.onNodeWithText(fits.title).assertIsDisplayed()
 
         composeRule.mainClock.autoAdvance = false
-        repeat(2) { composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick() }
+        composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick()
         // Less than half of the way out.
         composeRule.mainClock.advanceTimeBy(32)
         composeRule.onNodeWithContentDescription("Drag handle").performTouchInput {
@@ -381,6 +381,22 @@ class PlanScreenTest {
             repeat(5) { moveBy(Offset(0f, -40f)) }
             up()
         }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<Any?>(fits to PickState.Going), events)
+        composeRule.onNodeWithText(fits.title).assertDoesNotExist()
+    }
+
+    /** The second tap holds on to the sheet, which is on its way out. */
+    @Test
+    fun planScreen_gapTappedTwice_choosesOnce() {
+        show(content)
+        composeRule.onNodeWithText("1 event fits").performClick()
+        composeRule.onNodeWithText(fits.title).assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        repeat(2) { composeRule.onNodeWithContentDescription("Plan “${fits.title}”").performClick() }
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
