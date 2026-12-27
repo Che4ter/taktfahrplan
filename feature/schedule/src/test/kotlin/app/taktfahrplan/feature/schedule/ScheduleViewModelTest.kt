@@ -220,23 +220,11 @@ class ScheduleViewModelTest {
         val screen = Screen(this)
         val id = SessionId("d2")
 
-        screen.act { togglePick(id) }
+        screen.act { setPick(id, PickState.Going) }
 
         assertEquals(PickState.Going, screen.plan.plan.first().picks[id]?.state)
         assertEquals(PickState.Going, screen.content.listGroups.first().rows.single().pick)
         assertEquals(PickState.Going, (screen.content.lastChange as PickChange.Saved).state)
-    }
-
-    @Test
-    fun togglePick_anyPick_isRemoved() = runTest(dispatcher) {
-        val screen = Screen(this)
-        val id = SessionId("d2")
-        screen.act { setPick(id, PickState.WatchLater) }
-
-        screen.act { togglePick(id) }
-
-        assertTrue(screen.plan.plan.first().picks.isEmpty())
-        assertNull((screen.content.lastChange as PickChange.Saved).state)
     }
 
     @Test
@@ -295,7 +283,7 @@ class ScheduleViewModelTest {
     @Test
     fun onChangeShown_lastChange_isGone() = runTest(dispatcher) {
         val screen = Screen(this)
-        screen.act { togglePick(SessionId("d2")) }
+        screen.act { setPick(SessionId("d2"), PickState.Going) }
 
         screen.act { onChangeShown(checkNotNull(screen.content.lastChange)) }
 

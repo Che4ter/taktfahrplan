@@ -55,7 +55,7 @@ internal fun SessionBlock(
     state: CalendarZoomState,
     style: CalendarStyle,
     onClick: () -> Unit,
-    onTogglePick: () -> Unit,
+    onOpenMenu: () -> Unit,
     onSetPick: (PickState?) -> Unit,
     onTurnDown: () -> Unit,
     modifier: Modifier = Modifier,
@@ -72,16 +72,14 @@ internal fun SessionBlock(
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
     val description = spokenText(row, time)
     val pick = stringResource(pickName(row.pick))
-    val actions = pickActions(row.menuState, onSetPick, onTurnDown)
+    val actions = pickActions(row.pickMenuState, onSetPick, onTurnDown)
     Spacer(
         modifier
             .combinedClickable(
                 onClickLabel = stringResource(CoreUiR.string.session_open),
                 role = Role.Button,
-                onLongClickLabel = stringResource(
-                    if (row.pick == null) R.string.calendar_plan else CoreUiR.string.pick_remove,
-                ),
-                onLongClick = onTogglePick,
+                onLongClickLabel = stringResource(CoreUiR.string.pick_action_choose),
+                onLongClick = onOpenMenu,
                 onClick = onClick,
             )
             .semantics {
@@ -93,7 +91,7 @@ internal fun SessionBlock(
     )
 }
 
-private val ScheduleRow.menuState: PickMenuState
+internal val ScheduleRow.pickMenuState: PickMenuState
     get() = PickMenuState(pick, cancelled, hasRecording = kind == SessionKind.MainStage && !notRecorded, turnedDown)
 
 @Composable

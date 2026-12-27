@@ -18,7 +18,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
@@ -315,7 +318,8 @@ class SessionRowPickTest {
 
     private fun captureMenu(row: SessionRowState) {
         show(row)
-        this.row.performTouchInput { longClick() }
+        // Without a touch, whose ripple would look different every time.
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).performSemanticsAction(SemanticsActions.OnClick)
         captureScreen()
     }
 

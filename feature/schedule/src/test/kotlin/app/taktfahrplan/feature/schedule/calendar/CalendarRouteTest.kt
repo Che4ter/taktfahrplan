@@ -83,6 +83,8 @@ class CalendarRouteTest {
         composeRule.setContent { Screen() }
 
         block(TALK).performTouchInput { longClick() }
+        assertEquals(null, pick())
+        composeRule.onNodeWithText("Going").performClick()
         assertEquals(PickState.Going, pick())
         composeRule.onNodeWithText("Added to your plan").assertIsDisplayed()
 

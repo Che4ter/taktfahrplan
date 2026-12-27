@@ -4,10 +4,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.navigation3.runtime.NavEntry
@@ -119,7 +120,8 @@ class ScheduleScreenshotTest {
     @OptIn(ExperimentalRoborazziApi::class) // reason: the only way to capture a popup with what is below it
     private fun captureMenu() {
         composeRule.setContent { TaktfahrplanTheme { Schedule(content()) } }
-        composeRule.onNodeWithText("Glory Nails").performTouchInput { longClick() }
+        // Without a touch, whose ripple would look different every time.
+        composeRule.onNodeWithContentDescription("«Glory Nails» einplanen").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         captureScreenRoboImage()
     }
@@ -180,7 +182,6 @@ class ScheduleScreenshotTest {
             onSetView = {},
             onToggleHall = {},
             onToggleEarlier = {},
-            onTogglePick = {},
             onSetPick = { _, _ -> },
             onTurnDown = {},
             onHintShown = {},

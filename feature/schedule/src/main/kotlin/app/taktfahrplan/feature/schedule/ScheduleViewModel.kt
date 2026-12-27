@@ -143,11 +143,6 @@ class ScheduleViewModel(
         }
     }
 
-    /** Plans the session, or removes it from the plan whatever its pick was. */
-    internal fun togglePick(id: SessionId) {
-        viewModelScope.launch { picks.toggle(id) }
-    }
-
     /** Plans the session as [pick], or removes it from the plan if that is `null`. */
     internal fun setPick(id: SessionId, pick: PickState?) {
         viewModelScope.launch { picks.set(id, pick) }

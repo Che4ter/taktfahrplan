@@ -131,8 +131,6 @@
     <!-- Title above events that started before the hour and are still on -->
     <string name="calendar_already_running">Läuft schon</string>
     <string name="calendar_all_rooms">Alle Räume im Kalender zeigen</string>
-    <!-- Read out as what a long press on an event does -->
-    <string name="calendar_plan">In den Plan aufnehmen</string>
     <string name="calendar_zoom_in">Hineinzoomen</string>
     <string name="calendar_zoom_out">Herauszoomen</string>
     <!-- Read out for the strip that shows the whole day, followed by the times in view -->

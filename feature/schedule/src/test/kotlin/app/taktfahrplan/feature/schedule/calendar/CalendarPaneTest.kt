@@ -82,7 +82,7 @@ class CalendarPaneTest {
 
     private val hallB1 = CalendarGroup.InHall(Hall.B1)
     private val opened = mutableListOf<SessionId>()
-    private val toggled = mutableListOf<SessionId>()
+    private val turnedDown = mutableListOf<SessionId>()
     private val picked = mutableListOf<PickState?>()
     private val haptics = mutableListOf<HapticFeedbackType>()
 
@@ -107,9 +107,8 @@ class CalendarPaneTest {
                         day = checkNotNull(content.value.calendar),
                         zoomState = state.value,
                         onOpenSession = { opened += it },
-                        onTogglePick = { toggled += it },
                         onSetPick = { _, pick -> picked += pick },
-                        onTurnDown = {},
+                        onTurnDown = { turnedDown += it },
                         onToggleHall = { content.value = congressContent(ScheduleInput(unfolded = setOf(it))) },
                         onResetFilter = {},
                         modifier = Modifier.fillMaxSize().testTag(PANE),
@@ -175,16 +174,30 @@ class CalendarPaneTest {
     }
 
     @Test
-    fun longPress_session_togglesItsPickWithAHaptic() {
+    fun longPress_session_opensTheMenuWithAHaptic() {
+        val state = CalendarZoomState()
+        show(state)
+
+        blockOf(state.someBlock()).performTouchInput { longClick() }
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertTrue(picked.isEmpty())
+
+        composeRule.onNodeWithText("Maybe").performClick()
+        assertEquals(listOf<PickState?>(PickState.Maybe), picked)
+        composeRule.onNodeWithText("Maybe").assertDoesNotExist()
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun longPressMenu_no_turnsTheSessionDown() {
         val state = CalendarZoomState()
         show(state)
         val block = state.someBlock()
 
         blockOf(block).performTouchInput { longClick() }
+        composeRule.onNodeWithText("No").performClick()
 
-        assertEquals(listOf(block.row.id), toggled)
-        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
-        assertTrue(opened.isEmpty())
+        assertEquals(listOf(block.row.id), turnedDown)
     }
 
     @OptIn(ExperimentalTestApi::class) // reason: the only way to run a custom action
