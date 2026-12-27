@@ -130,6 +130,7 @@ internal fun ScheduleToolbar(
             shape = MaterialTheme.shapes.large,
             expandedShadowElevation = 6.dp,
         ) {
+            val quiet = ButtonDefaults.buttonColors(Color.Transparent, MaterialTheme.colorScheme.onSurface)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (zoom != null) ZoomButtons(zoom)
                 if (showsNow) {
@@ -138,7 +139,7 @@ internal fun ScheduleToolbar(
                         description = stringResource(R.string.now_description),
                         icon = TaktfahrplanIcons.Schedule,
                         hasName = hasNames,
-                        colors = ButtonDefaults.buttonColors(Color.Transparent, MaterialTheme.colorScheme.onSurface),
+                        colors = quiet,
                         onClick = onShowNow,
                     )
                 }
@@ -150,7 +151,7 @@ internal fun ScheduleToolbar(
                     },
                     icon = TaktfahrplanIcons.Filter,
                     hasName = hasNames,
-                    colors = ButtonDefaults.buttonColors(),
+                    colors = if (activeFilters > 0) ButtonDefaults.buttonColors() else quiet,
                     onClick = onOpenFilter,
                     number = activeFilters,
                 )
