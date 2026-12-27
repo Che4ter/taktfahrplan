@@ -202,6 +202,15 @@ class NextUpWidgetStateTest {
         assertEquals(at("27T15:00"), outlook.nextChangeAfter(at("27T13:00")))
     }
 
+    /** Where the visitor probably is follows from the last session for some time, and with it the time to leave. */
+    @Test
+    fun nextChange_afterTheEndOfASession_isWhenItsPlaceNoLongerCounts() {
+        val first = session("first", "27T14:00", "27T15:00", access)
+        val outlook = outlookOf(listOf(first, late), planOf(first, late))
+
+        assertEquals(at("27T18:00"), outlook.nextChangeAfter(at("27T15:00")))
+    }
+
     @Test
     fun nextChange_afterCongress_neverComes() {
         assertNull(outlookOf(sessions, planOf(talk)).nextChangeAfter(at("31T06:00")))

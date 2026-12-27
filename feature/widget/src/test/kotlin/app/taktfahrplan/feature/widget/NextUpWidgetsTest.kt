@@ -101,6 +101,33 @@ class NextUpWidgetsTest {
         assertShows("Opening ceremony")
     }
 
+    /** The alarm that woke the app is used up by then. */
+    @Test
+    fun widget_planNotReadable_triesAgainSoon() {
+        go(testTalk)
+        place()
+        assertShows("Opening ceremony")
+        app.plan.unreadable = true
+
+        app.clock.advanceBy(at("27T14:30") - app.clock.now())
+        runBlocking { app.widgets.refresh() }
+
+        assertEquals(at("27T14:40"), redrawAlarm()?.let { Instant.fromEpochMilliseconds(it.triggerAtMs) })
+    }
+
+    @Test
+    fun widget_changeWhileDrawing_isNotSkipped() {
+        go(testTalk, testLate)
+        bind()
+        app.clock.advanceBy(at("27T14:19") - app.clock.now())
+        app.timePerReading = 2.minutes
+
+        runBlocking { app.widgets.refresh() }
+
+        // The talk starts while this is worked out.
+        assertEquals(at("27T14:20"), redrawAlarm()?.let { Instant.fromEpochMilliseconds(it.triggerAtMs) })
+    }
+
     @Test
     fun widget_otherAppearanceInTheApp_isDrawnAgain() {
         go(testTalk)

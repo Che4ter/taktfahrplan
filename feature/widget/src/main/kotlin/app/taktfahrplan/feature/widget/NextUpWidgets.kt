@@ -30,10 +30,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /** Below the ten seconds after which the system may end a receiver. */
 private val readingLimit = 5.seconds
+private val timeUntilNextTry = 10.minutes
 
 /** Explicit intents for the screens of the app. */
 class WidgetLinks(
@@ -118,10 +121,14 @@ class NextUpWidgets(
 
     /**
      * Draws the widgets again if they would look different by now, and sets the alarm for the next time. Afterwards the
-     * process can end. While the plan cannot be read, everything stays as it was.
+     * process can end. While the plan cannot be read, everything stays as it was, and another try follows.
      */
     suspend fun refresh() {
-        if (isPlaced()) oneAtATime.withLock { completeSources()?.let { draw(it) } }
+        if (!isPlaced()) return
+        oneAtATime.withLock {
+            val sources = completeSources()
+            if (sources != null) draw(sources) else redraws.at(clock.now() + timeUntilNextTry)
+        }
     }
 
     /** What asks the launcher for a widget on the home screen, or `null` if it does not take one from an app. */
@@ -134,7 +141,7 @@ class NextUpWidgets(
     internal suspend fun load() = oneAtATime.withLock {
         val sources = completeSources()
         when {
-            sources != null -> _content.value = contentOf(sources)
+            sources != null -> _content.value = contentOf(sources, clock.now())
             _content.value == null -> _content.value = unreadable()
         }
     }
@@ -165,8 +172,9 @@ class NextUpWidgets(
         withTimeoutOrNull(readingLimit) { sources.first { it.outlook.isComplete } }
 
     private suspend fun draw(sources: Sources) {
-        val content = contentOf(sources)
-        redraws.at(sources.outlook.nextChangeAfter(clock.now()))
+        val now = clock.now()
+        val content = contentOf(sources, now)
+        redraws.at(sources.outlook.nextChangeAfter(now))
         _content.value = content
         if (content == drawn) return
         val glance = GlanceAppWidgetManager(context)
@@ -177,8 +185,8 @@ class NextUpWidgets(
         drawn = content
     }
 
-    private fun contentOf(sources: Sources): WidgetContent =
-        contentOf(nextUpWidgetState(Moment(clock.now(), sources.outlook)), sources.appearance)
+    private fun contentOf(sources: Sources, now: Instant): WidgetContent =
+        contentOf(nextUpWidgetState(Moment(now, sources.outlook)), sources.appearance)
 
     private fun unreadable(): WidgetContent = contentOf(
         NextUpWidgetState.NothingNext(NextUpWidgetState.Reason.Unreadable),

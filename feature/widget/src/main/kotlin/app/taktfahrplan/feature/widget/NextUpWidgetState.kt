@@ -107,11 +107,13 @@ internal fun Outlook.nextChangeAfter(now: Instant): Instant? {
     // This outlook goes on with a position that is too old by then, so nobody can compare what comes after.
     val positionEnds = positionSetAt?.takeIf { position != null }?.plus(positionCountsFor)
     val planned = plannedAhead(now).flatMap {
-        listOf(it.leaveAt, it.item.start, it.item.start + justStarted, it.item.end, it.item.end + positionCountsFor)
+        listOf(it.leaveAt, it.item.start, it.item.start + justStarted, it.item.end)
     }
+    // Where the visitor is follows from the last session, also when it is long over.
+    val placeEnds = sessions.filter { plan.picks[it.id]?.state == PickState.Going }.map { it.end + positionCountsFor }
     val maybes = sessions.filter { plan.picks[it.id]?.state == PickState.Maybe }.map { it.start }
     val days = CongressDay.entries.flatMap { listOf(it.start, it.end) }
-    return (planned + maybes + days + listOfNotNull(positionEnds))
+    return (planned + placeEnds + maybes + days + listOfNotNull(positionEnds))
         .filter { it > now }
         .distinct()
         .sorted()

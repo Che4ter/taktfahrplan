@@ -14,10 +14,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
 
 /** An app with its data in memory. Its links open actions that say what they are for. */
 class TestApplication : Application(), WidgetsOwner {
     val clock = FakeClock(at("27T13:00"))
+
+    /** What goes by whenever the widgets look at the clock. */
+    var timePerReading = Duration.ZERO
     val schedule = FakeScheduleRepository(testSessions, rooms, clock)
     val plan = FakePlanRepository(schedule)
     val position = FakePositionRepository(clock)
@@ -49,7 +55,9 @@ class TestApplication : Application(), WidgetsOwner {
         whatsNext = WhatsNext(plan, schedule, position, clock, Dispatchers.Unconfined) { walking },
         settingsRepository = settings,
         remindersWorkedOut = remindersWorkedOut,
-        clock = clock,
+        clock = object : Clock {
+            override fun now(): Instant = this@TestApplication.clock.now().also { this@TestApplication.clock.advanceBy(timePerReading) }
+        },
         scope = CoroutineScope(process + Dispatchers.Unconfined),
         links = WidgetLinks(
             event = { Intent("event").putExtra("id", it.value) },
