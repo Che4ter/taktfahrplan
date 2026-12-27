@@ -159,6 +159,58 @@ abstract class RepositoryContract {
     }
 
     @Test
+    fun sync_plannedSessionEnteredAgain_movesThePick() = runTest {
+        for (state in PickState.entries) {
+            val subject = loaded(a, b, c)
+            subject.plan.setPick(b.id, state)
+            val again = b.copy(id = SessionId("b again"), title = b.title.uppercase(), hubUrl = "https://example.org/again")
+
+            subject.load(a, again, c)
+
+            assertEquals(listOf(a, again, c), subject.schedule.sessions.first())
+            assertEquals(mapOf(again.id to again.planned(state).copy(previousId = b.id)), subject.plan.plan.first().picks)
+            assertEquals(emptySet(), subject.schedule.newSessions.first())
+        }
+    }
+
+    @Test
+    fun sync_plannedSessionEnteredAgainTwice_staysAsCancelled() = runTest {
+        val subject = loaded(a, b, c)
+        subject.plan.setPick(b.id, PickState.Going)
+        val again = listOf(b.copy(id = SessionId("one")), b.copy(id = SessionId("two")))
+
+        subject.load(a, c, *again.toTypedArray())
+
+        assertEquals(mapOf(b.id to b.planned(PickState.Going)), subject.plan.plan.first().picks)
+        assertEquals(listOf(b.copy(cancelled = true)), subject.schedule.sessions.first().filter { it.cancelled })
+    }
+
+    /** Both were there before, so the host did not enter one for the other. */
+    @Test
+    fun sync_plannedSessionGoneButNotItsTwin_staysAsCancelled() = runTest {
+        val twin = b.copy(id = SessionId("twin"))
+        val subject = loaded(a, b, twin, c)
+        subject.plan.setPick(b.id, PickState.Going)
+
+        subject.load(a, twin, c)
+
+        assertEquals(setOf(b.id), subject.plan.plan.first().picks.keys)
+        assertEquals(listOf(b.copy(cancelled = true)), subject.schedule.sessions.first().filter { it.cancelled })
+    }
+
+    @Test
+    fun setPick_enteredAgainBefore_keepsThePreviousId() = runTest {
+        val subject = loaded(a, b, c)
+        subject.plan.setPick(b.id, PickState.Maybe)
+        val again = b.copy(id = SessionId("b again"))
+        subject.load(a, again, c)
+
+        subject.plan.setPick(again.id, PickState.Going)
+
+        assertEquals(again.planned(PickState.Going).copy(previousId = b.id), subject.plan.plan.first().picks[again.id])
+    }
+
+    @Test
     fun sync_plannedSessionChanged_updatesPlan() = runTest {
         val subject = loaded(a, b)
         subject.plan.setPick(a.id, PickState.Maybe)

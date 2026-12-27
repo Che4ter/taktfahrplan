@@ -14,7 +14,10 @@ import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.Transaction
 import androidx.room3.Update
 import androidx.room3.Upsert
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import app.taktfahrplan.core.model.PickState
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +32,8 @@ internal data class PickEntity(
     val startTime: Instant,
     val endTime: Instant,
     val place: String?,
+    /** See `PlannedSession.previousId`. */
+    val previousId: String? = null,
 )
 
 @Entity(tableName = "own_item")
@@ -80,6 +85,13 @@ internal interface PlanDao {
     @Update(entity = PickEntity::class)
     suspend fun updateCopies(copies: List<SessionCopy>)
 
+    /** Lets the picks belong to other sessions, from the old to the new ID. One that was removed in the meantime stays away. */
+    @Transaction
+    suspend fun movePicks(moves: Map<String, String>) = moves.forEach { (old, new) -> movePick(old, new) }
+
+    @Query("UPDATE OR IGNORE pick SET id = :new, previousId = id WHERE id = :old")
+    suspend fun movePick(old: String, new: String)
+
     @Query("DELETE FROM pick WHERE id IN (:ids)")
     suspend fun deletePicks(ids: List<String>)
 
@@ -96,11 +108,8 @@ internal interface PlanDao {
     suspend fun deleteDismissed(repeatKeys: List<String>)
 }
 
-/**
- * What the visitor entered. It exists nowhere else, so from 1.0 on every new version needs a migration. Until then a
- * change of the schema only raises the version.
- */
-@Database(entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+/** What the visitor entered. It exists nowhere else, so every new version needs a migration. */
+@Database(entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class], version = 3, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(PlanDatabaseConstructor::class)
 internal abstract class PlanDatabase : RoomDatabase() {
@@ -118,4 +127,10 @@ internal expect object PlanDatabaseConstructor : RoomDatabaseConstructor<PlanDat
 }
 
 internal fun RoomDatabase.Builder<PlanDatabase>.buildPlanDatabase(): PlanDatabase =
-    setDriver(BundledSQLiteDriver()).build()
+    setDriver(BundledSQLiteDriver()).addMigrations(PlanMigration2To3).build()
+
+internal object PlanMigration2To3 : Migration(2, 3) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE pick ADD COLUMN previousId TEXT")
+    }
+}

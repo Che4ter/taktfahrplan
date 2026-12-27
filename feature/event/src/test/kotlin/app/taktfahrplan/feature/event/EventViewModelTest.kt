@@ -123,6 +123,29 @@ class EventViewModelTest {
         assertEquals(setOf(SessionId("two")), schedule.newSessions.first())
     }
 
+    /** The host deleted it and entered it again while the screen was open, or before a tap on an old link. */
+    @Test
+    fun uiState_plannedSessionEnteredAgain_showsTheNewOne() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Going)
+        val open = open("talk")
+        val again = talk.copy(id = SessionId("again"))
+        schedule.serve(listOf(again))
+        schedule.sync()
+        runCurrent()
+
+        for (viewModel in listOf(open, open("talk"))) {
+            assertEquals(again, viewModel.content.session)
+            assertEquals(PickState.Going, viewModel.content.pick)
+        }
+
+        open.togglePick(PickState.Going)
+        runCurrent()
+        assertEquals(emptyMap<SessionId, PickState>(), plan.plan.first().picks)
+        assertEquals(again, open.content.session)
+        assertNull(open.content.pick)
+    }
+
     @Test
     fun uiState_unknownId_showsNotFound() = runTest {
         given(talk)

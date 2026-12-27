@@ -93,6 +93,28 @@ class DatabaseFileTest {
         assertEquals(RoomId("fork"), plan.plan.first().own.single().roomId)
     }
 
+    /** As 0.0.5 wrote it. */
+    @Test
+    fun planDatabase_secondVersion_keepsEverything() = runTest {
+        val file = folder.root.resolve("plan.db")
+        BundledSQLiteDriver().open(file.path).use { database ->
+            database.createSchema("${PlanDatabase::class.qualifiedName}/2.json")
+            val (start, end) = (0..1).map { (noon + it.hours).toEpochMilliseconds() }
+            database.execSQL("INSERT INTO pick VALUES ('talk', 'Going', 'Lessons learned', $start, $end, 'fork')")
+            database.execSQL("INSERT INTO own_item VALUES (7, 'Shift', $start, $end, 'room-fork')")
+            database.execSQL("INSERT INTO dismissed VALUES ('lego', 'Lego 2'), ('yoga', NULL)")
+            database.execSQL("PRAGMA user_version = 2")
+        }
+
+        val repository = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex())
+
+        val plan = repository.plan.first()
+        val talk = PlannedSession(SessionId("talk"), PickState.Going, "Lessons learned", noon, noon + 1.hours, "fork", previousId = null)
+        assertEquals(mapOf(talk.id to talk), plan.picks)
+        assertEquals(listOf(PlanItem.Own(7, "Shift", noon, noon + 1.hours, RoomId("room-fork"))), plan.own)
+        assertEquals(setOf("lego", "yoga"), plan.dismissed)
+    }
+
     /** As the first release created it, with two picks, one own entry and one dismissed title. */
     private fun createFirstPlanDatabase(file: File) = BundledSQLiteDriver().open(file.path).use { database ->
         database.createSchema("${PlanDatabase::class.qualifiedName}/1.json")
@@ -139,7 +161,7 @@ class DatabaseFileTest {
         assertFailsWith<IllegalStateException> { openPlan(file).dao().read() }
 
         databases.close()
-        file.setSchemaVersion(2)
+        file.setSchemaVersion(3)
         assertEquals(1, openPlan(file).dao().read().picks.size)
     }
 

@@ -17,6 +17,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.successorsOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -187,14 +188,37 @@ internal class OfflineFirstScheduleRepository(
         // Cancelled in between, the readers and the plan would keep the old schedule, and the server does not send this
         // one again.
         withContext(NonCancellable) {
-            remember { beforeReplace(old, rows, plan?.picks) }
+            val picks = plan?.picks?.let { movePicks(it, old, fresh) }
+            val moves = picks.orEmpty().movesSince(old)
+            remember { beforeReplace(old, rows, picks, moves) }
             storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, clock.now(), appVersion)) }
             remember { afterReplace(old, rows) }
             revision.update { it + 1 }
             updatePlan()
-            seen.record(fresh.sessions.map { it.id })
+            seen.record(fresh.sessions.map { it.id }, moves)
         }
         return true
+    }
+
+    /**
+     * Moves those [picks] whose session was entered again to the new one, and returns all of them as they are then. This
+     * comes before the schedule is stored: until then the pick shows the old session, see [StoredSchedule.sessionsWith],
+     * and nobody sees it without any.
+     */
+    private suspend fun movePicks(picks: List<PickEntity>, old: ScheduleRows, fresh: FeedResult.Fresh): List<PickEntity> {
+        val moves = fresh.successorsOf(picks, old)
+        if (moves.isEmpty()) return picks
+        return try {
+            copying.withLock {
+                storage {
+                    planDao.movePicks(moves)
+                    planDao.picks()
+                }
+            }
+        } catch (_: StorageException) {
+            // They stay in the plan as cancelled.
+            picks
+        }
     }
 
     /**
@@ -317,6 +341,24 @@ private fun FeedResult.Fresh.toRows(old: ScheduleRows, plan: PlanRows?): Schedul
     )
 }
 
+/** The new IDs of the [picks] that were entered again since [old]. */
+private fun FeedResult.Fresh.successorsOf(picks: List<PickEntity>, old: ScheduleRows): Map<String, String> {
+    val stillThere = sessions.mapTo(HashSet()) { it.id } + skipped
+    val picked = picks.mapTo(HashSet()) { it.id }
+    val listed = old.sessions.filter { !it.cancelled }
+    val gone = listed.filter { it.id in picked && SessionId(it.id) !in stillThere }
+    if (gone.isEmpty()) return emptyMap()
+    val listedIds = listed.mapTo(HashSet()) { it.id }
+    val added = sessions.filter { it.id.value !in listedIds && it.id.value !in picked }
+    return successorsOf(gone.map { it.toSession() }, added).entries.associate { (old, new) -> old.value to new.value }
+}
+
+/** The picks that have moved to a session which is not in the [old] schedule, from the old to the new ID. */
+private fun List<PickEntity>.movesSince(old: ScheduleRows): Map<String, String> {
+    val listed = old.sessions.filter { !it.cancelled }.mapTo(HashSet()) { it.id }
+    return filter { it.id !in listed && it.previousId in listed }.associate { checkNotNull(it.previousId) to it.id }
+}
+
 private fun FeedError.toSyncError(): SyncError = when (this) {
     FeedError.Offline -> SyncError.Offline
     FeedError.Server -> SyncError.Server
@@ -327,7 +369,7 @@ private fun FeedError.toSyncError(): SyncError = when (this) {
 private class StoredSchedule(rows: ScheduleRows) {
     private val cancelled: Map<String, Session>
     private val listed: List<Session>
-    private val listedIds: Set<String>
+    private val listedById: Map<String, Session>
 
     /** Nothing was loaded yet, because a feed without sessions is never stored. */
     val isEmpty: Boolean = rows.sessions.isEmpty()
@@ -338,14 +380,23 @@ private class StoredSchedule(rows: ScheduleRows) {
         val (cancelledRows, listedRows) = rows.sessions.partition { it.cancelled }
         cancelled = cancelledRows.associate { it.id to it.toSession() }
         listed = listedRows.map { it.toSession() }
-        listedIds = listedRows.mapTo(HashSet()) { it.id }
+        listedById = listed.associateBy { it.id.value }
     }
 
-    /** The sessions of the schedule and those [picks] that are not in it. */
+    /**
+     * The sessions of the schedule and those [picks] that are not in it. A pick moves to a session that was entered again
+     * before the schedule with that one is stored. Until then it has the old session under the new ID.
+     */
     fun sessionsWith(picks: List<PickEntity>): List<Session> {
-        val others = picks.filter { it.id !in listedIds }
-            // Only a schedule can show that a session is gone.
-            .map { cancelled[it.id] ?: it.toSession(cancelled = listed.isNotEmpty()) }
-        return if (others.isEmpty()) listed else listed + others
+        val missing = picks.filter { it.id !in listedById }
+        if (missing.isEmpty()) return listed
+        val moved = missing.mapNotNullTo(HashSet()) { pick -> pick.previousId?.takeIf { it in listedById } }
+        val others = missing.map { pick ->
+            listedById[pick.previousId]?.copy(id = SessionId(pick.id))
+                ?: cancelled[pick.id]
+                // Only a schedule can show that a session is gone.
+                ?: pick.toSession(cancelled = listed.isNotEmpty())
+        }
+        return (if (moved.isEmpty()) listed else listed.filter { it.id.value !in moved }) + others
     }
 }

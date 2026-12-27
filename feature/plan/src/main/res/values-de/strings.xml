@@ -8,6 +8,8 @@
         <item quantity="other">%d Änderungen in deinem Plan</item>
     </plurals>
     <string name="plan_changes_seen">Verstanden</string>
+    <!-- In that list: the host has deleted the event and created it anew, and it still takes place -->
+    <string name="plan_change_entered_again">Neu eingetragen</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
     <string name="plan_shortlist">Vorsortieren</string>
     <plurals name="plan_conflicts">

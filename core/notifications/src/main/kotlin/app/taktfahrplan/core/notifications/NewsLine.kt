@@ -35,7 +35,7 @@ internal data class NewsLine(
 internal fun UnseenChange.toLine(context: Context) =
     NewsLine(id, change.title, context.newsText(this), isCancelled = change is PlanChange.Cancelled)
 
-private fun Context.newsText(unseen: UnseenChange): String = when (val change = unseen.change) {
+private fun Context.newsText(unseen: UnseenChange): String? = when (val change = unseen.change) {
     is PlanChange.Cancelled -> getString(R.string.changes_cancelled)
     is PlanChange.Reinstated -> joined(getString(R.string.changes_reinstated), timeText(change.start), unseen.place)
     is PlanChange.Moved -> {
@@ -60,6 +60,8 @@ private fun Context.newsText(unseen: UnseenChange): String = when (val change = 
             else -> getString(R.string.changes_place_now, place)
         }
     }
+    // Only the app says so.
+    is PlanChange.EnteredAgain -> null
 }
 
 private fun joined(vararg parts: String?): String = parts.filterNotNull().joinToString()

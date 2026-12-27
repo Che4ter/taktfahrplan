@@ -92,7 +92,8 @@ internal class LocalPlanRepository(
         val current = copies.getOrDefault(emptyList()).associateBy { it.id }
         val remembered = known.associateBy { it.id } + before.picks
         val picks = changed.mapNotNull { (id, state) ->
-            current[id.value]?.toPick(state) ?: remembered[id]?.copy(state = state)?.toEntity()
+            val previousId = remembered[id]?.previousId?.value
+            current[id.value]?.toPick(state, previousId) ?: remembered[id]?.copy(state = state)?.toEntity()
         }
         // Without the schedule nobody knows what the others are.
         if (picks.size < changed.size) copies.exceptionOrNull()?.let { throw it }
@@ -128,10 +129,12 @@ private fun PlanRows.toPlan() = Plan(
     dismissed = dismissed.map { it.repeatKey }.toSet(),
 )
 
-internal fun PickEntity.toPlannedSession() = PlannedSession(SessionId(id), state, title, startTime, endTime, place)
+internal fun PickEntity.toPlannedSession() =
+    PlannedSession(SessionId(id), state, title, startTime, endTime, place, previousId?.let(::SessionId))
 
-private fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place)
+private fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place, previousId?.value)
 
-private fun SessionCopy.toPick(state: PickState) = PickEntity(id, state, title, startTime, endTime, place)
+private fun SessionCopy.toPick(state: PickState, previousId: String?) =
+    PickEntity(id, state, title, startTime, endTime, place, previousId)
 
 private fun PlanItem.Own.toEntity() = OwnItemEntity(id, title, start, end, roomId?.value)

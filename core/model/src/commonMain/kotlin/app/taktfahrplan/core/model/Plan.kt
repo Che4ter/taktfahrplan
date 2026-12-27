@@ -29,6 +29,8 @@ public data class PlannedSession(
     val start: Instant,
     val end: Instant,
     val place: String?,
+    /** Its ID before the host entered it again, or `null` if that never happened. */
+    val previousId: SessionId? = null,
 )
 
 /** Everything the visitor has decided. */

@@ -133,6 +133,16 @@ class PlanChangesTest {
     }
 
     @Test
+    fun planChanges_enteredAgain_isReportedUnlessMoreChanged() {
+        fun changes(after: Session?) = planChanges(listOf(talk), listOfNotNull(after), plan(talk), enteredAgain = setOf(id))
+
+        assertEquals(listOf(PlanChange.EnteredAgain(id, "talk")), changes(talk))
+        assertEquals(listOf(PlanChange.Cancelled(id, "talk")), changes(null))
+        val elsewhere = PlanChange.RoomChanged(id, "talk", PlaceChange(place("one"), place("two")))
+        assertEquals(listOf(elsewhere), changes(talk.copy(roomId = RoomId("two"))))
+    }
+
+    @Test
     fun planChanges_onlyDescription_isSilent() {
         val after = talk.copy(title = "New title", description = LocalizedText("neu", "new"))
 

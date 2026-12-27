@@ -45,6 +45,9 @@ public sealed interface PlanChange {
         val end: Instant,
         val place: SessionPlace,
     ) : PlanChange
+
+    /** The host has deleted it and entered it again, and nothing else changed. The pick has moved to the new session. */
+    public data class EnteredAgain(override val id: SessionId, override val title: String) : PlanChange
 }
 
 /** A change that the visitor has not seen yet. */
@@ -56,6 +59,8 @@ public data class UnseenChange(
     val place: String? = null,
     /** Whether the schedule went back to what the visitor knew before they heard of another time or place. */
     val isTakenBack: Boolean = false,
+    /** Whether the host entered the session again, apart from what else has changed. */
+    val isEnteredAgain: Boolean = false,
 ) {
     /** The changed session. */
     val id: SessionId get() = change.id
@@ -66,21 +71,32 @@ public val PlanChange.oldPlace: SessionPlace?
     get() = when (this) {
         is PlanChange.Moved -> place?.old
         is PlanChange.RoomChanged -> place.old
-        is PlanChange.Cancelled, is PlanChange.Reinstated -> null
+        is PlanChange.Cancelled, is PlanChange.Reinstated, is PlanChange.EnteredAgain -> null
     }
 
 /**
  * What changed for the picked sessions between two states of the schedule, ordered by new start and ID.
  *
  * A session that is missing in [after] counts as cancelled. One that is missing in [before] is not reported.
+ *
+ * @param enteredAgain the sessions that are to be reported even if nothing about them changed
  */
-public fun planChanges(before: List<Session>, after: List<Session>, plan: Plan): List<PlanChange> {
+public fun planChanges(
+    before: List<Session>,
+    after: List<Session>,
+    plan: Plan,
+    enteredAgain: Set<SessionId> = emptySet(),
+): List<PlanChange> {
     val old = before.filter { it.id in plan.picks }.associateBy { it.id }
     val new = after.filter { it.id in plan.picks }.associateBy { it.id }
     return old.values
         // A session that left the schedule keeps its old start.
         .sortedWith(compareBy<Session> { (new[it.id] ?: it).start }.thenBy { it.id.value })
-        .mapNotNull { changeOf(it, new[it.id], plan.picks.getValue(it.id).title) }
+        .mapNotNull { session ->
+            val title = plan.picks.getValue(session.id).title
+            changeOf(session, new[session.id], title)
+                ?: PlanChange.EnteredAgain(session.id, title).takeIf { session.id in enteredAgain && !session.cancelled }
+        }
 }
 
 private fun changeOf(old: Session, new: Session?, title: String): PlanChange? {

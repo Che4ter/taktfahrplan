@@ -15,6 +15,7 @@ import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.SyncResult
 import app.taktfahrplan.core.model.SyncState
 import app.taktfahrplan.core.model.repeatKeyOf
+import app.taktfahrplan.core.model.successorsOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,17 +136,37 @@ public class FakeScheduleRepository(
 
         served = null
         val ids = sessions.mapTo(HashSet()) { it.id }
+        val moves = successorsAmong(sessions)
         if (known.value.isNotEmpty()) {
             val now = clock.now()
             val before = known.value.mapTo(HashSet()) { it.id }
-            addedAt.update { added -> added + (ids - before).associateWith { now } }
+            addedAt.update { added ->
+                added + (ids - before - moves.values).associateWith { now } + moves.filterKeys { it in added }.map { (old, new) -> new to added.getValue(old) }
+            }
         }
+        plan.update { it.copy(picks = it.picks.values.map { pick -> pick.movedTo(moves[pick.id]) }.associateBy { pick -> pick.id }) }
         known.update { old -> sessions + old.filter { it.id !in ids }.map { it.copy(cancelled = true) } }
         val stillUsed = (known.value.filter { it.cancelled }.map { it.roomId } + plan.value.own.map { it.roomId }).toSet()
         _rooms.update { old -> rooms + old.filterKeys { it in stillUsed && it !in rooms } }
-        plan.update { it.copy(picks = it.picks.mapValues { (id, pick) -> plannedSession(id, pick.state) ?: pick }) }
+        plan.update {
+            it.copy(picks = it.picks.mapValues { (id, pick) -> plannedSession(id, pick.state)?.copy(previousId = pick.previousId) ?: pick })
+        }
         return SyncResult.Updated
     }
+
+    /** The new IDs of the picks that were entered again in these [sessions]. */
+    private fun successorsAmong(sessions: List<Session>): Map<SessionId, SessionId> {
+        val listed = known.value.filter { !it.cancelled }
+        val before = listed.mapTo(HashSet()) { it.id }
+        val after = sessions.mapTo(HashSet()) { it.id }
+        val picks = plan.value.picks
+        return successorsOf(
+            gone = listed.filter { it.id in picks && it.id !in after },
+            added = sessions.filter { it.id !in before && it.id !in picks },
+        )
+    }
+
+    private fun PlannedSession.movedTo(new: SessionId?) = if (new == null) this else copy(id = new, previousId = id)
 
     private fun withoutNews(): SyncResult =
         if (_syncState.value.lastSuccess == null) SyncResult.Failed(SyncError.Server) else SyncResult.Unchanged

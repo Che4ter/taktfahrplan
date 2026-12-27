@@ -236,6 +236,18 @@ class PlanScreenTest {
     fun planScreen_changes() = capture(changed)
 
     @Test
+    fun planScreen_enteredAgain_isALineAndNoCancellation() {
+        val news = listOf(
+            changed.changes.first().run { copy(change = change?.copy(isEnteredAgain = true)) },
+            PlannedEvent(gone, fork, PickState.Maybe, UnseenChange(PlanChange.EnteredAgain(gone.id, gone.title), null, isEnteredAgain = true)),
+        )
+        show(changed.copy(changes = news, rows = emptyList()))
+
+        composeRule.onAllNodesWithText("Entered again by the host").assertCountEquals(2)
+        composeRule.onNodeWithText("Cancelled").assertDoesNotExist()
+    }
+
+    @Test
     fun planScreen_changes_areReadAndOpened() {
         show(changed)
         composeRule.onNodeWithText("2 changes in your plan").assertIsDisplayed()
