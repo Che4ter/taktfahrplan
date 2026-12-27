@@ -705,6 +705,58 @@ class LeaveRemindersTest {
         assertEquals(at("14:10"), alarms.times["talk"])
     }
 
+    /** Nobody chose a room. The first session ends at 11:00, so its room counts until 14:00, and the ways from it until 15:00. */
+    @Test
+    fun reminder_assumedPlaceExpiresWhileShown_keepsItsLeavingTime() = runTest {
+        val reminders = afterTheFirstSession(talk)
+        moveTo("13:55")
+        reminders.reschedule()
+        assertEquals(listOf("talk"), notifications.ids)
+
+        moveTo("14:10")
+        reminders.onAlarm(null)
+
+        assertEquals(at("14:10") to true, notifications["talk"]?.let { it.leaveAt to it.isEstimate })
+        assertEquals(Phase.LeaveNow, notifications["talk"]?.phaseAt(clock.now()))
+    }
+
+    @Test
+    fun reminder_assumedPlaceExpiresBeforeTheAlarm_keepsItsLeavingTime() = runTest {
+        val soon = session("soon", "14:30")
+        val reminders = afterTheFirstSession(soon)
+        assertEquals(mapOf("soon" to at("14:05")), alarms.times)
+
+        moveTo("14:01")
+        reminders.reschedule()
+
+        assertEquals(mapOf("soon" to at("14:05")), alarms.times)
+    }
+
+    @Test
+    fun reminder_assumedPlaceExpiresAfterARoomSetBefore_keepsTheWaysFromTheAssumedOne() = runTest {
+        val inTime = session("in time", "15:25")
+        val tooLate = session("too late", "15:26")
+        moveTo("09:30")
+        val reminders = afterTheFirstSession(inTime, tooLate, from = modify.id)
+        assertEquals(mapOf("in time" to at("15:00"), "too late" to at("15:01")), alarms.times)
+
+        position.expire()
+        moveTo("14:01")
+        reminders.reschedule()
+
+        assertEquals(mapOf("in time" to at("15:00"), "too late" to at("15:16")), alarms.times)
+    }
+
+    /** The visitor was at a session from 10:00 to 11:00, and now it is 12:00. */
+    private suspend fun TestScope.afterTheFirstSession(vararg sessions: Session, from: RoomId? = null): LeaveReminders {
+        val first = session("first", "10:00", here).copy(end = at("11:00"))
+        schedule(first, *sessions)
+        val reminders = planned(first, *sessions, from = from)
+        moveTo("12:00")
+        reminders.reschedule()
+        return reminders
+    }
+
     @Test
     fun reminder_visitorSomewhereElse_forgetsTheLeavingTime() = runTest {
         val reminders = planned(talk)

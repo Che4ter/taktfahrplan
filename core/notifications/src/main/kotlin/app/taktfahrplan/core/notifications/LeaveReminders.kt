@@ -285,20 +285,20 @@ internal class LeaveReminders(
             .filter { it.start > now }
 
     /**
-     * A position counts only for some time. Without a new one, reminders that come soon after keep the leaving times they
-     * had with it. Later ones do not, because by then the visitor is probably elsewhere.
+     * A place counts only for some time, whether it was chosen or follows from the plan. Without a new one, reminders that
+     * come soon after keep the leaving times they had with it. Later ones do not, because by then the visitor is probably
+     * elsewhere.
      */
     private suspend fun List<Reminder>.withKnownWays(sources: Sources.On, now: Instant): List<Reminder> {
-        // A position from the future means that the clock was set back, so nobody knows how old it is.
-        val setAt = sources.outlook.positionSetAt?.takeIf { it <= now }
         val isPlaceKnown = sources.outlook.position != null || sources.outlook.placeAt(now) != null
-        if (isPlaceKnown || setAt == null) return this
+        val lastStay = sources.outlook.lastStayAt(now)
+        if (isPlaceKnown || lastStay == null) return this
         val ways = memory.knownWays()
-        val lastDue = setAt + positionCountsFor + waysOutlastPosition
+        val lastDue = lastStay.endInclusive + positionCountsFor + waysOutlastPosition
         return map { reminder ->
             ways[reminder.appointment]
                 ?.let { reminder.copy(leaveAt = it.leaveAt, isEstimate = it.isEstimate) }
-                ?.takeIf { it.showFrom <= lastDue && congressDayOf(it.start) == congressDayOf(setAt) }
+                ?.takeIf { it.showFrom <= lastDue && congressDayOf(it.start) == congressDayOf(lastStay.start) }
                 ?: reminder
         }
     }
