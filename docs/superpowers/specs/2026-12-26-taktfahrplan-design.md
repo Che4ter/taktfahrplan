@@ -54,7 +54,7 @@ Ein Modul pro Feature, Features kennen einander nicht. Abhängigkeiten zeigen nu
 | Aufzeichnungen | `https://api.media.ccc.de/public/conferences/40c3`, Join über Event-GUID (39C3: 179 von 180 passten) | `schedule.db` | letzter Stand |
 | Halle, Ebene, Koordinate und Laufzeiten pro Raum-GUID | aus dem c3nav-Wegenetz vorberechnet, weil die Hallen im Feed fehlen oder falsch sind (`inspect` steht dort in A4, ist aber in B4) | Resource in `:core:data` | immer da |
 
-Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim Wechsel auf ein neues Gerät zieht der Plan über den Gerätetransfer von Android mit. Export und Import als Datei kommen nach 1.0.
+Zwei Datenbanken, damit ein kaputter Programm-Cache nie den Plan mitreisst. Beim Wechsel auf ein neues Gerät zieht der Plan über den Gerätetransfer oder das Backup von Android mit. Ins Backup kommt er nur verschlüsselt, also nur mit Bildschirmsperre. Export und Import als Datei kommen nach 1.0.
 
 **Sync:** Pull. Beim Start, wenn der Stand älter als 15 min ist, dazu stündlich mit WorkManager (`schedule-sync`, `KEEP`, nur mit Netz). Beim Programm gewinnt der Server. Ist ein geplantes Event im Feed weg, bleibt es als «abgesagt» im Plan. Dafür speichert `plan.db` Titel, Zeit und Ort zu jedem Eintrag mit.
 
