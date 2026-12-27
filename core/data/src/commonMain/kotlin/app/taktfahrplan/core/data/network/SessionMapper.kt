@@ -40,7 +40,7 @@ internal data class Programme(
 /**
  * Translates the feed. Rooms that only an event names are listed too, so that every room of a session has a name.
  *
- * After a change of these rules, raise the version of the schedule database. Otherwise the old translation stays.
+ * A change of these rules reaches everyone, because an updated app loads the whole feed once.
  */
 internal fun ParsedSchedule.toProgramme(places: RoomPlaces): Programme {
     val recordedRooms = rooms.filter { it.features?.recording == "RECORD_BY_DEFAULT" }.map { it.guid }.toSet()

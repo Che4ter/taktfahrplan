@@ -38,6 +38,8 @@ internal class StoredDataContainer(
     mediaFeed: MediaFeed,
     scope: CoroutineScope,
     clock: ScreenClock,
+    /** Goes up with every update of the app. */
+    appVersion: Long,
 ) : DataContainer {
     /** Held while session data is copied from the schedule to the plan. */
     private val copying = Mutex()
@@ -51,6 +53,7 @@ internal class StoredDataContainer(
         copying = copying,
         scope = scope,
         clock = clock,
+        appVersion = appVersion,
         news = newsMemory,
     )
 

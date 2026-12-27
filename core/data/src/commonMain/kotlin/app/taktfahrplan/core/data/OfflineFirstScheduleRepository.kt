@@ -44,7 +44,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+
+/** How long the server has to send a much smaller schedule until the app believes it. */
+private val believedAfter = 3.hours
 
 /**
  * Reads the schedule from the database and replaces it there with what [fetch] returns.
@@ -59,6 +63,8 @@ internal class OfflineFirstScheduleRepository(
     private val copying: Mutex,
     scope: CoroutineScope,
     private val clock: Clock,
+    /** Goes up with every update of the app. */
+    private val appVersion: Long,
     private val mapping: CoroutineDispatcher = Dispatchers.Default,
     /** Sees what every new schedule changes. */
     private val news: PlanNewsStore? = null,
@@ -140,7 +146,9 @@ internal class OfflineFirstScheduleRepository(
 
     private suspend fun fetchAndStore(): SyncResult {
         val state = storage { scheduleDao.state() }
-        return when (val answer = fetch(state?.etag)) {
+        // Another version of the app can translate the feed in another way, so it needs the whole feed once.
+        val etag = state?.etag?.takeIf { state.appVersion == appVersion }
+        return when (val answer = fetch(etag)) {
             is FeedResult.Failed -> SyncResult.Failed(answer.cause.toSyncError())
             // Without a schedule there was no ETag to compare with, so this answer makes no sense.
             FeedResult.NotModified if state == null -> SyncResult.Failed(SyncError.Server)
@@ -153,10 +161,13 @@ internal class OfflineFirstScheduleRepository(
         }
     }
 
-    /** Stores [fresh], or returns `false` if it lacks too much to be true. */
+    /** Stores [fresh], or returns `false` if it lacks too much to be true and the server has not insisted on it yet. */
     private suspend fun store(fresh: FeedResult.Fresh): Boolean {
         val old = storage { scheduleDao.read() }
-        if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled }) return false
+        val now = clock.now()
+        if (fresh.sessions.size * 2 < old.sessions.count { !it.cancelled } && !hasBeenThisSmall(fresh.sessions.size, now)) {
+            return false
+        }
 
         val plan = plan()
         val rows = withContext(mapping) { fresh.toRows(old, plan) }
@@ -164,12 +175,23 @@ internal class OfflineFirstScheduleRepository(
         // one again.
         withContext(NonCancellable) {
             remember { beforeReplace(old, rows, plan?.picks) }
-            storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, lastSuccess = clock.now())) }
+            storage { scheduleDao.replace(rows, ScheduleStateEntity(fresh.etag, clock.now(), appVersion)) }
             remember { afterReplace(old, rows) }
             revision.update { it + 1 }
             updatePlan()
         }
         return true
+    }
+
+    /**
+     * Whether the server has answered with [size] sessions for hours. Then it means it, for example because it had listed
+     * every session twice before. Otherwise this remembers when that began.
+     */
+    private suspend fun hasBeenThisSmall(size: Int, now: Instant): Boolean {
+        val state = storage { scheduleDao.state() }
+        val since = state?.smallerSince?.takeIf { state.smallerSize == size && it <= now }
+        if (since == null) storage { scheduleDao.setSmaller(since = now, size) }
+        return since != null && now - since >= believedAfter
     }
 
     /** The schedule is worth more than the news about it, so a failure of [step] is none of the sync. */

@@ -61,6 +61,7 @@ class DataContainerTest {
             mediaFeed = HttpMediaFeed({ client }, server.url("/streams"), server.url("/recordings")),
             scope = scope,
             clock = FakeClock(),
+            appVersion = 1,
         )
     }
 

@@ -77,6 +77,7 @@ class StorageFailureTest {
         copying = copying,
         scope = scope,
         clock = clock,
+        appVersion = 1,
         mapping = StandardTestDispatcher(testScheduler),
     )
 

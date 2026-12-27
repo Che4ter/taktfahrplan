@@ -1,8 +1,10 @@
 package app.taktfahrplan.core.data
 
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import app.taktfahrplan.core.data.db.PlanDatabase
+import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
 import app.taktfahrplan.core.model.PickState
@@ -93,19 +95,39 @@ class DatabaseFileTest {
 
     /** As the first release created it, with two picks, one own entry and one dismissed title. */
     private fun createFirstPlanDatabase(file: File) = BundledSQLiteDriver().open(file.path).use { database ->
-        val schema = Json.parseToJsonElement(File("schemas/${PlanDatabase::class.qualifiedName}/1.json").readText())
-            .jsonObject.getValue("database").jsonObject
-        schema.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->
-            val table = entity.getValue("tableName").jsonPrimitive.content
-            database.execSQL(entity.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
-        }
-        schema.getValue("setupQueries").jsonArray.forEach { database.execSQL(it.jsonPrimitive.content) }
+        database.createSchema("${PlanDatabase::class.qualifiedName}/1.json")
         val (start, end, laterStart, laterEnd) = (0..3).map { (noon + it.hours).toEpochMilliseconds() }
         database.execSQL("INSERT INTO pick VALUES ('talk', 'Going', 'Lessons learned', $start, $end, 'fork')")
         database.execSQL("INSERT INTO pick VALUES ('yoga', 'WatchLater', 'Yoga', $laterStart, $laterEnd, NULL)")
         database.execSQL("INSERT INTO own_item VALUES (7, 'Shift', $start, $end)")
         database.execSQL("INSERT INTO dismissed VALUES ('lego', NULL)")
         database.execSQL("PRAGMA user_version = 1")
+    }
+
+    private fun SQLiteConnection.createSchema(file: String) {
+        val schema = Json.parseToJsonElement(File("schemas/$file").readText()).jsonObject.getValue("database").jsonObject
+        schema.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->
+            val table = entity.getValue("tableName").jsonPrimitive.content
+            execSQL(entity.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
+        }
+        schema.getValue("setupQueries").jsonArray.forEach { execSQL(it.jsonPrimitive.content) }
+    }
+
+    @Test
+    fun scheduleDatabase_versionBefore_keepsTheSchedule() = runTest {
+        val file = folder.root.resolve("schedule.db")
+        BundledSQLiteDriver().open(file.path).use { database ->
+            database.createSchema("${ScheduleDatabase::class.qualifiedName}/2.json")
+            database.execSQL("INSERT INTO room VALUES ('fork', 'fork', 'B7', NULL)")
+            database.execSQL("INSERT INTO schedule_state (etag, lastSuccess, id) VALUES ('one', 5, 0)")
+            database.execSQL("PRAGMA user_version = 2")
+        }
+
+        val dao = openSchedule(file).dao()
+
+        assertEquals("fork", dao.rooms().single().id)
+        val state = assertNotNull(dao.state())
+        assertEquals("one" to null, state.etag to state.appVersion)
     }
 
     @Test
