@@ -235,7 +235,18 @@ class NextUpWidgetTest {
             app.plan.setPick(testLate.id, PickState.Maybe)
         }
 
-        assertEquals(listOf("Nothing else is planned for today.", "2 × Maybe"), activity.show(Small).texts())
+        assertEquals(listOf("Nothing else is firmly planned for today.", "2 × Maybe"), activity.show(Small).texts())
+    }
+
+    @Test
+    fun widget_maybes_areInTheList() {
+        go(testTalk)
+        runBlocking { app.plan.setPick(testLate.id, PickState.Maybe) }
+
+        listOf(Medium, Large).forEach { size ->
+            val texts = activity.show(size).texts()
+            assertTrue(texts.toString(), testLate.title in texts && texts.any { it.startsWith("Maybe · ") })
+        }
     }
 
     @Test

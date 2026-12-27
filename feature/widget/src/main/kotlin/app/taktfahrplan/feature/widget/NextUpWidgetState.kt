@@ -27,7 +27,7 @@ internal sealed interface NextUpWidgetState {
     data class Next(
         val event: WidgetEvent,
         val lead: Lead,
-        /** The rest of the day in order, with the [event] and also with what is running. */
+        /** The rest of the day in order, with the [event], with what is running and with what is marked as Maybe. */
         val today: List<WidgetRow>,
     ) : NextUpWidgetState
 
@@ -36,8 +36,8 @@ internal sealed interface NextUpWidgetState {
         val reason: Reason,
         /** What is planned next on another day. */
         val later: WidgetEvent? = null,
-        /** How many events that could still be next are marked as Maybe. */
-        val maybes: Int = 0,
+        /** The events marked as Maybe that could still be next, in order. */
+        val maybes: List<WidgetEvent> = emptyList(),
     ) : NextUpWidgetState
 
     enum class Reason { NothingLeft, EmptyPlan, BeforeCongress, AfterCongress, NoSchedule, Unreadable }
@@ -67,7 +67,12 @@ internal data class WidgetEvent(
 )
 
 internal sealed interface WidgetRow {
-    data class Event(val event: WidgetEvent, val isNext: Boolean, val isRunning: Boolean = false) : WidgetRow
+    data class Event(
+        val event: WidgetEvent,
+        val isNext: Boolean = false,
+        val isRunning: Boolean = false,
+        val isMaybe: Boolean = false,
+    ) : WidgetRow
 
     data class Free(val time: Duration) : WidgetRow
 }
@@ -126,8 +131,10 @@ internal val Outlook.isComplete: Boolean
 private val Outlook.hasAnythingPlanned: Boolean
     get() = plan.own.isNotEmpty() || plan.picks.values.any { it.state != PickState.WatchLater }
 
-private fun Outlook.maybesBetween(now: Instant, end: Instant): Int =
-    sessions.count { !it.cancelled && it.start > now && it.start < end && plan.picks[it.id]?.state == PickState.Maybe }
+private fun Outlook.maybesBetween(now: Instant, end: Instant): List<WidgetEvent> = sessions
+    .filter { !it.cancelled && it.start > now && it.start < end && plan.picks[it.id]?.state == PickState.Maybe }
+    .sortedWith(compareBy({ it.start }, { it.end }, { it.id.value }))
+    .map { PlanItem.Picked(it, PickState.Maybe).toEvent(rooms) }
 
 private fun NextUp.leadAt(now: Instant): Lead = when (departureAt(now)) {
     is Departure.LeaveIn, Departure.LeaveNow -> Lead.LeaveAt(leaveAt, isWalkEstimate)
@@ -140,14 +147,17 @@ private fun Outlook.restOfDay(now: Instant, next: PlanItem): List<WidgetRow> {
     // Early in the morning it can be time to leave for the next day while this one is not over yet.
     val items = plannedAhead(now).map { it.item }.filter { it == next || congressDayOf(it.start) == day }
     fun rowOf(item: PlanItem) = WidgetRow.Event(item.toEvent(rooms), isNext = item == next, isRunning = item.start <= now)
-    return buildTimeline(items, candidates = emptyList(), walking, now = null).flatMap { entry ->
+    val planned = buildTimeline(items, candidates = emptyList(), walking, now = null).flatMap { entry ->
         when (entry) {
-            is TimelineEntry.Single -> listOf(rowOf(entry.item))
-            is TimelineEntry.Conflict -> entry.items.map(::rowOf)
-            is TimelineEntry.Gap -> listOf(WidgetRow.Free(entry.until - entry.from))
+            is TimelineEntry.Single -> listOf(entry.item.start to rowOf(entry.item))
+            is TimelineEntry.Conflict -> entry.items.map { it.start to rowOf(it) }
+            is TimelineEntry.Gap -> listOf(entry.from to WidgetRow.Free(entry.until - entry.from))
             is TimelineEntry.Walk -> emptyList()
         }
     }
+    val maybes = day?.let { maybesBetween(now, it.end) }.orEmpty().map { it.start to WidgetRow.Event(it, isMaybe = true) }
+    // The sort is stable, so what is firmly planned comes before a Maybe at the same time.
+    return (planned + maybes).sortedBy { (time, _) -> time }.map { (_, row) -> row }
 }
 
 private fun PlanItem.toEvent(rooms: Map<RoomId, Room>): WidgetEvent {

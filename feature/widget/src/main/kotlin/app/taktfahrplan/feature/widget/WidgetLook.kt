@@ -26,6 +26,7 @@ internal class WidgetColors(private val appearance: Appearance) {
     val plan = pick { it.colors.plan }
     val onPlan = pick { it.colors.onPlan }
     val onPlanVariant = pick { it.colors.onPlanVariant }
+    val planOutline = pick { it.colors.planOutline }
     val background = pick { it.scheme.background }
     val text = pick { it.scheme.onBackground }
     val textVariant = pick { it.scheme.onSurfaceVariant }

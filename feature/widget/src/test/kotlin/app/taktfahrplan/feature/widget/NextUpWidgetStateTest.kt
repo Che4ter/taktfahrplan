@@ -89,6 +89,14 @@ class NextUpWidgetStateTest {
     }
 
     @Test
+    fun widgetState_runningEventWithMaybeAfterIt_hasBoth() {
+        val outlook = outlookOf(sessions, planOf(talk, maybe = listOf(workshop, late)), room = access)
+
+        assertEquals(listOf("Session talk", "Session workshop", "Session late"), (outlook.stateAt("27T14:22") as Next).titles())
+        assertEquals(at("27T15:00"), outlook.nextChangeAfter(at("27T14:59")))
+    }
+
+    @Test
     fun widgetState_ownEntry_isLikeAnEventWithoutId() {
         val dinner = own("Dinner", "27T18:00", "27T19:00")
 
@@ -150,16 +158,19 @@ class NextUpWidgetStateTest {
     fun widgetState_onlyMaybes_countsThoseOfToday() {
         val plan = planOf(maybe = listOf(talk, workshop, late, tomorrow))
 
-        assertEquals(NothingNext(Reason.NothingLeft, maybes = 3), outlookOf(sessions, plan).stateAt("27T13:00"))
-        assertEquals(NothingNext(Reason.NothingLeft, maybes = 1), outlookOf(sessions, plan).stateAt("27T16:00"))
-        assertEquals(NothingNext(Reason.BeforeCongress, maybes = 4), outlookOf(sessions, plan).stateAt("20T13:00"))
+        fun maybesAt(time: String) = (outlookOf(sessions, plan).stateAt(time) as NothingNext).let { it.reason to it.maybes.size }
+        assertEquals(Reason.NothingLeft to 3, maybesAt("27T13:00"))
+        assertEquals(Reason.NothingLeft to 1, maybesAt("27T16:00"))
+        assertEquals(Reason.BeforeCongress to 4, maybesAt("20T13:00"))
     }
 
     @Test
-    fun widgetState_goingAndMaybe_doesNotMentionTheMaybe() {
-        val state = outlookOf(sessions, planOf(late, maybe = listOf(talk))).stateAt("27T13:00") as Next
+    fun widgetState_goingAndMaybe_hasBothInTheRestOfDay() {
+        val state = outlookOf(sessions, planOf(late, maybe = listOf(talk, tomorrow))).stateAt("27T13:00") as Next
 
-        assertEquals(listOf("Session late"), state.titles())
+        assertEquals("Session late", state.event.title)
+        assertEquals(listOf("Session talk", "Session late"), state.titles())
+        assertEquals(listOf(true, false), state.today.map { (it as WidgetRow.Event).isMaybe })
     }
 
     @Test

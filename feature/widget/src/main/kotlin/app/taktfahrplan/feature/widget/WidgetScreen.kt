@@ -84,7 +84,8 @@ internal fun WidgetScreen(content: WidgetContent, links: WidgetLinks) {
             val size = LocalSize.current
             val isWide = size.width >= WideWidth * content.fontScale && content.fontScale <= MAX_FONT_SCALE_BESIDE_TITLE
             when {
-                state is NextUpWidgetState.NothingNext -> Message(state)
+                state is NextUpWidgetState.NothingNext ->
+                    if (state.hasOnlyMaybes && size.height >= MediumHeight) OnlyMaybes(state, isWide) else Message(state)
                 state is NextUpWidgetState.Next && size.height < MediumHeight ->
                     if (isWide && wideEventFits(state)) WideEvent(state) else NarrowEvent(state)
                 state is NextUpWidgetState.Next ->
@@ -94,10 +95,19 @@ internal fun WidgetScreen(content: WidgetContent, links: WidgetLinks) {
     }
 }
 
-/** The next event first, also if another one at the same time begins earlier. */
+/** Today only events are left that are marked as Maybe. */
+private val NextUpWidgetState.NothingNext.hasOnlyMaybes: Boolean
+    get() = reason == Reason.NothingLeft && maybes.isNotEmpty()
+
+/**
+ * The next event first, also if another one at the same time begins earlier. What is marked as Maybe only gets the room
+ * that is left.
+ */
 private fun NextUpWidgetState.Next.nextFew(): List<WidgetRow> {
     val (next, others) = today.filterIsInstance<WidgetRow.Event>().partition { it.isNext }
-    return (next + others.filter { !it.isRunning }).take(EVENTS_IN_MEDIUM)
+    val (maybes, planned) = others.filter { !it.isRunning }.partition { it.isMaybe }
+    val shown = (next + planned + maybes).take(EVENTS_IN_MEDIUM).toSet()
+    return next + others.filter { it in shown }
 }
 
 /** Only the next event, on the whole surface, if [wideEventFits]. */
@@ -153,9 +163,35 @@ private fun GlanceModifier.singleSurface(state: NextUpWidgetState.Next): GlanceM
 
 private val EventsPadding = 8.dp
 
-/** Events below each other. What does not fit can be scrolled to. */
+/** Events below each other. */
 @Composable
-private fun Events(state: NextUpWidgetState.Next, rows: List<WidgetRow>, isWide: Boolean) {
+private fun Events(state: NextUpWidgetState.Next, rows: List<WidgetRow>, isWide: Boolean) = Rows(rows) { row ->
+    when (row) {
+        is WidgetRow.Free -> Free(row.time, isWide)
+        is WidgetRow.Event -> if (row.isNext) NextCard(state, isWide) else EventRow(row.event, row.isMaybe, isWide)
+    }
+}
+
+/** The events that could still be next, below the words that nothing is firmly planned. */
+@Composable
+private fun OnlyMaybes(state: NextUpWidgetState.NothingNext, isWide: Boolean) {
+    val header: WidgetEvent? = null
+    Rows(listOf(header) + state.maybes) { event ->
+        if (event == null) {
+            Text(
+                text = messageText(state),
+                modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                style = typography.titleSmall.inWidget(LocalColors.current.text),
+            )
+        } else {
+            EventRow(event, isMaybe = true, isWide)
+        }
+    }
+}
+
+/** What does not fit can be scrolled to. */
+@Composable
+private fun <T> Rows(rows: List<T>, content: @Composable (T) -> Unit) {
     val colors = LocalColors.current
     val links = LocalLinks.current
     Box(GlanceModifier.widgetSurface(colors.background).clickable(actionStartActivity(links.now())).padding(horizontal = EventsPadding)) {
@@ -166,10 +202,7 @@ private fun Events(state: NextUpWidgetState.Next, rows: List<WidgetRow>, isWide:
                 item {
                     // An item has no space around it, so this belongs to its inside.
                     Box(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                        when (row) {
-                            is WidgetRow.Free -> Free(row.time, isWide)
-                            is WidgetRow.Event -> if (row.isNext) NextCard(state, isWide) else EventRow(row.event, isWide)
-                        }
+                        content(row)
                     }
                 }
             }
@@ -205,8 +238,11 @@ private fun NextCard(state: NextUpWidgetState.Next, isWide: Boolean) {
     }
 }
 
+private val OutlineWidth = 2.dp
+
+/** What [isMaybe] has only an outline, as in the app, and says it in words too. */
 @Composable
-private fun EventRow(event: WidgetEvent, isWide: Boolean) {
+private fun EventRow(event: WidgetEvent, isMaybe: Boolean, isWide: Boolean) {
     val colors = LocalColors.current
     Row(GlanceModifier.fillMaxWidth().opens(event), verticalAlignment = Alignment.CenterVertically) {
         if (isWide) {
@@ -216,15 +252,39 @@ private fun EventRow(event: WidgetEvent, isWide: Boolean) {
             }
             Spacer(GlanceModifier.width(8.dp))
         }
-        Column(
-            GlanceModifier
-                .defaultWeight()
-                .background(colors.plan)
-                .cornerRadius(TaktfahrplanPalette.rowRadius)
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-        ) {
-            Text(event.title, style = typography.titleSmall.inWidget(colors.onPlan), maxLines = TITLE_LINES)
-            if (isWide) Place(event) else TimeAndPlace(event)
+        if (isMaybe) {
+            // There are no borders here, so a smaller surface lies on a larger one.
+            Box(
+                GlanceModifier
+                    .defaultWeight()
+                    .background(colors.planOutline)
+                    .cornerRadius(TaktfahrplanPalette.rowRadius)
+                    .padding(OutlineWidth),
+            ) {
+                Column(
+                    GlanceModifier
+                        .fillMaxWidth()
+                        .background(colors.background)
+                        .cornerRadius(TaktfahrplanPalette.rowRadius - OutlineWidth)
+                        .padding(horizontal = 10.dp - OutlineWidth, vertical = 7.dp - OutlineWidth),
+                ) {
+                    Text(event.title, style = typography.titleSmall.inWidget(colors.text), maxLines = TITLE_LINES)
+                    val place = stringResource(R.string.widget_time_place, stringResource(UiR.string.pick_maybe), placeOf(event))
+                    val detail = if (isWide) place else stringResource(R.string.widget_time_place, formatTime(event.start), place)
+                    Detail(detail, colors.textVariant)
+                }
+            }
+        } else {
+            Column(
+                GlanceModifier
+                    .defaultWeight()
+                    .background(colors.plan)
+                    .cornerRadius(TaktfahrplanPalette.rowRadius)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+            ) {
+                Text(event.title, style = typography.titleSmall.inWidget(colors.onPlan), maxLines = TITLE_LINES)
+                if (isWide) Detail(placeOf(event)) else TimeAndPlace(event)
+            }
         }
     }
 }
@@ -366,13 +426,10 @@ private fun TimeAndPlace(event: WidgetEvent) =
     Detail(stringResource(R.string.widget_time_place, formatTime(event.start), placeOf(event)))
 
 @Composable
-private fun Place(event: WidgetEvent) = Detail(placeOf(event))
-
-@Composable
-private fun Detail(text: String) = Text(
+private fun Detail(text: String, color: ColorProvider = LocalColors.current.onPlanVariant) = Text(
     text = text,
     modifier = GlanceModifier.semantics { contentDescription = spokenPlace(text) },
-    style = typography.bodySmall.inWidget(LocalColors.current.onPlanVariant),
+    style = typography.bodySmall.inWidget(color),
     maxLines = 1,
 )
 
@@ -392,7 +449,7 @@ private fun Message(state: NextUpWidgetState.NothingNext) {
     val context = LocalContext.current
     val size = LocalSize.current
     val offersSchedule = state.reason == Reason.EmptyPlan
-    val text = messageText(state.reason)
+    val text = messageText(state)
     val height = HeightLeft(context, size.height - MessagePadding * 2)
     val lines = context.linesOf(text, typography.titleSmall.fontSize, size.width - MessageSidePadding * 2)
     val hasButton = offersSchedule &&
@@ -405,7 +462,7 @@ private fun Message(state: NextUpWidgetState.NothingNext) {
     val padding = GlanceModifier.padding(horizontal = MessageSidePadding, vertical = MessagePadding)
     if (fits) {
         // What else there is to say only gets what is left.
-        val hasMaybes = state.maybes > 0 &&
+        val hasMaybes = state.maybes.isNotEmpty() &&
             height.takeLines(typography.labelMedium.fontSize, max = 1, padding = MessageSpace) > 0
         val laterLines = height.takeLines(typography.bodySmall.fontSize, max = 2, padding = MessageSpace)
         Column(surface.then(tap).then(padding), verticalAlignment = Alignment.CenterVertically) {
@@ -428,9 +485,9 @@ private fun Message(state: NextUpWidgetState.NothingNext) {
 private fun MessageParts(state: NextUpWidgetState.NothingNext, text: String, hasMaybes: Boolean, laterLines: Int) {
     val colors = LocalColors.current
     Text(text, style = typography.titleSmall.inWidget(colors.text))
-    if (hasMaybes && state.maybes > 0) {
+    if (hasMaybes && state.maybes.isNotEmpty()) {
         Text(
-            text = stringResource(R.string.widget_maybe, state.maybes, stringResource(UiR.string.pick_maybe)),
+            text = stringResource(R.string.widget_maybe, state.maybes.size, stringResource(UiR.string.pick_maybe)),
             modifier = GlanceModifier.padding(top = MessageSpace),
             style = typography.labelMedium.inWidget(colors.text),
             maxLines = 1,
@@ -461,8 +518,9 @@ private fun MessageParts(state: NextUpWidgetState.NothingNext, text: String, has
 }
 
 @Composable
-private fun messageText(reason: Reason): String = when (reason) {
-    Reason.NothingLeft -> stringResource(R.string.widget_nothing_left)
+private fun messageText(state: NextUpWidgetState.NothingNext): String = when (state.reason) {
+    Reason.NothingLeft ->
+        stringResource(if (state.hasOnlyMaybes) R.string.widget_only_maybes else R.string.widget_nothing_left)
     Reason.EmptyPlan -> stringResource(R.string.widget_plan_empty)
     Reason.BeforeCongress -> stringResource(
         R.string.widget_congress_before,

@@ -165,10 +165,30 @@ class NextUpWidgetScreenshotTest {
 
     @Test
     @Config(qualifiers = "+de-night")
-    fun widget_onlyMaybes_germanDark() {
-        serve(listOf(opening, evening))
-        runBlocking { listOf(opening, evening).forEach { app.plan.setPick(it.id, PickState.Maybe) } }
-        draw(Small)
+    fun widget_onlyMaybes_germanDark() = captureMaybes(Small, going = emptyList())
+
+    @Test
+    @Config(qualifiers = "+de-night")
+    fun widget_large_onlyMaybesGermanDark() = captureMaybes(Large, going = emptyList())
+
+    /** One event is running, and only Maybes are left after it. */
+    @Test
+    @Config(qualifiers = "+de-night")
+    fun widget_large_maybesGermanDark() = captureMaybes(Large, going = listOf(opening))
+
+    @Test
+    fun widget_large_maybesLight() = captureMaybes(Large, going = listOf(opening))
+
+    @Test
+    fun widget_medium_maybes() = captureMaybes(Medium, going = listOf(opening))
+
+    private fun captureMaybes(size: DpSize, going: List<Session>) {
+        val all = listOf(opening, lockpicking, evening)
+        serve(all)
+        runBlocking {
+            all.forEach { app.plan.setPick(it.id, if (it in going) PickState.Going else PickState.Maybe) }
+        }
+        draw(size)
     }
 
     /** During the opening ceremony, so that where the visitor is follows from the plan. */
