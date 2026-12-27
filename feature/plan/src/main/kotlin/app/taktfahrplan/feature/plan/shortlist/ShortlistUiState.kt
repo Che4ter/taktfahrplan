@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionKind
@@ -46,8 +47,8 @@ data class ShortlistCard(
     val germanText: AnnotatedString?,
     /** What it is about if the app is in any other language. */
     val englishText: AnnotatedString?,
-    /** Titles of what the visitor attends at that time, ordered by start. */
-    val overlaps: List<String>,
+    /** What the visitor has planned for that time. */
+    val overlaps: PlanOverlaps,
     /** When it runs again, in order. */
     val repeats: List<Instant>,
 )

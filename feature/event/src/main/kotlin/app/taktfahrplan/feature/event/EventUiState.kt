@@ -4,12 +4,11 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.Session
-import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
-import kotlin.time.Instant
 
 /** What [EventScreen] shows. */
 sealed interface EventUiState {
@@ -35,13 +34,10 @@ sealed interface EventUiState {
         /** What the visitor does not know yet about this part of their plan. */
         val change: UnseenChange?,
         val colorMode: ColorMode,
-        /** What else the visitor has planned for that time, ordered by start. */
-        val overlaps: List<Overlap>,
+        /** What else the visitor has planned for that time. */
+        val overlaps: PlanOverlaps,
         /** When the session runs again, ordered by start. */
         val repeats: List<Session>,
         val lastChange: PickChange?,
     ) : EventUiState
 }
-
-/** A planned session with its [id], or an own entry without one, at the same time. */
-data class Overlap(val id: SessionId?, val title: String, val start: Instant, val end: Instant)

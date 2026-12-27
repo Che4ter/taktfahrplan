@@ -31,6 +31,9 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.PickChange
+import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.PlanItem
+import app.taktfahrplan.core.model.PlanOverlaps
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
@@ -62,7 +65,12 @@ class ShortlistScreenTest {
         room = fork,
         germanText = AnnotatedString("Wir zeigen, wie offene Chips in einer geschlossenen Fabrik entstehen. ".repeat(12)),
         englishText = AnnotatedString("We show how open chips are made in a closed factory. ".repeat(12)),
-        overlaps = listOf("Calculating on Real Quantum Computers"),
+        overlaps = PlanOverlaps(
+            certain = listOf(PlanItem.Own(1, "Coffee", berlin("27T15:30"), berlin("27T16:00"))),
+            possible = listOf(
+                PlanItem.Picked(session("qubits", "27T16:00", "27T17:00", title = "Calculating on Real Quantum Computers"), PickState.Maybe),
+            ),
+        ),
         repeats = listOf(berlin("28T10:00"), berlin("29T20:00")),
     )
     private val content = ShortlistUiState.Content(
@@ -117,6 +125,14 @@ class ShortlistScreenTest {
             repeat(10) { moveBy(Offset(width * 0.045f, 0f)) }
         }
         composeRule.capture()
+    }
+
+    @Test
+    fun shortlistScreen_overlaps_setTheMaybeApart() {
+        show(content)
+
+        composeRule.onNodeWithText("Overlaps with “Coffee”").assertExists()
+        composeRule.onNodeWithText("May overlap with “Calculating on Real Quantum Computers”").assertExists()
     }
 
     @Test

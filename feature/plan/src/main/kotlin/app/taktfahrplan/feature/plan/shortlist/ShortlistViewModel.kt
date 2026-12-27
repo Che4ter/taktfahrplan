@@ -26,6 +26,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SyncState
+import app.taktfahrplan.core.model.overlapsWith
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.markdown
 import app.taktfahrplan.feature.plan.ShortlistItem
@@ -140,17 +141,12 @@ class ShortlistViewModel(
     private fun cardOf(session: Session, sessions: List<Session>, rooms: Map<RoomId, Room>, plan: Plan, now: Instant): ShortlistCard {
         val texts = lastTexts?.takeIf { it.abstract == session.abstract && it.description == session.description }
             ?: CardTexts(session).also { lastTexts = it }
-        val attending = sessions.filter { !it.cancelled && plan.picks[it.id]?.state == PickState.Going }
-            .map { Triple(it.start, it.end, it.title) } + plan.own.map { Triple(it.start, it.end, it.title) }
         return ShortlistCard(
             session = session,
             room = rooms[session.roomId],
             germanText = texts.german,
             englishText = texts.english,
-            overlaps = attending
-                .filter { (start, end, _) -> start < session.end && session.start < end }
-                .sortedBy { (start) -> start }
-                .map { (_, _, title) -> title },
+            overlaps = plan.overlapsWith(session, sessions),
             repeats = sessions
                 .filter { it.repeatKey == session.repeatKey && it.id != session.id && !it.cancelled && it.start > now }
                 .map { it.start }

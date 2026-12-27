@@ -14,6 +14,8 @@
     <string name="event_repeats">Runs again</string>
     <!-- Followed by what the visitor has planned at the same time, one entry per line -->
     <string name="event_overlaps">Overlaps with your plan</string>
+    <!-- The same for what they marked as Maybe -->
+    <string name="event_overlaps_maybe">May overlap with your plan</string>
     <!-- The arguments are a time range such as 14:20 to 15:00 and a title. -->
     <string name="event_overlap">%1$s %2$s</string>
     <!-- The Hub is the website of the congress. -->

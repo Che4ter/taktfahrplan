@@ -23,6 +23,7 @@ import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
 import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.model.suggest
+import app.taktfahrplan.core.model.title
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -151,12 +152,6 @@ private val TimelineEntry.items: List<PlanItem>
 
 private val PlanItem.isCancelled: Boolean
     get() = this is PlanItem.Picked && session.cancelled
-
-internal val PlanItem.title: String
-    get() = when (this) {
-        is PlanItem.Picked -> session.title
-        is PlanItem.Own -> title
-    }
 
 /** A session to decide about, or one that is decided. */
 internal data class ShortlistItem(val session: Session, val isOpen: Boolean)

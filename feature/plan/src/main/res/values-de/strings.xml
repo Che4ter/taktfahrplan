@@ -106,7 +106,9 @@
     <string name="shortlist_going">Dabei</string>
     <string name="shortlist_recorded">Aufzeichnung geplant</string>
     <!-- Titles in quotes, joined like a list -->
-    <string name="shortlist_overlaps">Gleichzeitig mit %1$s</string>
+    <string name="shortlist_overlaps">Überschneidet sich mit %1$s</string>
+    <!-- The same for what the visitor marked as Maybe -->
+    <string name="shortlist_overlaps_maybe">Überschneidet sich vielleicht mit %1$s</string>
     <!-- Times such as Mon 10:00, separated by commas -->
     <string name="shortlist_repeats">Läuft auch %1$s</string>
     <string name="shortlist_done">Alles durch</string>

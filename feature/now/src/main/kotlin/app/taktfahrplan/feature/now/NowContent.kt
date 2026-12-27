@@ -23,6 +23,7 @@ import app.taktfahrplan.core.model.nextUp
 import app.taktfahrplan.core.model.reachable
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.title
 import kotlin.math.floor
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -118,12 +119,6 @@ private fun NextUp.toNextEvent(now: Instant, schedule: Schedule): NextEvent {
         change = schedule.changes[session?.id],
     )
 }
-
-private val PlanItem.title: String
-    get() = when (this) {
-        is PlanItem.Picked -> session.title
-        is PlanItem.Own -> title
-    }
 
 private fun Session.speakerNames(): String? = speakers.joinToString().ifEmpty { null }
 
