@@ -52,6 +52,7 @@ import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.dayOfMonth
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.placeText
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.untilText
 import app.taktfahrplan.core.ui.weekdayText
@@ -77,6 +78,7 @@ internal fun ScheduleListPane(
     modifier: Modifier = Modifier,
 ) {
     val nudged = if (nudges) rowToNudge(state, listState) else null
+    val share = rememberSessionSharing(state.colorMode)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -95,6 +97,7 @@ internal fun ScheduleListPane(
                         modifier = Modifier.animatedIn(this).padding(bottom = 3.dp),
                         onSetPick = { onSetPick(row.id, it) },
                         onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+                        onShare = { share(row.toShare()) },
                         nudge = row.id == nudged,
                         onGestureKnown = onGestureKnown,
                     )

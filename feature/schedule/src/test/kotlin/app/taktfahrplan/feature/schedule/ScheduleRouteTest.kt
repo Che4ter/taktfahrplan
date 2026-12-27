@@ -1,6 +1,7 @@
 package app.taktfahrplan.feature.schedule
 
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -65,6 +66,7 @@ import app.taktfahrplan.core.testing.FakeSettingsRepository
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.dismiss
+import app.taktfahrplan.core.testing.startShareProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -75,6 +77,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
@@ -287,6 +290,22 @@ class ScheduleRouteTest {
         assertEquals(PickState.Maybe, pickOf(plan, "running"))
         composeRule.onNodeWithText("Marked as maybe").assertIsDisplayed()
         assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun longPress_share_opensTheShareSheet() {
+        RuntimeEnvironment.getApplication().startShareProvider()
+        val plan = FakePlanRepository(schedule)
+        show(plan = plan)
+
+        composeRule.onNodeWithText("Running talk").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Share").performClick()
+
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        composeRule.waitUntil(10_000) { app.peekNextStartedActivity() != null }
+        val message = app.nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals("Running talk", message?.getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals(null, pickOf(plan, "running"))
     }
 
     @Test

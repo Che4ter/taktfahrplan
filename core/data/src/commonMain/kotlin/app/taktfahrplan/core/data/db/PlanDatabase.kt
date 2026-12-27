@@ -14,6 +14,8 @@ import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.Transaction
 import androidx.room3.Update
 import androidx.room3.Upsert
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.taktfahrplan.core.model.PickState
 import kotlin.time.Instant
@@ -100,7 +102,7 @@ internal interface PlanDao {
  * What the visitor entered. It exists nowhere else, so from 1.0 on every new version needs a migration. Until then a
  * change of the schema only raises the version.
  */
-@Database(entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+@Database(entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class], version = PlanDatabase.VERSION, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(PlanDatabaseConstructor::class)
 internal abstract class PlanDatabase : RoomDatabase() {
@@ -108,6 +110,7 @@ internal abstract class PlanDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "plan.db"
+        const val VERSION = 2
         val tables = arrayOf("pick", "own_item", "dismissed")
     }
 }
@@ -118,4 +121,27 @@ internal expect object PlanDatabaseConstructor : RoomDatabaseConstructor<PlanDat
 }
 
 internal fun RoomDatabase.Builder<PlanDatabase>.buildPlanDatabase(): PlanDatabase =
-    setDriver(BundledSQLiteDriver()).build()
+    setDriver(PlanDriver(BundledSQLiteDriver())).build()
+
+/** Room says the same about every version that it has no migration for, so this looks before Room does. */
+private class PlanDriver(private val driver: SQLiteDriver) : SQLiteDriver by driver {
+    override fun open(fileName: String): SQLiteConnection {
+        val connection = driver.open(fileName)
+        try {
+            val version = connection.prepare("PRAGMA user_version").use {
+                it.step()
+                it.getLong(0)
+            }
+            if (version > PlanDatabase.VERSION) throw NewerPlanException(version)
+        } catch (e: Exception) {
+            connection.close()
+            throw e
+        }
+        return connection
+    }
+}
+
+private class NewerPlanException(version: Long) : Exception("The plan has version $version")
+
+/** Whether the plan could not be opened because a newer version of the app has written it. */
+internal fun Throwable.isNewerPlan(): Boolean = generateSequence(this) { it.cause }.any { it is NewerPlanException }

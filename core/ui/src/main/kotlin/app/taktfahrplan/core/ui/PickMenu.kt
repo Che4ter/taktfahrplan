@@ -67,9 +67,12 @@ private fun PickMenuState.wayBack(onSetPick: (PickState?) -> Unit, onSetTurnedDo
     else -> null
 }
 
+private fun (() -> Unit).toChoice() = Choice(R.string.share, TaktfahrplanIcons.Share, pick = null, isActive = false, choose = this)
+
 /**
  * Every choice for a session with its name, the active one marked. It opens at the layout it is in.
- * Without [onSetTurnedDown] it does not offer to turn the session down, or to show it again.
+ * Without [onSetTurnedDown] it does not offer to turn the session down, or to show it again. Without [onShare] it does not
+ * offer to share it.
  */
 @Composable
 public fun PickMenu(
@@ -79,9 +82,10 @@ public fun PickMenu(
     onSetTurnedDown: ((Boolean) -> Unit)?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onShare: (() -> Unit)? = null,
 ) {
-    val groups = listOf(state.choices(onSetPick, onSetTurnedDown), listOfNotNull(state.wayBack(onSetPick, onSetTurnedDown)))
-        .filter { it.isNotEmpty() }
+    val others = listOfNotNull(onShare?.toChoice(), state.wayBack(onSetPick, onSetTurnedDown))
+    val groups = listOf(state.choices(onSetPick, onSetTurnedDown), others).filter { it.isNotEmpty() }
     DropdownMenuPopup(expanded, onDismissRequest = onDismiss, modifier = modifier.verticalScroll(rememberScrollState())) {
         groups.forEachIndexed { index, choices ->
             if (index > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
@@ -152,8 +156,10 @@ public fun pickActions(
     state: PickMenuState,
     onSetPick: (PickState?) -> Unit,
     onSetTurnedDown: ((Boolean) -> Unit)?,
+    onShare: (() -> Unit)? = null,
 ): List<CustomAccessibilityAction> {
-    val choices = state.choices(onSetPick, onSetTurnedDown).filter { !it.isActive } + listOfNotNull(state.wayBack(onSetPick, onSetTurnedDown))
+    val choices = state.choices(onSetPick, onSetTurnedDown).filter { !it.isActive } +
+        listOfNotNull(onShare?.toChoice(), state.wayBack(onSetPick, onSetTurnedDown))
     return choices.map { choice ->
         CustomAccessibilityAction(stringResource(choice.name)) {
             choice.choose()

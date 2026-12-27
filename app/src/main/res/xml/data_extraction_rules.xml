@@ -1,28 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Nothing goes to a cloud backup. Moving directly to a new phone takes the plan and the settings along, and the new
-    phone loads the schedule itself.
+    The plan and the settings go to the backup and to a new phone, which loads the schedule itself. With an include, only
+    what is listed is taken. BackupTest names what is not, and why.
 -->
 <data-extraction-rules>
-    <cloud-backup>
-        <exclude domain="root" path="." />
-        <exclude domain="file" path="." />
-        <exclude domain="database" path="." />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="external" path="." />
-        <exclude domain="device_root" path="." />
-        <exclude domain="device_file" path="." />
-        <exclude domain="device_database" path="." />
-        <exclude domain="device_sharedpref" path="." />
-    </cloud-backup>
-    <!-- With an include, only what is listed is transferred. -->
-    <device-transfer>
+    <!-- Without a screen lock the backup would not be encrypted with something only the visitor knows. -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="database" path="plan.db" />
         <!-- The latest changes can still be in one of these. -->
         <include domain="database" path="plan.db-wal" />
         <include domain="database" path="plan.db-journal" />
         <include domain="file" path="settings.preferences_pb" />
         <!-- Whether the visitor wants the app to look for updates. -->
+        <include domain="file" path="update.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="plan.db" />
+        <include domain="database" path="plan.db-wal" />
+        <include domain="database" path="plan.db-journal" />
+        <include domain="file" path="settings.preferences_pb" />
         <include domain="file" path="update.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

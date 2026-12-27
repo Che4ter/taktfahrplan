@@ -206,6 +206,7 @@ private class Grouping(
         isNew = session.id in new,
         turnedDown = session.repeatKey in plan.dismissed && session.id !in plan.picks,
         change = schedule.changes[session.id],
+        hubUrl = session.hubUrl,
     )
 
     private companion object {

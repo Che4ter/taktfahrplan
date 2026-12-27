@@ -25,9 +25,11 @@ import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SheetTitle
 import app.taktfahrplan.core.ui.formatTime
 import app.taktfahrplan.core.ui.rememberClosableSheet
+import app.taktfahrplan.core.ui.share.rememberSessionSharing
 import app.taktfahrplan.feature.schedule.R
 import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.rowState
+import app.taktfahrplan.feature.schedule.toShare
 
 /** What a folded hall offers within one hour. Any choice for a session closes the sheet, which would cover the way to undo it. */
 @Composable
@@ -72,6 +74,7 @@ internal fun HourSheetContent(
     onUnfold: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val share = rememberSessionSharing(colorMode)
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
@@ -84,6 +87,7 @@ internal fun HourSheetContent(
                 onPick = { onSetPick(row.id, PickState.Going) },
                 onSetPick = { onSetPick(row.id, it) },
                 onSetTurnedDown = { onSetTurnedDown(row.id, it) },
+                onShare = { share(row.toShare()) },
                 onGestureKnown = onGestureKnown,
             )
         }

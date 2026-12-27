@@ -7,11 +7,19 @@
     <application
         android:name=".TaktfahrplanApplication"
         android:allowBackup="true"
+        android:backupAgent="app.taktfahrplan.core.notifications.RestoreAgent"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupOnly="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:restoreAnyVersion="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Taktfahrplan">
+
+        <!-- Else the system may start the whole app while it still puts back the files the app would then open. -->
+        <property
+            android:name="android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
+            android:value="true" />
 
         <activity
             android:name=".MainActivity"

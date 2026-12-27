@@ -78,6 +78,7 @@ internal fun SessionBlock(
     onOpenMenu: () -> Unit,
     onSetPick: (PickState?) -> Unit,
     onSetTurnedDown: (Boolean) -> Unit,
+    onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val row = item.row
@@ -95,7 +96,7 @@ internal fun SessionBlock(
     val fade = remember(state) { CardFade(state.fades) }
     val description = spokenText(row, item.isNext, time, colorMode)
     val pick = stringResource(pickName(row.pick))
-    val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown)
+    val actions = pickActions(row.pickMenuState, onSetPick, onSetTurnedDown, onShare)
     Spacer(
         modifier
             .combinedClickable(

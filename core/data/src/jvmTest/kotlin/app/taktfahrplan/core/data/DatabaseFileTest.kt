@@ -7,6 +7,7 @@ import app.taktfahrplan.core.data.db.PlanDatabase
 import app.taktfahrplan.core.data.db.ScheduleDatabase
 import app.taktfahrplan.core.data.db.ScheduleRows
 import app.taktfahrplan.core.data.db.ScheduleStateEntity
+import app.taktfahrplan.core.data.db.isNewerPlan
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -83,7 +85,7 @@ class DatabaseFileTest {
         val written = writePlan(file)
         file.setSchemaVersion(99)
         val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
-        assertEquals(PlanState.Unreadable, plan.planState.first())
+        assertEquals(PlanState.FromNewerApp, plan.planState.first())
 
         file.setSchemaVersion(2)
 
@@ -150,7 +152,8 @@ class DatabaseFileTest {
         writePlan(file)
         file.setSchemaVersion(99)
 
-        assertFailsWith<IllegalStateException> { openPlan(file).dao().read() }
+        val failure = assertFailsWith<Exception> { openPlan(file).dao().read() }
+        assertTrue(failure.isNewerPlan())
 
         databases.close()
         file.setSchemaVersion(2)
