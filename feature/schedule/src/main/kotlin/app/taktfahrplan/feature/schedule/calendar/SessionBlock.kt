@@ -48,6 +48,7 @@ import app.taktfahrplan.core.ui.PickMenuState
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.pickActions
+import app.taktfahrplan.core.ui.pickIcon
 import app.taktfahrplan.core.ui.pickName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
@@ -56,6 +57,7 @@ import app.taktfahrplan.core.ui.spokenPlace
 import app.taktfahrplan.core.ui.timeRangeText
 import app.taktfahrplan.core.ui.trackName
 import app.taktfahrplan.feature.schedule.ScheduleRow
+import app.taktfahrplan.feature.schedule.timedPicks
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -124,7 +126,16 @@ private fun spokenText(row: ScheduleRow, time: String): String = listOfNotNull(
 ).joinToString()
 
 /** The colours of a block, and how wide its outline is. */
-internal data class BlockLook(val bar: Color, val card: Color, val title: Color, val text: Color, val outline: Dp) {
+internal data class BlockLook(
+    val bar: Color,
+    val card: Color,
+    val title: Color,
+    val text: Color,
+    /** Of the icon for the kind or track. */
+    val icon: Color,
+    val outline: Color,
+    val outlineWidth: Dp,
+) {
     fun background(asCard: Float): Color = lerp(bar, card, asCard)
 }
 
@@ -133,7 +144,9 @@ private fun lerp(from: BlockLook, to: BlockLook, part: Float) = BlockLook(
     card = lerp(from.card, to.card, part),
     title = lerp(from.title, to.title, part),
     text = lerp(from.text, to.text, part),
+    icon = lerp(from.icon, to.icon, part),
     outline = lerp(from.outline, to.outline, part),
+    outlineWidth = lerp(from.outlineWidth, to.outlineWidth, part),
 )
 
 /** Lets a block pop once and change its colours when its pick changes. Read it while drawing only. */
@@ -204,7 +217,7 @@ internal val PickHalo = 1.dp
 internal class SessionPainter(
     private val row: ScheduleRow,
     isPast: Boolean,
-    colors: SessionColors,
+    kindColors: SessionColors,
     private val icon: Int,
     private val time: String,
     private val kind: String,
@@ -215,51 +228,73 @@ internal class SessionPainter(
 ) {
     private val narrowestPick = narrowestPick(overlay?.lanes ?: 1)
 
-    /** The symbol before the title. */
-    private val mark: Int? = when {
-        row.turnedDown -> TaktfahrplanIcons.Close
-        row.pick == PickState.WatchLater -> TaktfahrplanIcons.Play
-        canOnlyBeSeenLive(row.kind, row.recordingPlanned) -> TaktfahrplanIcons.NotRecorded
-        else -> null
-    }
-    private val titleStyle = style.title.copy(
-        textDecoration = TextDecoration.LineThrough.takeIf { row.cancelled },
-        textIndent = mark?.let { TextIndent(firstLine = with(style.density) { (style.iconSize + MarkGap.toPx()).toSp() }) },
-        localeList = row.languages.firstOrNull()?.let { LocaleList(it) },
+    private val star: Int? = row.pick?.takeIf { it in timedPicks }?.let(::pickIcon)
+
+    /** The symbols before the title. If only one fits, it is the first one. */
+    private val marks: List<Int> = listOfNotNull(
+        if (row.turnedDown) TaktfahrplanIcons.Close else row.pick?.let(::pickIcon),
+        TaktfahrplanIcons.NotRecorded.takeIf { canOnlyBeSeenLive(row.kind, row.recordingPlanned) },
     )
+    private val markWidth = style.iconSize + with(style.density) { MarkGap.toPx() }
 
     /** A line with an ellipsis ignores its indent, so a title in a single line is moved instead. */
-    private val singleLineStyle = titleStyle.copy(textIndent = null)
-    private val markWidth = if (mark == null) 0f else style.iconSize + with(style.density) { MarkGap.toPx() }
+    private val singleLineStyle = style.title.copy(
+        textDecoration = TextDecoration.LineThrough.takeIf { row.cancelled },
+        localeList = row.languages.firstOrNull()?.let { LocaleList(it) },
+    )
+    private val titleStyles = (0..marks.size).map { count ->
+        singleLineStyle.copy(textIndent = TextIndent(firstLine = with(style.density) { (count * markWidth).toSp() }))
+    }
 
     /** What follows a hyphen becomes a word of its own, because words with a hyphen are broken anywhere and not hyphenated. */
     private val title = row.title.replace(LongAfterHyphen, "-\u200B")
-    private val isGoing = row.pick == PickState.Going
-    val look = BlockLook(
-        bar = dimmed(if (isGoing) style.colors.plan else barColor(colors.accent, style.scheme), isPast),
-        card = dimmed(if (isGoing) style.colors.plan else colors.container, isPast),
-        title = when {
-            isPast -> style.scheme.onSurfaceVariant
-            isGoing -> style.colors.onPlan
-            else -> colors.onContainer
-        },
-        text = when {
-            isPast -> style.scheme.onSurfaceVariant
-            isGoing -> style.colors.onPlanVariant
-            else -> colors.onContainerVariant
-        },
-        outline = when (row.pick) {
-            PickState.Going -> 1.dp
-            PickState.Maybe -> 2.dp
-            PickState.WatchLater, null -> 0.dp
-        },
-    )
+    val look: BlockLook = with(style) {
+        when (row.pick) {
+            PickState.Going -> lookOf(
+                fill = colors.plan,
+                title = if (isPast) scheme.onSurface else colors.onPlan,
+                // The variant is too pale on what is left of the yellow in the dark.
+                text = if (isPast) scheme.onSurface else colors.onPlanVariant,
+                outlineWidth = 1.dp,
+                isPast = isPast,
+            )
+            // Open, so that filled always means firm.
+            PickState.Maybe -> lookOf(
+                fill = scheme.surface,
+                title = if (isPast) scheme.onSurfaceVariant else scheme.onSurface,
+                text = scheme.onSurfaceVariant,
+                icon = if (isPast) scheme.onSurfaceVariant else kindColors.accent,
+                outlineWidth = 2.dp,
+                isPast = isPast,
+            )
+            PickState.WatchLater, null -> lookOf(
+                fill = kindColors.container,
+                bar = barColor(kindColors.accent, scheme),
+                title = if (isPast) scheme.onSurfaceVariant else kindColors.onContainer,
+                text = if (isPast) scheme.onSurfaceVariant else kindColors.onContainerVariant,
+                outlineWidth = 0.dp,
+                isPast = isPast,
+            )
+        }
+    }
 
     /** What is over steps back, but its texts stay legible. */
-    private fun dimmed(color: Color, isPast: Boolean) = if (isPast) lerp(color, style.scheme.surface, PAST) else color
+    private fun lookOf(
+        fill: Color,
+        title: Color,
+        text: Color,
+        outlineWidth: Dp,
+        isPast: Boolean,
+        bar: Color = fill,
+        icon: Color = text,
+    ): BlockLook {
+        fun dimmed(color: Color) = if (isPast) lerp(color, style.scheme.surface, PAST) else color
+        return BlockLook(dimmed(bar), dimmed(fill), title, text, icon, dimmed(style.colors.planOutline), outlineWidth)
+    }
 
     private var plan: BlockText? = null
     private var width = 0
+    private var shownMarks: List<Int> = emptyList()
 
     /** The laid out texts in the order from top to bottom. */
     internal var lines: List<TextLayoutResult> = emptyList()
@@ -278,12 +313,12 @@ internal class SessionPainter(
     private var iconIsBelow = false
 
     fun DrawScope.draw(cardness: Float, hiddenAbove: Float, look: BlockLook, fade: CardFade) {
-        val isPick = row.pick == PickState.Going || row.pick == PickState.Maybe
-        if (isPick && size.width < narrowestPick.toPx()) return drawNarrowPick()
+        if (star != null && size.width < narrowestPick.toPx()) return drawNarrowPick(look)
         val fits = cardness > 0f && fitsCard(size)
         val asCard = cardness * fade.shareNow(fits.takeIf { cardness > 0f })
         drawRoundRect(look.background(asCard), cornerRadius = CornerRadius(style.radius))
-        if (look.outline > 0.dp) outline(look.outline.toPx())
+        if (look.outlineWidth > 0.dp) drawOutline(look, Offset.Zero, size, style.radius)
+        if (asCard < 1f) drawStarOnBar(1 - asCard, look)
         if (fits) drawTexts(asCard, hiddenAbove, look)
     }
 
@@ -294,40 +329,47 @@ internal class SessionPainter(
     }
 
     /** With hundreds of thin bars around it, a pick needs more than its own width to be found. */
-    private fun DrawScope.drawNarrowPick() {
+    private fun DrawScope.drawNarrowPick(look: BlockLook) {
         val width = narrowestPick.toPx()
         val left = (size.width - width) / 2
         val halo = PickHalo.toPx()
-        val corner = CornerRadius(width / 2)
-        drawRoundRect(style.scheme.surface, Offset(left - halo, -halo), Size(width + 2 * halo, size.height + 2 * halo), corner)
-        drawRoundRect(style.colors.plan, Offset(left, 0f), Size(width, size.height), corner)
+        val radius = width / 2
         drawRoundRect(
-            color = style.colors.planOutline,
-            topLeft = Offset(left + halo / 2, halo / 2),
-            size = Size(width - halo, size.height - halo),
-            cornerRadius = corner,
-            style = Stroke(halo),
+            color = style.scheme.surface,
+            topLeft = Offset(left - halo, -halo),
+            size = Size(width + 2 * halo, size.height + 2 * halo),
+            cornerRadius = CornerRadius(radius),
         )
+        drawRoundRect(look.bar, Offset(left, 0f), Size(width, size.height), CornerRadius(radius))
+        drawOutline(look, Offset(left, 0f), Size(width, size.height), radius)
     }
 
-    private fun DrawScope.outline(width: Float) {
-        // A bar can be narrower than its outline.
-        val stroke = width.coerceAtMost(size.width / 2)
+    private fun DrawScope.drawOutline(look: BlockLook, topLeft: Offset, size: Size, radius: Float) {
+        // At least half of a narrow bar stays open.
+        val stroke = look.outlineWidth.toPx().coerceAtMost(size.width / 4)
         drawRoundRect(
-            color = style.colors.planOutline,
-            topLeft = Offset(stroke / 2, stroke / 2),
+            color = look.outline,
+            topLeft = topLeft + Offset(stroke / 2, stroke / 2),
             size = Size(size.width - stroke, size.height - stroke),
-            cornerRadius = CornerRadius(style.radius - stroke / 2),
+            cornerRadius = CornerRadius(radius - stroke / 2),
             style = Stroke(stroke),
         )
     }
 
+    /** Tells a pick from the bars around it by more than its colour, if the bar has room for that. */
+    private fun DrawScope.drawStarOnBar(alpha: Float, look: BlockLook) {
+        if (star == null) return
+        val starSize = (size.minDimension - 2 * StarMargin.toPx()).coerceAtMost(style.iconSize)
+        if (starSize < SmallestStar.toPx()) return
+        with(style) { drawIcon(star, center - Offset(starSize / 2, starSize / 2), look.title, alpha, starSize) }
+    }
+
     private fun DrawScope.drawTexts(alpha: Float, hiddenAbove: Float, look: BlockLook) {
         val plan = plan ?: return
-        if (plan.isEmpty) return drawOnlyIcon(alpha, look)
+        if (plan.isEmpty) return drawOnlyIcons(alpha, look)
         val top = style.padding.y + hiddenAbove.coerceIn(0f, max(0f, size.height - textHeight - 2 * style.padding.y))
         val left = style.padding.x
-        if (mark != null) with(style) { drawIcon(mark, Offset(left, top), look.text, alpha) }
+        shownMarks.forEachIndexed { index, mark -> with(style) { drawIcon(mark, Offset(left + index * markWidth, top), look.text, alpha) } }
         var y = top
         lines.forEachIndexed { index, line ->
             val isKind = plan.kind && index == lines.lastIndex
@@ -340,19 +382,24 @@ internal class SessionPainter(
             y += line.size.height
         }
         // The colour alone would not tell the kind to everyone.
-        iconSpot(size)?.let { with(style) { drawIcon(icon, Offset(left, top) + it, look.text, alpha) } }
+        iconSpot(size)?.let { with(style) { drawIcon(icon, Offset(left, top) + it, look.icon, alpha) } }
     }
 
-    private fun DrawScope.drawOnlyIcon(alpha: Float, look: BlockLook) {
+    /** The star and the icon below each other, or the star alone if there is no room for both. */
+    private fun DrawScope.drawOnlyIcons(alpha: Float, look: BlockLook) {
         val left = (size.width - style.iconSize) / 2
         val top = ((size.height - style.iconSize) / 2).coerceAtMost(style.padding.y)
-        with(style) { drawIcon(icon, Offset(left, top), look.text, alpha) }
+        if (star != null) with(style) { drawIcon(star, Offset(left, top), look.title, alpha) }
+        val below = if (star == null) top else top + markWidth
+        if (star == null || below + style.iconSize <= size.height) {
+            with(style) { drawIcon(icon, Offset(left, below), look.icon, alpha) }
+        }
     }
 
     /** Lays out the texts for a block of [size], unless the last ones still fit. */
     internal fun layOut(size: Size) {
         val inner = style.steppedWidth(size.width - 2 * style.padding.x)
-        val besideIcon = (inner - style.iconSize - with(style.density) { MarkGap.toPx() }).toInt()
+        val besideIcon = (inner - markWidth).toInt()
         val fitting = if (inner < style.lineHeight * NARROWEST_TEXT_IN_LINES) {
             BlockText(0)
         } else {
@@ -364,12 +411,14 @@ internal class SessionPainter(
                 hasPlace = place != null,
             )
         }
-        // Beside two symbols there has to be room for a few letters.
-        val isCrowded = mark != null && fitting.titleLines == 1 && besideIcon - markWidth < style.lineHeight
+        val firstLine = if (fitting.titleLines == 1) besideIcon else inner
+        // Beside the symbols there has to be room for a few letters.
+        val isCrowded = marks.isNotEmpty() && firstLine - markWidth < style.lineHeight
         val newPlan = if (isCrowded) BlockText(0) else fitting
         if (newPlan == plan && (inner == width || newPlan.isEmpty)) return
         plan = newPlan
         width = inner
+        shownMarks = if (firstLine - marks.size * markWidth < style.lineHeight * NARROWEST_TEXT_IN_LINES) marks.take(1) else marks
         val others = listOfNotNull(
             place.takeIf { newPlan.place },
             row.speakers.takeIf { newPlan.speakers },
@@ -392,11 +441,12 @@ internal class SessionPainter(
     }
 
     private fun measureTitle(width: Int, maxLines: Int): TextLayoutResult {
-        titleLeft = if (maxLines == 1) markWidth else 0f
+        val marksWidth = shownMarks.size * markWidth
+        titleLeft = if (maxLines == 1) marksWidth else 0f
         return if (maxLines == 1) {
-            style.measure(title, singleLineStyle, (width - markWidth).toInt(), 1)
+            style.measure(title, singleLineStyle, (width - marksWidth).toInt(), 1)
         } else {
-            style.measure(title, titleStyle, width, maxLines)
+            style.measure(title, titleStyles[shownMarks.size], width, maxLines)
         }
     }
 
@@ -429,6 +479,12 @@ internal class SessionPainter(
 
     private companion object {
         val MarkGap = 3.dp
+
+        /** Between a star and the edge of its bar. */
+        val StarMargin = 3.dp
+
+        /** A smaller one is only a dot. */
+        val SmallestStar = 9.dp
 
         /** Short parts as in "E-Mail" stay together. */
         val LongAfterHyphen = Regex("-(?=\\p{L}{5})")

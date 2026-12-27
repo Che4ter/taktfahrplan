@@ -163,12 +163,12 @@ class CalendarDayTest {
             session("b", "27T14:30", "27T15:00"),
             session("off", "27T14:00", "27T15:00", cancelled = true),
         )
-        val strip = dayOf(sessions, planOf(sessions[0] to PickState.Going)).strip
+        val strip = dayOf(sessions, planOf(sessions[0] to PickState.Going, sessions[1] to PickState.Maybe)).strip
 
         assertEquals(listOf(SessionKind.MainStage, SessionKind.Workshop), strip.layers.map { it.kind })
         assertEquals(listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)), strip.layers.map { it.counts })
         assertEquals(2, strip.peak)
-        assertEquals(listOf(MinuteSpan(480f, 540f)), strip.plan)
+        assertEquals(listOf(PlanSpan(480f, 540f, isFirm = true), PlanSpan(510f, 540f, isFirm = false)), strip.plan)
     }
 
     @Test

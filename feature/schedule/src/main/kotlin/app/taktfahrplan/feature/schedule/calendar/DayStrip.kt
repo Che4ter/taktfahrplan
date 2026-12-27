@@ -11,7 +11,7 @@ internal data class DayStrip(
     /** From the bottom of the stack to its top. */
     val layers: List<StripLayer>,
     /** When the visitor is busy, ordered by start. */
-    val plan: List<MinuteSpan>,
+    val plan: List<PlanSpan>,
 ) {
     /** The largest number of sessions at the same time. */
     val peak: Int = layers.firstOrNull()?.counts?.indices?.maxOfOrNull { step -> layers.sumOf { it.counts[step] } } ?: 0
@@ -20,7 +20,8 @@ internal data class DayStrip(
 /** The sessions of one kind or track, counted every [STRIP_STEP] minutes. */
 internal data class StripLayer(val kind: SessionKind, val track: Track?, val counts: List<Int>)
 
-internal data class MinuteSpan(val from: Float, val until: Float)
+/** A time for which the visitor has something in mind. It [isFirm] unless it is only a maybe. */
+internal data class PlanSpan(val from: Float, val until: Float, val isFirm: Boolean)
 
 internal class StripSession(val kind: SessionKind, val track: Track?, val from: Float, val until: Float)
 

@@ -8,6 +8,7 @@ import app.taktfahrplan.core.model.HallGroup
 import app.taktfahrplan.core.model.HourCell
 import app.taktfahrplan.core.model.KindCount
 import app.taktfahrplan.core.model.PlacedSession
+import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.RoomId
@@ -202,8 +203,10 @@ internal class CalendarBuilder(
     }
 
     private fun stripOf(shown: List<Session>, first: Int, last: Int): DayStrip {
-        val picks = plan.picks.values.filter { it.state in timedPicks }.map { it.start to it.end }
-        val own = plan.own.map { it.start to it.end }
+        fun spanOf(start: Instant, end: Instant, isFirm: Boolean) =
+            if (start < day.end && end > day.start) PlanSpan(minuteOf(start), minuteOf(end), isFirm) else null
+        val picks = plan.picks.values.filter { it.state in timedPicks }.map { spanOf(it.start, it.end, isFirm = it.state == PickState.Going) }
+        val own = plan.own.map { spanOf(it.start, it.end, isFirm = true) }
         return DayStrip(
             layers = stripLayers(
                 shown.filter { !it.cancelled }.map { StripSession(it.kind, it.track, minuteOf(it.start), minuteOf(it.end)) },
@@ -211,8 +214,7 @@ internal class CalendarBuilder(
                 first,
                 last,
             ),
-            plan = (picks + own).filter { (start, end) -> start < day.end && end > day.start }
-                .map { (start, end) -> MinuteSpan(minuteOf(start), minuteOf(end)) }
+            plan = (picks + own).filterNotNull()
                 .filter { it.until > first && it.from < last }
                 .sortedBy { it.from },
         )

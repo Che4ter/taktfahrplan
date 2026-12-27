@@ -158,6 +158,9 @@ private class StripPainter(private val day: CalendarDay, private val colors: Lis
         .filter { (it / MINUTES_PER_HOUR) % HOURS_PER_LABEL == 0 }
         .associateWith { style.measure(formatTime(day.instantAt(it.toFloat())), style.body) }
 
+    /** What is firm lies on top of what is not. */
+    private val plan = day.strip.plan.sortedBy { it.isFirm }
+
     fun DrawScope.draw(inView: ClosedFloatingPointRange<Float>, now: Float?) {
         val planHeight = 5.dp.toPx()
         val top = 4.dp.toPx()
@@ -186,11 +189,11 @@ private class StripPainter(private val day: CalendarDay, private val colors: Lis
         }
     }
 
-    private fun DrawScope.drawPlan(top: Float, height: Float) = day.strip.plan.forEach { span ->
+    private fun DrawScope.drawPlan(top: Float, height: Float) = plan.forEach { span ->
         val left = xOf(span.from).coerceAtLeast(0f)
         val right = xOf(span.until).coerceAtMost(size.width)
         val area = Size((right - left - 1.dp.toPx()).coerceAtLeast(2.dp.toPx()), height)
-        drawRoundRect(style.colors.plan, Offset(left, top), area, CornerRadius(height / 3))
+        drawRoundRect(if (span.isFirm) style.colors.plan else style.scheme.surface, Offset(left, top), area, CornerRadius(height / 3))
         drawRoundRect(style.colors.planOutline, Offset(left, top), area, CornerRadius(height / 3), Stroke(1.dp.toPx()))
     }
 
