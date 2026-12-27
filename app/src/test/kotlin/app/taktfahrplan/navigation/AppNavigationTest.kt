@@ -280,6 +280,7 @@ class AppNavigationTest {
         waitFor(hasContentDescription("Show as list"))
         composeRule.onNodeWithContentDescription("Show as list").performClick()
         composeRule.onNodeWithContentDescription("Show as calendar").performClick()
+        waitFor(hasContentDescription("Zoom in"))
         composeRule.onNodeWithContentDescription("Zoom in").assertIsEnabled().performClick()
         composeRule.onNodeWithContentDescription("Zoom in").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("Time of day").performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(13 * 60f)) }
