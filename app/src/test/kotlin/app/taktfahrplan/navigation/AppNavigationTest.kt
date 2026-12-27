@@ -164,7 +164,7 @@ class AppNavigationTest {
 
         restoration.emulateSavedInstanceStateRestore()
 
-        assertScreen("Shortlist")
+        assertScreen("Plan")
         tab("Schedule").performClick()
         assertScreen("Event")
     }
@@ -198,9 +198,9 @@ class AppNavigationTest {
     fun navigation_shortlist_openedFromMyDayAndBack() {
         showApp()
         tab("My day").performClick()
-        waitFor(hasContentDescription("Shortlist, 2 open events"))
-        click(hasContentDescription("Shortlist, 2 open events"))
-        assertScreen("Shortlist")
+        waitFor(hasContentDescription("Plan, 2 open events"))
+        click(hasContentDescription("Plan, 2 open events"))
+        assertScreen("Plan")
         waitFor(hasText("Workshop"))
         click(hasText("Workshop"))
         waitFor(hasText("Event"))
@@ -209,7 +209,7 @@ class AppNavigationTest {
 
         click(hasContentDescription("Close"))
         assertScreen("My day")
-        waitFor(hasContentDescription("Shortlist, 1 open event"))
+        waitFor(hasContentDescription("Plan, 1 open event"))
         composeRule.onNodeWithText("Event").assertIsDisplayed()
     }
 
@@ -221,7 +221,7 @@ class AppNavigationTest {
         // Already open below the shortlist, as after a look at it in the plan.
         open(from = PlanKey, to = event)
         open(from = PlanKey, to = ShortlistKey(CongressDay.Day1))
-        assertScreen("Shortlist")
+        assertScreen("Plan")
         waitFor(hasText("Workshop"))
         click(hasText("Workshop"))
         waitFor(hasText("Event") and hasClickAction())
@@ -230,7 +230,7 @@ class AppNavigationTest {
 
         back()
 
-        assertScreen("Shortlist")
+        assertScreen("Plan")
         composeRule.onNode(hasText("Event") and hasClickAction()).assertIsDisplayed()
         assertEquals(listOf(PlanKey, ShortlistKey(CongressDay.Day1)), navigator.backStack)
     }
@@ -419,10 +419,10 @@ class AppNavigationTest {
         data = FakeDataContainer(FakeScheduleRepository(congressSessions(), congressRooms(), clock), clock)
         val activity = launchMainActivity()
         tab("My day").performClick()
-        val tile = hasContentDescription("Shortlist, ", substring = true)
+        val tile = hasContentDescription("Plan, ", substring = true)
         waitFor(tile)
         composeRule.onNode(tile).performClick()
-        assertScreen("Shortlist")
+        assertScreen("Plan")
         // The title is there before the content.
         waitFor(hasText("Main stage") and isSelected())
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Security"))
@@ -438,13 +438,13 @@ class AppNavigationTest {
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
         assertScreen(title)
         back()
-        assertScreen("Shortlist")
+        assertScreen("Plan")
         waitFor(card)
         composeRule.onNode(card).assertIsDisplayed()
         assertEquals(position, text.scrollPosition())
 
         rotate(activity)
-        assertScreen("Shortlist")
+        assertScreen("Plan")
         waitFor(card)
         composeRule.onNode(card).assertIsDisplayed()
         composeRule.onNodeWithText("Going").assertIsDisplayed()
@@ -647,7 +647,7 @@ class AppNavigationTest {
         open(from = PlanKey, to = ShortlistKey(CongressDay.Day1))
         open(from = ShortlistKey(CongressDay.Day1), to = event)
 
-        assertScreen("Shortlist")
+        assertScreen("Plan")
         assertScreen("Event")
     }
 
@@ -663,7 +663,7 @@ class AppNavigationTest {
             open(from = ScheduleKey, to = PlanKey)
             open(from = PlanKey, to = ShortlistKey(day))
             open(from = ShortlistKey(day), to = event)
-            assertScreen("Shortlist")
+            assertScreen("Plan")
             assertScreen("Event")
             waitFor(button)
 

@@ -138,7 +138,7 @@ class ScreenReaderWalkTest {
     @Test
     fun shortlist_isAccessible() {
         openMyDay()
-        composeRule.onNode(hasContentDescription("Shortlist, ", substring = true)).performClick()
+        composeRule.onNode(hasContentDescription("Plan, ", substring = true)).performClick()
         waitFor(hasText("Workshop"))
         walk()
     }
@@ -167,7 +167,7 @@ class ScreenReaderWalkTest {
 
     private fun openMyDay() {
         composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
-        waitFor(hasContentDescription("Shortlist, ", substring = true))
+        waitFor(hasContentDescription("Plan, ", substring = true))
         composeRule.waitForIdle()
     }
 

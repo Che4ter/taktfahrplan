@@ -31,7 +31,7 @@
     <string name="planned_later">Als Nächstes geplant ist «%1$s» am %2$s um %3$s.</string>
     <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
     <string name="to_plan">Mein Tag</string>
-    <string name="to_shortlist">Vorsortieren</string>
+    <string name="to_shortlist">Planen</string>
     <string name="to_schedule">Programm</string>
     <!-- The argument is a date such as Sunday, December 27. -->
     <string name="congress_before">Der 40C3 beginnt am %1$s.</string>

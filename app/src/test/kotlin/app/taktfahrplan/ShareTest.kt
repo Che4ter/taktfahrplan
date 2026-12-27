@@ -158,14 +158,14 @@ class ShareTest {
         val activity = launch(Intent(Intent.ACTION_MAIN))
         waitForScreen("Now")
         composeRule.onNode(hasText("My day") and hasClickAction()).performClick()
-        waitFor(hasText("Shortlist") and hasClickAction())
-        composeRule.onNode(hasText("Shortlist") and hasClickAction()).performClick()
-        waitForScreen("Shortlist")
+        waitFor(hasText("Plan") and hasClickAction())
+        composeRule.onNode(hasText("Plan") and hasClickAction()).performClick()
+        waitForScreen("Plan")
 
         activity.newIntent(share("lego"))
         waitFor("Import 1")
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForScreen("Shortlist")
+        waitForScreen("Plan")
 
         activity.newIntent(share("lego"))
         waitFor("Import 1")

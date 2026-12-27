@@ -31,7 +31,7 @@
     <string name="planned_later">Next in your plan is “%1$s” on %2$s at %3$s.</string>
     <!-- Buttons that lead to the plan, to the screen for sorting through the events of a day, and to the schedule -->
     <string name="to_plan">My day</string>
-    <string name="to_shortlist">Shortlist</string>
+    <string name="to_shortlist">Plan</string>
     <string name="to_schedule">Schedule</string>
     <!-- The argument is a date such as Sunday, December 27. -->
     <string name="congress_before">40C3 starts on %1$s.</string>

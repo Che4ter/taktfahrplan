@@ -13,15 +13,15 @@
     <!-- %1$s: the new title of an event. The old one is above it -->
     <string name="plan_change_renamed">Heisst jetzt «%1$s»</string>
     <!-- The three buttons above the timeline, each below its number, then what the screen reader says instead -->
-    <string name="plan_shortlist">Vorsortieren</string>
+    <string name="plan_shortlist">Planen</string>
     <plurals name="plan_conflicts">
         <item quantity="one">Konflikt</item>
         <item quantity="other">Konflikte</item>
     </plurals>
     <string name="plan_watch_later">Nachschauen</string>
     <plurals name="plan_shortlist_count">
-        <item quantity="one">Vorsortieren, %d offenes Event</item>
-        <item quantity="other">Vorsortieren, %d offene Events</item>
+        <item quantity="one">Planen, %d offenes Event</item>
+        <item quantity="other">Planen, %d offene Events</item>
     </plurals>
     <plurals name="plan_conflict_count">
         <item quantity="one">%d Konflikt</item>
@@ -31,8 +31,8 @@
         <item quantity="one">Nachschauen, %d Event</item>
         <item quantity="other">Nachschauen, %d Events</item>
     </plurals>
-    <!-- The first one is shown above a button named Shortlist, the second one when the day has nothing left to choose. -->
-    <string name="plan_empty_day">Für diesen Tag ist noch nichts geplant. Am schnellsten geht es mit Vorsortieren.</string>
+    <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
+    <string name="plan_empty_day">Für diesen Tag ist noch nichts geplant. Mit «Planen» gehst du die Events der Reihe nach durch.</string>
     <string name="plan_empty_past">Für diesen Tag ist nichts geplant.</string>
     <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->
     <string name="plan_share_day">Tag teilen</string>
@@ -98,7 +98,7 @@
     <string name="own_ok">OK</string>
     <string name="own_cancel">Abbrechen</string>
     <!-- The screen that goes through the events of a day one by one. The numbers are the events still to decide about and all of them. -->
-    <string name="shortlist_title">Vorsortieren</string>
+    <string name="shortlist_title">Planen</string>
     <plurals name="shortlist_progress">
         <item quantity="one">Noch %1$d von %2$d</item>
         <item quantity="other">Noch %1$d von %2$d</item>

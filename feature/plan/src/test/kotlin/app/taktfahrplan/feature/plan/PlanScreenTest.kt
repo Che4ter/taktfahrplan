@@ -215,7 +215,7 @@ class PlanScreenTest {
     fun planScreen_tiles_leadToTheirPlaces() {
         show(content)
 
-        composeRule.onNodeWithContentDescription("Shortlist, 2 open events").performClick()
+        composeRule.onNodeWithContentDescription("Plan, 2 open events").performClick()
         assertEquals(listOf<Any?>(CongressDay.Day1), events)
         composeRule.onNodeWithContentDescription("2 conflicts").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Watch later, 2 events").assertIsDisplayed()
@@ -352,7 +352,7 @@ class PlanScreenTest {
     fun planScreen_emptyDay_leadsToTheShortlist() {
         show(contentOf(emptyMap(), emptyList()))
 
-        composeRule.onNode(hasText("Shortlist") and hasClickAction()).performClick()
+        composeRule.onNode(hasText("Plan") and hasClickAction()).performClick()
         assertEquals(listOf<Any?>(CongressDay.Day1), events)
     }
 
@@ -603,7 +603,7 @@ class PlanScreenTest {
 
         composeRule.onNodeWithText("Your plan comes from a newer version of the app. Update the app to see it again.").assertIsDisplayed()
         composeRule.onNodeWithText("Add own entry").assertDoesNotExist()
-        composeRule.onNodeWithText("Shortlist").assertDoesNotExist()
+        composeRule.onNodeWithText("Plan").assertDoesNotExist()
         composeRule.capture()
     }
 
