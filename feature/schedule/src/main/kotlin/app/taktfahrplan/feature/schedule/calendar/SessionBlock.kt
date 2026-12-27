@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.lerp
 import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
+import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.ui.PickMenuState
 import app.taktfahrplan.core.ui.SessionColors
 import app.taktfahrplan.core.ui.kindName
@@ -60,6 +62,7 @@ import app.taktfahrplan.feature.schedule.ScheduleRow
 import app.taktfahrplan.feature.schedule.timedPicks
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import kotlin.math.max
 import app.taktfahrplan.core.ui.R as CoreUiR
 
@@ -81,8 +84,10 @@ internal fun SessionBlock(
     val time = timeRangeText(row.start, row.end)
     val kind = stringResource(row.track?.takeIf { colorMode == ColorMode.Track }?.let(::trackName) ?: kindName(row.kind))
     val place = if (row.room == null) placeText(row.room, row.locationText) else null
-    val painter = remember(row, item.isPast, item.overlay, colors, style, time, kind, place, colorMode) {
-        SessionPainter(row, item.isPast, colors, sessionIcon(row.kind, row.track, colorMode), time, kind, place, style, item.overlay)
+    // The header already says so for the columns of the main stages.
+    val icon = sessionIcon(row.kind, row.track, colorMode).takeIf { colorMode == ColorMode.Track || !row.isOnMainStage }
+    val painter = remember(row, item.isPast, item.overlay, colors, style, time, kind, place, icon) {
+        SessionPainter(row, item.isPast, colors, icon, time, kind, place, style, item.overlay)
     }
     // Keeps the title in view while the block leaves at the top. Constant for every block that is in view as a whole.
     val hiddenAbove by remember(item, state) { derivedStateOf { max(0f, state.scrollY - state.boundsOf(item).top) } }
@@ -108,6 +113,9 @@ internal fun SessionBlock(
             .drawBehind { scale(pickMotion.scale) { with(painter) { draw(state.cardness, hiddenAbove, pickMotion.lookNow(), fade) } } },
     )
 }
+
+private val ScheduleRow.isOnMainStage: Boolean
+    get() = kind == SessionKind.MainStage && room?.isMainStage == true
 
 internal val ScheduleRow.pickMenuState: PickMenuState
     get() = PickMenuState(pick, cancelled, hasRecording = recordingPlanned, turnedDown)
@@ -218,7 +226,8 @@ internal class SessionPainter(
     private val row: ScheduleRow,
     isPast: Boolean,
     kindColors: SessionColors,
-    private val icon: Int,
+    /** `null` if the column already says of which kind it is. */
+    private val icon: Int?,
     private val time: String,
     private val kind: String,
     /** Set if the column does not already say where it is. */
@@ -296,6 +305,11 @@ internal class SessionPainter(
     private var width = 0
     private var shownMarks: List<Int> = emptyList()
 
+    /** The title with as many lines as it needs, until the width changes. */
+    private var wholeTitle: WholeTitle? = null
+
+    private class WholeTitle(val width: Int, val marks: Int, val text: TextLayoutResult)
+
     /** The laid out texts in the order from top to bottom. */
     internal var lines: List<TextLayoutResult> = emptyList()
         private set
@@ -325,7 +339,7 @@ internal class SessionPainter(
     /** In a wide pane the columns are as wide as cards while the sessions are still as low as bars. A card without text is too pale. */
     internal fun fitsCard(size: Size): Boolean {
         layOut(size)
-        return plan?.isEmpty == false || size.width >= style.iconSize && size.height >= style.iconSize
+        return plan?.isEmpty == false || onlyIcons.isNotEmpty() && size.width >= style.iconSize && size.height >= style.iconSize
     }
 
     /** With hundreds of thin bars around it, a pick needs more than its own width to be found. */
@@ -382,85 +396,94 @@ internal class SessionPainter(
             y += line.size.height
         }
         // The colour alone would not tell the kind to everyone.
-        iconSpot(size)?.let { with(style) { drawIcon(icon, Offset(left, top) + it, look.icon, alpha) } }
+        if (icon != null) iconSpot(size)?.let { with(style) { drawIcon(icon, Offset(left, top) + it, look.icon, alpha) } }
     }
 
-    /** The star and the icon below each other, or the star alone if there is no room for both. */
+    /** What a block without room for text shows, one below the other for as long as they fit. */
+    private val onlyIcons = listOfNotNull(marks.firstOrNull(), icon)
+
     private fun DrawScope.drawOnlyIcons(alpha: Float, look: BlockLook) {
         val left = (size.width - style.iconSize) / 2
         val top = ((size.height - style.iconSize) / 2).coerceAtMost(style.padding.y)
-        if (star != null) with(style) { drawIcon(star, Offset(left, top), look.title, alpha) }
-        val below = if (star == null) top else top + markWidth
-        if (star == null || below + style.iconSize <= size.height) {
-            with(style) { drawIcon(icon, Offset(left, below), look.icon, alpha) }
+        onlyIcons.forEachIndexed { index, symbol ->
+            val y = top + index * markWidth
+            if (index > 0 && y + style.iconSize > size.height) return
+            with(style) { drawIcon(symbol, Offset(left, y), if (symbol == icon) look.icon else look.text, alpha) }
         }
     }
 
     /** Lays out the texts for a block of [size], unless the last ones still fit. */
     internal fun layOut(size: Size) {
         val inner = style.steppedWidth(size.width - 2 * style.padding.x)
-        val besideIcon = (inner - markWidth).toInt()
-        val fitting = if (inner < style.lineHeight * NARROWEST_TEXT_IN_LINES) {
+        val besideIcon = if (icon == null) inner else (inner - markWidth).toInt()
+        val height = linesIn(size.height - 2 * style.padding.y, style.lineHeight)
+        val firstLine = if (height == 1) besideIcon else inner
+        // Beside a symbol there has to be room for a few letters.
+        val isTooNarrow = inner < style.lineHeight * NARROWEST_TEXT_IN_LINES ||
+            marks.isNotEmpty() && firstLine - markWidth < style.lineHeight
+        val newMarks = if (firstLine - marks.size * markWidth < style.lineHeight * NARROWEST_TEXT_IN_LINES) marks.take(1) else marks
+        val newPlan = if (isTooNarrow || height == 0) {
             BlockText(0)
         } else {
             blockText(
-                height = size.height - 2 * style.padding.y,
-                lineHeight = style.lineHeight,
+                lines = height,
+                titleNeeds = wholeTitle(inner, newMarks.size).lineCount,
                 isWide = inner >= style.lineHeight * WIDE_IN_LINES,
                 hasSpeakers = row.speakers != null,
                 hasPlace = place != null,
+                hasKind = icon != null,
             )
         }
-        val firstLine = if (fitting.titleLines == 1) besideIcon else inner
-        // Beside the symbols there has to be room for a few letters.
-        val isCrowded = marks.isNotEmpty() && firstLine - markWidth < style.lineHeight
-        val newPlan = if (isCrowded) BlockText(0) else fitting
-        if (newPlan == plan && (inner == width || newPlan.isEmpty)) return
+        if (newPlan == plan && (newPlan.isEmpty || inner == width && newMarks == shownMarks)) return
         plan = newPlan
         width = inner
-        shownMarks = if (firstLine - marks.size * markWidth < style.lineHeight * NARROWEST_TEXT_IN_LINES) marks.take(1) else marks
+        shownMarks = newMarks
         val others = listOfNotNull(
             place.takeIf { newPlan.place },
             row.speakers.takeIf { newPlan.speakers },
             time.takeIf { newPlan.time },
             kind.takeIf { newPlan.kind },
         )
+        placeIcon(0)
         lines = when {
             newPlan.isEmpty -> emptyList()
-            others.isEmpty() -> listOf(titleAndIcon(newPlan.titleLines, inner, besideIcon))
+            others.isEmpty() && icon != null -> listOf(titleAndIcon(newPlan, inner, besideIcon))
             else -> {
                 val title = measureTitle(inner, newPlan.titleLines)
                 val texts = others.mapIndexed { index, text ->
                     style.measure(text, style.body, if (index == others.lastIndex) besideIcon else inner)
                 }
-                placeIcon(title.size.height + texts.dropLast(1).sumOf { it.size.height }, isAtStart = newPlan.kind)
+                if (icon != null) placeIcon(title.size.height + texts.dropLast(1).sumOf { it.size.height }, isAtStart = newPlan.kind)
                 listOf(title) + texts
             }
         }
         textHeight = max(lines.sumOf { it.size.height }, iconTop + if (iconIsBelow) style.lineHeight.toInt() else 0)
     }
 
+    private fun wholeTitle(width: Int, marks: Int): TextLayoutResult {
+        val known = wholeTitle?.takeIf { it.width == width && it.marks == marks }
+        return (known ?: WholeTitle(width, marks, style.measure(title, titleStyles[marks], width, Int.MAX_VALUE)).also { wholeTitle = it }).text
+    }
+
     private fun measureTitle(width: Int, maxLines: Int): TextLayoutResult {
         val marksWidth = shownMarks.size * markWidth
         titleLeft = if (maxLines == 1) marksWidth else 0f
-        return if (maxLines == 1) {
-            style.measure(title, singleLineStyle, (width - marksWidth).toInt(), 1)
-        } else {
-            style.measure(title, titleStyles[shownMarks.size], width, maxLines)
-        }
+        if (maxLines == 1) return style.measure(title, singleLineStyle, ceil(width - marksWidth).toInt(), 1)
+        return wholeTitle?.takeIf { it.width == width && it.marks == shownMarks.size && it.text.lineCount <= maxLines }?.text
+            ?: style.measure(title, titleStyles[shownMarks.size], width, maxLines)
     }
 
     /** Lays out a title that is alone in its block, and finds a place for the icon that it does not cover. */
-    private fun titleAndIcon(maxLines: Int, inner: Int, besideIcon: Int): TextLayoutResult {
-        val whole = measureTitle(inner, maxLines)
+    private fun titleAndIcon(plan: BlockText, inner: Int, besideIcon: Int): TextLayoutResult {
+        val whole = measureTitle(inner, plan.titleLines)
         val last = whole.lineCount - 1
         val isNarrow = besideIcon < style.lineHeight * NARROWEST_TEXT_IN_LINES
         return when {
             titleLeft + whole.getLineRight(last) <= besideIcon -> whole.also { placeIcon(it.getLineTop(last).toInt()) }
-            whole.lineCount < maxLines -> whole.also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
-            isNarrow && maxLines > 1 -> measureTitle(inner, maxLines - 1)
+            plan.hasSpareLine -> whole.also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
+            isNarrow && plan.titleLines > 1 -> measureTitle(inner, plan.titleLines - 1)
                 .also { placeIcon(it.size.height, isAtStart = true, isBelow = true) }
-            else -> measureTitle(besideIcon, maxLines)
+            else -> measureTitle(besideIcon, plan.titleLines)
                 .also { placeIcon(it.getLineTop(it.lineCount - 1).toInt()) }
         }
     }

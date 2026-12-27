@@ -48,7 +48,9 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     val detailsColumn = with(density) { 168.dp.toPx() } * growth
     val widestColumn = with(density) { 280.dp.toPx() }
     val widestOverviewColumn = with(density) { 200.dp.toPx() }
-    val titlesMinute = with(density) { 2.1f.dp.toPx() } * growth
+
+    /** 40 minutes have room for five lines. */
+    val titlesMinute = with(density) { 2.25f.dp.toPx() } * growth
     val detailsMinute = with(density) { 3.dp.toPx() } * growth
 
     /** The width at which bars start to turn into cards, if the whole day rests with [overviewColumn]. */

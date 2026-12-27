@@ -527,11 +527,11 @@ class CalendarPaneTest {
             }
         }
         composeRule.runOnIdle {
-            val width = style.steppedWidth(300f) + 2 * style.padding.x + 1f
+            val width = style.steppedWidth(style.lineHeight * 14) + 2 * style.padding.x + 1f
             val height = style.lineHeight * 4.3f + 2 * style.padding.y
             painter.layOut(Size(width, height))
             val lines = painter.lines
-            assertEquals(2, lines.size)
+            assertTrue("more than the title", lines.size > 1)
 
             painter.layOut(Size(width + 3f, height + style.lineHeight * 0.3f))
             assertSame(lines, painter.lines)
@@ -554,7 +554,7 @@ class CalendarPaneTest {
         val painted = painterFor(place = "Meeting point at the entrance") { it.row.speakers != null }
 
         composeRule.runOnIdle {
-            painted.painter.layOut(painted.sizeOf(lines = 4.3f))
+            painted.painter.layOut(painted.sizeOf(lines = 8.3f))
             val texts = painted.painter.lines.map { it.layoutInput.text.text }
             assertEquals(listOf(painted.row.title, "Meeting point at the entrance", painted.row.speakers), texts)
         }

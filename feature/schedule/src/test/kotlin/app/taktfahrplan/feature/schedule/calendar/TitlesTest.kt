@@ -1,0 +1,62 @@
+package app.taktfahrplan.feature.schedule.calendar
+
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
+import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
+import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.isMainStage
+import app.taktfahrplan.core.ui.sessionColors
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** How many of the real titles one can read as a whole. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class TitlesTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    /** The share of the titles on the main stages that end in an ellipsis. */
+    private fun cutOff(zoom: ZoomLevel): Float {
+        var share = 0f
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                val style = rememberCalendarStyle()
+                val day = congressDay()
+                val state = CalendarZoomState(zoom.zoom())
+                state.show(day)
+                state.measured(with(LocalDensity.current) { Size(411.dp.toPx(), 720.dp.toPx()) }, style.metrics)
+                val titles = day.items.filterIsInstance<SessionItem>().filter { it.row.room?.isMainStage == true }.map { item ->
+                    val row = item.row
+                    val colors = sessionColors(row.kind, row.track, ColorMode.Kind)
+                    val painter = SessionPainter(row, isPast = false, colors, icon = null, "14:20 to 15:00", "Main stage", place = null, style)
+                    painter.layOut(state.boundsOf(item).size)
+                    painter.lines.first()
+                }
+                val cut = titles.count { it.isLineEllipsized(it.lineCount - 1) }
+                println("$zoom: $cut of ${titles.size} titles are cut off")
+                share = cut.toFloat() / titles.size
+            }
+        }
+        composeRule.waitForIdle()
+        return share
+    }
+
+    @Test
+    fun titles_atTheMiddleZoom_areMostlyWhole() {
+        val share = cutOff(ZoomLevel.Titles)
+        assertTrue("$share", share < 0.5f)
+    }
+
+    @Test
+    fun titles_atTheClosestZoom_areWhole() {
+        val share = cutOff(ZoomLevel.Details)
+        assertTrue("$share", share < 0.05f)
+    }
+}
