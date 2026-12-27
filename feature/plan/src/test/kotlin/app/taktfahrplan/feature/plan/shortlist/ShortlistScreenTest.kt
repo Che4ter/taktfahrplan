@@ -98,7 +98,15 @@ class ShortlistScreenTest {
     fun shortlistScreen_fontScale200() = capture(content)
 
     @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun shortlistScreen_german() = capture(content)
+
+    @Test
     fun shortlistScreen_done() = capture(done)
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi")
+    fun shortlistScreen_done_german() = capture(done)
 
     @Test
     fun shortlistScreen_neverLoaded() = capture(ShortlistUiState.Offline(SyncError.Offline, retrying = false))

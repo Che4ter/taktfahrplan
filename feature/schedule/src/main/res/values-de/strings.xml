@@ -93,8 +93,8 @@
     <string name="reset">Zurücksetzen</string>
     <!-- Closes the filters. The number is what the list will show. -->
     <plurals name="show_hits">
-        <item quantity="one">%1$d Event anzeigen</item>
-        <item quantity="other">%1$d Events anzeigen</item>
+        <item quantity="one">%1$d anzeigen</item>
+        <item quantity="other">%1$d anzeigen</item>
     </plurals>
 
     <!-- Buttons that switch between the two views of the schedule -->

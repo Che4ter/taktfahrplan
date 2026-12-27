@@ -198,6 +198,10 @@ class ScheduleScreenshotTest {
     fun filterSheet_dark() = capture { Sheet() }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h1200dp-420dpi")
+    fun filterSheet_smallPhone_german() = capture { Sheet() }
+
+    @Test
     @Config(qualifiers = "de-w411dp-h2200dp-420dpi", fontScale = 2f)
     fun filterSheet_fontScale200() = capture { Sheet() }
 
