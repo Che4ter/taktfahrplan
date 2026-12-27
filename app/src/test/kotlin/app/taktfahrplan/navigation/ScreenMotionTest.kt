@@ -5,12 +5,16 @@ import android.window.BackEvent
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
@@ -213,6 +217,37 @@ class ScreenMotionTest {
         val afterPeak = widths.dropWhile { it < widths.max() }
         assertTrue("$widths", afterPeak.zipWithNext().none { (a, b) -> b > a + 0.5.dp })
         assertEquals(24.dp, widths.last())
+    }
+
+    @Test
+    fun selectedItem_backgroundGrowsFromTheMiddle() {
+        var background = Color.Unspecified
+        var isSelected by mutableStateOf(false)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            TaktfahrplanTheme {
+                background = MaterialTheme.colorScheme.secondaryContainer
+                Box(Modifier.size(120.dp, 64.dp).testTag("item")) {
+                    TopLevelItem(TopLevelDestination.Plan, isSelected, NavigationSuiteType.ShortNavigationBarMedium) {}
+                }
+            }
+        }
+        // Of the background, in a row above the icon and the label.
+        fun columns(): List<Int> {
+            val pixels = composeRule.onNodeWithTag("item").captureToImage().toPixelMap()
+            val row = with(composeRule.density) { 12.dp.roundToPx() }
+            return (0 until pixels.width).filter { pixels[it, row] == background }
+        }
+        assertEquals("before", emptyList<Int>(), columns())
+
+        isSelected = true
+        val frames = frames { columns() }
+
+        val part = frames.first { it.size in 1 until frames.last().size / 2 }
+        val middle = (frames.last().first() + frames.last().last()) / 2
+        assertTrue("$part around $middle", abs((part.first() + part.last()) / 2 - middle) <= 1)
+        val sizes = frames.map { it.size }
+        assertTrue("$sizes", sizes.max() > sizes.last())
     }
 
     private fun iconWidths(): List<Dp> = frames {

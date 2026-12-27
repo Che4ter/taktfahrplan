@@ -1,14 +1,9 @@
 package app.taktfahrplan.navigation
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBarItemDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -17,15 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.flowWithLifecycle
@@ -135,53 +122,6 @@ private fun navigationSuiteType(): NavigationSuiteType {
 }
 
 private const val MAX_FONT_SCALE_BESIDE_ICON = 1.3f
-
-/** Material's item with the small radius of this app. Material offers only a pill, so the item draws its own background. */
-@Composable
-private fun TopLevelItem(
-    destination: TopLevelDestination,
-    selected: Boolean,
-    suiteType: NavigationSuiteType,
-    onClick: () -> Unit,
-) {
-    val background = Modifier.itemBackground(
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-    )
-    val labelBesideIcon = suiteType == NavigationSuiteType.ShortNavigationBarMedium
-    val isRail = suiteType == NavigationSuiteType.WideNavigationRailCollapsed
-    NavigationSuiteItem(
-        selected = selected,
-        onClick = onClick,
-        icon = { TopLevelIcon(destination, selected) },
-        label = {
-            Text(
-                text = stringResource(destination.label),
-                modifier = if (labelBesideIcon) Modifier else Modifier.padding(horizontal = 8.dp),
-                // Shrinks to stay on the background when large text meets a narrow phone.
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 9.sp,
-                    maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
-                ),
-                maxLines = 1,
-            )
-        },
-        // The bar is taller than its items need, a rail gives them no room of their own.
-        modifier = if (isRail) background.padding(vertical = 6.dp) else Modifier.padding(vertical = 6.dp).then(background),
-        navigationSuiteType = suiteType,
-        colors = ShortNavigationBarItemDefaults.colors(
-            selectedIndicatorColor = Color.Transparent,
-            selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
-    )
-}
-
-/** Drawn with a margin at the sides, because the items share their edges and expect their full width. */
-private fun Modifier.itemBackground(shape: Shape, color: Color) = drawBehind {
-    inset(horizontal = 6.dp.toPx(), vertical = 0f) {
-        drawOutline(shape.createOutline(size, layoutDirection, this), color)
-    }
-}
 
 @Composable
 private fun Screens(container: AppContainer, navigator: Navigator) {

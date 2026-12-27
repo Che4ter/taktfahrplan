@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.designsystem
 
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ChipShapes
@@ -9,6 +10,9 @@ import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.util.lerp
 
 /** The shapes between which buttons, chips and tabs change: sharper below a finger, rounder once they are selected. */
 public object MorphingShapes {
@@ -30,4 +34,22 @@ public object MorphingShapes {
 
     @Composable
     public fun iconButton(): IconButtonShapes = IconButtonDefaults.shapes(MaterialTheme.shapes.medium, pressed)
+
+    /** For what draws its own shape, so that it can change without a new composition in every frame. */
+    @Composable
+    @ReadOnlyComposable
+    public fun corners(): MorphingCorners = MorphingCorners(rest.topStart, selected.topStart, pressed.topStart)
+}
+
+/** The corners between which something changes while it is selected and pressed. */
+public class MorphingCorners internal constructor(
+    private val rest: CornerSize,
+    private val selected: CornerSize,
+    private val pressed: CornerSize,
+) {
+    /** The radius in pixels. [selection] and [press] go from 0 to 1, and a spring may take them a little beyond. */
+    public fun radius(size: Size, density: Density, selection: Float, press: Float): Float {
+        fun CornerSize.px() = toPx(size, density)
+        return lerp(lerp(rest.px(), selected.px(), selection), pressed.px(), press).coerceAtLeast(0f)
+    }
 }

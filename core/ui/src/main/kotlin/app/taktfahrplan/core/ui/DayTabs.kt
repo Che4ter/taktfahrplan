@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -28,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -41,11 +39,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import app.taktfahrplan.core.designsystem.MorphingShapes
 import app.taktfahrplan.core.designsystem.TaktfahrplanColors
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
@@ -154,7 +150,7 @@ private fun TileTab(
     val isPressed by interactions.collectIsPressedAsState()
     val selection = animateFloatAsState(if (isSelected) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "selection")
     val press = animateFloatAsState(if (isPressed) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
-    val corners = Corners(MorphingShapes.rest.topStart, MorphingShapes.selected.topStart, MorphingShapes.pressed.topStart)
+    val corners = MorphingShapes.corners()
     val textColor = ColorProducer { lerp(scheme.onSurface, scheme.onPrimary, selection.value.coerceIn(0f, 1f)) }
     Tab(
         selected = isSelected,
@@ -178,13 +174,6 @@ private fun TileTab(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { content(textColor) }
-    }
-}
-
-private class Corners(private val rest: CornerSize, private val selected: CornerSize, private val pressed: CornerSize) {
-    fun radius(size: Size, density: Density, selection: Float, press: Float): Float {
-        fun CornerSize.px() = toPx(size, density)
-        return lerp(lerp(rest.px(), selected.px(), selection), pressed.px(), press).coerceAtLeast(0f)
     }
 }
 

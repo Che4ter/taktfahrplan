@@ -13,6 +13,8 @@
 - Sharing today only has what still runs or comes next
 - Free time in My day shows from 30 minutes
 - Suggests Congress Navi once, when you want the way and don't have it
+- Own entries and the import are behind the plus at the top of My day
+- The bar at the bottom moves like the rest of the app
 - The switch between kind and track is only in the settings now
 
 ## 0.1.0 (2026-12-27)
