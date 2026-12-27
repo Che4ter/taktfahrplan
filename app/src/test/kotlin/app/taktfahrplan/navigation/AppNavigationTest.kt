@@ -177,11 +177,11 @@ class AppNavigationTest {
         waitFor(hasText("Yoga #1"))
         composeRule.onNodeWithText("Yoga #2").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Yoga #1").performClick()
+        click(hasText("Yoga #1"))
         assertScreen("Yoga #1")
-        composeRule.onNodeWithText("Mon 10:00").performClick()
+        click(hasText("Mon 10:00"))
         assertScreen("Yoga #2")
-        composeRule.onNodeWithText("Going").performClick()
+        click(hasText("Going"))
         waitFor(hasText("Going") and isOn())
 
         back()
@@ -189,7 +189,7 @@ class AppNavigationTest {
         back()
         assertScreen("My day")
         composeRule.onNode(hasText("Yoga #1") and hasText("Maybe")).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Monday, December 28, with planned events").performClick()
+        click(hasContentDescription("Monday, December 28, with planned events"))
         waitFor(hasText("Yoga #2"))
         composeRule.onNodeWithText("Yoga #1").assertDoesNotExist()
     }
@@ -199,15 +199,15 @@ class AppNavigationTest {
         showApp()
         tab("My day").performClick()
         waitFor(hasContentDescription("Shortlist, 2 open events"))
-        composeRule.onNodeWithContentDescription("Shortlist, 2 open events").performClick()
+        click(hasContentDescription("Shortlist, 2 open events"))
         assertScreen("Shortlist")
         waitFor(hasText("Workshop"))
-        composeRule.onNodeWithText("Workshop").performClick()
+        click(hasText("Workshop"))
         waitFor(hasText("Event"))
-        composeRule.onNodeWithText("Going").performClick()
+        click(hasText("Going"))
         waitFor(hasText("Yoga #1"))
 
-        composeRule.onNodeWithContentDescription("Close").performClick()
+        click(hasContentDescription("Close"))
         assertScreen("My day")
         waitFor(hasContentDescription("Shortlist, 1 open event"))
         composeRule.onNodeWithText("Event").assertIsDisplayed()
@@ -223,9 +223,9 @@ class AppNavigationTest {
         open(from = PlanKey, to = ShortlistKey(CongressDay.Day1))
         assertScreen("Shortlist")
         waitFor(hasText("Workshop"))
-        composeRule.onNodeWithText("Workshop").performClick()
+        click(hasText("Workshop"))
         waitFor(hasText("Event") and hasClickAction())
-        composeRule.onNodeWithText("Event").performClick()
+        click(hasText("Event"))
         assertScreen("Event")
 
         back()
@@ -239,7 +239,7 @@ class AppNavigationTest {
     fun navigation_pickOnEventFromTheList_isInTheListAndInMyDay() {
         showApp()
         showList()
-        composeRule.onNodeWithText("Yoga #1").performClick()
+        click(hasText("Yoga #1"))
         waitFor(hasText("Going") and isToggleable())
         composeRule.onNode(hasText("Going") and isToggleable()).performClick()
         waitFor(hasText("Going") and isOn())
@@ -257,7 +257,7 @@ class AppNavigationTest {
     fun navigation_backToAScrolledList_isWhereItWas() {
         showCongress()
         waitFor(hasContentDescription("Show as list"))
-        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        click(hasContentDescription("Show as list"))
         waitFor(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         val list = composeRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasStarAction))
         list.performTouchInput { swipeUp() }
@@ -277,8 +277,8 @@ class AppNavigationTest {
     fun navigation_backToTheCalendar_isAsItWas() {
         showCongress()
         waitFor(hasContentDescription("Show as list"))
-        composeRule.onNodeWithContentDescription("Show as list").performClick()
-        composeRule.onNodeWithContentDescription("Show as calendar").performClick()
+        click(hasContentDescription("Show as list"))
+        click(hasContentDescription("Show as calendar"))
         waitFor(hasContentDescription("Zoom in"))
         composeRule.onNodeWithContentDescription("Zoom in").assertIsEnabled().performClick()
         composeRule.onNodeWithContentDescription("Zoom in").assertIsNotEnabled()
@@ -330,10 +330,10 @@ class AppNavigationTest {
     fun navigation_mediumWidth_eventsOpenBesideTheList() {
         showApp()
         showList()
-        composeRule.onNodeWithText("Yoga #1").performClick()
+        click(hasText("Yoga #1"))
         assertScreen("Yoga #1")
 
-        composeRule.onNodeWithText("Event").performClick()
+        click(hasText("Event"))
 
         assertScreen("Event")
         assertScreen("Schedule")
@@ -352,7 +352,7 @@ class AppNavigationTest {
         }
         tab("My day").performClick()
         waitFor(hasText("Yoga #1"))
-        composeRule.onNodeWithText("Yoga #1").performClick()
+        click(hasText("Yoga #1"))
         assertScreen("Yoga #1")
 
         restoration.emulateSavedInstanceStateRestore()
@@ -377,7 +377,7 @@ class AppNavigationTest {
     fun navigation_processDeathOnEvent_restoresTheListBehindIt() {
         val activity = launchMainActivity()
         searchOnMonday()
-        composeRule.onNodeWithText("Yoga #2").performClick()
+        click(hasText("Yoga #2"))
         assertScreen("Yoga #2")
 
         killProcess(activity)
@@ -426,7 +426,7 @@ class AppNavigationTest {
         // The title is there before the content.
         waitFor(hasText("Main stage") and isSelected())
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Security"))
-        composeRule.onNodeWithText("Security").performClick()
+        click(hasText("Security"))
         waitFor(hasText("Security") and isSelected())
         val title = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNode().config[SemanticsProperties.PaneTitle]
         val card = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
@@ -493,8 +493,8 @@ class AppNavigationTest {
     private fun searchOnMonday() {
         tab("Schedule").performClick()
         waitFor(block("Yoga #1"))
-        composeRule.onNodeWithContentDescription("Monday, December 28").performClick()
-        composeRule.onNodeWithContentDescription("Search").performClick()
+        click(hasContentDescription("Monday, December 28"))
+        click(hasContentDescription("Search"))
         composeRule.onNode(hasSetTextAction()).performTextInput("yoga")
         waitFor(hasContentDescription("Monday, December 28, 1 hit"))
     }
@@ -502,7 +502,7 @@ class AppNavigationTest {
     private fun assertMondayWithSearch() {
         waitFor(hasContentDescription("Monday, December 28, 1 hit"))
         composeRule.onNode(hasSetTextAction() and hasText("yoga")).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Close search").performClick()
+        click(hasContentDescription("Close search"))
         waitFor(hasContentDescription("Monday, December 28") and isSelected())
         composeRule.onNode(block("Yoga #2")).assertIsDisplayed()
     }
@@ -576,9 +576,9 @@ class AppNavigationTest {
     fun navigation_gear_opensSettingsAndReturns() {
         showApp()
 
-        composeRule.onNodeWithContentDescription("Settings").performClick()
+        click(hasContentDescription("Settings"))
         assertScreen("Settings")
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        click(hasContentDescription("Back"))
 
         assertScreen("Schedule")
     }
@@ -729,10 +729,10 @@ class AppNavigationTest {
             )
         }
         composeRule.runOnIdle { navigator.select(TopLevelDestination.Schedule) }
-        composeRule.onNodeWithText("Schedule 0").performClick()
+        click(hasText("Schedule 0"))
 
         composeRule.runOnIdle { navigator.select(TopLevelDestination.Plan) }
-        composeRule.onNodeWithText("Plan 0").performClick()
+        click(hasText("Plan 0"))
         composeRule.runOnIdle { navigator.select(TopLevelDestination.Now) }
         composeRule.onNodeWithText("Plan 1").assertDoesNotExist()
         composeRule.runOnIdle { navigator.select(TopLevelDestination.Plan) }
@@ -824,6 +824,12 @@ class AppNavigationTest {
         screen(title).assertIsDisplayed()
     }
 
+    /** The view models work in the background, so a screen can be there before all of its content. */
+    private fun click(matcher: SemanticsMatcher) {
+        waitFor(matcher)
+        composeRule.onNode(matcher).performClick()
+    }
+
     private fun waitFor(matcher: SemanticsMatcher) =
         composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
@@ -832,7 +838,7 @@ class AppNavigationTest {
 
     private fun showList() {
         waitFor(block("Yoga #1"))
-        composeRule.onNodeWithContentDescription("Show as list").performClick()
+        click(hasContentDescription("Show as list"))
         waitFor(hasText("Yoga #1"))
     }
 
