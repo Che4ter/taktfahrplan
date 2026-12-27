@@ -63,8 +63,8 @@
         <item quantity="one">%s is dropped.</item>
         <item quantity="other">%s are dropped.</item>
     </plurals>
-    <!-- A title in quotes, then a weekday and a time such as Mon 10:00 -->
-    <string name="plan_runs_again">%1$s runs again on %2$s.</string>
+    <!-- A title in quotes, then a weekday such as Mon and a time such as 10:00 -->
+    <string name="plan_runs_again">%1$s runs again on %2$s at %3$s.</string>
     <string name="plan_move_own">These entries of yours overlap. Move one of them.</string>
     <!-- Does what the suggestion says -->
     <string name="plan_apply">Apply</string>
@@ -102,7 +102,7 @@
     <!-- Titles in quotes, joined like a list -->
     <string name="shortlist_overlaps">Overlaps with %1$s</string>
     <!-- The same for what the visitor marked as Maybe -->
-    <string name="shortlist_overlaps_maybe">May overlap with %1$s</string>
+    <string name="shortlist_overlaps_maybe">Overlaps with %1$s, marked as maybe</string>
     <!-- Times such as Mon 10:00, separated by commas -->
     <string name="shortlist_repeats">Also runs %1$s</string>
     <string name="shortlist_done">All done</string>

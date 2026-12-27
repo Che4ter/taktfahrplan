@@ -347,7 +347,7 @@ class EventScreenTest {
     @Test
     fun eventScreen_overlaps_setTheMaybeApart() {
         show(content.copy(overlaps = PlanOverlaps(certain = emptyList(), possible = workshop.overlaps.possible)))
-        composeRule.onNodeWithText("May overlap with your plan").assertExists()
+        composeRule.onNodeWithText("Marked as maybe for the same time").assertExists()
         composeRule.onNodeWithText("Overlaps with your plan").assertDoesNotExist()
     }
 

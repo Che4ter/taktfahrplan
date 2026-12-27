@@ -91,10 +91,15 @@
     <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
     <string name="stage">Saal</string>
     <string name="reset">Zurücksetzen</string>
-    <!-- Closes the filters. The number is what the list will show. -->
+    <!-- Closes the filters. The number is what the list will show. The label has to fit into half the width of a phone. -->
     <plurals name="show_hits">
         <item quantity="one">%1$d anzeigen</item>
         <item quantity="other">%1$d anzeigen</item>
+    </plurals>
+    <!-- What the screen reader says for the same button -->
+    <plurals name="show_hits_spoken">
+        <item quantity="one">%1$d Event anzeigen</item>
+        <item quantity="other">%1$d Events anzeigen</item>
     </plurals>
 
     <!-- Buttons that switch between the two views of the schedule -->
@@ -107,7 +112,7 @@
     <!-- Header above the five big stages, and a shorter word for narrow columns -->
     <string name="calendar_main_stages">Hauptbühnen</string>
     <string name="calendar_main_stages_short">Haupt</string>
-    <!-- Header above rooms whose hall is not known -->
+    <!-- Header above events without a room, which may still say where they are -->
     <string name="calendar_no_room">Ohne Raum</string>
     <!-- Short for Foyer East and for Central Entrance, at most four letters -->
     <string name="calendar_foyer_short">Ost</string>

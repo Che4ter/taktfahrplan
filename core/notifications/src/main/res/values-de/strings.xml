@@ -13,7 +13,7 @@
     <string name="reminder_walk_about">etwa %1$d min Weg</string>
     <string name="reminder_skip">Auslassen</string>
     <!-- If the plan could not be stored after a tap on the button. The session is still in it. -->
-    <string name="reminder_skip_failed">Auslassen nicht gespeichert</string>
+    <string name="reminder_skip_failed">Konnte nicht ausgelassen werden</string>
     <!-- Instead of the title on a locked screen. -->
     <string name="reminder_public_title">Ein Event in deinem Plan</string>
 

@@ -91,8 +91,13 @@
     <!-- One of the five big halls, by the name of its stage. Below it are the buildings of all other rooms. -->
     <string name="stage">Stage</string>
     <string name="reset">Reset</string>
-    <!-- Closes the filters. The number is what the list will show. -->
+    <!-- Closes the filters. The number is what the list will show. The label has to fit into half the width of a phone. -->
     <plurals name="show_hits">
+        <item quantity="one">Show %1$d event</item>
+        <item quantity="other">Show %1$d events</item>
+    </plurals>
+    <!-- What the screen reader says for the same button -->
+    <plurals name="show_hits_spoken">
         <item quantity="one">Show %1$d event</item>
         <item quantity="other">Show %1$d events</item>
     </plurals>

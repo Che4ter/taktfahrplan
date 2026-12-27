@@ -21,7 +21,7 @@ Aufbau, Module und Entscheide stehen im [Design](docs/superpowers/specs/2026-12-
 ## Wörter
 
 - Der Weg zu Fuss heisst «Weg», das Verb dazu ist «laufen». Nach einer Dauer steht «Weg», also «9 min Weg».
-- Was zur gleichen Zeit ist, «überschneidet sich». Ist es als «Vielleicht» gemerkt, «überschneidet es sich vielleicht». «Konflikt» steht nur, wo allein ein Hauptwort passt, etwa als Zähler.
+- Was zur gleichen Zeit ist, «überschneidet sich». Das gilt auch für ein «Vielleicht», nur steht dort dabei, dass es als «Vielleicht» gemerkt ist. «Konflikt» steht nur, wo allein ein Hauptwort passt, etwa als Zähler.
 - Events «beginnen», sie starten nicht.
 - «Event» gilt für alles im Programm, «Talk» nur für das Hauptprogramm. Was jemand selbst einträgt, ist ein «Eintrag». «Termin» meint beides, sobald es im Plan steht.
 - Räume ohne bekannte Halle sind «Weitere Räume», auf Englisch "Other rooms".

@@ -17,7 +17,7 @@
     <string name="import_when_and_where">%1$s · %2$s</string>
     <!-- The argument is how it is planned, such as Going. -->
     <string name="import_already_planned">Schon im Plan als «%1$s»</string>
-    <!-- Button that puts the selected talks into the plan -->
+    <!-- Button that puts the selected events into the plan -->
     <plurals name="import_confirm">
         <item quantity="one">%d übernehmen</item>
         <item quantity="other">%d übernehmen</item>
