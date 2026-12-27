@@ -23,6 +23,8 @@ class UpdateViewModel(private val updates: AppUpdates) : ViewModel() {
 
     fun update(allowMetered: Boolean) = updates.update(allowMetered)
 
+    fun install() = updates.install()
+
     fun cancel() = updates.cancel()
 
     fun onReturnToApp() = updates.onReturnToApp()

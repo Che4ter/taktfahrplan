@@ -4,7 +4,8 @@ import java.io.File
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
-import kotlinx.coroutines.CancellationException
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 private val checkEvery = 12.hours
+private val pauseAfterFailure = 15.minutes
 
 /** Updates from the [releases] of a GitHub repository. Lives as long as the process, like its [scope]. */
 internal class GithubAppUpdates(
@@ -33,7 +35,7 @@ internal class GithubAppUpdates(
     private val clock: Clock,
     override val downloadPage: String,
 ) : AppUpdates {
-    private val step = MutableStateFlow<UpdateStep>(UpdateStep.Idle)
+    private val progress = MutableStateFlow(Progress(attempt = null, UpdateStep.Idle))
 
     /** Held while files and sessions are used or deleted. */
     private val working = Mutex()
@@ -42,13 +44,13 @@ internal class GithubAppUpdates(
     private var checking: Job? = null
     private var updating: Job? = null
 
-    override val state: Flow<UpdateState> = combine(store.updates, step) { stored, step ->
+    override val state: Flow<UpdateState> = combine(store.updates, progress) { stored, progress ->
         UpdateState(
             enabled = stored.enabled,
             offer = stored.offered?.let {
                 Offer(it.versionName, it.size, it.notes, isHidden = it.versionCode == stored.hiddenVersion)
             },
-            step = step,
+            step = progress.step,
         )
     }
 
@@ -76,15 +78,17 @@ internal class GithubAppUpdates(
 
     private suspend fun check() {
         val stored = store.updates.first()
-        // An age below zero means that the clock was set back.
-        val isCurrent = stored.lastCheck != null && clock.now() - stored.lastCheck in Duration.ZERO..checkEvery
-        if (!stored.enabled || isCurrent) return
+        if (!stored.enabled || isWithin(checkEvery, stored.lastCheck) || isWithin(pauseAfterFailure, stored.lastFailure)) return
         when (val result = releases.latest()) {
             is LatestResult.Found -> store.setChecked(clock.now(), result.manifest)
             LatestResult.Nothing -> store.setChecked(clock.now(), manifest = null)
-            LatestResult.Unreachable -> Unit
+            LatestResult.Unreachable -> store.setFailed(clock.now())
         }
     }
+
+    /** An age below zero means that the clock was set back, and then [time] says nothing. */
+    private fun isWithin(duration: Duration, time: Instant?): Boolean =
+        time != null && clock.now() - time in Duration.ZERO..duration
 
     override fun setEnabled(enabled: Boolean) {
         if (!enabled) cancel()
@@ -100,53 +104,52 @@ internal class GithubAppUpdates(
         scope.launch { store.updates.first().offered?.let { store.hide(it.versionCode) } }
     }
 
-    override fun update(allowMetered: Boolean) {
-        if (updating?.isActive == true) return
+    override fun update(allowMetered: Boolean) = attempt { release -> load(release, allowMetered) }
+
+    override fun install() = attempt { release -> install(release) }
+
+    /** Runs [action] on the version on offer, unless another one is at work. */
+    private fun attempt(action: suspend Attempt.(Release) -> Unit) {
+        // Asks the step and not the job, which can live a moment longer than the step that the visitor answers.
+        if (progress.value.step.isWork) return
+        updating?.cancel()
+        val attempt = Attempt()
+        progress.update { Progress(attempt, it.step) }
         updating = scope.launch {
-            try {
-                working.withLock { install(allowMetered) }
-            } catch (e: CancellationException) {
-                step.value = UpdateStep.Idle
-                throw e
-            }
+            working.withLock { store.updates.first().offered?.let { attempt.action(it) } }
         }
     }
 
-    private suspend fun install(allowMetered: Boolean) {
-        val release = store.updates.first().offered ?: return
+    private suspend fun Attempt.load(release: Release, allowMetered: Boolean) {
         // Before the download, because Android can end the app when the visitor changes this.
-        if (!installer.isAllowed) {
-            step.value = UpdateStep.NeedsPermission
-            return
-        }
-        step.value = UpdateStep.Verifying
+        if (!installer.isAllowed) return show(UpdateStep.NeedsPermission)
+        show(UpdateStep.Verifying)
         val apk = files.find(release) ?: when {
-            !allowMetered && isMetered() -> {
-                step.value = UpdateStep.NeedsMeteredConsent
-                return
-            }
+            !allowMetered && isMetered() -> return show(UpdateStep.NeedsMeteredConsent)
             else -> download(release) ?: return
         }
-        step.value = UpdateStep.Verifying
-        verify(apk, release)?.let {
-            files.keepOnly(null)
-            fail(it)
-            return
-        }
-        step.value = UpdateStep.Installing
-        val failure = installer.install(apk, onConfirm = { step.value = UpdateStep.Confirm(it) })
-        if (failure == null) {
-            files.keepOnly(null)
-            step.value = UpdateStep.Idle
-        } else {
-            step.value = UpdateStep.Failed(failure)
-        }
+        show(UpdateStep.Verifying)
+        val failure = verify(apk, release)
+        if (failure == null) show(UpdateStep.Ready) else fail(failure)
     }
 
-    private suspend fun download(release: Release): File? {
-        step.value = UpdateStep.Downloading(received = 0)
+    private suspend fun Attempt.install(release: Release) {
+        if (!installer.isAllowed) return show(UpdateStep.NeedsPermission)
+        show(UpdateStep.Verifying)
+        // The file can have waited for a long time, so everything is checked again. There can be a newer release by now.
+        val apk = files.find(release) ?: return load(release, allowMetered = false)
+        verify(apk, release)?.let { return fail(it) }
+        show(UpdateStep.Installing)
+        val failure = installer.install(apk, onConfirm = { show(UpdateStep.Confirm(it)) })
+        if (failure != null) return fail(failure)
+        files.keepOnly(null)
+        show(UpdateStep.Idle)
+    }
+
+    private suspend fun Attempt.download(release: Release): File? {
+        show(UpdateStep.Downloading(received = 0))
         val result = files.save(release) { target ->
-            releases.download(release, target) { step.value = UpdateStep.Downloading(it) }
+            releases.download(release, target) { show(UpdateStep.Downloading(it)) }
         }
         return when (result) {
             is SaveResult.Saved -> result.apk
@@ -157,33 +160,46 @@ internal class GithubAppUpdates(
         }
     }
 
-    private suspend fun fail(reason: UpdateFailure) {
+    private suspend fun Attempt.fail(reason: UpdateFailure) {
+        if (reason == UpdateFailure.Damaged || reason == UpdateFailure.Untrusted) files.keepOnly(null)
         // The release does not match its description, so that may have been replaced.
-        if (reason in setOf(UpdateFailure.Server, UpdateFailure.Damaged, UpdateFailure.Untrusted)) store.forgetCheck()
-        step.value = UpdateStep.Failed(reason)
+        if (reason in setOf(UpdateFailure.Server, UpdateFailure.Damaged, UpdateFailure.Untrusted)) store.setFailed(clock.now())
+        show(UpdateStep.Failed(reason))
     }
 
-    override fun cancel() {
+    override fun cancel() = giveUp(UpdateStep.Idle)
+
+    /** Stops what is running and shows [step], whatever the stopped attempt still has to say. */
+    private fun giveUp(step: UpdateStep) {
+        progress.value = Progress(attempt = null, step)
         updating?.cancel()
-        step.value = UpdateStep.Idle
     }
 
     override fun onReturnToApp() {
-        if (step.value == UpdateStep.NeedsPermission && installer.isAllowed) update()
+        if (progress.value.step == UpdateStep.NeedsPermission && installer.isAllowed) update()
     }
 
     override fun onSystemScreenOpened(opened: Boolean) {
-        if (opened) {
-            step.update { if (it is UpdateStep.Confirm) it.copy(isOpened = true) else it }
-        } else {
-            val job = updating
-            job?.cancel()
-            scope.launch {
-                job?.join()
-                step.value = UpdateStep.Failed(UpdateFailure.Blocked)
-            }
+        if (!opened) return giveUp(UpdateStep.Failed(UpdateFailure.Blocked))
+        progress.update {
+            if (it.step is UpdateStep.Confirm) Progress(it.attempt, it.step.copy(isOpened = true)) else it
         }
     }
+
+    /** One tap of the visitor and what follows from it. */
+    private inner class Attempt {
+        /** Changes nothing if this attempt was given up, because another one can be running by now. */
+        fun show(step: UpdateStep) = progress.update { if (it.attempt === this) Progress(this, step) else it }
+    }
+
+    private val UpdateStep.isWork: Boolean
+        get() = when (this) {
+            is UpdateStep.Downloading, UpdateStep.Verifying, UpdateStep.Installing, is UpdateStep.Confirm -> true
+            UpdateStep.Idle, UpdateStep.NeedsPermission, UpdateStep.NeedsMeteredConsent, UpdateStep.Ready -> false
+            is UpdateStep.Failed -> false
+        }
+
+    private class Progress(val attempt: Attempt?, val step: UpdateStep)
 
     /** Waits until nothing goes on any more. */
     internal suspend fun awaitIdle() = listOfNotNull(checking, updating).joinAll()

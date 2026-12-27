@@ -45,6 +45,10 @@ internal class FakeAppUpdates(state: UpdateState = UpdateState(enabled = true, o
         calls += "update $allowMetered"
     }
 
+    override fun install() {
+        calls += "install"
+    }
+
     override fun cancel() {
         calls += "cancel"
     }

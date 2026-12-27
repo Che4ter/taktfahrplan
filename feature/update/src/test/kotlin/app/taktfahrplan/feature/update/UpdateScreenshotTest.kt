@@ -32,7 +32,7 @@ class UpdateScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val actions = UpdateActions({}, {}, {}, {})
+    private val actions = UpdateActions({}, {}, {}, {}, {})
     private val downloading = UpdateStep.Downloading(received = 5_100_000)
 
     @Test
@@ -58,7 +58,7 @@ class UpdateScreenshotTest {
     fun updateNotice_everyStep_light() = capture(checkAccessibility = false) { EveryStep() }
 
     @Test
-    @Config(qualifiers = "de-w360dp-h2600dp-420dpi", fontScale = 2f)
+    @Config(qualifiers = "de-w360dp-h3000dp-420dpi", fontScale = 2f)
     fun updateNotice_everyStep_germanFontScale200() = capture(checkAccessibility = false) { EveryStep() }
 
     @Test
@@ -75,6 +75,7 @@ class UpdateScreenshotTest {
             UpdateStep.NeedsPermission,
             UpdateStep.NeedsMeteredConsent,
             downloading,
+            UpdateStep.Ready,
             UpdateStep.Failed(UpdateFailure.Untrusted),
             UpdateStep.Failed(UpdateFailure.Storage),
         ).forEach {

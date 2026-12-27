@@ -1,8 +1,11 @@
 package app.taktfahrplan.core.update
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageInstaller.SessionParams
+import android.content.pm.PackageManager
 import android.os.Looper
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,6 +91,25 @@ class SessionApkInstallerTest {
 
         assertNull(result.await())
         assertFalse(shadowOf(application).registeredReceivers.any { "UPDATE_STATUS" in it.intentFilter.getAction(0) })
+    }
+
+    /** Only the system may report how the installation went. */
+    @Test
+    fun install_receiver_isNotExported() = runTest {
+        installing()
+
+        val receiver = shadowOf(application).registeredReceivers.single { "UPDATE_STATUS" in it.intentFilter.getAction(0) }
+        assertEquals(Context.RECEIVER_NOT_EXPORTED, receiver.flags and (Context.RECEIVER_NOT_EXPORTED or Context.RECEIVER_EXPORTED))
+    }
+
+    @Test
+    fun install_androidHasNoSessionForTheApp_fails() = runTest {
+        val broken = object : ContextWrapper(application) {
+            override fun getPackageManager(): PackageManager = throw IllegalStateException("Too many active sessions")
+        }
+        val apk = folder.newFile().apply { writeBytes(apkBytes) }
+
+        assertEquals(UpdateFailure.Installation, SessionApkInstaller(broken, UnconfinedTestDispatcher()).install(apk) {})
     }
 
     @Test

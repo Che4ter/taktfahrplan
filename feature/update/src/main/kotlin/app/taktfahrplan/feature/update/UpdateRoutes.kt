@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,11 +42,9 @@ import androidx.lifecycle.withResumed
 import app.taktfahrplan.core.update.UpdateState
 import app.taktfahrplan.core.update.UpdateStep
 
-private const val SHORT_NOTES_LINES = 2
-
 /**
  * The frame of the app. It shows a new version in a row below the [content] while the visitor is [atStart], and never
- * over it. Whatever screen is open, it asks Android's questions during an installation.
+ * over it. Elsewhere it stays quiet, even if an installation waits for an answer.
  */
 @Composable
 fun UpdateFrame(
@@ -61,15 +60,26 @@ fun UpdateFrame(
         viewModel.onReturnToApp()
         onPauseOrDispose {}
     }
-    if (step is UpdateStep.Confirm && !step.isOpened) {
-        val context = LocalContext.current
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
-        LaunchedEffect(step.intent) {
-            // From the background Android would not show it.
-            lifecycle.withResumed { viewModel.onSystemScreenOpened(context.open(step.intent)) }
-        }
-    }
+    if (atStart) OpenConfirmation(viewModel, step)
     UpdateFrame(updates?.takeIf { atStart }, actionsOf(viewModel, step), viewModel::hide, modifier, content)
+}
+
+/** Opens the question of Android once, but only where the visitor sees what it is about. */
+@Composable
+private fun OpenConfirmation(viewModel: UpdateViewModel, step: UpdateStep?) {
+    if (step !is UpdateStep.Confirm || step.isOpened) return
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(step.intent) {
+        // From the background Android would not show it.
+        lifecycle.withResumed { viewModel.onSystemScreenOpened(context.open(step.intent)) }
+    }
+}
+
+/** Leaves at least half of the height to the rest of the app. */
+private fun Modifier.atMostHalf() = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(maxHeight = constraints.maxHeight / 2))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 @OptIn(ExperimentalLayoutApi::class) // reason: the only API that tells whether the keyboard is open
@@ -90,7 +100,7 @@ internal fun UpdateFrame(
             content()
         }
         if (isVisible) {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(Modifier.atMostHalf(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 UpdateNotice(
                     offer = offer,
                     step = updates.step,
@@ -99,7 +109,7 @@ internal fun UpdateFrame(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
                     onHide = onHide,
-                    maxNotesLines = SHORT_NOTES_LINES,
+                    isInFrame = true,
                 )
             }
         }
@@ -111,6 +121,7 @@ internal fun UpdateFrame(
 fun UpdateSettings(viewModel: UpdateViewModel, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updates = (uiState as? UpdateUiState.Content)?.updates ?: return
+    OpenConfirmation(viewModel, updates.step)
     UpdateSettings(updates, viewModel::setEnabled, actionsOf(viewModel, updates.step), modifier)
 }
 
@@ -158,6 +169,7 @@ private fun actionsOf(viewModel: UpdateViewModel, step: UpdateStep?): UpdateActi
     val context = LocalContext.current
     return UpdateActions(
         onUpdate = viewModel::update,
+        onInstall = viewModel::install,
         onCancel = viewModel::cancel,
         onOpenPermission = {
             // The name of the package leads to the page of this app instead of the list of all.

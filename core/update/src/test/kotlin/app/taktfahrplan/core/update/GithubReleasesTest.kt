@@ -134,10 +134,16 @@ class GithubReleasesTest {
     @Test
     fun latest_noRepositoryOrRelease_isNothing() {
         server.enqueue(MockResponse(404))
-        server.enqueue(MockResponse(429))
-        server.enqueue(MockResponse(503))
 
-        repeat(3) { assertEquals(LatestResult.Nothing, latest()) }
+        assertEquals(LatestResult.Nothing, latest())
+    }
+
+    @Test
+    fun latest_githubCannotAnswerNow_isUnreachable() {
+        listOf(429, 500, 503).forEach {
+            server.enqueue(MockResponse(it))
+            assertEquals(LatestResult.Unreachable, latest())
+        }
     }
 
     @Test

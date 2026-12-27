@@ -18,8 +18,8 @@ public interface AppUpdates {
     public val state: Flow<UpdateState>
 
     /**
-     * Looks for a new version, but at most every 12 hours and only if the visitor wants it. Failures stay silent. The
-     * next call tries again if GitHub could not be reached. Also deletes what an earlier update left behind.
+     * Looks for a new version, but only if the visitor wants it and GitHub has not answered in the last 12 hours.
+     * Failures stay silent and allow the next search after 15 minutes. Also deletes what an earlier update left behind.
      */
     public fun checkIfDue()
 
@@ -30,10 +30,13 @@ public interface AppUpdates {
     public fun hideOffer()
 
     /**
-     * Downloads, checks and installs the version on offer, or continues where the visitor had to act. Over a metered
-     * network it asks first, unless [allowMetered] is the answer to that.
+     * Downloads and checks the version on offer, or continues where the visitor had to act, up to [UpdateStep.Ready].
+     * Over a metered network it asks first, unless [allowMetered] is the answer to that.
      */
     public fun update(allowMetered: Boolean = false)
+
+    /** Installs the version on offer. Android closes the app for that, so only the visitor may start it. */
+    public fun install()
 
     /** Stops the update, deletes what is incomplete and returns to the offer. */
     public fun cancel()
@@ -85,6 +88,9 @@ public sealed interface UpdateStep {
     /** The file is compared with what was announced and with the installed app. */
     public data object Verifying : UpdateStep
 
+    /** The file is here and right. [AppUpdates.install] does the rest. */
+    public data object Ready : UpdateStep
+
     /** Android wants the visitor to agree, which [intent] shows. */
     public data class Confirm(
         val intent: Intent,
@@ -116,7 +122,7 @@ public enum class UpdateFailure {
     /** The file is not the one that was announced. */
     Damaged,
 
-    /** The file is no newer version of this app that is signed with the same key. */
+    /** The file is no newer version of this app that is signed with the same key, or Android refuses it. */
     Untrusted,
 
     /** The visitor said no. */

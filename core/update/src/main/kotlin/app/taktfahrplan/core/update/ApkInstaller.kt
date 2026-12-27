@@ -9,6 +9,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageInstaller.SessionParams
 import android.content.pm.PackageManager
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
@@ -52,10 +53,16 @@ internal class SessionApkInstaller(
             }
             isDone = true
             failure
+        } catch (e: CancellationException) {
+            // It is an IllegalStateException too.
+            throw e
         } catch (_: IOException) {
             UpdateFailure.Storage
         } catch (_: SecurityException) {
             UpdateFailure.Blocked
+        } catch (_: IllegalStateException) {
+            // For example too many sessions, or one that Android has ended meanwhile.
+            UpdateFailure.Installation
         } finally {
             if (!isDone) sessionId?.let(::abandon)
         }

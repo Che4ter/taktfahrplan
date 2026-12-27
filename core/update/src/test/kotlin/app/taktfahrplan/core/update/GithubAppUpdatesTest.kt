@@ -103,6 +103,13 @@ class GithubAppUpdatesTest {
         return checkNotNull(stateWhen { it.offer != null }.offer)
     }
 
+    /** What two taps of the visitor do. */
+    private fun updateAndInstall() {
+        updates.update()
+        stepWhen<UpdateStep.Ready>()
+        updates.install()
+    }
+
     private fun enqueueApk(bytes: ByteArray = apkBytes) =
         server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
 
@@ -167,10 +174,17 @@ class GithubAppUpdatesTest {
     }
 
     @Test
-    fun check_noConnection_staysSilentAndTriesNextTime() {
-        server.enqueue(MockResponse(302, headersOf("Location", "https://login.example.org/")))
-        check()
-        assertEquals(UpdateState(enabled = true, offer = null), stateWhen { true })
+    fun check_noUsableAnswer_staysSilentAndPausesForFifteenMinutes() {
+        val answers = listOf(MockResponse(302, headersOf("Location", "https://login.example.org/")), MockResponse(429), MockResponse(503))
+        answers.forEachIndexed { index, answer ->
+            server.enqueue(answer)
+            check()
+            clock.advanceBy(14.minutes)
+            check()
+            assertEquals(UpdateState(enabled = true, offer = null), stateWhen { true })
+            assertEquals(index + 1, server.requestCount)
+            clock.advanceBy(2.minutes)
+        }
 
         offered()
     }
@@ -219,7 +233,7 @@ class GithubAppUpdatesTest {
         offered()
         enqueueApk()
 
-        updates.update()
+        updateAndInstall()
 
         assertEquals(UpdateStep.Installing, stepWhen<UpdateStep.Installing>())
         assertArrayEquals(apkBytes, installer.received())
@@ -233,7 +247,7 @@ class GithubAppUpdatesTest {
     fun update_afterTheInstallation_offerAndFilesAreGone() {
         offered()
         enqueueApk()
-        updates.update()
+        updateAndInstall()
         installer.received()
 
         // Android ends the process while it installs.
@@ -261,7 +275,8 @@ class GithubAppUpdatesTest {
         installer.isAllowed = true
         enqueueApk()
         updates.onReturnToApp()
-        stepWhen<UpdateStep.Installing>()
+        stepWhen<UpdateStep.Ready>()
+        assertEquals(0, installer.installs)
     }
 
     @Test
@@ -285,14 +300,14 @@ class GithubAppUpdatesTest {
 
         enqueueApk()
         updates.update(allowMetered = true)
-        stepWhen<UpdateStep.Installing>()
+        stepWhen<UpdateStep.Ready>()
     }
 
     @Test
     fun update_androidAsks_handsTheQuestionOnAndWaits() {
         offered()
         enqueueApk()
-        updates.update()
+        updateAndInstall()
         installer.received()
 
         val question = Intent("confirm")
@@ -307,7 +322,7 @@ class GithubAppUpdatesTest {
     fun update_confirmationCannotOpen_isBlocked() {
         offered()
         enqueueApk()
-        updates.update()
+        updateAndInstall()
         installer.received()
         installer.confirm(Intent("confirm"))
         stepWhen<UpdateStep.Confirm>()
@@ -315,6 +330,7 @@ class GithubAppUpdatesTest {
         updates.onSystemScreenOpened(false)
 
         assertEquals(UpdateFailure.Blocked, stepWhen<UpdateStep.Failed>().reason)
+        runBlocking { updates.awaitIdle() }
         assertTrue(installer.wasCancelled)
     }
 
@@ -322,13 +338,13 @@ class GithubAppUpdatesTest {
     fun update_visitorDeclines_canTryAgainWithoutAnotherDownload() {
         offered()
         enqueueApk()
-        updates.update()
+        updateAndInstall()
         installer.received()
         installer.finish(UpdateFailure.Declined)
         assertEquals(UpdateFailure.Declined, stepWhen<UpdateStep.Failed>().reason)
         assertEquals(listOf("6.apk"), files)
 
-        updates.update()
+        updateAndInstall()
         assertArrayEquals(apkBytes, installer.received())
         assertEquals(2, server.requestCount)
     }
@@ -337,17 +353,101 @@ class GithubAppUpdatesTest {
     fun update_keptFileChanged_isLoadedAgain() {
         offered()
         enqueueApk()
-        updates.update()
+        updateAndInstall()
         installer.received()
         installer.finish(UpdateFailure.Declined)
         stepWhen<UpdateStep.Failed>()
         apkFolder.resolve("6.apk").writeBytes(apkBytes.copyOf().also { it[5]++ })
 
         enqueueApk()
-        updates.update()
+        updateAndInstall()
 
         assertArrayEquals(apkBytes, installer.received())
         assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun update_fileIsReady_waitsForTheVisitor() {
+        offered()
+        enqueueApk()
+
+        updates.update()
+
+        stepWhen<UpdateStep.Ready>()
+        runBlocking { updates.awaitIdle() }
+        updates.onReturnToApp()
+        updates.checkIfDue()
+        runBlocking { updates.awaitIdle() }
+        assertEquals(UpdateStep.Ready, stateWhen { true }.step)
+        assertEquals(0, installer.installs)
+        assertEquals(listOf("6.apk"), files)
+    }
+
+    @Test
+    fun install_newerReleaseMeanwhile_loadsThatFirst() {
+        offered()
+        enqueueApk()
+        updates.update()
+        stepWhen<UpdateStep.Ready>()
+        clock.advanceBy(13.hours)
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
+        check()
+        stateWhen { it.offer?.versionName == "0.0.7" }
+
+        enqueueApk()
+        updates.install()
+
+        runBlocking { updates.awaitIdle() }
+        assertEquals(UpdateStep.Ready, stateWhen { true }.step)
+        assertEquals(0, installer.installs)
+        assertTrue("7.apk" in files)
+    }
+
+    @Test
+    fun install_androidRefusesTheFile_deletesIt() {
+        offered()
+        enqueueApk()
+        updateAndInstall()
+        installer.received()
+
+        installer.finish(UpdateFailure.Untrusted)
+
+        assertEquals(UpdateFailure.Untrusted, stepWhen<UpdateStep.Failed>().reason)
+        assertEquals(emptyList<String>(), files)
+    }
+
+    @Test
+    fun install_untrustedSinceTheDownload_isNotInstalled() {
+        offered()
+        enqueueApk()
+        updates.update()
+        stepWhen<UpdateStep.Ready>()
+        verdict = UpdateFailure.Untrusted
+
+        updates.install()
+
+        assertEquals(UpdateFailure.Untrusted, stepWhen<UpdateStep.Failed>().reason)
+        assertEquals(0, installer.installs)
+    }
+
+    /** The first attempt ends only after the second one has begun. */
+    @Test
+    fun update_afterCancel_ignoresWhatTheFirstAttemptStillSays() {
+        offered()
+        enqueueApk()
+        updateAndInstall()
+        installer.received()
+        val late = installer.onConfirm
+        updates.cancel()
+        assertEquals(UpdateStep.Idle, stateWhen { true }.step)
+
+        late(Intent("too late"))
+        assertEquals(UpdateStep.Idle, stateWhen { true }.step)
+
+        updates.update()
+        stepWhen<UpdateStep.Ready>()
+        late(Intent("too late"))
+        assertEquals(UpdateStep.Ready, stateWhen { true }.step)
     }
 
     @Test
@@ -374,6 +474,7 @@ class GithubAppUpdatesTest {
         assertEquals(0, installer.installs)
         assertEquals(emptyList<String>(), files)
         // The release can have been replaced.
+        clock.advanceBy(16.minutes)
         server.enqueue(MockResponse(body = manifest("7", "0.0.7")))
         check()
         assertEquals("0.0.7", stateWhen { true }.offer?.versionName)
@@ -398,7 +499,7 @@ class GithubAppUpdatesTest {
     fun cancel_whileAndroidAsks_endsTheSession() {
         offered()
         enqueueApk()
-        updates.update()
+        updateAndInstall()
         installer.received()
         installer.confirm(Intent("confirm"))
         stepWhen<UpdateStep.Confirm>()
@@ -441,7 +542,7 @@ class GithubAppUpdatesTest {
     fun check_whileAnUpdateRuns_leavesItAlone() {
         offered()
         enqueueApk()
-        updates.update()
+        updateAndInstall()
         installer.received()
         val abandoned = installer.abandoned
 
@@ -466,7 +567,8 @@ internal class FakeApkInstaller : ApkInstaller {
 
     private var file = CompletableDeferred<ByteArray>()
     private var result = CompletableDeferred<UpdateFailure?>()
-    private lateinit var onConfirm: (Intent) -> Unit
+    lateinit var onConfirm: (Intent) -> Unit
+        private set
 
     override suspend fun install(apk: File, onConfirm: (Intent) -> Unit): UpdateFailure? {
         installs++

@@ -19,6 +19,7 @@ import okio.IOException
 private val enabledKey = booleanPreferencesKey("enabled")
 private val hiddenVersionKey = intPreferencesKey("hidden_version")
 private val lastCheckKey = longPreferencesKey("last_check")
+private val lastFailureKey = longPreferencesKey("last_failure")
 private val manifestKey = stringPreferencesKey("manifest")
 
 /** What the app remembers about updates. */
@@ -28,6 +29,8 @@ internal data class StoredUpdates(
     val hiddenVersion: Int?,
     /** When GitHub last answered. */
     val lastCheck: Instant?,
+    /** When a search or a download last failed. */
+    val lastFailure: Instant?,
     /** The newest release GitHub told of, which can be the installed one by now. */
     val release: Release?,
 )
@@ -49,8 +52,11 @@ internal class UpdateStore(private val store: DataStore<Preferences>) {
         if (manifest != null) it[manifestKey] = manifest
     }
 
-    /** Lets the next search happen without waiting. */
-    suspend fun forgetCheck(): Unit = edit { it.remove(lastCheckKey) }
+    /** Remembers a failure [at] this time. What GitHub answered before no longer counts as current. */
+    suspend fun setFailed(at: Instant): Unit = edit {
+        it.remove(lastCheckKey)
+        it[lastFailureKey] = at.toEpochMilliseconds()
+    }
 
     private suspend fun edit(change: (MutablePreferences) -> Unit) {
         try {
@@ -64,6 +70,7 @@ internal class UpdateStore(private val store: DataStore<Preferences>) {
         enabled = this[enabledKey] ?: true,
         hiddenVersion = this[hiddenVersionKey],
         lastCheck = this[lastCheckKey]?.let(Instant::fromEpochMilliseconds),
+        lastFailure = this[lastFailureKey]?.let(Instant::fromEpochMilliseconds),
         release = this[manifestKey]?.let(::parseRelease),
     )
 }

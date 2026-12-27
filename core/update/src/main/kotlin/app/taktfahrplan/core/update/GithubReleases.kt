@@ -20,6 +20,8 @@ import okhttp3.Response
 import okio.IOException
 
 private const val HTTPS_PORT = 443
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val HTTP_INTERNAL_ERROR = 500
 private const val MAX_REDIRECTS = 5
 private const val MAX_MANIFEST_SIZE = 64L * 1024
 private const val BUFFER_SIZE = 64 * 1024
@@ -87,6 +89,8 @@ internal class GithubReleases(
     }
 
     private fun Response.toLatestResult(): LatestResult {
+        // GitHub is overloaded or wants fewer requests, which says nothing about releases.
+        if (code == HTTP_TOO_MANY_REQUESTS || code >= HTTP_INTERNAL_ERROR) return LatestResult.Unreachable
         val source = body.source()
         if (!isSuccessful || source.request(MAX_MANIFEST_SIZE + 1)) return LatestResult.Nothing
         val text = source.readUtf8()
@@ -181,6 +185,6 @@ internal sealed interface LatestResult {
     /** GitHub answered, but there is no release that this version of the app understands. */
     data object Nothing : LatestResult
 
-    /** No answer from GitHub. */
+    /** No answer from GitHub, or only that it cannot answer now. */
     data object Unreachable : LatestResult
 }

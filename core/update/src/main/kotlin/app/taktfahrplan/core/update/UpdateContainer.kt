@@ -11,18 +11,29 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
 
 /**
  * The updates of the app that [context] belongs to. There must be only one, and [scope] has to live as long as the
  * process.
  */
-public fun AppUpdates(context: Context, scope: CoroutineScope, clock: Clock = Clock.System): AppUpdates {
+public fun AppUpdates(context: Context, scope: CoroutineScope, clock: Clock = Clock.System): AppUpdates =
+    githubAppUpdates(context, scope, clock, releasesUrl(BuildConfig.REPOSITORY), { releaseClient(it) })
+
+/** The same with other releases at [url], for tests. [client] makes a client for the installed version. */
+internal fun githubAppUpdates(
+    context: Context,
+    scope: CoroutineScope,
+    clock: Clock,
+    url: HttpUrl,
+    client: (version: String) -> OkHttpClient,
+): GithubAppUpdates {
     val app = context.applicationContext
     val io = Dispatchers.IO
     val installed = app.packageManager.getPackageInfo(app.packageName, PackageInfoFlags.of(0))
-    val url = releasesUrl(BuildConfig.REPOSITORY)
     return GithubAppUpdates(
-        releases = GithubReleases({ releaseClient(installed.versionName.orEmpty()) }, url, io),
+        releases = GithubReleases({ client(installed.versionName.orEmpty()) }, url, io),
         store = UpdateStore(
             PreferenceDataStoreFactory.create(
                 corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },

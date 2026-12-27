@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,17 +32,20 @@ import app.taktfahrplan.core.update.Offer
 import app.taktfahrplan.core.update.UpdateFailure
 import app.taktfahrplan.core.update.UpdateStep
 
+private const val SHORT_NOTES_LINES = 2
+
 /** What the visitor can do about a new version. */
 internal class UpdateActions(
     val onUpdate: (allowMetered: Boolean) -> Unit,
+    val onInstall: () -> Unit,
     val onCancel: () -> Unit,
     val onOpenPermission: () -> Unit,
     val onOpenConfirmation: () -> Unit,
 )
 
 /**
- * A new version and how far its installation is. With [onHide] the visitor can put it off. [maxNotesLines] keeps the
- * notes short where other things matter more.
+ * A new version and how far its installation is. With [onHide] the visitor can put it off. [isInFrame] keeps the notes
+ * short and scrolls the text if there is too little room, but never the buttons.
  */
 @Composable
 internal fun UpdateNotice(
@@ -49,32 +54,38 @@ internal fun UpdateNotice(
     actions: UpdateActions,
     modifier: Modifier = Modifier,
     onHide: (() -> Unit)? = null,
-    maxNotesLines: Int = Int.MAX_VALUE,
+    isInFrame: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.update_available, offer.versionName),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-        )
-        if (step == UpdateStep.Idle) {
-            Notes(offer, maxNotesLines)
-        } else {
-            Text(
-                text = textOf(step, offer),
-                // Each percent read aloud would leave no room for anything else.
-                modifier = if (step is UpdateStep.Downloading) {
-                    Modifier
-                } else {
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                },
-                color = if (step is UpdateStep.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        Progress(step, offer.size)
+        val textModifier = if (isInFrame) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier
+        Column(textModifier, verticalArrangement = Arrangement.spacedBy(4.dp)) { Texts(offer, step, isInFrame) }
         Buttons(step, actions, onHide)
     }
+}
+
+@Composable
+private fun Texts(offer: Offer, step: UpdateStep, isShort: Boolean) {
+    Text(
+        text = stringResource(R.string.update_available, offer.versionName),
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+    )
+    if (step == UpdateStep.Idle) {
+        Notes(offer, maxLines = if (isShort) SHORT_NOTES_LINES else Int.MAX_VALUE)
+    } else {
+        Text(
+            text = textOf(step, offer),
+            // Each percent read aloud would leave no room for anything else.
+            modifier = if (step is UpdateStep.Downloading) {
+                Modifier
+            } else {
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            },
+            color = if (step is UpdateStep.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    Progress(step, offer.size)
 }
 
 @Composable
@@ -118,6 +129,10 @@ private fun Buttons(step: UpdateStep, actions: UpdateActions, onHide: (() -> Uni
                 Main(R.string.update_load_anyway) { actions.onUpdate(true) }
                 Other(R.string.update_cancel, actions.onCancel)
             }
+            UpdateStep.Ready -> {
+                Main(R.string.update_install, actions.onInstall)
+                Other(R.string.update_cancel, actions.onCancel)
+            }
             is UpdateStep.Downloading -> OutlinedButton(actions.onCancel, shape = MaterialTheme.shapes.medium) {
                 Text(stringResource(R.string.update_cancel))
             }
@@ -152,6 +167,7 @@ private fun textOf(step: UpdateStep, offer: Offer): String = when (step) {
     UpdateStep.NeedsMeteredConsent -> stringResource(R.string.update_metered, sizeText(offer.size))
     is UpdateStep.Downloading -> stringResource(R.string.update_downloading, sizeText(step.received), sizeText(offer.size))
     UpdateStep.Verifying -> stringResource(R.string.update_verifying)
+    UpdateStep.Ready -> stringResource(R.string.update_ready)
     is UpdateStep.Confirm -> stringResource(R.string.update_confirm)
     UpdateStep.Installing -> stringResource(R.string.update_installing)
     is UpdateStep.Failed -> stringResource(textOf(step.reason))

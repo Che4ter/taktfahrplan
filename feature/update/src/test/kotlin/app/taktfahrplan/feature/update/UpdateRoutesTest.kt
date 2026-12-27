@@ -97,6 +97,9 @@ class UpdateRoutesTest {
         updates.step(UpdateStep.Downloading(received = 0))
         assertEquals(listOf("cancel"), callsAfter { click("Cancel") })
 
+        updates.step(UpdateStep.Ready)
+        assertEquals(listOf("install"), callsAfter { click("Install") })
+
         updates.step(UpdateStep.Failed(UpdateFailure.Offline))
         assertEquals(listOf("update false"), callsAfter { click("Try again") })
         assertEquals(listOf("cancel"), callsAfter { click("Close") })
@@ -129,8 +132,7 @@ class UpdateRoutesTest {
     }
 
     @Test
-    fun updateFrame_androidAsks_opensTheQuestionOnceOnAnyScreen() {
-        atStart = false
+    fun updateFrame_androidAsks_opensTheQuestionOnce() {
         showFrame()
 
         updates.step(UpdateStep.Confirm(Intent("confirm")))
@@ -139,8 +141,30 @@ class UpdateRoutesTest {
         assertEquals("confirm", activity.nextStartedActivity?.action)
         assertNull(activity.nextStartedActivity)
 
-        atStart = true
         click("Continue")
+        assertEquals("confirm", activity.nextStartedActivity?.action)
+    }
+
+    @Test
+    fun updateFrame_androidAsksWhileTheVisitorIsElsewhere_waitsUntilTheReturn() {
+        atStart = false
+        showFrame()
+
+        updates.step(UpdateStep.Confirm(Intent("confirm")))
+        composeRule.waitForIdle()
+        assertNull(activity.nextStartedActivity)
+
+        atStart = true
+        composeRule.waitForIdle()
+        assertEquals("confirm", activity.nextStartedActivity?.action)
+    }
+
+    @Test
+    fun updateSettings_androidAsks_opensTheQuestion() {
+        updates.step(UpdateStep.Confirm(Intent("confirm")))
+        composeRule.setContent { TaktfahrplanTheme { UpdateSettings(viewModel) } }
+        composeRule.waitForIdle()
+
         assertEquals("confirm", activity.nextStartedActivity?.action)
     }
 
