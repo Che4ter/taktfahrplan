@@ -14,6 +14,12 @@ private val screenClockLag = 90.seconds
 /** For so long after the start another session on air can be the one before, or the servers disagree. */
 private val changeoverTakes = 10.minutes
 
+/** For so long after the start the server can still show the break before. */
+private val breakMayLast = 3.minutes
+
+/** For so long before the start the page of the stream is already worth opening. */
+private val streamOpensBefore = 10.minutes
+
 /** Recordings that take longer than until 15 January are not waited for. */
 public val recordingsExpectedUntil: Instant = CongressDay.entries.last().end + 16.days
 
@@ -43,8 +49,8 @@ public data class StreamRoom(
 
 /** How a session can be watched from elsewhere. */
 public sealed interface MediaState {
-    /** It will be streamed from its [start]. */
-    public data class StreamFrom(val start: Instant) : MediaState
+    /** It will be streamed from its [start]. Shortly before that there is already the [url] of the stream. */
+    public data class StreamFrom(val start: Instant, val url: String? = null) : MediaState
 
     /** The stream at [url] shows it now. */
     public data class Live(val url: String) : MediaState
@@ -71,7 +77,10 @@ public fun Media.stateOf(session: Session, now: Instant): MediaState {
 
     val stream = session.roomId?.let(streams::get)
     return when {
-        now < session.start && stream != null && session.recordingPlanned -> MediaState.StreamFrom(session.start)
+        now < session.start && stream != null && session.recordingPlanned -> {
+            val url = if (session.start - now <= streamOpensBefore) streamOf(session.roomId, now) else null
+            MediaState.StreamFrom(session.start, url)
+        }
         now < session.start -> MediaState.None
         now < session.end && stream != null && isLive(session, stream, now) -> MediaState.Live(stream.url)
         session.recordingPlanned && now < recordingsExpectedUntil -> MediaState.RecordingPending
@@ -79,15 +88,21 @@ public fun Media.stateOf(session: Session, now: Instant): MediaState {
     }
 }
 
+/** The page of the stream from [room], whatever it shows at [now], or `null` if there is none. */
+public fun Media.streamOf(room: RoomId, now: Instant): String? =
+    streams[room]?.takeIf { it.isStreaming || !isFresh(now) }?.url
+
+/** Whether what the streaming server said still counts. */
+private fun Media.isFresh(now: Instant): Boolean = streamsLoaded != null && now - streamsLoaded in -screenClockLag..streamsCountFor
+
 /** Only for a [session] that takes place at [now] in the room of [stream]. */
 private fun Media.isLive(session: Session, stream: StreamRoom, now: Instant): Boolean {
-    val isFresh = streamsLoaded != null && now - streamsLoaded in -screenClockLag..streamsCountFor
-    if (!isFresh) return session.recordingPlanned
+    if (streamsLoaded == null || !isFresh(now)) return session.recordingPlanned
     return when {
         !stream.isStreaming -> false
         // What was on air before the start says nothing about this session.
         streamsLoaded < session.start -> session.recordingPlanned
         stream.onAir == session.id -> true
-        else -> session.recordingPlanned && stream.onAir != null && now - session.start < changeoverTakes
+        else -> session.recordingPlanned && now - session.start < if (stream.onAir == null) breakMayLast else changeoverTakes
     }
 }

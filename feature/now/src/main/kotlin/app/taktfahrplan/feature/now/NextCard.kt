@@ -31,6 +31,7 @@ import app.taktfahrplan.core.ui.WithDepartureBadge
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.dayText
 import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.core.ui.hasButton
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.speaksPlace
 import app.taktfahrplan.core.ui.titleText
@@ -122,7 +123,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
         if (next.overlapping.isNotEmpty()) {
             Text(overlapText(next.overlapping), color = variant, style = MaterialTheme.typography.bodySmall)
         }
-        if (next.stream != null || next.way != null) {
+        if (next.media.hasButton || next.way != null) {
             val plan = TaktfahrplanTheme.colors
             val colors = ButtonDefaults.buttonColors(containerColor = plan.onPlan, contentColor = plan.plan)
             FlowRow(
@@ -131,7 +132,7 @@ private fun NextTexts(next: NextEvent, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 WayButton(next.way, title = next.title, colors = colors)
-                if (next.stream != null) MediaButton(next.stream, title = next.title, colors = colors)
+                MediaButton(next.media, title = next.title, colors = colors)
             }
         }
     }

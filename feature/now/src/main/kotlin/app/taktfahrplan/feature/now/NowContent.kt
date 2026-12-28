@@ -5,6 +5,8 @@ import app.taktfahrplan.core.data.Outlook
 import app.taktfahrplan.core.data.Place
 import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.NextUp
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
@@ -24,6 +26,8 @@ import app.taktfahrplan.core.model.reachable
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.speakerNames
 import app.taktfahrplan.core.model.start
+import app.taktfahrplan.core.model.stateOf
+import app.taktfahrplan.core.model.streamOf
 import app.taktfahrplan.core.model.title
 import app.taktfahrplan.core.model.wayTo
 import kotlin.time.Duration
@@ -39,12 +43,17 @@ internal fun contentOf(
     recentRooms: List<RoomId>,
     colorMode: ColorMode,
     input: NowInput,
+    media: Media = Media.Empty,
 ): NowUiState.Content {
     val outlook = moment.outlook
     // The clock of the phone shows full minutes too, and the numbers have to match it.
     val now = moment.now.startOfMinute()
     val today = congressDayOf(now)
     val maybes = today?.takeIf { moment.next == null }?.maybesLeft(outlook.sessions, outlook.plan, now)
+
+    val next = moment.next?.toNextEvent(now, outlook.rooms, changes, media)
+    // The card at the top already has the stream of the next event.
+    val streams = liveStreamsOf(outlook, media, now).filter { it.id != next?.id }
 
     return NowUiState.Content(
         now = now,
@@ -53,22 +62,33 @@ internal fun contentOf(
             now < CongressDay.Day1.start -> Phase.Before
             else -> Phase.After
         },
-        next = moment.next?.toNextEvent(now, outlook.rooms, changes),
+        next = next,
         later = moment.later?.let { LaterEvent(it.item.title, it.item.start) },
         maybes = maybes,
         dayToSort = today?.takeIf { moment.next == null && maybes == null && it.isToSort(outlook.sessions, outlook.plan, now) },
         spontaneous = today?.let {
-            val search = Search(outlook, moment.place, changes, now, input)
+            val search = Search(outlook, moment.place, changes, media, now, input)
+            val startingSoon = search.startingSoon()
+            // A maybe that is streamed has a card at the top.
+            val cards = streams.mapTo(HashSet()) { it.id }
+            val running = search.running().let { list -> list.copy(rows = list.rows.filter { it.id !in cards }) }
+            val shown = cards + listOfNotNull(next?.id) + (startingSoon.rows + running.rows).map { it.id }
             Spontaneous(
                 place = moment.place,
-                rooms = RoomChoice(recent = recentRooms.mapNotNull(outlook.rooms::get), halls = outlook.rooms.values.byHall()),
+                rooms = RoomChoice(
+                    recent = recentRooms.mapNotNull(outlook.rooms::get),
+                    halls = outlook.rooms.values.byHall(),
+                    streams = outlook.rooms.keys.mapNotNull { id -> media.streamOf(id, now)?.let { id to it } }.toMap(),
+                ),
                 freeTime = input.freeTime,
                 kinds = input.kinds,
-                startingSoon = search.startingSoon(),
-                running = search.running(),
+                startingSoon = startingSoon,
+                running = running,
+                live = search.live(except = shown),
             )
         },
         colorMode = colorMode,
+        streams = streams,
     )
 }
 
@@ -93,7 +113,12 @@ private fun CongressDay.maybesLeft(sessions: List<Session>, plan: Plan, now: Ins
     return MaybesLeft(left.size, first.title, first.start)
 }
 
-private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: Map<SessionId, UnseenChange>): NextEvent {
+private fun NextUp.toNextEvent(
+    now: Instant,
+    rooms: Map<RoomId, Room>,
+    changes: Map<SessionId, UnseenChange>,
+    media: Media,
+): NextEvent {
     val session = (item as? PlanItem.Picked)?.session
     return NextEvent(
         id = session?.id,
@@ -109,6 +134,7 @@ private fun NextUp.toNextEvent(now: Instant, rooms: Map<RoomId, Room>, changes: 
         languages = session?.languages.orEmpty(),
         change = changes[session?.id],
         way = item.wayTo(rooms[item.roomId]),
+        media = session?.let { media.stateOf(it, now) } ?: MediaState.None,
     )
 }
 
@@ -117,6 +143,7 @@ private class Search(
     private val outlook: Outlook,
     private val place: Place?,
     private val changes: Map<SessionId, UnseenChange>,
+    private val media: Media,
     private val now: Instant,
     private val input: NowInput,
 ) {
@@ -140,6 +167,18 @@ private class Search(
             else -> EmptyReason.NothingOn(next = null)
         },
     )
+
+    /** What is on or about to start with a stream, without those that are on the screen already. */
+    fun live(except: Set<SessionId>): List<NowRow> = sessions
+        .filter { it.end > now && it.id !in except && (input.kinds.isEmpty() || it.kind in input.kinds) }
+        .filter { plan.picks[it.id] != null || it.repeatKey !in plan.dismissed }
+        .filter {
+            val state = media.stateOf(it, now)
+            state is MediaState.Live || state is MediaState.StreamFrom && state.url != null
+        }
+        .sortedWith(compareBy({ it.start }, { it.id.value }))
+        // Nobody walks there for the stream.
+        .map { row(ReachableSession(it, walk = null)) }
 
     private fun reachable(freeFor: Duration = input.freeTime.duration, kinds: Set<SessionKind> = input.kinds): ReachableSessions =
         reachable(sessions, now, room?.id, freeFor, plan, walking, kinds)
@@ -178,6 +217,7 @@ private class Search(
             recordingPlanned = session.recordingPlanned,
             change = changes[session.id],
             way = session.wayTo(outlook.rooms[session.roomId]),
+            media = media.stateOf(session, now),
         )
     }
 }

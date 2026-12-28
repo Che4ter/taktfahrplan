@@ -9,6 +9,7 @@ import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
+import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.SyncError
@@ -67,8 +68,8 @@ internal data class NextEvent(
     val isWalkEstimate: Boolean,
     /** Titles of what is planned at the same time. */
     val overlapping: List<String>,
-    /** The stream, once it has started. */
-    val stream: MediaState.Live? = null,
+    /** How to watch it from elsewhere. */
+    val media: MediaState = MediaState.None,
     /** The way there, or `null` if nobody knows where to. */
     val way: Way? = null,
     val languages: List<String> = emptyList(),
@@ -90,10 +91,17 @@ internal data class Spontaneous(
     val kinds: Set<SessionKind>,
     val startingSoon: NowList,
     val running: NowList,
+    /** What else is on or about to start and can be watched from elsewhere, however far away it is and however little is left. */
+    val live: List<NowRow>,
 )
 
 /** The rooms the visitor can be in. */
-internal data class RoomChoice(val recent: List<Room>, val halls: List<RoomsInHall>)
+internal data class RoomChoice(
+    val recent: List<Room>,
+    val halls: List<RoomsInHall>,
+    /** The pages of the streams, for the rooms that have one. */
+    val streams: Map<RoomId, String> = emptyMap(),
+)
 
 internal data class RoomsInHall(val hall: Hall, val rooms: List<Room>)
 
@@ -148,4 +156,6 @@ internal data class NowRow(
     /** What the visitor does not know yet about it. */
     val change: UnseenChange? = null,
     val way: Way? = null,
+    /** How to watch it from elsewhere. */
+    val media: MediaState = MediaState.None,
 )

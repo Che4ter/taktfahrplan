@@ -23,7 +23,8 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanIcons
 import app.taktfahrplan.core.model.MediaState
 
 /**
- * Opens the stream or the recording of a session with the given [state]. Without one of them there is no button.
+ * Opens the stream or the recording of a session with the given [state]. Without one of them there is no button. The stream
+ * has one already shortly before the start.
  * Where a screen can have several of these, the screen reader also needs the [title] of the session.
  */
 @Composable
@@ -33,11 +34,8 @@ public fun MediaButton(
     title: String? = null,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
 ) {
-    val (label, url) = when (state) {
-        is MediaState.Live -> R.string.stream_watch to state.url
-        is MediaState.Recorded -> R.string.recording_watch to state.url
-        is MediaState.StreamFrom, MediaState.RecordingPending, MediaState.None -> return
-    }
+    val url = state.url ?: return
+    val label = if (state is MediaState.Recorded) R.string.recording_watch else R.string.stream_watch
     val text = stringResource(label)
     val uriHandler = LocalUriHandler.current
     Button(
@@ -54,10 +52,22 @@ public fun MediaButton(
     }
 }
 
-/** What there will be to watch, such as `Stream from 14:20`, or `null` if there is a [MediaButton] or nothing to say. */
+/** What there will be to watch, such as `Stream from 14:20`, or `null` if it is there already or there is nothing to say. */
 @Composable
 public fun mediaText(state: MediaState): String? = when (state) {
     is MediaState.StreamFrom -> stringResource(R.string.stream_from, formatTime(state.start))
     MediaState.RecordingPending -> stringResource(R.string.recording_pending)
     is MediaState.Live, is MediaState.Recorded, MediaState.None -> null
 }
+
+/** Whether a [MediaButton] shows anything. */
+public val MediaState.hasButton: Boolean
+    get() = url != null
+
+private val MediaState.url: String?
+    get() = when (this) {
+        is MediaState.Live -> url
+        is MediaState.Recorded -> url
+        is MediaState.StreamFrom -> url
+        MediaState.RecordingPending, MediaState.None -> null
+    }

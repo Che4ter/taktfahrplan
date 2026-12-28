@@ -58,6 +58,8 @@
 
     <string name="starting_soon">Starting soon</string>
     <string name="running">Running now</string>
+    <!-- Title of a list of events that are on now, for those who watch from elsewhere -->
+    <string name="live_streams">Live streams</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
     <string name="row_left">%1$s left</string>
     <string name="row_with_walk">%1$s, %2$s walk</string>

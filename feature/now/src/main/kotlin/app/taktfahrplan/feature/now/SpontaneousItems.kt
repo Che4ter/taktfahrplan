@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,9 +43,11 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.ui.ChoiceChip
+import app.taktfahrplan.core.ui.MediaButton
 import app.taktfahrplan.core.ui.SessionRow
 import app.taktfahrplan.core.ui.SessionRowState
 import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.core.ui.hasButton
 import app.taktfahrplan.core.ui.kindName
 import app.taktfahrplan.core.ui.placeText
 import app.taktfahrplan.core.ui.sessionColors
@@ -172,6 +175,11 @@ internal fun NowSessionRow(
         way = row.way,
         onGestureKnown = onGestureKnown,
         lead = { if (isRunning) LeftLine(row, now) else LeaveLine(row, now) },
+        below = if (row.media.hasButton) {
+            { MediaButton(row.media, title = row.title, colors = ButtonDefaults.filledTonalButtonColors()) }
+        } else {
+            null
+        },
     )
 }
 

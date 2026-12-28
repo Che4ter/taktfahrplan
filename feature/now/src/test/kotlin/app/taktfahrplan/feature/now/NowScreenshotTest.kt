@@ -16,6 +16,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.designsystem.listPane
 import app.taktfahrplan.core.designsystem.rememberListDetailStrategy
 import app.taktfahrplan.core.model.ColorMode
+import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.PickState
@@ -24,8 +25,10 @@ import app.taktfahrplan.core.model.PlanChange
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.SessionKind
+import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.model.SyncError
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.isMainStage
 import app.taktfahrplan.core.testing.congressRooms
 import app.taktfahrplan.core.testing.congressSessions
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -53,6 +56,14 @@ class NowScreenshotTest {
     /** 2 minutes within a hall and 9 to every other one. */
     private val walking = MeasuredWalks(
         rooms.mapValues { (_, from) -> rooms.mapValues { (_, to) -> if (from.hall == to.hall) 2 else 9 } },
+    )
+
+    /** All five main stages are streamed. */
+    private val streams = Media(
+        streams = rooms.values.filter { it.isMainStage }
+            .associate { it.id to StreamRoom("https://streaming.media.ccc.de/40c3/${it.name}", isStreaming = true, onAir = null) },
+        streamsLoaded = null,
+        recordings = emptyMap(),
     )
 
     /** The next talk in fork, and the one after it. */
@@ -92,14 +103,22 @@ class NowScreenshotTest {
     fun nowScreen_stream() {
         val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
         val maybe = live.copy(id = SessionId("maybe"), title = "A talk that may be worth it", isMaybe = true)
-        capture { Now(content("27T14:40", planOf(talks[1])).withStreams(listOf(live, maybe))) }
+        capture { Now(content("27T14:40", planOf(talks[1])).copy(streams = listOf(live, maybe))) }
     }
 
     @Test
     fun nowScreen_streamOfTheNextEvent() {
-        val live = LiveStream(talks[0].id, talks[0].title, rooms[talks[0].roomId], talks[0].end, MediaState.Live("https://media.ccc.de"))
-        capture { Now(content("27T14:24", planOf(talks[0])).withStreams(listOf(live))) }
+        capture { Now(content("27T14:24", planOf(talks[0]), media = streams)) }
     }
+
+    /** Nothing is planned, and the visitor stands in front of a stage. */
+    @Test
+    @Config(qualifiers = "de-w411dp-h2000dp-420dpi")
+    fun nowScreen_streamsSoonAndRunning() = capture { Now(stages()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h3600dp-night-420dpi", fontScale = 2f)
+    fun nowScreen_streamsFontScale200_dark() = capture { Now(stages()) }
 
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-420dpi")
@@ -179,11 +198,14 @@ class NowScreenshotTest {
     @Config(qualifiers = "w360dp-h891dp-night-420dpi", fontScale = 2f)
     fun roomSheet_fontScale200_dark() = capture { Rooms() }
 
+    private fun stages() =
+        content("27T14:36", planOf(), rooms[talks[0].roomId], NowInput(kinds = setOf(SessionKind.MainStage)), media = streams)
+
     @Composable
     private fun Rooms() {
-        val spontaneous = checkNotNull(content().spontaneous)
-        val recent = rooms.values.filter { it.name in setOf("fork", "Späti x Komona") }
-        Surface { RoomSheetContent(spontaneous.rooms.copy(recent = recent), selected = access, onSelect = {}) }
+        val spontaneous = checkNotNull(content(media = streams).spontaneous)
+        val recent = rooms.values.filter { it.name in setOf("access", "fork", "Späti x Komona") }
+        Surface { RoomSheetContent(spontaneous.rooms.copy(recent = recent), selected = access, onSelect = {}, onOpenStream = {}) }
     }
 
     private fun content(
@@ -192,8 +214,9 @@ class NowScreenshotTest {
         room: Room? = access,
         input: NowInput = NowInput(),
         changes: List<UnseenChange> = emptyList(),
+        media: Media = Media.Empty,
     ) = contentOf(
-        momentOf(at(time), sessions, plan, room, rooms, walking), changes.associateBy { it.id }, recentRooms = emptyList(), ColorMode.Kind, input,
+        momentOf(at(time), sessions, plan, room, rooms, walking), changes.associateBy { it.id }, recentRooms = emptyList(), ColorMode.Kind, input, media,
     )
 
     @Composable

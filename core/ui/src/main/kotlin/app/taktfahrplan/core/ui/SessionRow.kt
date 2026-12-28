@@ -109,7 +109,7 @@ private fun SessionRowState.toMenuState() =
  * With [nudge] the row moves aside by itself once to show what a swipe does. [onGestureKnown] is called when the visitor
  * has seen that, and with every swipe or long press.
  *
- * What matters most right now can stand above the time, as the [lead].
+ * What matters most right now can stand above the time, as the [lead]. Buttons of their own go [below] the texts.
  *
  * A yellow outline tells what the visitor has picked from everything else. Without [outlinesPick] there is none, for a
  * list in which everything is picked.
@@ -128,6 +128,7 @@ public fun SessionRow(
     onGestureKnown: () -> Unit = {},
     outlinesPick: Boolean = true,
     lead: @Composable (() -> Unit)? = null,
+    below: @Composable (() -> Unit)? = null,
 ) {
     val menuState = state.toMenuState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -148,6 +149,7 @@ public fun SessionRow(
             // A cancelled session is no longer in the plan of the day.
             outlined = state.pick.takeIf { outlinesPick && !state.cancelled },
             lead = lead,
+            below = below,
         ) { PickMenu(menuOpen, menuState, onSetPick, onSetTurnedDown, onDismiss = { menuOpen = false }, onShare = onShare, way = way) }
     }
 }
@@ -162,6 +164,7 @@ private fun RowSurface(
     actions: List<CustomAccessibilityAction>,
     outlined: PickState?,
     lead: @Composable (() -> Unit)?,
+    below: @Composable (() -> Unit)?,
     menu: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.small
@@ -173,27 +176,33 @@ private fun RowSurface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(2.dp, yellow).takeIf { outlined == PickState.Going || outlined == PickState.Maybe },
     ) {
-        Row {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .combinedClickable(
-                        onClickLabel = stringResource(R.string.session_open),
-                        role = Role.Button,
-                        onLongClickLabel = stringResource(R.string.pick_action_choose),
-                        onLongClick = onLongPress,
-                        onClick = onClick,
-                    )
-                    .semantics { customActions = actions }
-                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CategoryTile(state)
-                SessionTexts(state, lead, Modifier.weight(1f))
+        Column {
+            Row {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .combinedClickable(
+                            onClickLabel = stringResource(R.string.session_open),
+                            role = Role.Button,
+                            onLongClickLabel = stringResource(R.string.pick_action_choose),
+                            onLongClick = onLongPress,
+                            onClick = onClick,
+                        )
+                        .semantics { customActions = actions }
+                        .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CategoryTile(state)
+                    SessionTexts(state, lead, Modifier.weight(1f))
+                }
+                Box(Modifier.padding(top = 10.dp, end = 10.dp).onLongPressOfChild(onLongPress)) {
+                    PickButton(title = state.title, pick = state.pick, action = starAction, onClick = onStar)
+                    menu()
+                }
             }
-            Box(Modifier.padding(top = 10.dp, end = 10.dp).onLongPressOfChild(onLongPress)) {
-                PickButton(title = state.title, pick = state.pick, action = starAction, onClick = onStar)
-                menu()
+            if (below != null) {
+                // In line with the texts.
+                Box(Modifier.padding(start = 68.dp, end = 12.dp, bottom = 12.dp)) { below() }
             }
         }
     }

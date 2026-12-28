@@ -59,12 +59,6 @@ internal fun liveStreamsOf(outlook: Outlook, media: Media, now: Instant): List<L
             }
         }
 
-/** Offers the [streams], the one of the next event in its card. */
-internal fun NowUiState.Content.withStreams(streams: List<LiveStream>): NowUiState.Content = copy(
-    next = next?.copy(stream = streams.find { it.id == next.id }?.media),
-    streams = streams.filter { it.id != next?.id },
-)
-
 /** A planned session that is on, with the way to its stream. In the colour of the plan, or only an outline for a maybe. */
 @Composable
 internal fun LiveStreamCard(stream: LiveStream, onOpenSession: (SessionId) -> Unit, modifier: Modifier = Modifier) {

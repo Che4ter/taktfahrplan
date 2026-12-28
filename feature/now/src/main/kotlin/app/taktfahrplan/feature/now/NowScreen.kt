@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTopAppBar
 import app.taktfahrplan.core.model.CongressDay
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.RoomId
@@ -139,6 +140,7 @@ private fun NowPane(
     val now = remember { { currentNow } }
     val soon = sameWhileEqual(state.spontaneous?.startingSoon)
     val running = sameWhileEqual(state.spontaneous?.running)
+    val live = sameWhileEqual(state.spontaneous?.live.orEmpty())
     var showsAllSoon by rememberSaveable { mutableStateOf(false) }
     var showsAllRunning by rememberSaveable { mutableStateOf(false) }
 
@@ -161,11 +163,25 @@ private fun NowPane(
             Choices(spontaneous.freeTime, spontaneous.kinds, onSetFreeTime, onToggleKind)
         }
 
-        val sharedReason = soon?.emptyBecause?.takeIf { it == running?.emptyBecause && it !is EmptyReason.NothingOn }
+        fun live() {
+            if (live.isEmpty()) return
+            item(key = "live", contentType = ItemType.Header) { SectionTitle(R.string.live_streams) }
+            items(live, key = { "live ${it.id.value}" }, contentType = { ItemType.Session }) { row ->
+                NowSessionRow(
+                    row, now, isRunning = row.media is MediaState.Live, state.colorMode, onOpenSession, onSetPick, onTurnDown, onGestureKnown,
+                    modifier = Modifier.animatedIn(this).then(margin),
+                )
+            }
+        }
+
+        val sharedReason = soon?.emptyBecause?.takeIf {
+            it == running?.emptyBecause && it !is EmptyReason.NothingOn && (it != EmptyReason.Kinds || live.isEmpty())
+        }
         if (sharedReason != null) {
             item(key = "empty", contentType = ItemType.Empty) {
                 Empty(sharedReason, isRunning = false, now, onResetKinds, Modifier.animatedIn(this).then(margin).padding(top = 16.dp))
             }
+            live()
             return@LazyColumn
         }
 
@@ -194,9 +210,11 @@ private fun NowPane(
         if (soon != null) {
             section("soon", R.string.starting_soon, soon, isRunning = false, showsAllSoon) { showsAllSoon = true }
         }
-        if (running != null) {
+        // That nothing is on would be wrong beside a stream.
+        if (running != null && (running.rows.isNotEmpty() || running.emptyBecause != null && live.isEmpty() && state.streams.isEmpty())) {
             section("running", R.string.running, running, isRunning = true, showsAllRunning) { showsAllRunning = true }
         }
+        live()
     }
 }
 

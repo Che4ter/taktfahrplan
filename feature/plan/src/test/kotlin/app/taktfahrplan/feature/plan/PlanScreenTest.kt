@@ -60,6 +60,7 @@ import app.taktfahrplan.core.model.ColorMode
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.MeasuredWalks
 import app.taktfahrplan.core.model.Media
+import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickChange
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.PlaceChange
@@ -355,6 +356,23 @@ class PlanScreenTest {
 
         composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").performScrollTo().performClick()
         assertEquals(listOf("https://media.ccc.de/v/40c3-over"), opened)
+    }
+
+    @Test
+    fun planScreen_watchLater_offersTheStreamShortlyBeforeTheStart() {
+        val soon = MediaState.StreamFrom(later.start, "https://streaming.media.ccc.de/40c3/fork")
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        val about = content.copy(watchLater = content.watchLater.map { if (it.event.session.id == later.id) it.copy(media = soon) else it })
+        composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides browser) { Screen(about) } }
+        showWatchLater()
+
+        composeRule.onNodeWithContentDescription("Watch stream, ${later.title}").performScrollTo().performClick()
+        assertEquals(listOf(soon.url), opened)
     }
 
     @Test

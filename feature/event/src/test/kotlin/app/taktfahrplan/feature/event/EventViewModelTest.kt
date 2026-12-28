@@ -484,6 +484,11 @@ class EventViewModelTest {
         runCurrent()
         assertEquals(MediaState.StreamFrom(talk.start), viewModel.content.media)
 
+        clock.advanceBy(talk.start - 10.minutes - clock.now())
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertEquals(MediaState.StreamFrom(talk.start, page), viewModel.content.media)
+
         clock.advanceBy(talk.start - clock.now())
         advanceTimeBy(1.minutes)
         runCurrent()

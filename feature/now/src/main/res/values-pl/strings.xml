@@ -60,6 +60,7 @@
 
     <string name="starting_soon">Wkrótce</string>
     <string name="running">Trwa teraz</string>
+    <string name="live_streams">Streamy na żywo</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
     <string name="row_left">Jeszcze %1$s</string>
     <string name="row_with_walk">%1$s, %2$s pieszo</string>

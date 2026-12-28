@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
@@ -47,6 +49,7 @@ import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickState
+import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
@@ -163,6 +166,116 @@ class NowRouteTest {
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals(page, intent.dataString)
         assertEquals(emptyList<Any>(), opened)
+    }
+
+    private fun serveStreams(vararg streamed: Room) {
+        val pages = streamed.associate { it.id to StreamRoom(pageOf(it), isStreaming = true, onAir = null) }
+        media.serve(Media(pages, streamsLoaded = null, emptyMap()))
+        runBlocking { media.refreshStreams() }
+    }
+
+    private fun pageOf(room: Room) = "https://streaming.media.ccc.de/40c3/${room.name}"
+
+    private fun openedPage() = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.dataString
+
+    @Test
+    fun runningSession_notInThePlan_offersItsStream() {
+        serveStreams(lounge)
+        show()
+
+        scrollTo(hasContentDescription("Watch stream, Running workshop")).performClick()
+
+        assertEquals(pageOf(lounge), openedPage())
+        assertEquals(emptyList<Any>(), opened)
+    }
+
+    /** Too little is left to walk there, but not to watch it. */
+    @Test
+    fun runningSession_notWorthTheWay_isAmongTheLiveStreams() {
+        serveStreams(lounge)
+        show(clockAt("27T15:20"))
+
+        scrollTo(hasText("Live streams"))
+        composeRule.onNodeWithText("Running now").assertDoesNotExist()
+        scrollTo(hasContentDescription("Watch stream, Running workshop")).performClick()
+
+        assertEquals(pageOf(lounge), openedPage())
+    }
+
+    /** It is too late to walk there, but the stream is about to begin. */
+    @Test
+    fun soonSession_tooFarAway_isAmongTheLiveStreams() {
+        serveStreams(fork)
+        show(clockAt("27T14:45"))
+        chooseRoom("access")
+
+        scrollTo(hasText("Live streams"))
+        scrollTo(hasContentDescription("Watch stream, Planned talk")).performClick()
+
+        assertEquals(pageOf(fork), openedPage())
+    }
+
+    @Test
+    fun roomSheet_noBrowser_saysSo() {
+        serveStreams(fork)
+        val noBrowser = object : UriHandler {
+            override fun openUri(uri: String) = throw IllegalArgumentException("no browser")
+        }
+        show { content -> composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides noBrowser, content = content) } }
+        composeRule.onNodeWithContentDescription("Choose your room").performClick()
+
+        composeRule.onNodeWithContentDescription("Watch stream, fork").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
+    }
+
+    @Test
+    fun filteredKind_hasOnlyStreams_isNotCalledEmpty() {
+        serveStreams(lounge)
+        show(clockAt("27T15:20"))
+        scrollTo(hasText("Workshop")).performClick()
+
+        scrollTo(hasText("Live streams")).assertExists()
+
+        composeRule.onNodeWithText("Running now").assertDoesNotExist()
+    }
+
+    @Test
+    fun sessionOfThePlan_aboutToStart_offersItsStreamTenMinutesBefore() {
+        serveStreams(fork)
+        val clock = clockAt("27T14:39")
+        showPlanned(clock)
+        composeRule.onNodeWithText("Planned talk").assertExists()
+        composeRule.onNodeWithContentDescription("Watch stream, Planned talk").assertDoesNotExist()
+
+        clock.advanceBy(1.minutes)
+        shadowOf(Looper.getMainLooper()).idleFor(61, TimeUnit.SECONDS)
+        composeRule.onNodeWithContentDescription("Watch stream, Planned talk").performClick()
+
+        assertEquals(pageOf(fork), openedPage())
+    }
+
+    @Test
+    fun soonSession_aboutToStart_offersItsStream() {
+        serveStreams(fork)
+        show(clockAt("27T14:45"))
+
+        scrollTo(hasContentDescription("Watch stream, Planned talk")).performClick()
+
+        assertEquals(pageOf(fork), openedPage())
+    }
+
+    @Test
+    fun roomSheet_streamedRoom_opensTheStreamWithoutChoosingTheRoom() {
+        serveStreams(fork)
+        showPlanned()
+        composeRule.onNodeWithContentDescription("Choose your room").performClick()
+
+        composeRule.onNodeWithContentDescription("Watch stream, Lounge").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Watch stream, fork").performScrollTo().performClick()
+
+        assertEquals(pageOf(fork), openedPage())
+        assertNull(runBlocking { position.position.first() })
     }
 
     @Test

@@ -23,7 +23,32 @@ class MediaTest {
 
     @Test
     fun media_beforeSession_namesTheStart() {
-        assertEquals(MediaState.StreamFrom(talk.start), media().stateOf(talk, at("13:59")))
+        assertEquals(MediaState.StreamFrom(talk.start), media().stateOf(talk, at("13:49")))
+    }
+
+    @Test
+    fun media_shortlyBeforeSession_alreadyHasTheStream() {
+        val soon = MediaState.StreamFrom(talk.start, url)
+
+        assertEquals(MediaState.StreamFrom(talk.start), media().stateOf(talk, talk.start - 10.minutes - 1.seconds))
+        assertEquals(soon, media().stateOf(talk, talk.start - 10.minutes))
+        assertEquals(soon, media(loaded = "13:55", onAir = SessionId("before")).stateOf(talk, at("13:59")))
+    }
+
+    @Test
+    fun media_shortlyBeforeSessionButNoStreamIsOn_onlyNamesTheStart() {
+        val media = media(loaded = "13:55", isStreaming = false)
+
+        assertEquals(MediaState.StreamFrom(talk.start), media.stateOf(talk, at("13:59")))
+    }
+
+    @Test
+    fun streamOf_room_isThereUnlessTheServerJustSaidOtherwise() {
+        assertEquals(url, media().streamOf(stage, at("13:00")))
+        assertEquals(url, media(loaded = "14:05", onAir = null).streamOf(stage, at("14:06")))
+        assertEquals(null, media(loaded = "14:05", isStreaming = false).streamOf(stage, at("14:06")))
+        assertEquals(url, media(loaded = "14:05", isStreaming = false).streamOf(stage, at("14:16")))
+        assertEquals(null, media().streamOf(RoomId("attic"), at("14:06")))
     }
 
     @Test
@@ -46,6 +71,14 @@ class MediaTest {
 
         assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:15")))
         assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:16")))
+    }
+
+    @Test
+    fun media_breakGoesOnAfterTheStart_staysLiveForAMoment() {
+        val media = media(loaded = "14:01", onAir = null)
+
+        assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:02")))
+        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:03")))
     }
 
     @Test

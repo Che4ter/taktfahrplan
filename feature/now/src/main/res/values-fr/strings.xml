@@ -59,6 +59,7 @@
 
     <string name="starting_soon">Bientôt</string>
     <string name="running">En cours</string>
+    <string name="live_streams">Streams en direct</string>
     <!-- Lines in the lists. All arguments are durations such as 6 min. The last one can follow each of the others. -->
     <string name="row_left">Encore %1$s</string>
     <string name="row_with_walk">%1$s, %2$s à pied</string>

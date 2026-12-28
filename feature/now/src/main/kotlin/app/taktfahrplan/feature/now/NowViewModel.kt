@@ -196,8 +196,7 @@ private class Sources(
 ) {
     fun toUiState(): NowUiState {
         val outlook = moment.outlook
-        val content = contentOf(moment, changes.associateBy { it.id }, recentRooms, colorMode, input)
-            .let { it.withStreams(liveStreamsOf(outlook, media, it.now)) }
+        val content = contentOf(moment, changes.associateBy { it.id }, recentRooms, colorMode, input, media)
         val error = sync.error
         return when {
             // Without a success the sessions are at most what the plan remembers. A success can also arrive before them.
