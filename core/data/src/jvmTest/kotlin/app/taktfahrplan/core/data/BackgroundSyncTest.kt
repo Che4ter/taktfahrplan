@@ -9,6 +9,7 @@ import app.taktfahrplan.core.testing.FakeMediaRepository
 import app.taktfahrplan.core.testing.FakePlanRepository
 import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.core.testing.setWatched
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -121,6 +122,17 @@ class BackgroundSyncTest {
         }
 
         assertEquals(1, media.recordingsRequests)
+    }
+
+    @Test
+    fun run_onlyWatchedSessions_doesNotAskForRecordings() = runTest {
+        plan.setPick(talk.id, PickState.WatchLater)
+        plan.setWatched(talk.id, true)
+        goTo(talk.end + 1.hours)
+
+        sync().run()
+
+        assertEquals(0, media.recordingsRequests)
     }
 
     @Test

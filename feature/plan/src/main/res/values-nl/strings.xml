@@ -32,6 +32,7 @@
     </plurals>
     <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
     <string name="plan_watch_later_empty">Hier is nog niets. Events die je met ‘Terugkijken’ markeert komen hier, en geplande zodra er een opname is.</string>
+    <string name="plan_watched_title">Bekeken (%1$d)</string>
     <string name="plan_empty_day">Voor deze dag is nog niets gepland. Met ‘Plannen’ loop je de events een voor een door.</string>
     <string name="plan_empty_past">Voor deze dag is niets gepland.</string>
     <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->

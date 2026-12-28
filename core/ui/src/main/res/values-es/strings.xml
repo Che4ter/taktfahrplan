@@ -103,8 +103,10 @@
     <string name="stream_watch">Ver stream</string>
     <string name="stream_from">Stream desde las %1$s</string>
     <string name="recording_watch">Ver grabación</string>
+    <string name="recording">Grabación</string>
     <!-- The session is over and will have a recording, but it is not out yet -->
     <string name="recording_pending">Grabación pendiente</string>
+    <string name="watched">Visto</string>
     <!-- Shown for a few seconds, usually because the device has no browser -->
     <string name="no_app_for_link">Ninguna app puede abrir este enlace</string>
     <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
@@ -128,6 +130,8 @@
     <string name="plan_shown_again">Visible de nuevo</string>
     <string name="plan_own_saved">Entrada guardada</string>
     <string name="plan_own_deleted">Entrada eliminada</string>
+    <string name="plan_watched">Marcado como visto</string>
+    <string name="plan_not_watched">Ya no está marcado como visto</string>
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">No se pudo guardar</string>
     <string name="undo">Deshacer</string>

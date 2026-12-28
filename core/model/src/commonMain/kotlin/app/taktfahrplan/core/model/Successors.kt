@@ -16,13 +16,18 @@ public fun successorsOf(gone: List<Session>, left: List<Session>): Map<SessionId
 private val Session.titleAndStart
     get() = title.trim().lowercase() to start
 
-/** These picks once those with [successors] belong to them. Of several for one session, the firmest state stays. */
+/** These picks once those with [successors] belong to them. Of several for one session, the firmest state stays, and that one was watched. */
 public fun Map<SessionId, PlannedSession>.movedTo(successors: Map<SessionId, SessionId>): Map<SessionId, PlannedSession> {
     val moving = successors.filterKeys { it in this }
     val moved = moving.entries.groupBy({ it.value }, { getValue(it.key) }).mapValues { (new, picks) ->
         val firmest = picks.minBy { it.state }
         val twin = this[new] ?: firmest
-        twin.copy(id = new, state = minOf(twin.state, firmest.state), previousId = firmest.id)
+        twin.copy(
+            id = new,
+            state = minOf(twin.state, firmest.state),
+            previousId = firmest.id,
+            isWatched = twin.isWatched || picks.any { it.isWatched },
+        )
     }
     return this - moving.keys + moved
 }

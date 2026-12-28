@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +84,28 @@ class PlanRouteTest {
         plan.failing = false
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil { viewModel.conflicts() == 1 }
+    }
+
+    /** The recording of a talk that was only marked to watch later can come much later than the mark. */
+    @Test
+    fun planRoute_watchedAndUndo_changeThePlan() {
+        val viewModel = viewModelWithConflict(FakeClock(berlin("28T05:40")))
+        runBlocking { plan.setPick(film.id, PickState.WatchLater) }
+        composeRule.setContent {
+            TaktfahrplanTheme { PlanRoute(viewModel, onOpenSession = {}, onOpenShortlist = {}, onOpenSettings = {}, onImport = {}) }
+        }
+        fun isWatched() = runBlocking { plan.plan.first() }.picks.getValue(film.id).isWatched
+        composeRule.waitUntil { composeRule.onAllNodesWithContentDescription("Watch later, 1 event").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithContentDescription("Watch later, 1 event").performClick()
+
+        composeRule.onNodeWithContentDescription("Watched, ${film.title}").performClick()
+        waitForText("Watched (1)", isThere = true)
+        assertTrue(isWatched())
+
+        waitForText("Undo", isThere = true)
+        composeRule.onNodeWithText("Undo").performClick()
+        waitForText("Watched (1)", isThere = false)
+        assertFalse(isWatched())
     }
 
     @Test

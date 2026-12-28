@@ -102,8 +102,10 @@
     <string name="stream_watch">Stream bekijken</string>
     <string name="stream_from">Stream vanaf %1$s</string>
     <string name="recording_watch">Opname bekijken</string>
+    <string name="recording">Opname</string>
     <!-- The session is over and will have a recording, but it is not out yet -->
     <string name="recording_pending">Opname volgt</string>
+    <string name="watched">Bekeken</string>
     <!-- Shown for a few seconds, usually because the device has no browser -->
     <string name="no_app_for_link">Geen app kan deze link openen</string>
     <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
@@ -127,6 +129,8 @@
     <string name="plan_shown_again">Wordt weer getoond</string>
     <string name="plan_own_saved">Item opgeslagen</string>
     <string name="plan_own_deleted">Item verwijderd</string>
+    <string name="plan_watched">Gemarkeerd als bekeken</string>
+    <string name="plan_not_watched">Niet meer gemarkeerd als bekeken</string>
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">Kon niet worden opgeslagen</string>
     <string name="undo">Ongedaan maken</string>

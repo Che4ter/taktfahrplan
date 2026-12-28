@@ -20,6 +20,7 @@ import app.taktfahrplan.core.testing.deleteOwn
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.core.testing.setWatched
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -289,6 +290,50 @@ abstract class RepositoryContract {
         subject.plan.setPick(again.id, PickState.Going)
 
         assertEquals(again.planned(PickState.Going).copy(previousId = b.id), subject.plan.plan.first().picks[again.id])
+    }
+
+    @Test
+    fun setWatched_thenOtherStateAndUpdate_staysWatched() = runTest {
+        val subject = loaded(a, b, c)
+        subject.plan.setPick(a.id, PickState.WatchLater)
+        subject.plan.setPick(b.id, PickState.Going)
+
+        subject.plan.setWatched(a.id, true)
+        assertEquals(
+            listOf(a.planned(PickState.WatchLater).copy(isWatched = true), b.planned(PickState.Going)),
+            subject.plan.plan.first().picks.values.sortedBy { it.start },
+        )
+
+        subject.plan.setPick(a.id, PickState.Going)
+        subject.load(a.copy(title = "New"), b, c)
+        assertEquals(a.planned(PickState.Going).copy(title = "New", isWatched = true), subject.plan.plan.first().picks[a.id])
+
+        subject.plan.setWatched(a.id, false)
+        assertEquals(false, subject.plan.plan.first().picks.getValue(a.id).isWatched)
+    }
+
+    @Test
+    fun setWatched_sessionEnteredAgain_staysWatched() = runTest {
+        val subject = loaded(a, b, c)
+        subject.plan.setPick(b.id, PickState.WatchLater)
+        subject.plan.setWatched(b.id, true)
+        val again = b.copy(id = SessionId("b again"))
+
+        subject.load(a, again, c)
+
+        assertEquals(true, subject.plan.plan.first().picks.getValue(again.id).isWatched)
+    }
+
+    @Test
+    fun setPick_removedAndPlannedAgain_isNotWatched() = runTest {
+        val subject = loaded(a)
+        subject.plan.setPick(a.id, PickState.Going)
+        subject.plan.setWatched(a.id, true)
+
+        subject.plan.setPick(a.id, null)
+        subject.plan.setPick(a.id, PickState.Going)
+
+        assertEquals(a.planned(PickState.Going), subject.plan.plan.first().picks[a.id])
     }
 
     @Test

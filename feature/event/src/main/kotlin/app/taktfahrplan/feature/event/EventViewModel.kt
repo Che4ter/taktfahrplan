@@ -26,6 +26,7 @@ import app.taktfahrplan.core.model.RoomId
 import app.taktfahrplan.core.model.Session
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.model.UnseenChange
+import app.taktfahrplan.core.model.canBeWatched
 import app.taktfahrplan.core.model.overlapsWith
 import app.taktfahrplan.core.model.stateOf
 import app.taktfahrplan.core.ui.PickReport
@@ -127,18 +128,21 @@ class EventViewModel(
             ?: return schedule.unloaded ?: EventUiState.NotFound
         val texts = lastTexts?.takeIf { it.abstract == session.abstract && it.description == session.description }
             ?: FormattedTexts(session).also { lastTexts = it }
+        val pick = plan.picks[session.id]
+        val media = schedule.media.stateOf(session, now)
         return EventUiState.Content(
             session = session,
             germanTexts = texts.german,
             englishTexts = texts.english,
             room = schedule.rooms[session.roomId],
-            pick = plan.picks[session.id]?.state,
-            media = schedule.media.stateOf(session, now),
+            pick = pick?.state,
+            media = media,
             change = changes.find { it.id == session.id },
             colorMode = colorMode,
             overlaps = plan.overlapsWith(session, schedule.sessions),
             repeats = repeatsOf(session, schedule.sessions, now),
             lastChange = lastChange,
+            isWatched = pick?.takeIf { it.canBeWatched(session, media, now) }?.isWatched,
         )
     }
 
@@ -146,6 +150,12 @@ class EventViewModel(
     fun togglePick(state: PickState) {
         val session = lastSeen ?: return
         viewModelScope.launch { picks.toggle(session, state) }
+    }
+
+    /** Marks the session as watched, or takes the mark off. */
+    fun setWatched(isWatched: Boolean) {
+        val session = lastSeen ?: return
+        viewModelScope.launch { picks.setWatched(session.id, isWatched) }
     }
 
     /** Loads the schedule after the first attempt failed. */

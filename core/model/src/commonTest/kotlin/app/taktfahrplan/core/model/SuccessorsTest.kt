@@ -37,4 +37,17 @@ class SuccessorsTest {
 
         assertEquals(mapOf(gone.id to new.id, goneToo.id to new.id), successorsOf(listOf(gone, goneToo), listOf(new)))
     }
+
+    @Test
+    fun movedTo_oneOfTheTwinsWatched_isWatched() {
+        val old = PlanFixtures.planned(gone)
+        val twin = PlanFixtures.planned(new)
+
+        for ((first, second) in listOf(true to false, false to true)) {
+            val picks = listOf(old.copy(isWatched = first), twin.copy(isWatched = second)).associateBy { it.id }
+            assertEquals(true, picks.movedTo(mapOf(gone.id to new.id)).values.single().isWatched)
+        }
+        assertEquals(true, mapOf(old.id to old.copy(isWatched = true)).movedTo(mapOf(gone.id to new.id)).getValue(new.id).isWatched)
+        assertEquals(false, mapOf(old.id to old).movedTo(mapOf(gone.id to new.id)).getValue(new.id).isWatched)
+    }
 }

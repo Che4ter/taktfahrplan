@@ -104,8 +104,10 @@
     <string name="stream_watch">Obejrzyj stream</string>
     <string name="stream_from">Stream od %1$s</string>
     <string name="recording_watch">Obejrzyj nagranie</string>
+    <string name="recording">Nagranie</string>
     <!-- The session is over and will have a recording, but it is not out yet -->
     <string name="recording_pending">Nagranie wkrótce</string>
+    <string name="watched">Obejrzane</string>
     <!-- Shown for a few seconds, usually because the device has no browser -->
     <string name="no_app_for_link">Żadna aplikacja nie otworzy tego linku</string>
     <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
@@ -129,6 +131,8 @@
     <string name="plan_shown_again">Znowu widoczne</string>
     <string name="plan_own_saved">Wpis zapisany</string>
     <string name="plan_own_deleted">Wpis usunięty</string>
+    <string name="plan_watched">Oznaczono jako obejrzane</string>
+    <string name="plan_not_watched">Nie jest już oznaczone jako obejrzane</string>
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">Nie udało się zapisać</string>
     <string name="undo">Cofnij</string>

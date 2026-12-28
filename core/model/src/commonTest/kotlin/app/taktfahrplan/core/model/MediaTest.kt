@@ -170,4 +170,30 @@ class MediaTest {
         assertEquals(MediaState.RecordingPending, media.stateOf(talk, talk.start + 10.minutes))
         assertEquals(MediaState.Live(url), media.stateOf(talk, talk.start + 10.minutes + 1.seconds))
     }
+
+    @Test
+    fun canBeWatched_plannedToWatchLater_fromTheStartOn() {
+        val pick = PlanFixtures.planned(talk, PickState.WatchLater)
+
+        assertEquals(false, pick.canBeWatched(talk, MediaState.None, talk.start - 1.seconds))
+        assertEquals(true, pick.canBeWatched(talk, MediaState.None, talk.start))
+    }
+
+    @Test
+    fun canBeWatched_plannedToAttend_onlyWithARecording() {
+        val pick = PlanFixtures.planned(talk, PickState.Going)
+
+        assertEquals(false, pick.canBeWatched(talk, MediaState.RecordingPending, talk.end))
+        assertEquals(true, pick.canBeWatched(talk, MediaState.Recorded(url), talk.end))
+    }
+
+    @Test
+    fun canBeWatched_cancelled_onlyWithARecordingOrToTakeTheMarkOff() {
+        val cancelled = talk.copy(cancelled = true)
+        val pick = PlanFixtures.planned(talk, PickState.WatchLater)
+
+        assertEquals(false, pick.canBeWatched(cancelled, MediaState.None, talk.end))
+        assertEquals(true, pick.canBeWatched(cancelled, MediaState.Recorded(url), talk.end))
+        assertEquals(true, pick.copy(isWatched = true).canBeWatched(cancelled, MediaState.None, talk.end))
+    }
 }

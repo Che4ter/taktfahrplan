@@ -26,6 +26,7 @@ import app.taktfahrplan.core.model.MediaState
  * Opens the stream or the recording of a session with the given [state]. Without one of them there is no button. The stream
  * has one already shortly before the start.
  * Where a screen can have several of these, the screen reader also needs the [title] of the session.
+ * A button that [isShort] only names the stream or the recording, and the screen reader still says what the button does.
  */
 @Composable
 public fun MediaButton(
@@ -33,6 +34,7 @@ public fun MediaButton(
     modifier: Modifier = Modifier,
     title: String? = null,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
+    isShort: Boolean = false,
 ) {
     val url = state.url ?: return
     val label = if (state is MediaState.Recorded) R.string.recording_watch else R.string.stream_watch
@@ -42,13 +44,14 @@ public fun MediaButton(
         onClick = { uriHandler.openUri(url) },
         modifier = modifier
             .heightIn(min = 48.dp)
-            .semantics { if (title != null) contentDescription = "$text, $title" },
+            .semantics { if (title != null || isShort) contentDescription = listOfNotNull(text, title).joinToString() },
         shape = MaterialTheme.shapes.medium,
         colors = colors,
     ) {
         val size = with(LocalDensity.current) { 24.sp.toDp() }
         Icon(painterResource(TaktfahrplanIcons.Play), contentDescription = null, Modifier.size(size))
-        Text(text, Modifier.padding(start = 8.dp))
+        val short = if (state is MediaState.Recorded) R.string.recording else R.string.stream
+        Text(if (isShort) stringResource(short) else text, Modifier.padding(start = 8.dp))
     }
 }
 

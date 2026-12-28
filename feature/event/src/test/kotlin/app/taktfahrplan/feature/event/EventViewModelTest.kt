@@ -496,6 +496,42 @@ class EventViewModelTest {
     }
 
     @Test
+    fun watched_fromTheStartOn_canBeMarkedAndTakenBack() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.WatchLater)
+        val viewModel = open("talk")
+        assertNull(viewModel.content.isWatched)
+
+        clock.advanceBy(talk.start - clock.now())
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertEquals(false, viewModel.content.isWatched)
+
+        viewModel.setWatched(true)
+        runCurrent()
+        assertEquals(true, viewModel.content.isWatched)
+
+        viewModel.undo()
+        runCurrent()
+        assertEquals(false, viewModel.content.isWatched)
+    }
+
+    @Test
+    fun watched_attendedSession_onlyOnceThereIsARecording() = runTest {
+        given(talk)
+        plan.setPick(talk.id, PickState.Going)
+        clock.advanceBy(talk.end - clock.now())
+        val viewModel = open("talk")
+        assertNull(viewModel.content.isWatched)
+
+        media.serve(Media(emptyMap(), streamsLoaded = null, mapOf(talk.id to "https://media.ccc.de/v/40c3-talk")))
+        media.refreshRecordings()
+        runCurrent()
+
+        assertEquals(false, viewModel.content.isWatched)
+    }
+
+    @Test
     fun media_loadedBetweenTwoMinutes_countsAtOnce() = runTest {
         given(talk)
         clock.advanceBy(talk.start + 10.minutes - clock.now())

@@ -57,9 +57,11 @@ public class FakePlanRepository(private val schedule: FakeScheduleRepository = F
         lastOwnId = maxOf(lastOwnId, wanted.own.maxOfOrNull { it.id } ?: 0)
         return Plan(
             picks = wanted.picks.mapNotNull { (id, state) ->
-                picks[id]?.takeIf { it.state == state }
-                    ?: schedule.plannedSession(id, state)?.copy(previousId = (picks[id] ?: known[id])?.previousId)
-                    ?: (picks[id] ?: known[id])?.copy(state = state)
+                val isWatched = id in wanted.watched
+                picks[id]?.takeIf { it.state == state && it.isWatched == isWatched }
+                    ?: schedule.plannedSession(id, state)
+                        ?.copy(previousId = (picks[id] ?: known[id])?.previousId, isWatched = isWatched)
+                    ?: (picks[id] ?: known[id])?.copy(state = state, isWatched = isWatched)
             }.associateBy { it.id },
             own = wanted.own.map { if (it.id == 0L) it.copy(id = ++lastOwnId) else it }
                 .sortedWith(compareBy({ it.start }, { it.id })),

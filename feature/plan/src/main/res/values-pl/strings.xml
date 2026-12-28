@@ -42,6 +42,7 @@
     </plurals>
     <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
     <string name="plan_watch_later_empty">Tu jeszcze nic nie ma. Trafiają tu wydarzenia oznaczone „Na później” oraz zaplanowane, gdy tylko pojawi się nagranie.</string>
+    <string name="plan_watched_title">Obejrzane (%1$d)</string>
     <string name="plan_empty_day">Na ten dzień nic jeszcze nie zaplanowano. „Zaplanuj” przeprowadzi Cię przez wydarzenia jedno po drugim.</string>
     <string name="plan_empty_past">Na ten dzień nic nie zaplanowano.</string>
     <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->

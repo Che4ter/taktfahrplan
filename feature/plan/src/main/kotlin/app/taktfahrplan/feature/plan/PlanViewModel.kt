@@ -127,6 +127,8 @@ class PlanViewModel(
     /** Plans [session] as [pick], or removes it from the plan if that is `null`. */
     fun setPick(session: Session, pick: PickState?) = edit { set(session, pick) }
 
+    fun setWatched(id: SessionId, isWatched: Boolean) = edit { setWatched(id, isWatched) }
+
     /** Turns down [session] and its repeats. */
     fun turnDown(session: Session) = edit { turnDown(session) }
 

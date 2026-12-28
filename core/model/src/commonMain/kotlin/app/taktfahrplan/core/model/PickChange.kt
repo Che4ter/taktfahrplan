@@ -34,4 +34,10 @@ public enum class PlanEdit {
     /** An own entry was added or changed. */
     OwnSaved,
     OwnDeleted,
+
+    /** A session was marked as watched. */
+    Watched,
+
+    /** The mark was taken off again. */
+    NotWatched,
 }

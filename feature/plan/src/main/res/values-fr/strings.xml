@@ -38,6 +38,7 @@
     </plurals>
     <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
     <string name="plan_watch_later_empty">Encore rien ici. Les événements que tu marques «\u00A0À revoir\u00A0» arrivent ici, et ceux de ton plan dès qu’il y a un enregistrement.</string>
+    <string name="plan_watched_title">Vus (%1$d)</string>
     <string name="plan_empty_day">Encore rien de prévu ce jour-là. «\u00A0Planifier\u00A0» te fait passer les événements en revue un par un.</string>
     <string name="plan_empty_past">Rien de prévu ce jour-là.</string>
     <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->

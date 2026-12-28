@@ -74,6 +74,8 @@ class PickSnackbarTest {
             PlanEdit.ShownAgain to "Shown again",
             PlanEdit.OwnSaved to "Entry saved",
             PlanEdit.OwnDeleted to "Entry deleted",
+            PlanEdit.Watched to "Marked as watched",
+            PlanEdit.NotWatched to "No longer marked as watched",
         )
         var change by mutableStateOf<PickChange?>(null)
         composeRule.setContent { Host(change) }

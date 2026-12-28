@@ -67,6 +67,8 @@ class EventScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val watched = mutableListOf<Boolean>()
+
     private val description = """
         The development of the **marine regulator clock** helped answer the eternal question _where am I?_
 
@@ -268,6 +270,24 @@ class EventScreenTest {
         composeRule.onNodeWithText("Watch later").assertIsOff().performClick()
         assertEquals(listOf(PickState.Going, PickState.Maybe, PickState.WatchLater), picked)
     }
+
+    @Test
+    fun eventScreen_watched_isAToggleBesideTheRecording() {
+        var uiState by mutableStateOf<EventUiState>(content.copy(media = MediaState.Recorded("https://media.ccc.de/v/40c3-talk"), isWatched = false))
+        composeRule.setContent { Screen(uiState) }
+
+        composeRule.onNodeWithText("Watch recording").assertExists()
+        composeRule.onNodeWithText("Watched").assertIsOff().assertHeightIsAtLeast(48.dp).performClick()
+        uiState = content.copy(media = MediaState.RecordingPending, isWatched = true)
+        composeRule.onNodeWithText("Watched").assertIsOn().performClick()
+        assertEquals(listOf(true, false), watched)
+
+        uiState = content
+        composeRule.onNodeWithText("Watched").assertDoesNotExist()
+    }
+
+    @Test
+    fun eventScreen_watched() = capture(content.copy(media = MediaState.Recorded("https://media.ccc.de/v/40c3-talk"), isWatched = true))
 
     @Test
     fun uiState_notRecorded_hidesWatchLater() {
@@ -487,6 +507,6 @@ class EventScreenTest {
         onBack: (() -> Unit)? = {},
         onRetry: () -> Unit = {},
     ) = TaktfahrplanTheme {
-        EventScreen(uiState, onRetry, onPick, onUndo, onChangeShown = {}, onOpenSession, onShare, onBack)
+        EventScreen(uiState, onRetry, onPick, onSetWatched = { watched += it }, onUndo, onChangeShown = {}, onOpenSession, onShare, onBack)
     }
 }

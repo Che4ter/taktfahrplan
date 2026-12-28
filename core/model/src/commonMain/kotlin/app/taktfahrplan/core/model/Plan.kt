@@ -31,6 +31,8 @@ public data class PlannedSession(
     val place: String?,
     /** Its ID before the host deleted that one and left or entered this one, or `null` if that never happened. */
     val previousId: SessionId? = null,
+    /** Whether the visitor has seen it, in the room or from elsewhere. */
+    val isWatched: Boolean = false,
 )
 
 /** Everything the visitor has decided. */

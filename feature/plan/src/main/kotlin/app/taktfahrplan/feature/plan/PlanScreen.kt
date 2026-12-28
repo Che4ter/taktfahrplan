@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,7 @@ internal fun PlanScreen(
     onRetry: () -> Unit,
     onSelectDay: (CongressDay) -> Unit,
     onSetPick: (Session, PickState?) -> Unit,
+    onSetWatched: (SessionId, Boolean) -> Unit,
     onTurnDown: (Session) -> Unit,
     onGestureKnown: () -> Unit,
     onRemovePick: (SessionId) -> Unit,
@@ -95,6 +97,7 @@ internal fun PlanScreen(
     val listStates = CongressDay.entries.associateWith { day -> key(day) { rememberLazyListState() } }
     val watchLaterState = rememberLazyListState()
     var showsWatchLater by rememberSaveable { mutableStateOf(false) }
+    var showsWatched by rememberSaveable { mutableStateOf(true) }
     var openGap by rememberSaveable { mutableStateOf<String?>(null) }
     var openOwnEntry by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -123,7 +126,7 @@ internal fun PlanScreen(
                             onSelectDay(it)
                         },
                         plannedDays = content.plannedDays,
-                        watchLaterCount = content.watchLater.size,
+                        watchLaterCount = content.watchLater.count { !it.isWatched },
                         onShowWatchLater = { showsWatchLater = true },
                     )
                 }
@@ -152,7 +155,10 @@ internal fun PlanScreen(
                     content = content,
                     listState = watchLaterState,
                     onRetry = onRetry,
+                    showsWatched = showsWatched,
+                    onShowWatched = { showsWatched = it },
                     onSetPick = onSetPick,
+                    onSetWatched = onSetWatched,
                     onTurnDown = onTurnDown,
                     onGestureKnown = onGestureKnown,
                     onChangesSeen = onChangesSeen,
@@ -311,20 +317,38 @@ private fun Day(
 
 private val ListPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp)
 
-/** What to watch later, from all days. */
+/** What to watch later, from all days, and below it what the visitor has watched. */
 @Composable
 private fun WatchLater(
     content: PlanUiState.Content,
     listState: LazyListState,
+    showsWatched: Boolean,
+    onShowWatched: (Boolean) -> Unit,
     onRetry: () -> Unit,
     onSetPick: (Session, PickState?) -> Unit,
+    onSetWatched: (SessionId, Boolean) -> Unit,
     onTurnDown: (Session) -> Unit,
     onGestureKnown: () -> Unit,
     onChangesSeen: (List<UnseenChange>) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val (watched, open) = content.watchLater.partition { it.isWatched }
+    KeepPlaceWhenWatched(listState, watched.mapTo(HashSet()) { it.event.session.id })
     LazyColumn(modifier.fillMaxSize(), listState, ListPadding) {
+        fun rows(events: List<WatchLaterEvent>) =
+            items(events, key = { it.event.session.id.value }, contentType = { "event" }) { event ->
+                WatchLaterRow(
+                    item = event,
+                    colorMode = content.colorMode,
+                    onOpenSession = onOpenSession,
+                    onSetPick = onSetPick,
+                    onSetWatched = onSetWatched,
+                    onTurnDown = onTurnDown,
+                    onGestureKnown = onGestureKnown,
+                    modifier = Modifier.animateItem().padding(bottom = 3.dp),
+                )
+            }
         if (content.changes.isNotEmpty()) {
             item(key = "changes", contentType = "changes") {
                 PlanChanges(content.changes, onOpenSession, onChangesSeen, Modifier.padding(bottom = 12.dp))
@@ -337,17 +361,31 @@ private fun WatchLater(
                 }
             }
         }
-        items(content.watchLater, key = { it.event.session.id.value }, contentType = { "event" }) { event ->
-            WatchLaterRow(
-                item = event,
-                colorMode = content.colorMode,
-                onOpenSession = onOpenSession,
-                onSetPick = onSetPick,
-                onTurnDown = onTurnDown,
-                onGestureKnown = onGestureKnown,
-                modifier = Modifier.animateItem().padding(bottom = 3.dp),
-            )
+        rows(open)
+        if (watched.isNotEmpty()) {
+            item(key = "watched", contentType = "title") {
+                WatchedTitle(watched.size, showsWatched, onShowWatched, Modifier.animateItem())
+            }
+            if (showsWatched) rows(watched)
         }
+    }
+}
+
+/**
+ * A list follows its first visible row. If that is the one that moves to or from the [watched] ones, the list would jump
+ * there with it, so it stays where it is instead. At the very top it also stays, to show a row that comes back above.
+ */
+@Composable
+private fun KeepPlaceWhenWatched(listState: LazyListState, watched: Set<SessionId>) {
+    val shown = remember { arrayOf(watched) }
+    SideEffect {
+        val moved = (shown[0] - watched) + (watched - shown[0])
+        shown[0] = watched
+        if (moved.isEmpty()) return@SideEffect
+        val index = listState.firstVisibleItemIndex
+        val offset = listState.firstVisibleItemScrollOffset
+        val first = listState.layoutInfo.visibleItemsInfo.find { it.index == index }?.key
+        if (index == 0 && offset == 0 || moved.any { it.value == first }) listState.requestScrollToItem(index, offset)
     }
 }
 
@@ -415,6 +453,7 @@ internal fun EventRow(
     onGestureKnown: () -> Unit,
     modifier: Modifier = Modifier,
     outlinesPick: Boolean = true,
+    isDone: Boolean = false,
     lead: @Composable (() -> Unit)? = null,
 ) {
     val session = event.session
@@ -434,6 +473,7 @@ internal fun EventRow(
             repeatHint = null,
             cancelled = session.cancelled,
             change = event.change,
+            isDone = isDone,
         ),
         onClick = onClick,
         onPick = { onSetPick(PickState.Going) },

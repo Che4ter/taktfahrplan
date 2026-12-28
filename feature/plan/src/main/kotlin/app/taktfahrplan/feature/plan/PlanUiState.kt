@@ -63,7 +63,13 @@ internal data class PlannedEvent(
 )
 
 /** An event of the plan and how it can be watched. */
-internal data class WatchLaterEvent(val event: PlannedEvent, val media: MediaState)
+internal data class WatchLaterEvent(
+    val event: PlannedEvent,
+    val media: MediaState,
+    val isWatched: Boolean = false,
+    /** Whether it can be marked, or the mark taken off. */
+    val canBeWatched: Boolean = true,
+)
 
 /** One row of the timeline. */
 internal sealed interface PlanRow {

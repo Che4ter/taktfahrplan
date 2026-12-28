@@ -37,6 +37,7 @@
     </plurals>
     <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
     <string name="plan_watch_later_empty">Qui non c’è ancora nulla. Ci arrivano gli eventi che segni con «Da rivedere» e quelli del tuo piano appena c’è una registrazione.</string>
+    <string name="plan_watched_title">Visti (%1$d)</string>
     <string name="plan_empty_day">Per questo giorno non c’è ancora nulla in piano. Con «Pianifica» passi in rassegna gli eventi uno per uno.</string>
     <string name="plan_empty_past">Per questo giorno non c’è nulla in piano.</string>
     <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
@@ -93,6 +94,8 @@ public data class SessionRowState(
     val turnedDown: Boolean = false,
     /** What the visitor does not know yet about their plan. */
     val change: UnseenChange? = null,
+    /** Whether the row steps back behind the others, because the visitor is done with the session. */
+    val isDone: Boolean = false,
 )
 
 private fun SessionRowState.toMenuState() =
@@ -173,7 +176,8 @@ private fun RowSurface(
     Surface(
         modifier = Modifier.fillMaxWidth().then(dashes),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.run { if (state.isDone) surface else surfaceContainer },
+        contentColor = MaterialTheme.colorScheme.run { if (state.isDone) onSurfaceVariant else onSurface },
         border = BorderStroke(2.dp, yellow).takeIf { outlined == PickState.Going || outlined == PickState.Maybe },
     ) {
         Column {
@@ -276,7 +280,7 @@ private fun SessionTexts(state: SessionRowState, lead: @Composable (() -> Unit)?
             )
         }
         if (state.speakers != null) {
-            Detail(state.speakers, color = MaterialTheme.colorScheme.onSurface, weight = FontWeight.Medium)
+            Detail(state.speakers, color = LocalContentColor.current, weight = FontWeight.Medium)
         }
         lead?.invoke()
         TimeAndPlace(state)

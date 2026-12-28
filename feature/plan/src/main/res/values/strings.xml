@@ -32,6 +32,8 @@
     </plurals>
     <!-- The first one is shown above a button named Plan, the second one when the day has nothing left to choose. -->
     <string name="plan_watch_later_empty">Nothing here yet. Events you mark with “Watch later” come here, and planned ones as soon as there is a recording.</string>
+    <!-- Title above the events that are marked as watched, with their number. A tap folds them -->
+    <string name="plan_watched_title">Watched (%1$d)</string>
     <string name="plan_empty_day">Nothing planned for this day yet. “Plan” takes you through the events one by one.</string>
     <string name="plan_empty_past">Nothing planned for this day.</string>
     <!-- The button that shares the events of the day as a text, and the first line of that text with a date such as Sunday, December 27 -->

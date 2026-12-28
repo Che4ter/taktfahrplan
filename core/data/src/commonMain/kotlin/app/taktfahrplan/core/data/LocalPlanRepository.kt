@@ -119,22 +119,26 @@ internal class LocalPlanRepository(
         val before = dao.read().toPlan()
         val wanted = runCatching { next(before.decisions()) }.getOrElse { return Result.failure(it) }
         if (wanted == before.decisions()) return Result.success(PlanChange(before, before))
-        storePicks(before, wanted.picks, known)
+        storePicks(before, wanted, known)
         storeOwn(before.own, wanted.own)
         storeDismissed(before.dismissed, wanted.dismissed)
         return Result.success(PlanChange(before, dao.read().toPlan()))
     }
 
-    private suspend fun storePicks(before: Plan, wanted: Map<SessionId, PickState>, known: Collection<PlannedSession>) {
-        dao.deletePicks((before.picks.keys - wanted.keys).map { it.value })
-        val changed = wanted.filter { (id, state) -> before.picks[id]?.state != state }
+    private suspend fun storePicks(before: Plan, wanted: PlanDecisions, known: Collection<PlannedSession>) {
+        dao.deletePicks((before.picks.keys - wanted.picks.keys).map { it.value })
+        val changed = wanted.picks.filter { (id, state) ->
+            before.picks[id].let { it?.state != state || it.isWatched != (id in wanted.watched) }
+        }
         if (changed.isEmpty()) return
         val copies = fromSchedule { copiesOf(changed.keys.map { it.value }) }
         val current = copies.getOrDefault(emptyList()).associateBy { it.id }
         val remembered = known.associateBy { it.id } + before.picks
         val picks = changed.mapNotNull { (id, state) ->
             val previousId = remembered[id]?.previousId?.value
-            current[id.value]?.toPick(state, previousId) ?: remembered[id]?.copy(state = state)?.toEntity()
+            val isWatched = id in wanted.watched
+            current[id.value]?.toPick(state, previousId, isWatched)
+                ?: remembered[id]?.copy(state = state, isWatched = isWatched)?.toEntity()
         }
         // Without the schedule nobody knows what the others are.
         if (picks.size < changed.size) copies.exceptionOrNull()?.let { throw it }
@@ -171,11 +175,11 @@ private fun PlanRows.toPlan() = Plan(
 )
 
 internal fun PickEntity.toPlannedSession() =
-    PlannedSession(SessionId(id), state, title, startTime, endTime, place, previousId?.let(::SessionId))
+    PlannedSession(SessionId(id), state, title, startTime, endTime, place, previousId?.let(::SessionId), isWatched)
 
-internal fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place, previousId?.value)
+internal fun PlannedSession.toEntity() = PickEntity(id.value, state, title, start, end, place, previousId?.value, isWatched)
 
-private fun SessionCopy.toPick(state: PickState, previousId: String?) =
-    PickEntity(id, state, title, startTime, endTime, place, previousId)
+private fun SessionCopy.toPick(state: PickState, previousId: String?, isWatched: Boolean) =
+    PickEntity(id, state, title, startTime, endTime, place, previousId, isWatched)
 
 private fun PlanItem.Own.toEntity() = OwnItemEntity(id, title, start, end, roomId?.value)

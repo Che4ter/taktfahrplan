@@ -102,8 +102,13 @@
     <string name="stream_watch">Watch stream</string>
     <string name="stream_from">Stream from %1$s</string>
     <string name="recording_watch">Watch recording</string>
+    <!-- Short forms of the two buttons above, for a list with a second button beside them -->
+    <string name="stream" translatable="false">Stream</string>
+    <string name="recording">Recording</string>
     <!-- The session is over and will have a recording, but it is not out yet -->
     <string name="recording_pending">Recording to follow</string>
+    <!-- Button that marks an event as seen, in the room or as a recording. -->
+    <string name="watched">Watched</string>
     <!-- Shown for a few seconds, usually because the device has no browser -->
     <string name="no_app_for_link">No app can open this link</string>
     <!-- Opens a map in another app with the way to where an event takes place. As short as possible. -->
@@ -127,6 +132,8 @@
     <string name="plan_shown_again">Shown again</string>
     <string name="plan_own_saved">Entry saved</string>
     <string name="plan_own_deleted">Entry deleted</string>
+    <string name="plan_watched">Marked as watched</string>
+    <string name="plan_not_watched">No longer marked as watched</string>
     <!-- Shown instead when the device could not store the change, for example because it is full -->
     <string name="pick_not_saved">Could not be saved</string>
     <string name="undo">Undo</string>

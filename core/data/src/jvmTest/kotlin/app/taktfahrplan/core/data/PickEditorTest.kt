@@ -12,6 +12,7 @@ import app.taktfahrplan.core.testing.FakeScheduleRepository
 import app.taktfahrplan.core.testing.congressSessions
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.core.testing.setWatched
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -123,6 +124,56 @@ class PickEditorTest {
 
         assertEquals(PickState.Maybe, stateOf(talk.id))
         assertNull(editor.lastChange.first())
+    }
+
+    @Test
+    fun setWatched_plannedSession_canBeUndone() = runTest {
+        repository.setPick(talk.id, PickState.WatchLater)
+
+        assertTrue(editor.setWatched(talk.id, true))
+        assertEquals(true, repository.plan.first().picks.getValue(talk.id).isWatched)
+        assertEquals(PlanEdit.Watched, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+
+        editor.undo()
+        assertEquals(false, repository.plan.first().picks.getValue(talk.id).isWatched)
+
+        repository.setWatched(talk.id, true)
+        editor.setWatched(talk.id, false)
+        assertEquals(PlanEdit.NotWatched, assertIs<PickChange.Edited>(editor.lastChange.first()).edit)
+        editor.undo()
+        assertEquals(PickState.WatchLater to true, repository.plan.first().picks.getValue(talk.id).run { state to isWatched })
+    }
+
+    @Test
+    fun setWatched_notPlanned_changesNothing() = runTest {
+        assertFalse(editor.setWatched(talk.id, true))
+
+        assertEquals(emptyMap(), repository.plan.first().picks)
+        assertNull(editor.lastChange.first())
+    }
+
+    @Test
+    fun undo_removedPickThatWasWatched_bringsBackBoth() = runTest {
+        repository.setPick(talk.id, PickState.Going)
+        repository.setWatched(talk.id, true)
+
+        editor.remove(talk.id)
+        assertEquals(emptySet(), repository.plan.first().decisions().watched)
+        editor.undo()
+
+        assertEquals(PickState.Going to true, repository.plan.first().picks.getValue(talk.id).run { state to isWatched })
+    }
+
+    @Test
+    fun undo_markOfASessionRemovedElsewhere_leavesItOut() = runTest {
+        repository.setPick(talk.id, PickState.Going)
+        repository.setWatched(talk.id, true)
+        editor.setWatched(talk.id, false)
+        repository.setPick(talk.id, null)
+
+        editor.undo()
+
+        assertEquals(PlanDecisions(emptyMap(), emptyList(), emptySet()), repository.plan.first().decisions())
     }
 
     @Test

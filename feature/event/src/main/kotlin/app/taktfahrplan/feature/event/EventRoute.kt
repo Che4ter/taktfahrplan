@@ -27,6 +27,7 @@ fun EventRoute(
         uiState = uiState,
         onRetry = viewModel::retry,
         onPick = viewModel::togglePick,
+        onSetWatched = viewModel::setWatched,
         onUndo = viewModel::undo,
         onChangeShown = viewModel::onChangeShown,
         onOpenSession = onOpenSession,

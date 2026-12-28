@@ -17,12 +17,18 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.Locales
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -52,6 +58,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextLayoutResult
 import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.data.Outlook
@@ -273,6 +281,115 @@ class PlanScreenTest {
     @Test
     @Config(qualifiers = "de-w320dp-h700dp-320dpi", fontScale = 2f)
     fun planScreen_watchLater_smallPhoneFontScale200() = capture(content) { showWatchLater("Nachschauen") }
+
+    /** Two that are watched and one that waits for its recording. */
+    private val watched = contentOf(picks + (fits to PickState.WatchLater), listOf(dinner)).run {
+        val early = WatchLaterEvent(PlannedEvent(yogaTomorrow, fork, PickState.WatchLater), MediaState.RecordingPending, isWatched = true)
+        copy(watchLater = watchLater.map { if (it.event.session.id == over.id) it.copy(isWatched = true) else it } + early)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-420dpi")
+    fun planScreen_watched_german() = capture(watched) { showWatchLater("Nachschauen") }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h1800dp-night-420dpi", fontScale = 2f)
+    fun planScreen_watched_fontScale200_dark() = capture(watched) { showWatchLater("Nachschauen") }
+
+    @Test
+    fun planScreen_watchedButton_marksOnlyWhatHasBegun() {
+        show(content)
+        showWatchLater()
+
+        composeRule.onNodeWithContentDescription("Watched, ${later.title}").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Watched, ${over.title}").assertIsOff().assertHeightIsAtLeast(48.dp).performClick()
+
+        assertEquals(listOf<Any?>(over.id to true), events)
+    }
+
+    @Test
+    fun planScreen_watched_isBelowTheOthersAndNotCounted() {
+        show(watched)
+        showWatchLater()
+
+        composeRule.onNodeWithContentDescription("Watch later, 2 events").assertIsSelected()
+        fun top(text: String) = composeRule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top(later.title) < top("Watched (2)"))
+        assertTrue(top("Watched (2)") < top(over.title))
+        composeRule.onNodeWithContentDescription("Watch recording, ${over.title}").assertExists()
+
+        composeRule.onNodeWithContentDescription("Watched, ${over.title}").assertIsOn().performClick()
+        assertEquals(listOf<Any?>(over.id to false), events)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h2000dp-420dpi")
+    fun planScreen_watchLaterButtons_areInOneLineInEveryLanguage() {
+        var language by mutableStateOf("en")
+        var state by mutableStateOf<MediaState>(MediaState.None)
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList(language))) {
+                Screen(content.copy(watchLater = content.watchLater.map { it.copy(media = state) }))
+            }
+        }
+        composeRule.onNodeWithContentDescription("Watch later, 2 events").performClick()
+
+        val states = listOf(MediaState.Recorded("https://media.ccc.de/v/40c3-over"), MediaState.Live("https://streaming.media.ccc.de/40c3/fork"))
+        for ((it, media) in listOf("en", "de", "es", "fr", "it", "nl", "pl").flatMap { states.map { state -> it to state } }) {
+            language = it
+            state = media
+            composeRule.waitForIdle()
+            val tops = composeRule.onAllNodes(hasContentDescription(", ${over.title}", substring = true))
+                .fetchSemanticsNodes().map { node -> node.boundsInRoot.top }
+            assertEquals("$it $media $tops", 2 to 1, tops.size to tops.distinct().size)
+        }
+    }
+
+    /** The first row on the screen moves to the end and back, and the list does not go there with it. */
+    @Test
+    @Config(qualifiers = "w411dp-h700dp-420dpi")
+    fun planScreen_firstRowWatchedAndUndone_listStaysInPlace() {
+        val sessions = (10..29).map { talk("t$it", "27T09:00", "27T10:00", "Talk $it") }
+        fun state(vararg watched: Int) = content.copy(
+            watchLater = sessions.mapIndexed { index, it ->
+                WatchLaterEvent(PlannedEvent(it, fork, PickState.WatchLater), MediaState.RecordingPending, isWatched = index in watched)
+            },
+            changes = emptyList(),
+        )
+        var uiState by mutableStateOf<PlanUiState>(state())
+        composeRule.setContent { Screen(uiState) }
+        composeRule.onNodeWithContentDescription("Watch later, 20 events").performClick()
+        fun top(title: String) = composeRule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.top
+        val first = top("Talk 10")
+
+        uiState = state(0)
+        composeRule.waitForIdle()
+        assertEquals(first, top("Talk 11"), 1f)
+
+        uiState = state()
+        composeRule.waitForIdle()
+        assertEquals(first, top("Talk 10"), 1f)
+
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+        val scrolled = top("Talk 15")
+        uiState = state(5)
+        composeRule.waitForIdle()
+        assertEquals(scrolled, top("Talk 16"), 1f)
+    }
+
+    @Test
+    fun planScreen_watchedTitle_foldsAndOpens() {
+        show(watched)
+        showWatchLater()
+        val title = composeRule.onNodeWithText("Watched (2)")
+
+        title.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse)).performClick()
+        composeRule.onNodeWithText(over.title).assertDoesNotExist()
+        composeRule.onNodeWithText(later.title).assertExists()
+
+        title.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).performClick()
+        composeRule.onNodeWithText(over.title).assertExists()
+    }
 
     /** The lecture was earlier and in another room, and one entry is cancelled. */
     private val changed = run {
@@ -815,6 +932,7 @@ class PlanScreenTest {
             onRetry = { events += "retry" },
             onSelectDay = events::add,
             onSetPick = { session, pick -> events += session to pick },
+            onSetWatched = { id, isWatched -> events += id to isWatched },
             onTurnDown = events::add,
             onGestureKnown = { timesKnown++ },
             onRemovePick = events::add,

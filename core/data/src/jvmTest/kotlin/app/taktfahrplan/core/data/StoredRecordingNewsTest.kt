@@ -7,6 +7,7 @@ import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.core.testing.setWatched
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -108,6 +109,17 @@ class StoredRecordingNewsTest {
 
         clock.advanceBy(1.days)
         assertEquals(listOf("a"), app.take())
+    }
+
+    @Test
+    fun tellNew_sessionThatIsWatched_isNoNews() = runTest {
+        val app = app()
+        app.release()
+        app.plan.setWatched(SessionId("a"), true)
+
+        app.release("a", "b")
+
+        assertEquals(listOf("b"), app.take())
     }
 
     @Test

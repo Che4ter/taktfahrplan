@@ -23,7 +23,8 @@ private val toldAtKey = longPreferencesKey("recordings_told_at")
 /** Recordings of the plan that have come out since the visitor last heard of any. */
 public interface RecordingNews {
     /**
-     * Calls [show] with the planned sessions that have a recording now, ordered by start, if there are any.
+     * Calls [show] with the planned sessions that have a recording now and are not watched yet, ordered by start, if there
+     * are any.
      *
      * It does so at most once a day in Berlin, and what comes out later that day has to wait. They count as told only
      * afterwards. So if the process ends in between, they are shown twice rather than never. Of several calls at the same
@@ -50,7 +51,7 @@ internal class StoredRecordingNews(
         val picks = storage { planDao.picks() }.map { it.toPlannedSession() }
         val preferences = read()
         val untold = preferences[untoldKey].orEmpty()
-        val planned = picks.filter { it.id.value in untold }.sortedWith(compareBy({ it.start }, { it.id.value }))
+        val planned = picks.filter { it.id.value in untold && !it.isWatched }.sortedWith(compareBy({ it.start }, { it.id.value }))
         val now = clock.now()
         val lastTold = preferences[toldAtKey]?.let(Instant::fromEpochMilliseconds)
         val isDue = planned.isNotEmpty() && lastTold?.berlinDate() != now.berlinDate()

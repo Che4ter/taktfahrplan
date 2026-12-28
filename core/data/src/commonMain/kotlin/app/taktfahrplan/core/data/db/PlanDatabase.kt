@@ -1,6 +1,7 @@
 package app.taktfahrplan.core.data.db
 
 import androidx.room3.AutoMigration
+import androidx.room3.ColumnInfo
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.ConstructedBy
 import androidx.room3.Dao
@@ -38,6 +39,7 @@ internal data class PickEntity(
     val place: String?,
     /** See `PlannedSession.previousId`. */
     val previousId: String? = null,
+    @ColumnInfo(defaultValue = "0") val isWatched: Boolean = false,
 )
 
 @Entity(tableName = "own_item")
@@ -118,7 +120,7 @@ internal interface PlanDao {
 @Database(
     entities = [PickEntity::class, OwnItemEntity::class, DismissedEntity::class],
     version = PlanDatabase.VERSION,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4)],
 )
 @ColumnTypeConverters(Converters::class)
 @ConstructedBy(PlanDatabaseConstructor::class)
@@ -127,7 +129,7 @@ internal abstract class PlanDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "plan.db"
-        const val VERSION = 3
+        const val VERSION = 4
         val tables = arrayOf("pick", "own_item", "dismissed")
     }
 }

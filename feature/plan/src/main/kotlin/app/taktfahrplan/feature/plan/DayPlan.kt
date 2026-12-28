@@ -4,7 +4,6 @@ import app.taktfahrplan.core.data.Moment
 import app.taktfahrplan.core.model.CongressDay
 import app.taktfahrplan.core.model.Hall
 import app.taktfahrplan.core.model.Media
-import app.taktfahrplan.core.model.MediaState
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Plan
 import app.taktfahrplan.core.model.PlanItem
@@ -16,11 +15,13 @@ import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.TimelineEntry
 import app.taktfahrplan.core.model.UnseenChange
 import app.taktfahrplan.core.model.buildTimeline
+import app.taktfahrplan.core.model.canBeWatched
 import app.taktfahrplan.core.model.canOnlyBeSeenLive
 import app.taktfahrplan.core.model.congressDayOf
 import app.taktfahrplan.core.model.departureAt
 import app.taktfahrplan.core.model.end
 import app.taktfahrplan.core.model.hasPlace
+import app.taktfahrplan.core.model.isToWatch
 import app.taktfahrplan.core.model.nearestCongressDay
 import app.taktfahrplan.core.model.roomId
 import app.taktfahrplan.core.model.start
@@ -170,11 +171,13 @@ internal fun watchLaterOf(
 ): List<WatchLaterEvent> = sessions
     .filter { it.id in plan.picks }
     .sortedWith(bySchedule)
-    .map {
-        val event = PlannedEvent(it, rooms[it.roomId], plan.picks[it.id]?.state, changes[it.id])
-        WatchLaterEvent(event, media.stateOf(it, now))
+    .mapNotNull {
+        val pick = plan.picks.getValue(it.id)
+        val state = media.stateOf(it, now)
+        if (!pick.state.isToWatch(state)) return@mapNotNull null
+        val event = PlannedEvent(it, rooms[it.roomId], pick.state, changes[it.id])
+        WatchLaterEvent(event, state, pick.isWatched, pick.canBeWatched(it, state, now))
     }
-    .filter { it.event.pick == PickState.WatchLater || it.media is MediaState.Recorded }
 
 private val HALF_HOUR = 30.minutes
 private val EVENING = 12.hours

@@ -86,13 +86,13 @@ public class BackgroundSync(
         else -> scheduleSync.syncIfOutdated(currentForLonger)
     }
 
-    /** Whether a recording of the plan is still to come. Without one the server has nothing new to say. */
+    /** Whether a recording of the plan that is not watched yet is still to come. Without one the server has nothing new to say. */
     private suspend fun isWaitingForRecording(): Boolean {
         val picks = planRepository.plan.first().picks
         val media = mediaRepository.media.first()
         val now = clock.now()
         return scheduleRepository.sessions.first().any {
-            it.id in picks && media.stateOf(it, now) == MediaState.RecordingPending
+            picks[it.id]?.isWatched == false && media.stateOf(it, now) == MediaState.RecordingPending
         }
     }
 }

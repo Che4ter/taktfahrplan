@@ -51,6 +51,10 @@ public class PickEditor(private val repository: PlanRepository) {
     /** Removes the session with this [id] from the plan. */
     public suspend fun remove(id: SessionId): Boolean = changePick(id) { it.withPick(id, null) }
 
+    /** Marks the planned session with this [id] as watched, or takes the mark off. */
+    public suspend fun setWatched(id: SessionId, isWatched: Boolean): Boolean =
+        edit(if (isWatched) PlanEdit.Watched else PlanEdit.NotWatched) { it.withWatched(id, isWatched) }
+
     /** Turns down all sessions with this [repeatKey]. The ones already picked stay in the plan. */
     public suspend fun dismiss(repeatKey: String): Boolean = edit(PlanEdit.Dismissed) { it.withDismissed(repeatKey) }
 

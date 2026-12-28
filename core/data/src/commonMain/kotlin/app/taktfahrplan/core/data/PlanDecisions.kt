@@ -12,10 +12,19 @@ public data class PlanDecisions(
     val own: List<PlanItem.Own>,
     /** Repeat keys of the sessions the visitor turned down. */
     val dismissed: Set<String>,
+    /** The [picks] that the visitor has seen. */
+    val watched: Set<SessionId> = emptySet(),
 ) {
     /** With the session with this [id] as [state], or without it if that is `null`. */
     public fun withPick(id: SessionId, state: PickState?): PlanDecisions =
-        copy(picks = if (state == null) picks - id else picks + (id to state))
+        if (state == null) copy(picks = picks - id, watched = watched - id) else copy(picks = picks + (id to state))
+
+    /** With the session with this [id] as seen or not. Without an effect if it is not picked. */
+    public fun withWatched(id: SessionId, isWatched: Boolean): PlanDecisions = when {
+        id !in picks -> this
+        isWatched -> copy(watched = watched + id)
+        else -> copy(watched = watched - id)
+    }
 
     /** With [session] as [state]. If the visitor had turned it down, it and its repeats are shown again. */
     public fun withPick(session: Session, state: PickState): PlanDecisions =
@@ -44,7 +53,12 @@ public data class PlanDecisions(
 }
 
 /** What the visitor decided in this plan. */
-public fun Plan.decisions(): PlanDecisions = PlanDecisions(picks.mapValues { it.value.state }, own, dismissed)
+public fun Plan.decisions(): PlanDecisions = PlanDecisions(
+    picks = picks.mapValues { it.value.state },
+    own = own,
+    dismissed = dismissed,
+    watched = picks.values.filter { it.isWatched }.mapTo(HashSet()) { it.id },
+)
 
 /** The plan right [before] and right [after] one change, with nothing in between. */
 public data class PlanChange(val before: Plan, val after: Plan) {
@@ -56,10 +70,13 @@ public data class PlanChange(val before: Plan, val after: Plan) {
     public fun undoneIn(current: PlanDecisions): PlanDecisions {
         val old = before.decisions()
         val new = after.decisions()
+        val picks = current.picks.takingBack(old.picks, new.picks)
+        val watched = current.watched - (new.watched - old.watched) + (old.watched - new.watched)
         return PlanDecisions(
-            picks = current.picks.takingBack(old.picks, new.picks),
+            picks = picks,
             own = current.own.byId().takingBack(old.own.byId(), new.own.byId()).values.toList(),
             dismissed = current.dismissed - (new.dismissed - old.dismissed) + (old.dismissed - new.dismissed),
+            watched = watched intersect picks.keys,
         )
     }
 

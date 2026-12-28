@@ -89,9 +89,11 @@ import app.taktfahrplan.core.ui.PickReport
 import app.taktfahrplan.core.ui.PickSnackbarHost
 import app.taktfahrplan.core.ui.ScheduleLoading
 import app.taktfahrplan.core.ui.SessionColors
+import app.taktfahrplan.core.ui.WatchedButton
 import app.taktfahrplan.core.ui.WayButton
 import app.taktfahrplan.core.ui.changeText
 import app.taktfahrplan.core.ui.formatTime
+import app.taktfahrplan.core.ui.hasButton
 import app.taktfahrplan.core.ui.inLanguage
 import app.taktfahrplan.core.ui.isHubUrl
 import app.taktfahrplan.core.ui.kindName
@@ -118,6 +120,7 @@ internal fun EventScreen(
     uiState: EventUiState,
     onRetry: () -> Unit,
     onPick: (PickState) -> Unit,
+    onSetWatched: (Boolean) -> Unit,
     onUndo: () -> Unit,
     onChangeShown: (PickChange) -> Unit,
     onOpenSession: (SessionId) -> Unit,
@@ -150,7 +153,7 @@ internal fun EventScreen(
                 }
                 EventUiState.NotFound -> NotFound(below.height(SheetNoticeHeight))
                 is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                    EventContent(uiState, sides, onOpenSession, below.verticalScroll(scrollState), isInSheet = true)
+                    EventContent(uiState, sides, onSetWatched, onOpenSession, below.verticalScroll(scrollState), isInSheet = true)
                 }
             }
         }
@@ -169,7 +172,10 @@ internal fun EventScreen(
             }
             EventUiState.NotFound -> NotFound(Modifier.fillMaxSize().padding(padding))
             is EventUiState.Content -> CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                EventContent(uiState, padding, onOpenSession, Modifier.fillMaxSize().padding(VerticalPadding(padding)).verticalScroll(scrollState))
+                EventContent(
+                    uiState, padding, onSetWatched, onOpenSession,
+                    Modifier.fillMaxSize().padding(VerticalPadding(padding)).verticalScroll(scrollState),
+                )
             }
         }
     }
@@ -275,6 +281,7 @@ private fun NotFound(modifier: Modifier = Modifier) {
 private fun EventContent(
     content: EventUiState.Content,
     padding: PaddingValues,
+    onSetWatched: (Boolean) -> Unit,
     onOpenSession: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
     isInSheet: Boolean = false,
@@ -301,7 +308,12 @@ private fun EventContent(
             modifier = Modifier.padding(sides).padding(vertical = 16.dp).widthIn(max = MaxTextWidth),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            MediaButton(content.media)
+            if (content.media.hasButton || content.isWatched != null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MediaButton(content.media)
+                    content.isWatched?.let { WatchedButton(it, onSetWatched) }
+                }
+            }
             Facts(content, onOpenSession)
             val (certain, possible) = content.overlaps
             if (certain.isNotEmpty()) {

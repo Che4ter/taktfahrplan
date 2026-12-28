@@ -91,6 +91,19 @@ public fun Media.stateOf(session: Session, now: Instant): MediaState {
     }
 }
 
+/** Whether a session with this pick is among what to watch later. */
+public fun PickState?.isToWatch(media: MediaState): Boolean =
+    this == PickState.WatchLater || this != null && media is MediaState.Recorded
+
+/**
+ * Whether the visitor can mark [session] as watched at [now], or take the mark off again. Before it begins there is nothing
+ * to have seen, nor if it was cancelled and there is no recording either.
+ */
+public fun PlannedSession.canBeWatched(session: Session, media: MediaState, now: Instant): Boolean {
+    val tookPlace = session.start <= now && (!session.cancelled || media is MediaState.Recorded)
+    return state.isToWatch(media) && (isWatched || tookPlace)
+}
+
 /** The page of the stream from [room], whatever it shows at [now], or `null` if there is none. */
 public fun Media.streamOf(room: RoomId, now: Instant): String? =
     streams[room]?.takeIf { it.isStreaming || !isFresh(now) }?.url

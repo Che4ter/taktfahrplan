@@ -157,6 +157,8 @@ private fun messageOf(change: PickChange): Int = when (change) {
         PlanEdit.ShownAgain -> R.string.plan_shown_again
         PlanEdit.OwnSaved -> R.string.plan_own_saved
         PlanEdit.OwnDeleted -> R.string.plan_own_deleted
+        PlanEdit.Watched -> R.string.plan_watched
+        PlanEdit.NotWatched -> R.string.plan_not_watched
     }
     is PickChange.Saved -> when (change.state) {
         PickState.Going -> R.string.pick_changed_going

@@ -17,6 +17,7 @@ import app.taktfahrplan.core.model.SessionId
 import app.taktfahrplan.core.testing.dismiss
 import app.taktfahrplan.core.testing.saveOwn
 import app.taktfahrplan.core.testing.setPick
+import app.taktfahrplan.core.testing.setWatched
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -62,6 +63,7 @@ class DatabaseFileTest {
         )
         val plan = LocalPlanRepository(openPlan(file), schedule, Mutex(), backgroundScope)
         plan.setPick(session("a").id, PickState.WatchLater)
+        plan.setWatched(session("a").id, true)
         plan.dismiss("lego")
         plan.saveOwn(PlanItem.Own(0, "Dinner", noon, noon + 1.hours))
         return plan.plan.first().also { databases.close() }
@@ -74,7 +76,7 @@ class DatabaseFileTest {
 
         val reopened = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
 
-        assertEquals(1, written.picks.size)
+        assertEquals(true, written.picks.values.single().isWatched)
         assertEquals(written, reopened.plan.first())
     }
 
@@ -87,7 +89,7 @@ class DatabaseFileTest {
         val plan = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
         assertEquals(PlanState.FromNewerApp, plan.planState.first())
 
-        file.setSchemaVersion(3)
+        file.setSchemaVersion(PlanDatabase.VERSION)
 
         assertEquals(PlanState.Readable(written), plan.planState.first())
     }
@@ -131,6 +133,30 @@ class DatabaseFileTest {
         assertEquals(listOf(PlanItem.Own(7, "Shift", noon, noon + 1.hours, RoomId("room-fork"))), plan.own)
         // Without the words about the state in the brackets, and as they were where nobody knows how they were made.
         assertEquals(setOf("lego", "yoga full", "talk id", "knots", "ropes"), plan.dismissed)
+    }
+
+    /** As 0.0.6 to 0.3.3 wrote it. */
+    @Test
+    fun planDatabase_thirdVersion_keepsEverythingAndNothingIsWatched() = runTest {
+        val file = folder.root.resolve("plan.db")
+        val (start, end) = (0..1).map { (noon + it.hours).toEpochMilliseconds() }
+        BundledSQLiteDriver().open(file.path).use { database ->
+            database.createSchema("${PlanDatabase::class.qualifiedName}/3.json")
+            database.execSQL("INSERT INTO pick VALUES ('talk', 'WatchLater', 'Lessons learned', $start, $end, 'fork', 'before')")
+            database.execSQL("INSERT INTO own_item VALUES (7, 'Shift', $start, $end, 'room-fork')")
+            database.execSQL("INSERT INTO dismissed VALUES ('lego', 'Lego')")
+            database.execSQL("PRAGMA user_version = 3")
+        }
+
+        val repository = LocalPlanRepository(openPlan(file), openSchedule(folder.root.resolve("other.db")).dao(), Mutex(), backgroundScope)
+
+        val talk = PlannedSession(
+            SessionId("talk"), PickState.WatchLater, "Lessons learned", noon, noon + 1.hours, "fork", SessionId("before"), isWatched = false,
+        )
+        val shift = PlanItem.Own(7, "Shift", noon, noon + 1.hours, RoomId("room-fork"))
+        assertEquals(Plan(mapOf(talk.id to talk), listOf(shift), setOf("lego")), repository.plan.first())
+        repository.setWatched(talk.id, true)
+        assertEquals(talk.copy(isWatched = true), repository.plan.first().picks[talk.id])
     }
 
     /** As the first release created it, with two picks, one own entry and one dismissed title. */
@@ -205,7 +231,7 @@ class DatabaseFileTest {
         assertTrue(failure.isNewerPlan())
 
         databases.close()
-        file.setSchemaVersion(3)
+        file.setSchemaVersion(PlanDatabase.VERSION)
         assertEquals(1, openPlan(file).dao().read().picks.size)
     }
 

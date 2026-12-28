@@ -39,5 +39,7 @@ internal sealed interface EventUiState {
         /** When the session runs again, ordered by start. */
         val repeats: List<Session>,
         val lastChange: PickChange?,
+        /** Whether the visitor has seen the session, or `null` as long as there is nothing to mark. */
+        val isWatched: Boolean? = null,
     ) : EventUiState
 }
