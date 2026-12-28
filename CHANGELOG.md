@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4 (2026-12-28)
+
+- Calendar: a new zoom between titles and the whole day. On larger phones it shows all five main stages side by side
+- Calendar: a quick second tap on the zoom buttons counts
+
 ## 0.3.3 (2026-12-28)
 
 - Calendar: zooming out with two fingers goes on to the whole day and no longer jumps back
