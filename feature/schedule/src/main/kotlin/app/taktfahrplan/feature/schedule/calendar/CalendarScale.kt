@@ -111,15 +111,19 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
     }
 
     /** `null` if the overview or the titles already have columns of about that width, as with few columns. */
-    private fun shortTitles(width: Float, overview: Scale, titles: Scale): Scale? {
+    private fun shortTitles(pane: Float, overview: Scale, titles: Scale): Scale? {
         val column = maxOf(
-            columnShowing(width, metrics.shortTitlesColumn, PEEK_AT_SHORT_TITLES),
+            columnShowing(pane, metrics.shortTitlesColumn, PEEK_AT_SHORT_TITLES),
             metrics.surelyCard(startOfCards),
             metrics.narrowestTextColumn,
         )
         if (column <= overview.columnWidth / CLOSEST_LEVELS || column >= titles.columnWidth * CLOSEST_LEVELS) return null
-        val part = ln(column / overview.columnWidth) / ln(titles.columnWidth / overview.columnWidth)
-        return Scale(column, overview.minuteHeight * (titles.minuteHeight / overview.minuteHeight).pow(part))
+        // Where the level is about to go, it already has the scale that the zoom has without it. So nothing jumps while a hall unfolds.
+        val without = overview.columnWidth * (titles.columnWidth / overview.columnWidth).pow(ZoomLevel.ShortTitles.zoom)
+        val leaving = ((overview.columnWidth / column - LEAVES_FROM) / (LEAVES_UNTIL - LEAVES_FROM)).coerceIn(0f, 1f)
+        val width = column * (maxOf(without, column) / column).pow(leaving)
+        val part = ln(width / overview.columnWidth) / ln(titles.columnWidth / overview.columnWidth)
+        return Scale(width, overview.minuteHeight * (titles.minuteHeight / overview.minuteHeight).pow(part))
     }
 
     fun has(level: ZoomLevel): Boolean = stops.any { it.first == level }
@@ -172,6 +176,10 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
 
         /** Columns that differ by less look like the same level. */
         const val CLOSEST_LEVELS = 0.8f
+
+        /** How wide the columns of the overview are, as a share of those with short titles, while that level leaves. */
+        const val LEAVES_FROM = 0.64f
+        const val LEAVES_UNTIL = 0.7f
 
         /** A whole number of columns of about [ideal], and a bit of the next one to show that there is more. */
         fun columnShowing(width: Float, ideal: Float, peek: Float): Float =

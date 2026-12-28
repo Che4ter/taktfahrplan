@@ -31,17 +31,23 @@ internal class CalendarZoomStates(
     }
 
     companion object {
+        private const val NO_DAY = -1
+        private const val SAVED_VALUES = 6
+
         val Saver: Saver<CalendarZoomStates, Any> = listSaver(
             save = { states ->
                 val day = states.shown ?: CongressDay.Day1
-                listOf(day.ordinal) + states[day].saved() + listOfNotNull(states.today?.ordinal)
+                listOf(day.ordinal, states.today?.ordinal ?: NO_DAY) + states[day].saved()
             },
-            restore = { saved ->
-                val (day, zoom, top, left) = saved
+            restore = restore@{ saved ->
+                // An app of before the update saved something else.
+                if (saved.size != SAVED_VALUES) return@restore null
+                val (day, today) = saved
+                val (zoom, top, left, target) = saved.drop(2)
                 CalendarZoomStates(
-                    first = CalendarZoomState(zoom.toFloat(), top.toFloat(), left.toFloat()),
+                    first = CalendarZoomState(zoom.toFloat(), top.toFloat(), left.toFloat(), ZoomLevel.entries.getOrNull(target.toInt())),
                     shown = CongressDay.entries[day.toInt()],
-                    today = saved.getOrNull(4)?.let { CongressDay.entries[it.toInt()] },
+                    today = CongressDay.entries.getOrNull(today.toInt()),
                 )
             },
         )

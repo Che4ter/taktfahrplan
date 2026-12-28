@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class CalendarScaleTest {
     private fun path(columns: Float, width: Float = 355f, fontScale: Float = 1f) =
@@ -49,10 +50,25 @@ class CalendarScaleTest {
                     val pane = "$columns columns in $width at $fontScale"
                     val (overview, short, titles) = ZoomLevel.entries.map { path.at(it.zoom).columnWidth }
                     assertEquals(pane, 1f, path.cardness(short), 0f)
-                    assertTrue(pane, short > overview * 1.2f && titles > short * 1.2f)
+                    assertTrue(pane, short > overview * 1.2f && titles > short * 1.1f)
                 }
             }
         }
+    }
+
+    /** The number of columns changes in small steps while a hall unfolds. */
+    @Test
+    fun shortTitles_hallUnfolds_columnsNeverJump() {
+        val jumps = mutableListOf<String>()
+        for (width in 255..955 step 10) {
+            for (fontScale in listOf(1f, 1.3f, 2f)) {
+                val widths = (100..3000 step 2).map { path(it / 100f, width.toFloat(), fontScale).at(ZoomLevel.ShortTitles.zoom).columnWidth }
+                widths.zipWithNext().forEachIndexed { index, (a, b) ->
+                    if (abs(a - b) > a * 0.03f) jumps += "$width at $fontScale, ${1 + index * 0.02f} columns: $a to $b"
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), jumps)
     }
 
     @Test

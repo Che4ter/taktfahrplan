@@ -83,6 +83,7 @@ internal class CalendarGestures(
     suspend fun PointerInputScope.detect() = awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val stopsFling = state.motion == Motion.Scroll && (isFlingingHours || !state.isArriving)
+        state.touch()
         if (stopsFling) state.stop()
         val isSecond = lastTap?.let { isDoubleTap(it, down) } == true
         lastTap = null

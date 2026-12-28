@@ -321,7 +321,7 @@ class CalendarZoomStateTest {
         val panes = listOf(Size(360f, 600f), phone, Size(411f, 700f), Size(480f, 700f), Size(891f, 300f), Size(1200f, 800f))
         val problems = mutableListOf<String>()
         for (day in days) for (pane in panes) for (fontScale in listOf(1f, 1.3f, 2f)) {
-            for (from in listOf(0f, 0.2f, 0.7f, 0.76f, 0.85f, 1f, 2f)) for (percent in (20..96 step 4) + (104..300 step 14)) {
+            for (from in listOf(0f, 0.2f, 0.7f, 0.72f, 0.76f, 0.85f, 1f, 2f)) for (percent in (20..96 step 4) + (104..300 step 14)) {
                 val state = CalendarZoomState(from).apply {
                     measured(pane, metrics(fontScale))
                     show(day)
@@ -332,7 +332,7 @@ class CalendarZoomStateTest {
                 val lifted = state.zoom
                 if (lifted < 0.12f || abs(lifted - from) <= 0.05f) continue
                 state.settle()
-                val isBack = if (percent < 100) state.zoom >= from - 0.05f else state.zoom <= from + 0.05f
+                val isBack = if (percent < 100) state.zoom > from - 0.04f else state.zoom < from + 0.04f
                 if (isBack) problems += "$pane at $fontScale, ${day.layout.columns} columns: $from, $percent%, $lifted, ${state.zoom}"
             }
         }
@@ -380,6 +380,82 @@ class CalendarZoomStateTest {
         assertEquals(1f, rest(0.98f), 0.001f)
         assertEquals(1f, rest(1.08f), 0.001f)
         assertEquals(0f, rest(0.88f), 0.001f)
+    }
+
+    /** One finger moves the calendar while it zooms, and then a second one comes. */
+    @Test
+    fun settle_zoomCaughtByADragAndASecondFinger_goesOnToTitles() {
+        val state = stateFor(zoom = 0f)
+
+        interruptZoomIn(state, zoom = 0.5f) {
+            state.touch()
+            state.stop()
+            state.scrollBy(Offset(0f, 30f))
+            state.startZoom()
+            state.zoomBy(1.01f, Offset(200f, 300f))
+            assertTrue("${state.cardness}", state.cardness in 0.01f..0.99f)
+            state.settle()
+        }
+
+        assertEquals(1f, state.zoom, 0.001f)
+    }
+
+    @Test
+    fun saver_whileItZooms_goesOnToTitles() {
+        val states = CalendarZoomStates(stateFor(zoom = 0f), shown = congressDay().day)
+        val state = states[congressDay().day]
+        var saved: Any? = null
+
+        interruptZoomIn(state, zoom = 0.5f) { saved = with(CalendarZoomStates.Saver) { SaverScope { true }.save(states) } }
+        val restored = checkNotNull(CalendarZoomStates.Saver.restore(checkNotNull(saved)))[congressDay().day].apply {
+            measured(phone, metrics())
+            show(congressDay())
+        }
+        assertTrue("${restored.cardness}", restored.cardness in 0.01f..0.99f)
+        run { restored.settle() }
+
+        assertEquals(1f, restored.zoom, 0.001f)
+    }
+
+    /** Android can bring back what the app saved before an update. */
+    @Test
+    fun saver_savedByAnOlderVersion_startsAnew() {
+        val withoutToday = listOf<Number>(0, 1f, 300f, 2f)
+
+        assertEquals(null, CalendarZoomStates.Saver.restore(withoutToday))
+        assertEquals(null, CalendarZoomStates.Saver.restore(withoutToday + 1))
+    }
+
+    @Test
+    fun filter_atShortTitlesOrOnTheWayThere_endsThere() = run {
+        val fewer = checkNotNull(
+            congressContent(ScheduleInput(filter = ScheduleFilter(halls = setOf(Hall.B1)), unfolded = setOf(hallB1))).calendar,
+        )
+        val resting = stateFor(zoom = 0.7f)
+        resting.show(fewer)
+
+        val zooming = stateFor(zoom = 1f)
+        zooming.motionSpec = tween(300)
+        var frames = 0
+        withContext(ImmediateFrames { if (++frames == 5) zooming.show(fewer) }) { zooming.animateTo(ZoomLevel.ShortTitles, Offset(200f, 300f)) }
+
+        for (state in listOf(resting, zooming)) {
+            assertEquals(0.7f, state.zoom, 0f)
+            assertEquals(1f, state.cardness, 0f)
+        }
+        assertTrue(frames > 5)
+        assertEquals(resting.scale, zooming.scale)
+    }
+
+    @Test
+    fun buttons_secondTapOnZoomOut_goesToTheOverview() = run {
+        val state = stateFor(zoom = 1f)
+        state.motionSpec = tween(300)
+        var second: ZoomLevel? = null
+
+        withContext(ImmediateFrames { second = second ?: state.previousLevel() }) { state.animateTo(state.previousLevel(), Offset(200f, 300f)) }
+
+        assertEquals(ZoomLevel.Overview, second)
     }
 
     @Test

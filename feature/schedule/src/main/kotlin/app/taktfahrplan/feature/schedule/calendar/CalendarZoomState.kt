@@ -41,7 +41,13 @@ internal fun overlayStart(cardness: Float): Float = lerp(0.64f, 0.5f, cardness)
  *
  * Read the position and the scale only in layout or draw: they change with every frame.
  */
-internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float? = null, left: Float = 0f) {
+internal class CalendarZoomState(
+    zoom: Float = ZoomLevel.Titles.zoom,
+    top: Float? = null,
+    left: Float = 0f,
+    /** Where the running or interrupted animation goes, `null` if there is none. */
+    private var zoomTarget: ZoomLevel? = null,
+) {
     /** From 0 for [ZoomLevel.Overview] to 2 for [ZoomLevel.Details], and a bit further. */
     var zoom by mutableFloatStateOf(zoom)
         private set
@@ -217,7 +223,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float
     }
 
     /** What the constructor takes. */
-    fun saved(): List<Float> = listOf(zoom, top, left)
+    fun saved(): List<Float> = listOf(zoom, top, left, zoomTarget?.ordinal?.toFloat() ?: NO_TARGET)
 
     /** Lets the next day that is shown start at the current time, as if it was the first one. */
     fun startAgain() {
@@ -379,10 +385,13 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float
         return Offset(scrollX - x, scrollY - y)
     }
 
+    /** The first finger is on the calendar. It can catch an animation, but one that is long over has nothing to do with it. */
+    fun touch() {
+        if (motion != Motion.Zoom && !isHalfFaded) zoomTarget = null
+    }
+
     /** Fingers begin to zoom. */
     fun startZoom() {
-        // Fingers can catch an animation. An older one has nothing to do with them.
-        if (motion != Motion.Zoom) zoomTarget = null
         stop()
         zoomedFrom = zoom
     }
@@ -421,7 +430,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float
         if (caught != null && (!hasMoved || (caught.zoom > zoom) == (moved > 0))) return caught
         val firstWithTexts = levels.first { it != ZoomLevel.Overview }
         // Most of the way of the fingers would be undone.
-        val isAlmostBack = zoomedFrom - firstWithTexts.zoom < -moved * LEAST_SHARE_KEPT
+        val isAlmostBack = zoomedFrom - firstWithTexts.zoom < maxOf(-moved * LEAST_SHARE_KEPT, ZOOM_TOLERANCE)
         return if (hasMoved && moved < 0 && isAlmostBack) ZoomLevel.Overview else firstWithTexts
     }
 
@@ -592,9 +601,6 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float
     private var zoomAnchor: Anchor? = null
     private var zoomShift = 0f
 
-    /** Where the last animation went, or `null` if fingers zoomed after it. */
-    private var zoomTarget: ZoomLevel? = null
-
     /** Lets the running zoom go on around the same hall as [before], although a filter gave it another column. */
     private fun holdSameColumn(before: CalendarLayout) {
         val anchor = zoomAnchor?.takeIf { motion == Motion.Zoom } ?: return
@@ -634,6 +640,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float
                 zoomedFrom = zoom
                 hold(zoomAnchor ?: anchor, zoomShift * progress)
             }
+            zoomTarget = null
         }
     }
 
@@ -658,6 +665,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float
         /** Differences of the zoom below this are not seen. */
         private const val ZOOM_TOLERANCE = 0.05f
         private const val ALMOST_OVERVIEW = 0.12f
+
+        /** Stands for no level in what is saved. */
+        const val NO_TARGET = -1f
 
         /** How much of the way of the fingers has to be left where the zoom comes to rest. */
         private const val LEAST_SHARE_KEPT = 1f / 3
