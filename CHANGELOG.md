@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.3 (2026-12-28)
 
 - Calendar: zooming out with two fingers goes on to the whole day and no longer jumps back
 
