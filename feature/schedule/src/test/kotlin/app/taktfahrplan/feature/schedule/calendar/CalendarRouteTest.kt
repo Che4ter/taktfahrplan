@@ -440,7 +440,7 @@ class CalendarRouteTest {
     @Test
     fun overview_wholeDay_isAboveTheToolbar() {
         composeRule.setContent { Screen() }
-        composeRule.onNodeWithContentDescription("Zoom out").performClick()
+        repeat(2) { composeRule.onNodeWithContentDescription("Zoom out").performClick() }
 
         val lowest = composeRule.onAllNodes(hasClickLabel("Show these events")).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
         val toolbar = nowButton().fetchSemanticsNode().boundsInRoot

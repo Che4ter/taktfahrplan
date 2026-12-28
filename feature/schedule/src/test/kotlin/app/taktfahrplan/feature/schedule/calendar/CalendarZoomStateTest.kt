@@ -32,6 +32,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.pow
 
 class CalendarZoomStateTest {
     private val hallB1 = CalendarGroup.InHall(Hall.B1)
@@ -90,7 +92,7 @@ class CalendarZoomStateTest {
     @Test
     fun lastColumn_atEveryLevel_doesNotTouchTheEdge() {
         for (level in ZoomLevel.entries) {
-            val state = stateFor(zoom = level.zoom())
+            val state = stateFor(zoom = level.zoom)
             state.scrollBy(Offset(100_000f, 0f))
 
             val end = congressDay().items.maxOf { state.boundsOf(it).right } - state.scrollX
@@ -276,83 +278,161 @@ class CalendarZoomStateTest {
         assertEquals(16 * 60f, (inView.start + inView.endInclusive) / 2, 0.5f)
     }
 
-    @Test
-    fun settle_halfFadedTexts_goesOnToTitles() = run {
-        val state = stateFor(zoom = 0.5f)
-        assertTrue(state.cardness in 0.01f..0.99f)
-
-        state.settle()
-
-        assertEquals(1f, state.zoom, 0.001f)
-    }
-
-    /** Zooms with fingers in small steps until the zoom is at [zoom]. */
-    private fun CalendarZoomState.zoomWithFingersTo(zoom: Float) {
+    /** Fingers go from [from] over each of [stops] and leave the calendar at the last one. Returns where it comes to rest. */
+    private fun restAfterFingers(from: ZoomLevel, vararg stops: Float): ZoomLevel {
+        val state = stateFor(zoom = from.zoom)
         val focus = Offset(200f, 300f)
-        while (this.zoom > zoom + 0.01f) zoomBy(0.99f, focus)
-        while (this.zoom < zoom - 0.01f) zoomBy(1.01f, focus)
+        state.startZoom()
+        for (stop in stops) {
+            while (state.zoom > stop + 0.01f) state.zoomBy(0.99f, focus)
+            while (state.zoom < stop - 0.01f) state.zoomBy(1.01f, focus)
+        }
+        assertTrue("${state.cardness}", state.cardness in 0.01f..0.99f)
+        run { state.settle() }
+        assertEquals(state.level.zoom, state.zoom, 0.01f)
+        return state.level
     }
 
     @Test
-    fun settle_halfFadedAfterZoomingOut_goesOnToTheOverview() = run {
-        val state = stateFor()
-        state.zoomWithFingersTo(0.5f)
-        assertTrue(state.cardness in 0.01f..0.99f)
-
-        state.settle()
-
-        assertEquals(0f, state.zoom, 0.001f)
+    fun settle_halfFadedFromTitles_goesToShortTitles() {
+        assertEquals(ZoomLevel.ShortTitles, restAfterFingers(ZoomLevel.Titles, 0.55f))
+        assertEquals(ZoomLevel.ShortTitles, restAfterFingers(ZoomLevel.Titles, 0.4f))
+        assertEquals(ZoomLevel.ShortTitles, restAfterFingers(ZoomLevel.Details, 0.4f))
     }
 
     @Test
-    fun settle_fingersTurnedRound_goesWhereTheyWentLast() = run {
-        val state = stateFor()
-        state.zoomWithFingersTo(0.4f)
-        state.zoomWithFingersTo(0.5f)
-        assertTrue(state.cardness in 0.01f..0.99f)
-
-        state.settle()
-
-        assertEquals(1f, state.zoom, 0.001f)
-    }
-
-    /** Fingers that leave the screen often slip back a little. */
-    @Test
-    fun settle_fingersSlippedBackALittle_goesOnToTheOverview() = run {
-        val state = stateFor()
-        state.zoomWithFingersTo(0.5f)
-        state.zoomBy(1.02f, Offset(200f, 300f))
-
-        state.settle()
-
-        assertEquals(0f, state.zoom, 0.001f)
-    }
+    fun settle_halfFadedFromShortTitles_goesOnToTheOverview() =
+        assertEquals(ZoomLevel.Overview, restAfterFingers(ZoomLevel.ShortTitles, 0.4f))
 
     @Test
-    fun settle_zoomInWithAButtonInterrupted_goesOnToTitles() {
-        val state = stateFor()
-        state.zoomWithFingersTo(0f)
+    fun settle_halfFadedFromTheOverview_goesOnToShortTitles() {
+        assertEquals(ZoomLevel.ShortTitles, restAfterFingers(ZoomLevel.Overview, 0.4f))
+        assertEquals(ZoomLevel.ShortTitles, restAfterFingers(ZoomLevel.Overview, 0.55f))
+    }
 
-        interruptZoomIn(state, zoom = 0.5f) {
-            state.stop()
-            state.settle()
+    /** Whatever the pane, fingers that zoom never see the calendar jump back to where they began. */
+    @Test
+    fun settle_anyPaneAndPinch_neverGoesBack() = run {
+        val days = listOf(
+            congressDay(),
+            congressDay(hallB1),
+            checkNotNull(congressContent(ScheduleInput(filter = ScheduleFilter(kinds = setOf(SessionKind.MainStage)))).calendar),
+        )
+        val panes = listOf(Size(360f, 600f), phone, Size(411f, 700f), Size(480f, 700f), Size(891f, 300f), Size(1200f, 800f))
+        val problems = mutableListOf<String>()
+        for (day in days) for (pane in panes) for (fontScale in listOf(1f, 1.3f, 2f)) {
+            for (from in listOf(0f, 0.2f, 0.7f, 0.76f, 0.85f, 1f, 2f)) for (percent in (20..96 step 4) + (104..300 step 14)) {
+                val state = CalendarZoomState(from).apply {
+                    measured(pane, metrics(fontScale))
+                    show(day)
+                }
+                if (state.cardness in 0.001f..0.999f) continue
+                state.startZoom()
+                repeat(10) { state.zoomBy((percent / 100f).pow(0.1f), Offset(200f, 250f)) }
+                val lifted = state.zoom
+                if (lifted < 0.12f || abs(lifted - from) <= 0.05f) continue
+                state.settle()
+                val isBack = if (percent < 100) state.zoom >= from - 0.05f else state.zoom <= from + 0.05f
+                if (isBack) problems += "$pane at $fontScale, ${day.layout.columns} columns: $from, $percent%, $lifted, ${state.zoom}"
+            }
+        }
+        assertEquals(emptyList<String>(), problems)
+    }
+
+    @Test
+    fun shortTitles_otherColumnsOrPane_stayThere() = run {
+        val state = stateFor()
+        state.animateTo(ZoomLevel.ShortTitles, Offset(200f, 300f))
+        val width = state.scale.columnWidth
+
+        val unfolded = congressDay(hallB1)
+        state.show(unfolded)
+        state.settleFold()
+
+        assertEquals(1f, state.cardness, 0f)
+        assertEquals(ZoomLevel.ShortTitles, state.level)
+        assertEquals(width, state.scale.columnWidth, 0.01f)
+        assertEquals(unfolded.groupOf(hallB1).firstColumn.toFloat(), state.scrollX / state.scale.columnWidth, 0.01f)
+
+        for (pane in listOf(Size(891f, 300f), phone)) {
+            state.measured(pane, metrics())
+            assertEquals(1f, state.cardness, 0f)
+            assertEquals(ZoomLevel.ShortTitles, state.level)
+        }
+        assertEquals(width, state.scale.columnWidth, 0.01f)
+    }
+
+    /** Fingers can catch the calendar on its way, and slip a little. */
+    @Test
+    fun settle_zoomCaughtByFingers_goesOnUnlessTheyTurnItRound() {
+        fun rest(factor: Float): Float {
+            val state = stateFor(zoom = 0f)
+            interruptZoomIn(state, zoom = 0.5f) {
+                state.startZoom()
+                state.zoomBy(factor, Offset(200f, 300f))
+                assertTrue("${state.cardness}", state.cardness in 0.01f..0.99f)
+                state.settle()
+            }
+            return state.zoom
         }
 
-        assertEquals(1f, state.zoom, 0.001f)
+        assertEquals(1f, rest(1f), 0.001f)
+        assertEquals(1f, rest(0.98f), 0.001f)
+        assertEquals(1f, rest(1.08f), 0.001f)
+        assertEquals(0f, rest(0.88f), 0.001f)
     }
 
-    /** A finger can catch the calendar on its way, and the zoom goes on from there. */
     @Test
-    fun settle_caughtOnTheWayInAndZoomedOnABit_goesOnToTitles() {
+    fun buttons_secondTapWhileItZooms_goesOneFurther() {
         val state = stateFor(zoom = 0f)
 
-        interruptZoomIn(state, zoom = 0.5f) {
+        interruptZoomIn(state, zoom = 0.3f) { assertEquals(ZoomLevel.Details, state.nextLevel()) }
+
+        assertEquals(ZoomLevel.ShortTitles, state.previousLevel())
+    }
+
+    @Test
+    fun settle_zoomToTitlesInterrupted_goesOnToTitles() {
+        val state = stateFor(zoom = 0f)
+
+        interruptZoomIn(state, zoom = 0.45f) {
             state.stop()
-            state.zoomBy(1.01f, Offset(200f, 300f))
+            assertTrue("${state.cardness}", state.cardness in 0.01f..0.99f)
             state.settle()
         }
 
         assertEquals(1f, state.zoom, 0.001f)
+    }
+
+    /** Five columns on a narrow phone are almost wide enough for titles in the overview. */
+    @Test
+    fun levels_titlesCloseToTheOverview_doWithoutShortTitles() = run {
+        val stages = checkNotNull(congressContent(ScheduleInput(filter = ScheduleFilter(kinds = setOf(SessionKind.MainStage)))).calendar)
+        val state = stateFor(stages, size = Size(360f, 600f))
+        val focus = Offset(200f, 300f)
+        assertEquals(ZoomLevel.Overview, state.previousLevel())
+
+        state.startZoom()
+        while (state.cardness > 0.4f) state.zoomBy(0.99f, focus)
+        state.settle()
+        assertEquals(0f, state.zoom, 0f)
+
+        state.startZoom()
+        while (state.cardness < 0.3f) state.zoomBy(1.01f, focus)
+        state.settle()
+        assertEquals(1f, state.zoom, 0f)
+    }
+
+    @Test
+    fun levels_withTheButtons_comeOneAfterTheOther() = run {
+        val state = stateFor(zoom = 0f)
+        val focus = Offset(200f, 300f)
+
+        val zoomingIn = List(4) { state.nextLevel().also { state.animateTo(it, focus) } }
+        val zoomingOut = List(4) { state.previousLevel().also { state.animateTo(it, focus) } }
+
+        assertEquals(listOf(ZoomLevel.ShortTitles, ZoomLevel.Titles, ZoomLevel.Details, ZoomLevel.Details), zoomingIn)
+        assertEquals(listOf(ZoomLevel.Titles, ZoomLevel.ShortTitles, ZoomLevel.Overview, ZoomLevel.Overview), zoomingOut)
     }
 
     @Test

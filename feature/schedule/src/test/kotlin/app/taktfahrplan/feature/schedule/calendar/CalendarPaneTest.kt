@@ -219,7 +219,7 @@ class CalendarPaneTest {
         composeRule.waitForIdle()
 
         val after = viewOf(composeRule.onNodeWithContentDescription("Zoom out"))
-        assertTrue(after, after.endsWith("the whole day"))
+        assertTrue(after, after.endsWith("short titles"))
         assertEquals(after, viewOf(calendar()))
     }
 
@@ -313,7 +313,7 @@ class CalendarPaneTest {
 
         calendar().performKeyInput { pressKey(Key.Minus) }
         composeRule.waitForIdle()
-        assertEquals(ZoomLevel.Overview, state.level)
+        assertEquals(ZoomLevel.ShortTitles, state.level)
         calendar().performKeyInput { pressKey(Key.Plus) }
         composeRule.waitForIdle()
         assertEquals(ZoomLevel.Titles, state.level)
@@ -413,7 +413,7 @@ class CalendarPaneTest {
     fun tap_onASessionRightAfterOneBesideIt_atDetails_opensTheSession() = tapBesideThenOnASession(ZoomLevel.Details)
 
     private fun tapBesideThenOnASession(level: ZoomLevel) {
-        val state = CalendarZoomState(zoom = level.zoom())
+        val state = CalendarZoomState(zoom = level.zoom)
         show(state)
         val inView = checkNotNull(state.day).items.associateWith { state.boundsOf(it).translate(-state.scrollX, -state.scrollY) }
         val (block, bounds) = inView.entries.first { (item, bounds) ->
@@ -732,16 +732,28 @@ class CalendarPaneTest {
     }
 
     @Test
-    fun pinch_togetherToHalf_goesOnToTheOverview() {
+    fun pinch_togetherToHalf_goesOneLevelOut() {
         val state = mutableStateOf(CalendarZoomState())
         show(state, mutableStateOf(congressContent()))
         for (millis in listOf(80L, 400L)) {
             composeRule.runOnIdle { state.value = CalendarZoomState() }
 
             pinchTogether(to = 200f, millis)
+            composeRule.runOnIdle { assertEquals("in $millis ms", ZoomLevel.ShortTitles, state.value.level) }
 
+            pinchTogether(to = 280f, millis)
             composeRule.runOnIdle { assertEquals("in $millis ms", 0f, state.value.zoom, 0.001f) }
         }
+    }
+
+    @Test
+    fun pinch_togetherAllTheWay_goesToTheOverview() {
+        val state = CalendarZoomState()
+        show(state)
+
+        pinchTogether(to = 100f, millis = 80)
+
+        composeRule.runOnIdle { assertEquals(0f, state.zoom, 0.001f) }
     }
 
     @Test
@@ -751,7 +763,7 @@ class CalendarPaneTest {
 
         pinchTogether(to = 300f, millis = 80)
 
-        composeRule.runOnIdle { assertTrue("${state.zoom}", state.zoom in 0.7f..0.9f) }
+        composeRule.runOnIdle { assertTrue("${state.zoom}", state.zoom in 0.75f..0.9f) }
     }
 
     @Test
@@ -763,8 +775,7 @@ class CalendarPaneTest {
         composeRule.runOnIdle { assertEquals(2f, state.zoom, 0.01f) }
         composeRule.onNodeWithContentDescription("Zoom in").assertIsNotEnabled()
 
-        composeRule.onNodeWithContentDescription("Zoom out").performClick()
-        composeRule.onNodeWithContentDescription("Zoom out").performClick()
+        repeat(3) { composeRule.onNodeWithContentDescription("Zoom out").performClick() }
         composeRule.runOnIdle { assertEquals(0f, state.zoom, 0.01f) }
         composeRule.onNodeWithContentDescription("Zoom out").assertIsNotEnabled()
     }
@@ -1078,6 +1089,7 @@ class CalendarPaneTest {
     /** Every way to start a zoom, and the zoom it starts from. */
     private fun zoomStarts(): Map<String, Pair<Float, () -> Unit>> = mapOf(
         "Zoom out" to (1f to { press("Zoom out") }),
+        "Zoom out to the whole day" to (0.7f to { press("Zoom out") }),
         "Zoom out from details" to (2f to { press("Zoom out") }),
         "Zoom in" to (0f to { press("Zoom in") }),
         "tap" to (0f to { touch { click(Offset(600f, 900f)) } }),
@@ -1159,7 +1171,7 @@ class CalendarPaneTest {
 
     @Test
     fun filter_duringAZoom_letsItFinish() {
-        val state = CalendarZoomState()
+        val state = CalendarZoomState(zoom = 0.7f)
         val content = mutableStateOf(congressContent())
         show(state, content)
         composeRule.mainClock.autoAdvance = false

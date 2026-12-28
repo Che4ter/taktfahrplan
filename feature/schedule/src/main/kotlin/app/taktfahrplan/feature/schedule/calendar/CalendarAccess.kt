@@ -18,6 +18,7 @@ internal fun CalendarZoomState.spokenView(resources: Resources): String {
     val minutes = minutesAtRest
     val level = when (level) {
         ZoomLevel.Overview -> R.string.calendar_level_overview
+        ZoomLevel.ShortTitles -> R.string.calendar_level_short_titles
         ZoomLevel.Titles -> R.string.calendar_level_titles
         ZoomLevel.Details -> R.string.calendar_level_details
     }

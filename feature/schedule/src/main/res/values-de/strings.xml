@@ -154,6 +154,7 @@
     <string name="calendar_over">Vorbei</string>
     <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
     <string name="calendar_level_overview">der ganze Tag</string>
+    <string name="calendar_level_short_titles">kurze Titel</string>
     <string name="calendar_level_titles">Titel</string>
     <string name="calendar_level_details">Einzelheiten</string>
     <string name="calendar_rooms_left">Räume links davon</string>

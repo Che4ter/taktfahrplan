@@ -32,6 +32,43 @@ class CalendarScaleTest {
     }
 
     @Test
+    fun shortTitles_onAPhone_showAllFiveStages() {
+        val path = path(columns = 14f, width = 366f)
+
+        assertTrue(path.has(ZoomLevel.ShortTitles))
+        assertEquals(5.1f, 366f / path.at(ZoomLevel.ShortTitles.zoom).columnWidth, 0.01f)
+    }
+
+    @Test
+    fun shortTitles_anyPane_areCardsWithADistanceToTheOtherLevels() {
+        for (columns in 1..90) {
+            for (width in 200..1000 step 5) {
+                for (fontScale in listOf(1f, 1.3f, 2f)) {
+                    val path = path(columns.toFloat(), width.toFloat(), fontScale)
+                    if (!path.has(ZoomLevel.ShortTitles)) continue
+                    val pane = "$columns columns in $width at $fontScale"
+                    val (overview, short, titles) = ZoomLevel.entries.map { path.at(it.zoom).columnWidth }
+                    assertEquals(pane, 1f, path.cardness(short), 0f)
+                    assertTrue(pane, short > overview * 1.2f && titles > short * 1.2f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun shortTitles_overviewWithBars_areOnlyMissingIfTitlesAreClose() {
+        for (columns in 1..90) {
+            for (width in 200..1000 step 5) {
+                val path = path(columns.toFloat(), width.toFloat())
+                val overview = path.at(ZoomLevel.Overview.zoom).columnWidth
+                if (path.cardness(overview) == 0f && !path.has(ZoomLevel.ShortTitles)) {
+                    assertTrue("$columns columns in $width", path.at(ZoomLevel.Titles.zoom).columnWidth < overview * 1.8f)
+                }
+            }
+        }
+    }
+
+    @Test
     fun levels_doubleFontSize_getMoreSpace() {
         val large = path(columns = 80f, fontScale = 2f).at(1f)
         val normal = path(columns = 80f).at(1f)

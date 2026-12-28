@@ -165,6 +165,7 @@
     <string name="calendar_over">Terminado</string>
     <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
     <string name="calendar_level_overview">todo el día</string>
+    <string name="calendar_level_short_titles">títulos cortos</string>
     <string name="calendar_level_titles">títulos</string>
     <string name="calendar_level_details">detalles</string>
     <string name="calendar_rooms_left">Salas a la izquierda</string>

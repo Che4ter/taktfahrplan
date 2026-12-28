@@ -81,11 +81,22 @@ class CalendarScreenshotTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun calendar_overview_light() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+    fun calendar_overview_light() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = DARK)
-    fun calendar_overview_dark() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+    fun calendar_overview_dark() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content()) }
+
+    @Test
+    fun calendar_shortTitles_light() = capture(zoomSteps = -1, except = shortSession) { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = DARK)
+    fun calendar_shortTitles_dark() = capture(zoomSteps = -1, except = shortSession) { TestScreen(content()) }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
+    fun calendar_smallPhone_fontScale200_shortTitles() = capture(zoomSteps = -1, except = shortSession) { TestScreen(content()) }
 
     @Test
     fun calendar_titles_light() = capture { TestScreen(content()) }
@@ -121,11 +132,11 @@ class CalendarScreenshotTest {
 
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-420dpi")
-    fun calendar_smallPhone_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+    fun calendar_smallPhone_overview() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
-    fun calendar_smallPhone_fontScale200_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+    fun calendar_smallPhone_fontScale200_overview() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 2f)
@@ -136,14 +147,14 @@ class CalendarScreenshotTest {
 
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-420dpi")
-    fun calendar_landscape_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+    fun calendar_landscape_overview() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content()) }
 
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-420dpi")
     fun calendar_landscape() = capture { TestScreen(content()) }
 
     @Test
-    fun calendar_byTrack_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content(colorMode = ColorMode.Track)) }
+    fun calendar_byTrack_overview() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content(colorMode = ColorMode.Track)) }
 
     @Test
     @Config(fontScale = 2f)
@@ -180,7 +191,7 @@ class CalendarScreenshotTest {
     }
 
     @Test
-    fun calendar_allHallsUnfolded_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content(unfolded = everyHall)) }
+    fun calendar_allHallsUnfolded_overview() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content(unfolded = everyHall)) }
 
     @Test
     fun calendar_filteredDay_sharesTheWidth() = capture {
@@ -189,7 +200,7 @@ class CalendarScreenshotTest {
 
     /** More columns than have room for text. */
     @Test
-    fun calendar_sevenColumns_overview() = capture(zoomSteps = -1, except = smallBars) {
+    fun calendar_sevenColumns_overview() = capture(zoomSteps = -2, except = smallBars) {
         TestScreen(content(ScheduleFilter(halls = setOf(Hall.B1)), unfolded = setOf(hallB1)))
     }
 
@@ -223,7 +234,7 @@ class CalendarScreenshotTest {
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
-    fun calendar_expandedWidth_overview() = capture(zoomSteps = -1, except = smallBars) { TestScreen(content()) }
+    fun calendar_expandedWidth_overview() = capture(zoomSteps = -2, except = smallBars) { TestScreen(content()) }
 
     /** Cancelled, not recorded with and without a pick, only noted for later, too short for its title, and with a message above the strip. */
     @Test

@@ -101,8 +101,8 @@ internal class CalendarGestures(
             is End.Moved -> scope.launch { fling(end.velocity) }
             is End.Tapped -> when {
                 stopsFling -> Unit
-                isSecond && state.canZoomIn -> zoomIn(down.position)
-                state.showsBars -> zoomIn(down.position)
+                state.showsBars -> zoomTo(ZoomLevel.Titles, down.position)
+                isSecond && state.canZoomIn -> zoomTo(state.nextLevel(), down.position)
                 else -> lastTap = Tap(end.time, down.position)
             }
         }
@@ -113,8 +113,8 @@ internal class CalendarGestures(
         return down.uptimeMillis - first.time <= viewConfiguration.doubleTapTimeoutMillis && distance <= viewConfiguration.minimumTouchTargetSize.width.toPx()
     }
 
-    private fun zoomIn(focus: Offset) {
-        scope.launch { state.animateTo(state.nextLevel(), focus) }
+    private fun zoomTo(level: ZoomLevel, focus: Offset) {
+        scope.launch { state.animateTo(level, focus) }
     }
 
     private sealed interface End {
@@ -152,7 +152,7 @@ internal class CalendarGestures(
                 }
             }
             if (event.changes.count { it.pressed } > 1) {
-                if (!zoomed) state.stop()
+                if (!zoomed) state.startZoom()
                 zoomed = true
                 direction = Direction.Free
                 pinch(event)
@@ -169,7 +169,7 @@ internal class CalendarGestures(
             if (direction == null) {
                 val distance = travelled.getDistance()
                 if (distance <= viewConfiguration.touchSlop) continue
-                state.stop()
+                if (zooms) state.startZoom() else state.stop()
                 direction = directionOf(travelled.x, travelled.y)
                 move(travelled * (1 - viewConfiguration.touchSlop / distance), direction, zooms, down.position)
             } else {

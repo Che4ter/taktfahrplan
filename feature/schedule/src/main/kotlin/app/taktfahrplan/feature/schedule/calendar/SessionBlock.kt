@@ -557,8 +557,7 @@ internal class SessionPainter(
         /** Short parts as in "E-Mail" stay together. */
         val LongAfterHyphen = Regex("-(?=\\p{L}{5})")
 
-        /** In lines, because that grows with the font. */
-        const val NARROWEST_TEXT_IN_LINES = 2.4f
+        /** In lines, as [NARROWEST_TEXT_IN_LINES]. */
         const val WIDE_IN_LINES = 7.5f
     }
 }

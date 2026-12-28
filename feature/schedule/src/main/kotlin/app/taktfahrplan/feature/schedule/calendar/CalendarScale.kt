@@ -5,19 +5,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.taktfahrplan.feature.schedule.ToolbarClearance
 import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** The stops of the zoom. Everything between them is possible too. */
-internal enum class ZoomLevel { Overview, Titles, Details }
+/** The stops of the zoom. Everything between them is possible too, as long as the texts are not half faded. */
+internal enum class ZoomLevel(val zoom: Float) {
+    Overview(0f),
 
-internal fun ZoomLevel.zoom(): Float = ordinal.toFloat()
+    /** As many rooms as have space for the start of a title. Not every pane has it, see [ScalePath.has]. */
+    ShortTitles(0.7f),
+    Titles(1f),
+    Details(2f),
+}
 
 /** A bit beyond [ZoomLevel.Details], for short sessions. Only fingers get there. */
 internal const val MAX_ZOOM = 2.75f
+
+/** A text in less space is left out. In lines, because that grows with the font. */
+internal const val NARROWEST_TEXT_IN_LINES = 2.4f
 
 /** How large a column and a minute are, in pixels. */
 internal data class Scale(val columnWidth: Float, val minuteHeight: Float)
@@ -47,6 +53,10 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     private val narrow = with(density) { 44.dp.toPx() }
     private val wide = with(density) { 64.dp.toPx() }
 
+    val shortTitlesColumn = with(density) { 72.dp.toPx() } * growth
+
+    /** A column in which every block has room for a text, with the padding of the block and the steps of its width. */
+    val narrowestTextColumn = lineHeight * NARROWEST_TEXT_IN_LINES + with(density) { (2 * 7 + 8).dp.toPx() } + gap
     val titlesColumn = with(density) { 112.dp.toPx() } * growth
     val detailsColumn = with(density) { 168.dp.toPx() } * growth
     val widestColumn = with(density) { 280.dp.toPx() }
@@ -62,6 +72,9 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
     /** 0 for a bar, 1 for a card, and between them while zooming. */
     fun cardness(columnWidth: Float, startOfCards: Float): Float =
         ((columnWidth - startOfCards) / (wide - narrow)).coerceIn(0f, 1f)
+
+    /** The least width that surely is a card, whatever the rounding does. */
+    fun surelyCard(startOfCards: Float): Float = startOfCards + (wide - narrow) * 1.05f
 }
 
 /**
@@ -69,7 +82,8 @@ internal class CalendarMetrics(density: Density, val railWidth: Float, val lineH
  * Columns and minutes have a scale of their own at every level, and each grows evenly from one level to the next.
  */
 internal class ScalePath(private val metrics: CalendarMetrics, width: Float, height: Float, columns: Float, minutes: Int) {
-    private val levels: List<Scale>
+    /** The levels that this pane has, each with its scale. */
+    private val stops: List<Pair<ZoomLevel, Scale>>
     private val startOfCards: Float
 
     init {
@@ -88,8 +102,27 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
             columnWidth = maxOf(columnShowing(width, metrics.detailsColumn, PEEK_AT_DETAILS), titles.columnWidth),
             minuteHeight = metrics.detailsMinute,
         )
-        levels = listOf(overview, titles, details)
+        stops = listOfNotNull(
+            ZoomLevel.Overview to overview,
+            shortTitles(width, overview, titles)?.let { ZoomLevel.ShortTitles to it },
+            ZoomLevel.Titles to titles,
+            ZoomLevel.Details to details,
+        )
     }
+
+    /** `null` if the overview or the titles already have columns of about that width, as with few columns. */
+    private fun shortTitles(width: Float, overview: Scale, titles: Scale): Scale? {
+        val column = maxOf(
+            columnShowing(width, metrics.shortTitlesColumn, PEEK_AT_SHORT_TITLES),
+            metrics.surelyCard(startOfCards),
+            metrics.narrowestTextColumn,
+        )
+        if (column <= overview.columnWidth / CLOSEST_LEVELS || column >= titles.columnWidth * CLOSEST_LEVELS) return null
+        val part = ln(column / overview.columnWidth) / ln(titles.columnWidth / overview.columnWidth)
+        return Scale(column, overview.minuteHeight * (titles.minuteHeight / overview.minuteHeight).pow(part))
+    }
+
+    fun has(level: ZoomLevel): Boolean = stops.any { it.first == level }
 
     /** 0 for a bar, 1 for a card, and between them while zooming. The overview is always one of the two. */
     fun cardness(columnWidth: Float): Float = metrics.cardness(columnWidth, startOfCards)
@@ -98,10 +131,10 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
     fun headerHeight(columnWidth: Float): Float = metrics.hallRow + metrics.roomRow * cardness(columnWidth)
 
     fun at(zoom: Float): Scale {
-        val from = zoom.toInt().coerceIn(0, levels.lastIndex - 1)
-        val a = levels[from]
-        val b = levels[from + 1]
-        val part = zoom - from
+        val from = stops.indexOfLast { it.first.zoom <= zoom }.coerceIn(0, stops.lastIndex - 1)
+        val (levelA, a) = stops[from]
+        val (levelB, b) = stops[from + 1]
+        val part = (zoom - levelA.zoom) / (levelB.zoom - levelA.zoom)
         return Scale(
             columnWidth = a.columnWidth * (b.columnWidth / a.columnWidth).pow(part),
             minuteHeight = a.minuteHeight * (b.minuteHeight / a.minuteHeight).pow(part),
@@ -113,26 +146,32 @@ internal class ScalePath(private val metrics: CalendarMetrics, width: Float, hei
         var rest = ln(factor)
         var at = zoom
         while (true) {
-            val from = (if (rest > 0) floor(at) else ceil(at) - 1).toInt().coerceIn(0, levels.lastIndex - 1)
+            val from = stops.indexOfLast { if (rest > 0) it.first.zoom <= at else it.first.zoom < at }.coerceIn(0, stops.lastIndex - 1)
+            val (levelA, a) = stops[from]
+            val (levelB, b) = stops[from + 1]
             // Levels that hardly differ in time still take some spreading of the fingers.
-            val perLevel = maxOf(ln(levels[from + 1].minuteHeight / levels[from].minuteHeight), LEAST_LOG_PER_LEVEL)
+            val perZoom = maxOf(ln(b.minuteHeight / a.minuteHeight) / (levelB.zoom - levelA.zoom), LEAST_LOG_PER_ZOOM)
             val end = when {
-                rest <= 0 -> from.toFloat()
-                from + 1 < levels.lastIndex -> from + 1f
+                rest <= 0 -> levelA.zoom
+                from + 1 < stops.lastIndex -> levelB.zoom
                 else -> MAX_ZOOM
             }
-            val target = at + rest / perLevel
+            val target = at + rest / perZoom
             if (rest > 0 && target <= end || rest <= 0 && target >= end) return target
             if (end == MAX_ZOOM || end == 0f) return end
-            rest -= (end - at) * perLevel
+            rest -= (end - at) * perZoom
             at = end
         }
     }
 
     private companion object {
+        const val PEEK_AT_SHORT_TITLES = 0.1f
         const val PEEK_AT_TITLES = 0.25f
         const val PEEK_AT_DETAILS = 0.15f
-        val LEAST_LOG_PER_LEVEL = ln(1.3f)
+        val LEAST_LOG_PER_ZOOM = ln(1.3f)
+
+        /** Columns that differ by less look like the same level. */
+        const val CLOSEST_LEVELS = 0.8f
 
         /** A whole number of columns of about [ideal], and a bit of the next one to show that there is more. */
         fun columnShowing(width: Float, ideal: Float, peek: Float): Float =

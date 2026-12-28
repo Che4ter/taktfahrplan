@@ -1,8 +1,10 @@
 package app.taktfahrplan.feature.schedule.calendar
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.taktfahrplan.core.designsystem.TaktfahrplanTheme
 import app.taktfahrplan.core.model.CalendarGroup
@@ -32,7 +34,7 @@ class TitlesTest {
             TaktfahrplanTheme {
                 val style = rememberCalendarStyle()
                 val day = congressDay()
-                val state = CalendarZoomState(zoom.zoom())
+                val state = CalendarZoomState(zoom.zoom)
                 state.show(day)
                 state.measured(with(LocalDensity.current) { Size(411.dp.toPx(), 720.dp.toPx()) }, style.metrics)
                 val titles = day.items.filterIsInstance<SessionItem>().filter { it.row.room?.isMainStage == true }.map { item ->
@@ -57,13 +59,49 @@ class TitlesTest {
         assertTrue("$share", share < 0.33f)
     }
 
+    @Test
+    fun shortTitles_anyFontSize_areNeverLeftOut() {
+        val without = mutableListOf<String>()
+        val withLevel = mutableSetOf<Float>()
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            for (fontScale in listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)) {
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+                    TaktfahrplanTheme {
+                        val style = rememberCalendarStyle()
+                        val day = congressDay()
+                        for (width in listOf(360, 411, 480, 600)) {
+                            val size = with(LocalDensity.current) { Size(width.dp.toPx(), 720.dp.toPx()) }
+                            val path = ScalePath(style.metrics, size.width - style.metrics.railWidth, size.height, day.layout.columns.toFloat(), day.minutes)
+                            if (!path.has(ZoomLevel.ShortTitles)) continue
+                            withLevel += fontScale
+                            val state = CalendarZoomState(ZoomLevel.ShortTitles.zoom)
+                            state.show(day)
+                            state.measured(size, style.metrics)
+                            day.items.filterIsInstance<SessionItem>().filter { it.row.room?.isMainStage == true && it.until - it.from >= 40 }.forEach {
+                                val colors = sessionColors(it.row.kind, it.row.track, ColorMode.Kind)
+                                val painter = SessionPainter(it.row, false, colors, it.row.iconIn(ColorMode.Kind), "", "", place = null, style)
+                                painter.layOut(state.boundsOf(it).size)
+                                if (painter.lines.isEmpty()) without += "${it.row.title} at $fontScale in $width"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<String>(), without)
+        assertTrue("$withLevel", withLevel.containsAll(listOf(1f, 1.15f, 1.3f)))
+    }
+
     /** The names of all events that only end in an ellipsis because of their icon. */
     private fun cutByTheIcon(zoom: ZoomLevel, colorMode: ColorMode, day: CalendarDay): List<String> {
         val cut = mutableListOf<String>()
         composeRule.setContent {
             TaktfahrplanTheme {
                 val style = rememberCalendarStyle()
-                val state = CalendarZoomState(zoom.zoom())
+                val state = CalendarZoomState(zoom.zoom)
                 state.show(day)
                 state.measured(with(LocalDensity.current) { Size(411.dp.toPx(), 720.dp.toPx()) }, style.metrics)
                 day.items.filterIsInstance<SessionItem>().forEach { item ->

@@ -86,9 +86,16 @@ class ScreenReaderWalkTest {
     }
 
     @Test
-    fun calendarOverview_isAccessible() {
+    fun calendarShortTitles_isAccessible() {
         openSchedule()
         composeRule.onNodeWithContentDescription("Zoom out").performClick()
+        walk()
+    }
+
+    @Test
+    fun calendarOverview_isAccessible() {
+        openSchedule()
+        repeat(2) { composeRule.onNodeWithContentDescription("Zoom out").performClick() }
         walk()
     }
 

@@ -176,6 +176,7 @@
     <string name="calendar_over">Zakończone</string>
     <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
     <string name="calendar_level_overview">cały dzień</string>
+    <string name="calendar_level_short_titles">krótkie tytuły</string>
     <string name="calendar_level_titles">tytuły</string>
     <string name="calendar_level_details">szczegóły</string>
     <string name="calendar_rooms_left">Sale po lewej</string>

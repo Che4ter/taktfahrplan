@@ -154,6 +154,7 @@
     <string name="calendar_over">Voorbij</string>
     <!-- For screen readers. A level follows the times that are in view, such as 13:00 to 17:00. -->
     <string name="calendar_level_overview">de hele dag</string>
+    <string name="calendar_level_short_titles">korte titels</string>
     <string name="calendar_level_titles">titels</string>
     <string name="calendar_level_details">details</string>
     <string name="calendar_rooms_left">Ruimtes links</string>

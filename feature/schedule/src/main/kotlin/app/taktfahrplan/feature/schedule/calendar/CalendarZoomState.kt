@@ -25,7 +25,6 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /** How much of the pane lies above the current time after a jump to it. */
 private const val SHARE_ABOVE_NOW = 0.25f
@@ -42,7 +41,7 @@ internal fun overlayStart(cardness: Float): Float = lerp(0.64f, 0.5f, cardness)
  *
  * Read the position and the scale only in layout or draw: they change with every frame.
  */
-internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Float? = null, left: Float = 0f) {
+internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom, top: Float? = null, left: Float = 0f) {
     /** From 0 for [ZoomLevel.Overview] to 2 for [ZoomLevel.Details], and a bit further. */
     var zoom by mutableFloatStateOf(zoom)
         private set
@@ -84,11 +83,16 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     val scale: Scale by derivedStateOf { path?.at(this.zoom) ?: Scale(1f, 1f) }
 
+    /** The closest level, but bars are never called titles. */
     val level: ZoomLevel by derivedStateOf {
-        ZoomLevel.entries[this.zoom.roundToInt().coerceIn(ZoomLevel.entries.indices)]
+        if (showsBars) ZoomLevel.Overview else levels.minBy { abs(it.zoom - this.zoom) }
     }
 
-    val canZoomIn: Boolean by derivedStateOf { this.zoom < ZoomLevel.Details.zoom() - ZOOM_TOLERANCE }
+    /** The levels that this pane has. */
+    private val levels: List<ZoomLevel>
+        get() = ZoomLevel.entries.filter { path?.has(it) != false }
+
+    val canZoomIn: Boolean by derivedStateOf { this.zoom < ZoomLevel.Details.zoom - ZOOM_TOLERANCE }
     val canZoomOut: Boolean by derivedStateOf { this.zoom > ZOOM_TOLERANCE }
 
     /** 0 while the columns are too narrow for text, 1 once they are cards. */
@@ -196,7 +200,8 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     fun continueFrom(other: CalendarZoomState) {
         stop()
         zoom = other.zoom
-        zoomsOut = other.zoomsOut
+        zoomedFrom = other.zoomedFrom
+        zoomTarget = other.zoomTarget
         top = other.top
         left = other.left
         size = other.size
@@ -206,10 +211,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         pendingFold = null
         day = other.day
         if (other.motion == Motion.Zoom) {
-            zoom = other.zoomTarget.zoom()
+            zoom = other.zoomTarget?.zoom ?: other.zoom
             other.zoomAnchor?.let { hold(it, other.zoomShift) }
         }
-        furthest = zoom
     }
 
     /** What the constructor takes. */
@@ -375,27 +379,24 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         return Offset(scrollX - x, scrollY - y)
     }
 
+    /** Fingers begin to zoom. */
+    fun startZoom() {
+        // Fingers can catch an animation. An older one has nothing to do with them.
+        if (motion != Motion.Zoom) zoomTarget = null
+        stop()
+        zoomedFrom = zoom
+    }
+
     /** Spreads the time by [factor]. What is at [focus] stays there. */
     fun zoomBy(factor: Float, focus: Offset) {
         val path = path ?: return
         val anchor = anchorAt(focus)
         zoom = path.zoomed(zoom, factor)
-        noteDirection()
         hold(anchor)
     }
 
-    /** Whether the last zoom went towards the whole day. */
-    private var zoomsOut = false
-
-    /** The furthest zoom in the direction of [zoomsOut]. */
-    private var furthest = zoom
-
-    /** Fingers that leave the screen often slip back a little, which does not count as another direction. */
-    private fun noteDirection() {
-        val back = if (zoomsOut) zoom - furthest else furthest - zoom
-        if (back > ZOOM_TOLERANCE) zoomsOut = !zoomsOut
-        if (back !in 0f..ZOOM_TOLERANCE) furthest = zoom
-    }
+    /** Where the fingers began to zoom, or where an animation is or was interrupted. */
+    private var zoomedFrom = zoom
 
     /** Brings the calendar to rest after fingers zoomed it. */
     suspend fun settle() {
@@ -403,10 +404,25 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         when {
             zoom == 0f -> Unit
             zoom < ALMOST_OVERVIEW -> animateTo(ZoomLevel.Overview, center)
-            // Half faded texts are good for a moment only. The zoom goes on to where it was going.
-            isHalfFaded -> animateTo(if (zoomsOut) ZoomLevel.Overview else ZoomLevel.Titles, center)
+            // Half faded texts are good for a moment only.
+            isHalfFaded -> animateTo(readableLevel(), center)
             else -> move(Motion.Scroll) { snapToColumn(scrollX, 0f) }
         }
+    }
+
+    /**
+     * Where a zoom with half faded texts goes on to, which is never back to where the fingers began.
+     * An animation that was interrupted goes to its end, unless fingers clearly turned it round.
+     */
+    private fun readableLevel(): ZoomLevel {
+        val moved = zoom - zoomedFrom
+        val hasMoved = abs(moved) > ZOOM_TOLERANCE
+        val caught = zoomTarget?.takeIf { it in levels }
+        if (caught != null && (!hasMoved || (caught.zoom > zoom) == (moved > 0))) return caught
+        val firstWithTexts = levels.first { it != ZoomLevel.Overview }
+        // Most of the way of the fingers would be undone.
+        val isAlmostBack = zoomedFrom - firstWithTexts.zoom < -moved * LEAST_SHARE_KEPT
+        return if (hasMoved && moved < 0 && isAlmostBack) ZoomLevel.Overview else firstWithTexts
     }
 
     private val isHalfFaded: Boolean
@@ -417,7 +433,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
 
     /** Whether nothing moves and the zoom is still where it must not stay. */
     private val needsToSettle: Boolean
-        get() = isAtRest && path != null && zoom > 0f && (zoom < ALMOST_OVERVIEW || isHalfFaded && zoom < ZoomLevel.Titles.zoom())
+        get() = isAtRest && path != null && zoom > 0f && (zoom < ALMOST_OVERVIEW || isHalfFaded && zoom < ZoomLevel.Titles.zoom)
 
     /**
      * Never lets the calendar rest with half faded texts, whatever ended the last movement or changed the columns.
@@ -540,7 +556,7 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** Shows the current time, with titles if the whole day was in view or a zoom was on its way. */
     suspend fun goToNow() {
         val now = closestToNow ?: return
-        val isOnItsWay = motion == Motion.Zoom && zoom < ZoomLevel.Titles.zoom()
+        val isOnItsWay = motion == Motion.Zoom && zoom < ZoomLevel.Titles.zoom
         if (level == ZoomLevel.Overview || isHalfFaded || isOnItsWay) {
             animateTo(ZoomLevel.Titles, Anchor(now, left, Offset(railWidth, 0f), SHARE_ABOVE_NOW))
         } else {
@@ -575,7 +591,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     /** What the running zoom holds on to, and how far its column still moves to the left so that the columns end at a whole one. */
     private var zoomAnchor: Anchor? = null
     private var zoomShift = 0f
-    private var zoomTarget = ZoomLevel.Titles
+
+    /** Where the last animation went, or `null` if fingers zoomed after it. */
+    private var zoomTarget: ZoomLevel? = null
 
     /** Lets the running zoom go on around the same hall as [before], although a filter gave it another column. */
     private fun holdSameColumn(before: CalendarLayout) {
@@ -584,11 +602,11 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         val within = anchor.column - floor(anchor.column)
         val moved = anchor.copy(column = layout.sameColumn(floor(anchor.column), before) + within)
         zoomAnchor = moved
-        zoomShift = shiftFor(moved, zoomTarget)
+        zoomShift = zoomTarget?.let { shiftFor(moved, it) } ?: 0f
     }
 
     private fun shiftFor(anchor: Anchor, level: ZoomLevel): Float {
-        val end = path?.at(level.zoom()) ?: return 0f
+        val end = path?.at(level.zoom) ?: return 0f
         if (level == ZoomLevel.Overview) return 0f
         val freeLeft = anchor.column - (anchor.focus.x - railWidth) / end.columnWidth
         val endOfColumns = (totalColumns - bodyWidth / end.columnWidth).coerceAtLeast(0f)
@@ -607,24 +625,26 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
     private suspend fun animateTo(level: ZoomLevel, anchor: Anchor) {
         if (path == null) return
         val start = zoom
-        val target = level.zoom()
-        zoomsOut = target < start
         move(Motion.Zoom) {
             zoomAnchor = anchor
             zoomTarget = level
             zoomShift = shiftFor(anchor, level)
             animateProgress { progress ->
-                zoom = lerp(start, target, progress).coerceIn(0f, MAX_ZOOM)
-                furthest = zoom
+                zoom = lerp(start, level.zoom, progress).coerceIn(0f, MAX_ZOOM)
+                zoomedFrom = zoom
                 hold(zoomAnchor ?: anchor, zoomShift * progress)
             }
         }
     }
 
-    /** The level after or before the current zoom, for the buttons. */
-    fun nextLevel(): ZoomLevel = ZoomLevel.entries.first { it.zoom() > zoom + ZOOM_TOLERANCE || it == ZoomLevel.Details }
+    /** Where the calendar is, or will be once a running zoom has ended. A quick second tap on a button counts from there. */
+    private val nextRest: Float
+        get() = zoomTarget?.takeIf { motion == Motion.Zoom }?.zoom ?: zoom
 
-    fun previousLevel(): ZoomLevel = ZoomLevel.entries.last { it.zoom() < zoom - ZOOM_TOLERANCE || it == ZoomLevel.Overview }
+    /** The level after or before the current zoom, for the buttons. */
+    fun nextLevel(): ZoomLevel = levels.firstOrNull { it.zoom > nextRest + ZOOM_TOLERANCE } ?: ZoomLevel.Details
+
+    fun previousLevel(): ZoomLevel = levels.lastOrNull { it.zoom < nextRest - ZOOM_TOLERANCE } ?: ZoomLevel.Overview
 
     /** Where the buttons zoom: the left column stays, and so does the current time if it is in view. */
     fun focusOfButtons(): Offset {
@@ -638,6 +658,9 @@ internal class CalendarZoomState(zoom: Float = ZoomLevel.Titles.zoom(), top: Flo
         /** Differences of the zoom below this are not seen. */
         private const val ZOOM_TOLERANCE = 0.05f
         private const val ALMOST_OVERVIEW = 0.12f
+
+        /** How much of the way of the fingers has to be left where the zoom comes to rest. */
+        private const val LEAST_SHARE_KEPT = 1f / 3
         private const val COMPOSED_AHEAD = 0.5f
 
         /** The part of a column. */
