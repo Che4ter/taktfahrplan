@@ -68,11 +68,9 @@ internal fun contentOf(
         dayToSort = today?.takeIf { moment.next == null && maybes == null && it.isToSort(outlook.sessions, outlook.plan, now) },
         spontaneous = today?.let {
             val search = Search(outlook, moment.place, changes, media, now, input)
-            val startingSoon = search.startingSoon()
             // A maybe that is streamed has a card at the top.
             val cards = streams.mapTo(HashSet()) { it.id }
             val running = search.running().let { list -> list.copy(rows = list.rows.filter { it.id !in cards }) }
-            val shown = cards + listOfNotNull(next?.id) + (startingSoon.rows + running.rows).map { it.id }
             Spontaneous(
                 place = moment.place,
                 rooms = RoomChoice(
@@ -82,9 +80,9 @@ internal fun contentOf(
                 ),
                 freeTime = input.freeTime,
                 kinds = input.kinds,
-                startingSoon = startingSoon,
+                startingSoon = search.startingSoon(),
                 running = running,
-                live = search.live(except = shown),
+                live = search.live(except = cards + listOfNotNull(next?.id)),
             )
         },
         colorMode = colorMode,
@@ -168,7 +166,7 @@ private class Search(
         },
     )
 
-    /** What is on or about to start with a stream, without those that are on the screen already. */
+    /** What is on or about to start with a stream, without those that have a card at the top. */
     fun live(except: Set<SessionId>): List<NowRow> = sessions
         .filter { it.end > now && it.id !in except && (input.kinds.isEmpty() || it.kind in input.kinds) }
         .filter { plan.picks[it.id] != null || it.repeatKey !in plan.dismissed }

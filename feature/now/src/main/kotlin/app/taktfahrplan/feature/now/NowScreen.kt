@@ -140,9 +140,9 @@ private fun NowPane(
     val now = remember { { currentNow } }
     val soon = sameWhileEqual(state.spontaneous?.startingSoon)
     val running = sameWhileEqual(state.spontaneous?.running)
-    val live = sameWhileEqual(state.spontaneous?.live.orEmpty())
     var showsAllSoon by rememberSaveable { mutableStateOf(false) }
     var showsAllRunning by rememberSaveable { mutableStateOf(false) }
+    val live = sameWhileEqual(state.spontaneous?.otherStreams(showsAllSoon, showsAllRunning).orEmpty())
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -192,7 +192,7 @@ private fun NowPane(
                     Empty(list.emptyBecause, isRunning, now, onResetKinds, Modifier.animatedIn(this).then(margin))
                 }
             }
-            val best = if (showsAll) list.rows else list.rows.take(SHOWN_AT_FIRST)
+            val best = list.shown(showsAll)
             // The ranking chooses what is worth showing first, but what is to come reads by time.
             val rows = if (isRunning) best else best.sortedBy { it.start }
             items(rows, key = { "$name ${it.id.value}" }, contentType = { ItemType.Session }) { row ->
@@ -210,15 +210,19 @@ private fun NowPane(
         if (soon != null) {
             section("soon", R.string.starting_soon, soon, isRunning = false, showsAllSoon) { showsAllSoon = true }
         }
-        // That nothing is on would be wrong beside a stream.
-        if (running != null && (running.rows.isNotEmpty() || running.emptyBecause != null && live.isEmpty() && state.streams.isEmpty())) {
+        // That nothing is on, or nothing of this kind, would be wrong beside a stream.
+        val saysWhyNothingRuns = when (running?.emptyBecause) {
+            null -> false
+            is EmptyReason.NothingOn -> live.isEmpty() && state.streams.isEmpty()
+            EmptyReason.Kinds -> live.isEmpty()
+            else -> true
+        }
+        if (running != null && (running.rows.isNotEmpty() || saysWhyNothingRuns)) {
             section("running", R.string.running, running, isRunning = true, showsAllRunning) { showsAllRunning = true }
         }
         live()
     }
 }
-
-private const val SHOWN_AT_FIRST = 5
 
 /** Keeps the first of equal instances, which lets Compose skip what shows it. */
 @Composable

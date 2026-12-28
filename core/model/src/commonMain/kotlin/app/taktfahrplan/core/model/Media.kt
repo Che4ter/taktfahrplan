@@ -14,8 +14,11 @@ private val screenClockLag = 90.seconds
 /** For so long after the start another session on air can be the one before, or the servers disagree. */
 private val changeoverTakes = 10.minutes
 
-/** For so long after the start the server can still show the break before. */
-private val breakMayLast = 3.minutes
+/**
+ * For so long after the start the word of a break does not count, because it can be the one before. Long enough for the
+ * app to ask a second time, which it does up to 7 minutes after the start.
+ */
+private val breakMayLast = 8.minutes
 
 /** For so long before the start the page of the stream is already worth opening. */
 private val streamOpensBefore = 10.minutes

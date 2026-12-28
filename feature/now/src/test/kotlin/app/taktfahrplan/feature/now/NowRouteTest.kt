@@ -51,6 +51,7 @@ import app.taktfahrplan.core.model.Media
 import app.taktfahrplan.core.model.PickState
 import app.taktfahrplan.core.model.Room
 import app.taktfahrplan.core.model.SessionId
+import app.taktfahrplan.core.model.SessionKind
 import app.taktfahrplan.core.model.StreamRoom
 import app.taktfahrplan.core.testing.FakeClock
 import app.taktfahrplan.core.testing.FakeMediaRepository
@@ -215,6 +216,63 @@ class NowRouteTest {
         assertEquals(pageOf(fork), openedPage())
     }
 
+    /** Without a room the latest come first, so the workshop is the sixth. */
+    @Test
+    fun streamedSession_behindShowMore_isAmongTheLiveStreamsUntilThen() {
+        serveStreams(lounge)
+        val clock = clockAt("27T14:20")
+        val busy = (1..5).map { session("busy$it", "27T14:1$it", "27T15:30", access, title = "Busy talk $it") }
+        val schedule = FakeScheduleRepository(busy + running, rooms, clock)
+        show(clock, FakePlanRepository(schedule), schedule)
+
+        scrollTo(hasText("Live streams"))
+        scrollTo(hasContentDescription("Watch stream, Running workshop")).assertExists()
+        scrollTo(hasText("1 more")).performClick()
+
+        scrollTo(hasContentDescription("Watch stream, Running workshop")).assertExists()
+        composeRule.onNodeWithText("Live streams").assertDoesNotExist()
+    }
+
+    /** What is on in the plan is of another kind. */
+    @Test
+    fun filteredKind_notRunning_canBeResetBesideAStreamOfThePlan() {
+        serveStreams(fork)
+        val clock = clockAt("27T15:00")
+        val lecture = session("lecture", "27T15:20", "27T16:00", access, "Next lecture", SessionKind.MainStage)
+        val schedule = FakeScheduleRepository(listOf(planned, running, lecture), rooms, clock)
+        show(clock, planOnly(schedule), schedule)
+
+        scrollTo(hasText("Main stage")).performClick()
+
+        scrollTo(hasText("Running now")).assertExists()
+        scrollTo(hasText("Show all kinds")).assertExists()
+    }
+
+    @Test
+    fun roomSheet_doubleTapOnAStream_opensItOnce() {
+        serveStreams(fork)
+        val pages = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                pages += uri
+            }
+        }
+        show { content -> composeRule.setContent { CompositionLocalProvider(LocalUriHandler provides browser, content = content) } }
+        composeRule.onNodeWithContentDescription("Choose your room").performClick()
+
+        val stream = composeRule.onNodeWithContentDescription("Watch stream, fork").performScrollTo()
+        composeRule.mainClock.autoAdvance = false
+        repeat(2) {
+            stream.performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.waitForIdle()
+        assertEquals(listOf(pageOf(fork)), pages)
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
     @Test
     fun roomSheet_noBrowser_saysSo() {
         serveStreams(fork)
@@ -227,6 +285,7 @@ class NowRouteTest {
         composeRule.onNodeWithContentDescription("Watch stream, fork").performScrollTo().performClick()
 
         composeRule.onNodeWithText("No app can open this link").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
     @Test

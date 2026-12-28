@@ -48,10 +48,10 @@ class LiveStreamsTest {
     }
 
     private fun live(time: String, plan: Plan = planOf(), input: NowInput = NowInput()): List<String> =
-        checkNotNull(content(time, plan, input).spontaneous).live.map { it.id.value }
+        checkNotNull(content(time, plan, input).spontaneous).otherStreams(showsAllSoon = false, showsAllRunning = false).map { it.id.value }
 
     private fun NowUiState.Content.allIds(): List<String> = spontaneous.let(::checkNotNull)
-        .run { startingSoon.rows + running.rows + live }.map { it.id.value } + streams.map { it.id.value } + listOfNotNull(next?.id?.value)
+        .run { startingSoon.shown(false) + running.shown(false) + otherStreams(showsAllSoon = false, showsAllRunning = false) }.map { it.id.value } + streams.map { it.id.value } + listOfNotNull(next?.id?.value)
 
     /** The two talks in fork follow each other, and everything is over at 16:00. */
     @Test

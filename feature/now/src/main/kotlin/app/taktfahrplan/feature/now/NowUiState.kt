@@ -91,9 +91,15 @@ internal data class Spontaneous(
     val kinds: Set<SessionKind>,
     val startingSoon: NowList,
     val running: NowList,
-    /** What else is on or about to start and can be watched from elsewhere, however far away it is and however little is left. */
+    /** What is on or about to start with a stream, however far away it is and however little is left. Can be in a list too. */
     val live: List<NowRow>,
-)
+) {
+    /** The part of [live] that the lists do not show, as far as they are open. */
+    fun otherStreams(showsAllSoon: Boolean, showsAllRunning: Boolean): List<NowRow> {
+        val shown = (startingSoon.shown(showsAllSoon) + running.shown(showsAllRunning)).mapTo(HashSet()) { it.id }
+        return live.filter { it.id !in shown }
+    }
+}
 
 /** The rooms the visitor can be in. */
 internal data class RoomChoice(
@@ -116,7 +122,12 @@ internal enum class FreeTime(val duration: Duration) {
 }
 
 /** Sessions, or the reason why there are none. */
-internal data class NowList(val rows: List<NowRow>, val emptyBecause: EmptyReason?)
+internal data class NowList(val rows: List<NowRow>, val emptyBecause: EmptyReason?) {
+    /** The best ones, or all after the visitor asked for more. */
+    fun shown(showsAll: Boolean): List<NowRow> = if (showsAll) rows else rows.take(SHOWN_AT_FIRST)
+}
+
+private const val SHOWN_AT_FIRST = 5
 
 internal sealed interface EmptyReason {
     /** There are only sessions of other kinds. */

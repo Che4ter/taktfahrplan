@@ -73,12 +73,13 @@ class MediaTest {
         assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:16")))
     }
 
+    /** Until the server was asked again, which can take 7 minutes from the start. */
     @Test
-    fun media_breakGoesOnAfterTheStart_staysLiveForAMoment() {
+    fun media_breakGoesOnAfterTheStart_staysLiveUntilTheNextAnswer() {
         val media = media(loaded = "14:01", onAir = null)
 
-        assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:02")))
-        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:03")))
+        assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:07")))
+        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:08")))
     }
 
     @Test
@@ -98,11 +99,11 @@ class MediaTest {
 
     @Test
     fun media_loadedAfterTheLastTickOfTheScreen_counts() {
-        val media = media(loaded = "14:05", onAir = null)
+        val media = media(loaded = "14:15", onAir = null)
 
-        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:05") - 45.seconds))
-        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:05") - 90.seconds))
-        assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:05") - 91.seconds))
+        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:15") - 45.seconds))
+        assertEquals(MediaState.RecordingPending, media.stateOf(talk, at("14:15") - 90.seconds))
+        assertEquals(MediaState.Live(url), media.stateOf(talk, at("14:15") - 91.seconds))
     }
 
     @Test
