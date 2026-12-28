@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Calendar: zooming out with two fingers goes on to the whole day and no longer jumps back
+
 ## 0.3.2 (2026-12-27)
 
 - Now: “Show the way” stays, also when the app thinks you are already there

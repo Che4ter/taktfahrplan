@@ -286,6 +286,75 @@ class CalendarZoomStateTest {
         assertEquals(1f, state.zoom, 0.001f)
     }
 
+    /** Zooms with fingers in small steps until the zoom is at [zoom]. */
+    private fun CalendarZoomState.zoomWithFingersTo(zoom: Float) {
+        val focus = Offset(200f, 300f)
+        while (this.zoom > zoom + 0.01f) zoomBy(0.99f, focus)
+        while (this.zoom < zoom - 0.01f) zoomBy(1.01f, focus)
+    }
+
+    @Test
+    fun settle_halfFadedAfterZoomingOut_goesOnToTheOverview() = run {
+        val state = stateFor()
+        state.zoomWithFingersTo(0.5f)
+        assertTrue(state.cardness in 0.01f..0.99f)
+
+        state.settle()
+
+        assertEquals(0f, state.zoom, 0.001f)
+    }
+
+    @Test
+    fun settle_fingersTurnedRound_goesWhereTheyWentLast() = run {
+        val state = stateFor()
+        state.zoomWithFingersTo(0.4f)
+        state.zoomWithFingersTo(0.5f)
+        assertTrue(state.cardness in 0.01f..0.99f)
+
+        state.settle()
+
+        assertEquals(1f, state.zoom, 0.001f)
+    }
+
+    /** Fingers that leave the screen often slip back a little. */
+    @Test
+    fun settle_fingersSlippedBackALittle_goesOnToTheOverview() = run {
+        val state = stateFor()
+        state.zoomWithFingersTo(0.5f)
+        state.zoomBy(1.02f, Offset(200f, 300f))
+
+        state.settle()
+
+        assertEquals(0f, state.zoom, 0.001f)
+    }
+
+    @Test
+    fun settle_zoomInWithAButtonInterrupted_goesOnToTitles() {
+        val state = stateFor()
+        state.zoomWithFingersTo(0f)
+
+        interruptZoomIn(state, zoom = 0.5f) {
+            state.stop()
+            state.settle()
+        }
+
+        assertEquals(1f, state.zoom, 0.001f)
+    }
+
+    /** A finger can catch the calendar on its way, and the zoom goes on from there. */
+    @Test
+    fun settle_caughtOnTheWayInAndZoomedOnABit_goesOnToTitles() {
+        val state = stateFor(zoom = 0f)
+
+        interruptZoomIn(state, zoom = 0.5f) {
+            state.stop()
+            state.zoomBy(1.01f, Offset(200f, 300f))
+            state.settle()
+        }
+
+        assertEquals(1f, state.zoom, 0.001f)
+    }
+
     @Test
     fun settle_almostOverview_goesToIt() = run {
         val state = stateFor(zoom = 0.1f)

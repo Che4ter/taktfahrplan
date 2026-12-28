@@ -725,6 +725,35 @@ class CalendarPaneTest {
         }
     }
 
+    /** Two fingers above each other that move from 400 to [to] pixels around the middle. */
+    private fun pinchTogether(to: Float, millis: Long) = touch {
+        val center = Offset(600f, 900f)
+        pinch(center - Offset(0f, 400f), center - Offset(0f, to), center + Offset(0f, 400f), center + Offset(0f, to), millis)
+    }
+
+    @Test
+    fun pinch_togetherToHalf_goesOnToTheOverview() {
+        val state = mutableStateOf(CalendarZoomState())
+        show(state, mutableStateOf(congressContent()))
+        for (millis in listOf(80L, 400L)) {
+            composeRule.runOnIdle { state.value = CalendarZoomState() }
+
+            pinchTogether(to = 200f, millis)
+
+            composeRule.runOnIdle { assertEquals("in $millis ms", 0f, state.value.zoom, 0.001f) }
+        }
+    }
+
+    @Test
+    fun pinch_togetherABit_staysThere() {
+        val state = CalendarZoomState()
+        show(state)
+
+        pinchTogether(to = 300f, millis = 80)
+
+        composeRule.runOnIdle { assertTrue("${state.zoom}", state.zoom in 0.7f..0.9f) }
+    }
+
     @Test
     fun zoomButtons_atTheEnds_areDisabled() {
         val state = CalendarZoomState()
