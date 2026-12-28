@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 (2026-12-28)
+
+- Now: “Watch stream” for running events that are not in your plan, also if it is too late to walk there
+- “Watch stream” is there from 10 minutes before the start
+- The list of rooms opens the stream of a room
+
 ## 0.3.4 (2026-12-28)
 
 - Calendar: a new zoom between titles and the whole day. On larger phones it shows all five main stages side by side
