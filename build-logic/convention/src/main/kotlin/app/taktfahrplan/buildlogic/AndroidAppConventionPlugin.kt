@@ -35,13 +35,3 @@ class AndroidAppConventionPlugin : Plugin<Project> {
         configureKotlin()
     }
 }
-
-/** `1.2.3` becomes `10203`, so a higher version always has a higher code. */
-internal fun versionCodeOf(versionName: String): Int {
-    val parts = versionName.split('.').map(String::toInt)
-    require(parts.size == 3 && parts.all { it in 0..99 }) {
-        "taktfahrplan in libs.versions.toml must be major.minor.patch with parts up to 99, but is $versionName"
-    }
-    val (major, minor, patch) = parts
-    return major * 10_000 + minor * 100 + patch
-}

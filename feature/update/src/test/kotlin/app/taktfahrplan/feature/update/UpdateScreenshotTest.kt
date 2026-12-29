@@ -63,7 +63,14 @@ class UpdateScreenshotTest {
 
     @Test
     @Config(qualifiers = "+de")
-    fun updateSettings_german() = capture { UpdateSettings(UpdateState(enabled = true, offer), {}, {}, actions) }
+    fun updateSettings_german() = capture { UpdateSettings(UpdateState(enabled = true, offer), {}, {}, {}, actions) }
+
+    @Test
+    @Config(qualifiers = "+de-night")
+    fun updateSettings_testVersion_germanDark() = capture {
+        val test = offer.copy(versionName = "0.5.0-beta.1", isTest = true)
+        UpdateSettings(UpdateState(enabled = true, test, testVersions = true), {}, {}, {}, actions)
+    }
 
     @Composable
     private fun Frame(step: UpdateStep) =

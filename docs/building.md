@@ -48,7 +48,13 @@ The workflow `Release` runs `./gradlew check` in parts and the tests on Android 
 
 `tools/check_release.sh VERSION RUN` waits for the run, checks the files in the draft and prints the command to publish it.
 
-Publish the draft, GitHub sets the tag and the app finds it. It ignores pre-releases, and cannot see releases of a private repo.
+Publish the draft, GitHub sets the tag and the app finds it. It cannot see releases of a private repo.
+
+### Test versions
+
+A version such as `0.5.0-beta.1` is a test version. Everything else stays the same: its notes come from the section `0.5.0` in `CHANGELOG.md`, and the draft is a pre-release already. Only phones that have «Test versions» turned on in the settings get it, and they move on to `0.5.0` once that is out. Leave the mark «pre-release» as it is when you publish.
+
+There are up to 98 of them for each version. Android installs no older version over a newer one, so whoever turns the switch off keeps the test version until a finished one is newer.
 
 The workflow needs two secrets:
 

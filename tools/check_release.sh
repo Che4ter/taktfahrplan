@@ -3,7 +3,7 @@
 #
 # Usage: tools/check_release.sh VERSION [RUN]
 #
-# VERSION  such as 0.3.2
+# VERSION  such as 0.3.2 or 0.5.0-beta.1
 # RUN      id of the workflow run that builds it. The script waits for it and stops if a job failed.
 #
 # The files land in build/release-VERSION. Needs ANDROID_HOME with build-tools, jq and gh, for a draft with write access.
@@ -16,7 +16,7 @@ fail() {
 
 [[ $# == 1 || $# == 2 ]] || fail "usage: tools/check_release.sh VERSION [RUN]"
 version=$1 run=${2:-}
-[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || fail "$version is not a version"
+[[ $version =~ ^[0-9]+(\.[0-9]+)+(-beta\.[0-9]+)?$ ]] || fail "$version is not a version"
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 property() { sed -n "s/^taktfahrplan\.releases\.$1=//p" "$root/gradle.properties"; }
@@ -39,6 +39,10 @@ if [[ -n $run ]]; then
     built=$(gh api "$api/actions/runs/$run" --jq .head_sha)
     [[ $(jq -r .target_commitish <<<"$release") == "$built" ]] || fail "the release is not from commit $built of run $run"
 fi
+
+# Phones without the switch for test versions would get it otherwise.
+[[ $version == *-beta.* ]] && is_test=true || is_test=false
+[[ $(jq .prerelease <<<"$release") == "$is_test" ]] || fail "only test versions must be a pre-release"
 
 output=$root/build/release-$version
 rm -rf "$output" && mkdir -p "$output"
@@ -72,5 +76,6 @@ Certificate, version, size, hash and alignment are right.
 $(told .notes.en)
 TEXT
 if [[ $(jq .draft <<<"$release") == true ]]; then
-    printf '\nPublish it with:\n\ngh release edit %q --draft=false --latest --repo %q\n' "v$version" "${api#repos/}"
+    $is_test && kind=--prerelease || kind=--latest
+    printf '\nPublish it with:\n\ngh release edit %q --draft=false %s --repo %q\n' "v$version" "$kind" "${api#repos/}"
 fi

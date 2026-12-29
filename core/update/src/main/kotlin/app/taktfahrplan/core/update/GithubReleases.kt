@@ -24,14 +24,19 @@ private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val HTTP_INTERNAL_ERROR = 500
 private const val MAX_REDIRECTS = 5
 private const val MAX_MANIFEST_SIZE = 64L * 1024
+private const val MAX_LIST_SIZE = 1024L * 1024
 private const val BUFFER_SIZE = 64 * 1024
 
 internal fun releasesUrl(repository: String): HttpUrl = "https://github.com/$repository/releases".toHttpUrl()
 
+/** The same releases for programs, as a list that also has the test versions. */
+internal fun releasesApiUrl(repository: String): HttpUrl =
+    "https://api.github.com/repos/$repository/releases?per_page=30".toHttpUrl()
+
 /** Whether [url] is where GitHub keeps releases. Its own host sends on to its storage, whose name changes at times. */
 internal fun isGithub(url: HttpUrl): Boolean = url.isHttps &&
     url.port == HTTPS_PORT &&
-    (url.host == "github.com" || url.host.endsWith(".githubusercontent.com"))
+    (url.host == "github.com" || url.host == "api.github.com" || url.host.endsWith(".githubusercontent.com"))
 
 /**
  * A client that only talks to [allowed] addresses, also when it is sent on, and says nothing about the visitor except
@@ -71,21 +76,36 @@ private class InterceptedException(message: String) : IOException(message)
 /** The device failed, not the network. */
 private class StorageFailureException(cause: IOException) : IOException("The device storage failed", cause)
 
-/** The releases at [url], which is the address of a repository followed by `/releases`. */
+/** The releases at [url], which is the address of a repository followed by `/releases`, and as a list at [api]. */
 internal class GithubReleases(
     client: () -> OkHttpClient,
     private val url: HttpUrl,
+    private val api: HttpUrl,
     private val io: CoroutineDispatcher,
 ) {
     /** Slow to build, and the application starts on the main thread. */
     private val client by lazy(client)
 
-    /** Asks for the newest release. */
-    suspend fun latest(): LatestResult = try {
-        get(url.child("latest", "download", "latest.json")) { it.toLatestResult() }
+    /** Asks for the newest release that is no test version. */
+    suspend fun latest(): LatestResult = answer { get(url.child("latest", "download", "latest.json")) { it.toLatestResult() } }
+
+    /** Asks for the newest test version. */
+    suspend fun latestTest(): LatestResult = answer {
+        val name = get(api) { it.toNewestTest() } ?: return@answer LatestResult.Unreachable
+        if (name.isEmpty()) LatestResult.Nothing else get(url.child("download", "v$name", "latest.json")) { it.toLatestResult() }
+    }
+
+    private suspend fun answer(ask: suspend () -> LatestResult): LatestResult = try {
+        ask()
     } catch (_: IOException) {
         currentCoroutineContext().ensureActive()
         LatestResult.Unreachable
+    }
+
+    /** `null` is no usable answer, for example because GitHub had too many requests from this network. */
+    private fun Response.toNewestTest(): String? {
+        val source = body.source()
+        return if (!isSuccessful || source.request(MAX_LIST_SIZE + 1)) null else parseNewestTest(source.readUtf8())
     }
 
     private fun Response.toLatestResult(): LatestResult {
@@ -94,7 +114,7 @@ internal class GithubReleases(
         val source = body.source()
         if (!isSuccessful || source.request(MAX_MANIFEST_SIZE + 1)) return LatestResult.Nothing
         val text = source.readUtf8()
-        return if (parseRelease(text) == null) LatestResult.Nothing else LatestResult.Found(text)
+        return parseRelease(text)?.let { LatestResult.Found(text, it) } ?: LatestResult.Nothing
     }
 
     /**
@@ -179,8 +199,8 @@ internal class GithubReleases(
 
 /** The outcome of one search for a new version. */
 internal sealed interface LatestResult {
-    /** [manifest] is a valid `latest.json`. */
-    data class Found(val manifest: String) : LatestResult
+    /** [manifest] is the `latest.json` of [release]. */
+    data class Found(val manifest: String, val release: Release) : LatestResult
 
     /** GitHub answered, but there is no release that this version of the app understands. */
     data object Nothing : LatestResult

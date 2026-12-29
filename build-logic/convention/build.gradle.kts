@@ -12,6 +12,7 @@ dependencies {
     compileOnly(libs.gradlePlugin.android)
     compileOnly(libs.gradlePlugin.kotlin)
     compileOnly(libs.gradlePlugin.roborazzi)
+    testImplementation(libs.junit)
 }
 
 gradlePlugin {

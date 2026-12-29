@@ -49,7 +49,7 @@ class GithubReleasesTest {
     }
 
     private fun releases(url: HttpUrl = server.url("/owner/repo/releases")) =
-        GithubReleases({ client }, url, Dispatchers.IO)
+        GithubReleases({ client }, url, server.url("/api/releases?per_page=30"), Dispatchers.IO)
 
     private fun latest() = runBlocking { releases().latest() }
 
@@ -69,6 +69,7 @@ class GithubReleasesTest {
     fun isGithub_onlyHttpsHostsOfGithub() {
         listOf(
             "https://github.com/owner/repo/releases/latest/download/latest.json",
+            releasesApiUrl("owner/repo").toString(),
             "https://release-assets.githubusercontent.com/asset?sig=1",
             "https://objects.githubusercontent.com/asset",
         ).forEach { assertTrue(it, isGithub(it.toHttpUrl())) }
@@ -88,7 +89,7 @@ class GithubReleasesTest {
     fun releaseClient_withoutOtherRules_refusesForeignAddress() {
         val strict = releaseClient("1.2.3")
 
-        val result = runBlocking { GithubReleases({ strict }, server.url("/releases"), Dispatchers.IO).latest() }
+        val result = runBlocking { GithubReleases({ strict }, server.url("/releases"), server.url("/api"), Dispatchers.IO).latest() }
 
         assertEquals(LatestResult.Unreachable, result)
         assertEquals(0, server.requestCount)
@@ -98,7 +99,7 @@ class GithubReleasesTest {
     fun latest_release_isFoundWithTheVersionAsOnlyDetail() {
         server.enqueue(MockResponse(body = manifest()))
 
-        assertEquals(LatestResult.Found(manifest()), latest())
+        assertEquals(LatestResult.Found(manifest(), release()), latest())
         val request = sentRequest()
         assertEquals("/owner/repo/releases/latest/download/latest.json", request.url.encodedPath)
         assertEquals("Taktfahrplan/1.2.3", request.headers["User-Agent"])
@@ -110,7 +111,7 @@ class GithubReleasesTest {
         server.enqueue(MockResponse(302, headersOf("Location", "/storage/latest.json")))
         server.enqueue(MockResponse(body = manifest()))
 
-        assertEquals(LatestResult.Found(manifest()), latest())
+        assertEquals(LatestResult.Found(manifest(), release()), latest())
         assertEquals("Taktfahrplan/1.2.3", run { sentRequest(); sentRequest() }.headers["User-Agent"])
     }
 
@@ -160,6 +161,35 @@ class GithubReleasesTest {
         server.close()
 
         assertEquals(LatestResult.Unreachable, runBlocking { releases(url).latest() })
+    }
+
+    @Test
+    fun latestTest_severalReleases_isTheHighestTestVersion() {
+        val test = manifest("50010", "0.5.0-beta.10")
+        server.enqueue(MockResponse(body = releaseList("v0.5.0-beta.9", "v0.5.0-beta.10", "v0.4.9-beta.12")))
+        server.enqueue(MockResponse(body = test))
+
+        val result = runBlocking { releases().latestTest() }
+
+        assertEquals(LatestResult.Found(test, release("50010", "0.5.0-beta.10")), result)
+        assertEquals("/api/releases?per_page=30", sentRequest().target)
+        assertEquals("/owner/repo/releases/download/v0.5.0-beta.10/latest.json", sentRequest().url.encodedPath)
+    }
+
+    @Test
+    fun latestTest_noTestVersion_isNothing() {
+        server.enqueue(MockResponse(body = releaseList()))
+
+        assertEquals(LatestResult.Nothing, runBlocking { releases().latestTest() })
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun latestTest_tooManyRequestsOrNoList_isUnreachable() {
+        listOf(MockResponse(403, body = "{}"), MockResponse(429), MockResponse(404), MockResponse(body = "<html>Please log in</html>")).forEach {
+            server.enqueue(it)
+            assertEquals(LatestResult.Unreachable, runBlocking { releases().latestTest() })
+        }
     }
 
     @Test

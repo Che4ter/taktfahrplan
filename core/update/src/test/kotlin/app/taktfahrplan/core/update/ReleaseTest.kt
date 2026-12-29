@@ -49,9 +49,22 @@ class ReleaseTest {
 
     @Test
     fun parseRelease_versionNameUnfitForAnAddress_isNull() {
-        listOf("", "6", "0.0.6/../../../other/repo", "0.0.6 ", "0.0.6?a", "0.0.6-beta", "..", "%2e%2e").forEach {
+        listOf("", "6", "0.0.6/../../../other/repo", "0.0.6 ", "0.0.6?a", "0.0.6-beta", "0.0.6-beta.", "0.0.6-beta.1/..", "0.0.6-rc.1", "..", "%2e%2e").forEach {
             assertNull(it, parseRelease(manifest(versionName = it)))
         }
+    }
+
+    @Test
+    fun isTest_onlyWithTheMark() {
+        assertTrue(release(versionName = "0.5.0-beta.1").isTest)
+        assertFalse(release(versionName = "0.5.0").isTest)
+    }
+
+    @Test
+    fun parseNewestTest_list_hasTheHighestOne() {
+        assertEquals("0.10.0-beta.2", parseNewestTest(releaseList("v0.10.0-beta.2", "v0.9.0-beta.3", "v0.10.0-beta.1")))
+        assertEquals("", parseNewestTest(releaseList()))
+        assertNull(parseNewestTest("""{ "message": "API rate limit exceeded" }"""))
     }
 
     @Test

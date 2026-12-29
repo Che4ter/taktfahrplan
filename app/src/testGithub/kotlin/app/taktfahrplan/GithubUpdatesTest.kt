@@ -97,6 +97,8 @@ private class OfferedUpdates(state: UpdateState) : AppUpdates {
 
     override fun setEnabled(enabled: Boolean) = Unit
 
+    override fun setTestVersions(wanted: Boolean) = Unit
+
     override fun hideOffer() = Unit
 
     override fun update(allowMetered: Boolean) = Unit

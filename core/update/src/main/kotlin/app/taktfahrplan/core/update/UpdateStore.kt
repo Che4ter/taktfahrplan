@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import okio.IOException
 
 private val enabledKey = booleanPreferencesKey("enabled")
+private val testVersionsKey = booleanPreferencesKey("test_versions")
 private val hiddenVersionKey = intPreferencesKey("hidden_version")
 private val lastCheckKey = longPreferencesKey("last_check")
 private val lastFailureKey = longPreferencesKey("last_failure")
@@ -25,6 +26,8 @@ private val manifestKey = stringPreferencesKey("manifest")
 /** What the app remembers about updates. */
 internal data class StoredUpdates(
     val enabled: Boolean,
+    /** Whether the visitor also wants versions that are not finished. */
+    val testVersions: Boolean,
     /** The version the visitor does not want to be reminded of. */
     val hiddenVersion: Int?,
     /** When GitHub last answered. */
@@ -43,6 +46,13 @@ internal class UpdateStore(private val store: DataStore<Preferences>) {
         .distinctUntilChanged()
 
     suspend fun setEnabled(enabled: Boolean): Unit = edit { it[enabledKey] = enabled }
+
+    /** Also forgets when GitHub was last asked, because that was another question. */
+    suspend fun setTestVersions(wanted: Boolean): Unit = edit {
+        it[testVersionsKey] = wanted
+        it.remove(lastCheckKey)
+        it.remove(lastFailureKey)
+    }
 
     suspend fun hide(versionCode: Int): Unit = edit { it[hiddenVersionKey] = versionCode }
 
@@ -68,6 +78,7 @@ internal class UpdateStore(private val store: DataStore<Preferences>) {
 
     private fun Preferences.toStoredUpdates() = StoredUpdates(
         enabled = this[enabledKey] ?: true,
+        testVersions = this[testVersionsKey] ?: false,
         hiddenVersion = this[hiddenVersionKey],
         lastCheck = this[lastCheckKey]?.let(Instant::fromEpochMilliseconds),
         lastFailure = this[lastFailureKey]?.let(Instant::fromEpochMilliseconds),

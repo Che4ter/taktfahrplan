@@ -41,3 +41,6 @@ dependencies {
     testImplementation(project(":core:testing"))
     testImplementation(libs.androidx.work.testing)
 }
+
+// The check of this build does not reach the build that has the version codes.
+tasks.named("check") { dependsOn(gradle.includedBuild("build-logic").task(":convention:test")) }

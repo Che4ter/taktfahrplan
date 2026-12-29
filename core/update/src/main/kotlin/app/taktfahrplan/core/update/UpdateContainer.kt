@@ -19,21 +19,24 @@ import okhttp3.OkHttpClient
  * process.
  */
 public fun AppUpdates(context: Context, scope: CoroutineScope, clock: Clock = Clock.System): AppUpdates =
-    githubAppUpdates(context, scope, clock, releasesUrl(BuildConfig.REPOSITORY), { releaseClient(it) })
+    githubAppUpdates(context, scope, clock, releasesUrl(BuildConfig.REPOSITORY), releasesApiUrl(BuildConfig.REPOSITORY)) {
+        releaseClient(it)
+    }
 
-/** The same with other releases at [url], for tests. [client] makes a client for the installed version. */
+/** The same with other releases at [url] and [api], for tests. [client] makes a client for the installed version. */
 internal fun githubAppUpdates(
     context: Context,
     scope: CoroutineScope,
     clock: Clock,
     url: HttpUrl,
+    api: HttpUrl,
     client: (version: String) -> OkHttpClient,
 ): GithubAppUpdates {
     val app = context.applicationContext
     val io = Dispatchers.IO
     val installed = app.packageManager.getPackageInfo(app.packageName, PackageInfoFlags.of(0))
     return GithubAppUpdates(
-        releases = GithubReleases({ client(installed.versionName.orEmpty()) }, url, io),
+        releases = GithubReleases({ client(installed.versionName.orEmpty()) }, url, api, io),
         store = UpdateStore(
             PreferenceDataStoreFactory.create(
                 corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },

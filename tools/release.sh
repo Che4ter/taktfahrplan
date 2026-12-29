@@ -4,7 +4,8 @@
 # Usage: tools/release.sh [--previous OLD.apk | --first] APK CHANGELOG [OUTPUT]
 #
 # APK         app/build/outputs/apk/github/release/app-github-release.apk
-# CHANGELOG   CHANGELOG.md with a section "## VERSION" for the version of the APK, at most 2000 characters
+# CHANGELOG   CHANGELOG.md with a section "## VERSION" for the version of the APK, at most 2000 characters. A test version
+#             such as 0.5.0-beta.1 has the section of the version it leads to, 0.5.0.
 # OUTPUT      folder for taktfahrplan.apk, latest.json and notes.md, by default build/release
 # --previous  compares with this APK instead of downloading the last release
 # --first     there is no release yet, so there is no version to compare with
@@ -76,7 +77,7 @@ size=$(wc -c <"$apk" | tr -d ' ')
 package=$(sed -n "1s/^package: name='\([^']*\)'.*/\1/p" "$work/new")
 [[ $package == "$PACKAGE" ]] || fail "the package is $package instead of $PACKAGE"
 [[ $version_code =~ ^[1-9][0-9]*$ && $min_sdk =~ ^[1-9][0-9]*$ ]] || fail "$apk has no version code or minSdk"
-[[ $version_name =~ ^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$ ]] || fail "the app does not understand the version name $version_name"
+[[ $version_name =~ ^[0-9]{1,3}(\.[0-9]{1,3}){1,3}(-beta\.[0-9]{1,2})?$ ]] || fail "the app does not understand the version name $version_name"
 ((size <= MAX_SIZE)) || fail "the app loads at most $MAX_SIZE bytes, but $apk has $size"
 ! grep -q '^application-debuggable' "$work/new" || fail "$apk is a debug build"
 grep -q "^uses-permission: name='$UPDATE_PERMISSION'" "$work/new" ||
@@ -87,10 +88,11 @@ processors=$(sed -n "s/^native-code: //p" "$work/new")
     fail "$apk must have libraries for $PROCESSOR alone, but has them for ${processors:-none}"
 
 # From the heading of the version to the next one.
-awk -v version="$version_name" '/^## / { inside = $2 == version; next } inside' "$changelog" >"$work/notes"
+section=${version_name%-beta.*}
+awk -v version="$section" '/^## / { inside = $2 == version; next } inside' "$changelog" >"$work/notes"
 length=$(jq -Rs 'gsub("^\\s+|\\s+$"; "") | length' "$work/notes")
-((length > 0)) || fail "$changelog says nothing about $version_name"
-((length <= MAX_NOTES)) || fail "$changelog has $length characters for $version_name, the app shows at most $MAX_NOTES"
+((length > 0)) || fail "$changelog says nothing about $section"
+((length <= MAX_NOTES)) || fail "$changelog has $length characters for $section, the app shows at most $MAX_NOTES"
 
 if ! $first; then
     if [[ -z $previous ]]; then
@@ -127,6 +129,7 @@ $($first && echo "No older release to compare the version with." || echo "Newer 
 Look at $output, then publish it with:
 
 TEXT
-# The app builds the address of the APK from the version, and only looks at the latest release that is no pre-release.
-printf 'gh release create %q --repo %q --title %q --notes-file %q --latest %q %q\n' \
-    "v$version_name" "$repository" "$version_name" "$output/notes.md" "$output/taktfahrplan.apk" "$output/latest.json"
+# The app builds the address of the APK from the version. It finds pre-releases only for those who want test versions.
+[[ $version_name == "$section" ]] && kind=--latest || kind=--prerelease
+printf 'gh release create %q --repo %q --title %q --notes-file %q %s %q %q\n' \
+    "v$version_name" "$repository" "$version_name" "$output/notes.md" "$kind" "$output/taktfahrplan.apk" "$output/latest.json"

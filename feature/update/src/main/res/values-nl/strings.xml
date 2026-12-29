@@ -2,6 +2,7 @@
 <resources>
     <!-- The argument is a version number such as 1.0.0. -->
     <string name="update_available">Nieuwe versie %1$s beschikbaar</string>
+    <string name="update_test_available">Testversie %1$s beschikbaar</string>
     <string name="update_start">Bijwerken</string>
     <!-- Hides the notice until there is another version. -->
     <string name="update_later">Later</string>
@@ -38,6 +39,8 @@
 
     <string name="update_search">Naar updates zoeken</string>
     <string name="update_search_hint">Als je de app opent, vraagt hij github.com naar de nieuwste versie, hooguit elke 15 minuten. GitHub ziet je IP-adres en de versie van deze app.</string>
+    <string name="update_tests">Testversies</string>
+    <string name="update_tests_hint">Probeer nieuwe dingen eerder dan de rest. Testversies zijn minder gecontroleerd en kunnen fouten bevatten. Zet je dit uit, dan houd je de jouwe tot er een nieuwere definitieve versie is.</string>
     <!-- A button that looks for a new version at once, and what it says then. -->
     <string name="update_search_now">Nu zoeken</string>
     <string name="update_searching">Zoeken</string>

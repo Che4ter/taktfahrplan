@@ -127,19 +127,35 @@ fun UpdateSettings(viewModel: UpdateViewModel, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updates = (uiState as? UpdateUiState.Content)?.updates ?: return
     OpenConfirmation(viewModel, updates.step)
-    UpdateSettings(updates, viewModel::setEnabled, viewModel::searchNow, actionsOf(viewModel, updates.step), modifier)
+    UpdateSettings(
+        updates = updates,
+        onSetEnabled = viewModel::setEnabled,
+        onSetTestVersions = viewModel::setTestVersions,
+        onSearch = viewModel::searchNow,
+        actions = actionsOf(viewModel, updates.step),
+        modifier = modifier,
+    )
 }
 
 @Composable
 internal fun UpdateSettings(
     updates: UpdateState,
     onSetEnabled: (Boolean) -> Unit,
+    onSetTestVersions: (Boolean) -> Unit,
     onSearch: () -> Unit,
     actions: UpdateActions,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        SearchSwitch(updates.enabled, onSetEnabled)
+        SwitchRow(stringResource(R.string.update_search), stringResource(R.string.update_search_hint), updates.enabled, onSetEnabled)
+        if (updates.enabled) {
+            SwitchRow(
+                title = stringResource(R.string.update_tests),
+                hint = stringResource(R.string.update_tests_hint),
+                checked = updates.testVersions,
+                onChange = onSetTestVersions,
+            )
+        }
         // Another version must not come in between.
         if (updates.enabled && updates.step == UpdateStep.Idle) SearchNow(updates.search, onSearch)
         updates.offer?.let {
@@ -170,7 +186,7 @@ private fun SearchNow(search: UpdateSearch, onSearch: () -> Unit) {
 
 /** The whole row is the target, so the switch itself takes no clicks. */
 @Composable
-private fun SearchSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -181,9 +197,9 @@ private fun SearchSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.update_search), style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                text = stringResource(R.string.update_search_hint),
+                text = hint,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )

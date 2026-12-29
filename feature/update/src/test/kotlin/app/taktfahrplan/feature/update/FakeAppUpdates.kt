@@ -41,6 +41,10 @@ internal class FakeAppUpdates(state: UpdateState = UpdateState(enabled = true, o
         calls += "enabled $enabled"
     }
 
+    override fun setTestVersions(wanted: Boolean) {
+        calls += "test versions $wanted"
+    }
+
     override fun hideOffer() {
         calls += "hide"
     }

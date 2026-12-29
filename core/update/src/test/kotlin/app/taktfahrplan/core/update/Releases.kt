@@ -22,3 +22,13 @@ internal fun manifest(
 
 internal fun release(versionCode: String = "6", versionName: String = "0.0.6", minSdk: String = "34"): Release =
     checkNotNull(parseRelease(manifest(versionCode, versionName, minSdk)))
+
+/** The answer of the API with one finished version, a draft, something else and these [tests]. */
+internal fun releaseList(vararg tests: String): String = (
+    listOf(
+        """{ "tag_name": "v0.4.0", "draft": false, "prerelease": false, "assets": [] }""",
+        """{ "tag_name": "v9.0.0-beta.1", "draft": true, "prerelease": true }""",
+        """{ "tag_name": "nightly/../../x-beta.1", "draft": false, "prerelease": true }""",
+        """{ "tag_name": "v8.0.0-beta.1", "draft": false, "prerelease": false }""",
+    ) + tests.map { """{ "tag_name": "$it", "draft": false, "prerelease": true }""" }
+).joinToString(prefix = "[", postfix = "]")

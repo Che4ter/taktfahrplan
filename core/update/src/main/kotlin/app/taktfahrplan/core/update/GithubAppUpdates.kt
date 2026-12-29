@@ -39,23 +39,27 @@ internal class GithubAppUpdates(
     /** Held while files and sessions are used or deleted. */
     private val working = Mutex()
 
-    // Both only change on the main thread.
+    // They only change on the main thread.
     private var checking: Job? = null
+
+    /** Writes the last change of a setting. No search may stop it, and every search waits for it. */
+    private var changing: Job? = null
     private var updating: Job? = null
 
     override val state: Flow<UpdateState> = combine(store.updates, progress, search) { stored, progress, search ->
         UpdateState(
             enabled = stored.enabled,
             offer = stored.offered?.let {
-                Offer(it.versionName, it.size, it.notes, isHidden = it.versionCode == stored.hiddenVersion)
+                Offer(it.versionName, it.size, it.notes, isHidden = it.versionCode == stored.hiddenVersion, it.isTest)
             },
             step = progress.step,
             search = search,
+            testVersions = stored.testVersions,
         )
     }
 
     private val StoredUpdates.offered: Release?
-        get() = release?.takeIf { enabled && it.isUpdateFor(installedVersionCode, sdk) }
+        get() = release?.takeIf { enabled && (testVersions || !it.isTest) && it.isUpdateFor(installedVersionCode, sdk) }
 
     override fun checkIfDue() {
         if (checking?.isActive == true) return
@@ -84,17 +88,22 @@ internal class GithubAppUpdates(
         ask()
     }
 
-    /** Returns whether there was an answer. */
+    /** Returns whether there was an answer. Without one about test versions, what else is there still counts. */
     private suspend fun ask(): Boolean {
-        when (val result = releases.latest()) {
-            is LatestResult.Found -> store.setChecked(clock.now(), result.manifest)
-            LatestResult.Nothing -> store.setChecked(clock.now(), manifest = null)
-            LatestResult.Unreachable -> {
-                store.setFailed(clock.now())
-                return false
-            }
+        val stored = store.updates.first()
+        val results = buildList {
+            add(releases.latest())
+            if (stored.testVersions) add(releases.latestTest())
         }
-        return true
+        val isAnswered = LatestResult.Unreachable !in results
+        // A version that this device can install counts before a higher one that it cannot.
+        val newest = results.filterIsInstance<LatestResult.Found>()
+            .maxWithOrNull(compareBy({ it.release.isUpdateFor(installedVersionCode, sdk) }, { it.release.versionCode }))
+            // With an answer missing, the version found earlier can still be the newest.
+            ?.takeIf { isAnswered || it.release.versionCode >= (stored.offered?.versionCode ?: 0) }
+        if (newest != null || isAnswered) store.setChecked(clock.now(), newest?.manifest)
+        if (!isAnswered) store.setFailed(clock.now())
+        return isAnswered
     }
 
     /** An age below zero means that the clock was set back, and then [time] says nothing. */
@@ -104,7 +113,9 @@ internal class GithubAppUpdates(
         if (search.value == UpdateSearch.Searching) return
         checking?.cancel()
         search.value = UpdateSearch.Searching
+        val change = changing
         checking = scope.launch {
+            change?.join()
             search.value = when {
                 !store.updates.first().enabled -> UpdateSearch.None
                 !ask() -> UpdateSearch.Failed
@@ -116,12 +127,27 @@ internal class GithubAppUpdates(
 
     override fun setEnabled(enabled: Boolean) {
         if (!enabled) cancel()
+        change { store.setEnabled(enabled) }
+    }
+
+    override fun setTestVersions(wanted: Boolean) {
+        cancel()
+        change { store.setTestVersions(wanted) }
+    }
+
+    private fun change(write: suspend () -> Unit) {
         // A search that is under way would answer the setting from before.
         checking?.cancel()
         search.value = UpdateSearch.None
+        val before = changing
+        val change = scope.launch {
+            before?.join()
+            write()
+        }
+        changing = change
         checking = scope.launch {
-            store.setEnabled(enabled)
-            if (enabled) check()
+            change.join()
+            check()
         }
     }
 
@@ -227,5 +253,5 @@ internal class GithubAppUpdates(
     private class Progress(val attempt: Attempt?, val step: UpdateStep)
 
     /** Waits until nothing goes on any more. */
-    internal suspend fun awaitIdle() = listOfNotNull(checking, updating).joinAll()
+    internal suspend fun awaitIdle() = listOfNotNull(changing, checking, updating).joinAll()
 }

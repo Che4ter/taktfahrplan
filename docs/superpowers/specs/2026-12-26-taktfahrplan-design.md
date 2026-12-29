@@ -115,6 +115,14 @@ Jeder Screen hat genau einen `UiState` mit `Loading` und Inhalt. Fehler stehen a
 - **Fallback:** Raum von Hand wählen. Ohne Congress Navi, ohne Position und bei jedem Fehler dort ist alles, wie wenn es die andere App nicht gäbe.
 - **Privacy:** Der Ort bleibt auf dem Handy und nur im Arbeitsspeicher. Gespeichert wird einzig, wann zuletzt gemessen wurde. Kein Verlauf.
 
+## Updates und Testversionen
+
+- Die Variante `github` sucht beim Öffnen auf GitHub nach einer neuen Version, höchstens alle 15 Minuten. Installiert wird nur, wenn man es will.
+- **Testversionen:** Versionen wie `0.5.0-beta.1` sind auf GitHub ein Pre-release. Die App bietet sie nur an, wenn der Schalter in den Einstellungen an ist. Von Haus aus ist er aus.
+- **An:** Es zählt die höchste Version, egal ob Test oder fertig. Die Liste kommt von `api.github.com`, weil `releases/latest` keine Pre-releases kennt. Ohne Login ist diese Abfrage pro IP-Adresse begrenzt. Scheitert sie, zählt wenigstens die fertige Version.
+- **Wieder aus:** Android installiert keine ältere Version über eine neuere. Die Testversion bleibt also, bis eine neuere fertige da ist.
+- **Versionscode:** `1.2.3-beta.4` ist `1020304` und `1.2.3` ist `1020399`. So passen 98 Testversionen vor jede fertige, und alle Codes sind höher als die bis 0.4.0.
+
 ## Gemini über AppFunctions
 
 - Funktionen: Events suchen, Plan eines Tages lesen, nächsten Termin lesen, Event in den Plan nehmen.

@@ -45,7 +45,7 @@ class UpdateContainerTest {
         override fun getApplicationContext(): Context = this
     }
     private val updates by lazy {
-        githubAppUpdates(app, CoroutineScope(Dispatchers.Default + process), FakeClock(), server.url("/releases")) { version ->
+        githubAppUpdates(app, CoroutineScope(Dispatchers.Default + process), FakeClock(), server.url("/releases"), server.url("/api")) { version ->
             releaseClient(version) { it.port == server.port }
         }
     }

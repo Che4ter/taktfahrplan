@@ -73,7 +73,7 @@ class GithubAppUpdatesTest {
         process = Job()
         val scope = CoroutineScope(Dispatchers.Default + process)
         updates = GithubAppUpdates(
-            releases = GithubReleases({ client }, server.url("/releases"), Dispatchers.IO),
+            releases = GithubReleases({ client }, server.url("/releases"), server.url("/api"), Dispatchers.IO),
             store = UpdateStore(PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("update.preferences_pb") }),
             files = ApkFiles(apkFolder, Dispatchers.IO),
             verify = { _, _ -> verdict },
@@ -265,6 +265,164 @@ class GithubAppUpdatesTest {
         updates.setEnabled(true)
 
         assertNotNull(stateWhen { it.offer != null }.offer)
+    }
+
+    private fun setTestVersions(wanted: Boolean) {
+        updates.setTestVersions(wanted)
+        runBlocking { updates.awaitIdle() }
+    }
+
+    private fun enqueueTest(versionCode: String, versionName: String) {
+        server.enqueue(MockResponse(body = releaseList("v$versionName")))
+        server.enqueue(MockResponse(body = manifest(versionCode, versionName)))
+    }
+
+    @Test
+    fun check_testVersionsNotWanted_asksOnlyForTheFinishedOne() {
+        val offer = offered()
+
+        assertFalse(offer.isTest)
+        assertFalse(stateWhen { true }.testVersions)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun setTestVersions_on_offersTheTestVersionAtOnce() {
+        offered()
+        server.enqueue(MockResponse(body = manifest()))
+        enqueueTest("7", "0.0.7-beta.1")
+
+        setTestVersions(true)
+
+        val state = stateWhen { it.offer?.isTest == true }
+        assertEquals("0.0.7-beta.1", state.offer?.versionName)
+        assertTrue(state.testVersions)
+    }
+
+    @Test
+    fun setTestVersions_on_aHigherFinishedVersionWins() {
+        server.enqueue(MockResponse(body = manifest("8", "0.0.7")))
+        enqueueTest("7", "0.0.7-beta.1")
+
+        setTestVersions(true)
+
+        val offer = checkNotNull(stateWhen { it.offer != null }.offer)
+        assertEquals("0.0.7" to false, offer.versionName to offer.isTest)
+    }
+
+    @Test
+    fun setTestVersions_offAgain_offersTheFinishedVersion() {
+        server.enqueue(MockResponse(body = manifest()))
+        enqueueTest("7", "0.0.7-beta.1")
+        setTestVersions(true)
+        startProcess()
+        assertEquals("0.0.7-beta.1", stateWhen { it.offer != null }.offer?.versionName)
+
+        server.enqueue(MockResponse(body = manifest()))
+        setTestVersions(false)
+
+        val state = stateWhen { !it.testVersions }
+        assertEquals("0.0.6", state.offer?.versionName)
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun setTestVersions_offWithoutConnection_noLongerOffersTheTestVersion() {
+        server.enqueue(MockResponse(body = manifest()))
+        enqueueTest("7", "0.0.7-beta.1")
+        setTestVersions(true)
+
+        server.enqueue(MockResponse(503))
+        setTestVersions(false)
+
+        assertNull(stateWhen { !it.testVersions }.offer)
+    }
+
+    @Test
+    fun searchNow_noAnswerAboutTestVersions_offersTheFinishedOneAndSaysSo() {
+        repeat(2) {
+            server.enqueue(MockResponse(body = manifest()))
+            server.enqueue(MockResponse(403))
+        }
+        setTestVersions(true)
+
+        updates.searchNow()
+        runBlocking { updates.awaitIdle() }
+
+        val state = stateWhen { true }
+        assertEquals("0.0.6", state.offer?.versionName)
+        assertEquals(UpdateSearch.Failed, state.search)
+    }
+
+    @Test
+    fun searchNow_noAnswerAboutTestVersions_keepsTheOneFoundEarlier() {
+        server.enqueue(MockResponse(body = manifest()))
+        enqueueTest("7", "0.0.7-beta.1")
+        setTestVersions(true)
+
+        server.enqueue(MockResponse(body = manifest()))
+        server.enqueue(MockResponse(403))
+        updates.searchNow()
+        runBlocking { updates.awaitIdle() }
+
+        val state = stateWhen { true }
+        assertEquals("0.0.7-beta.1", state.offer?.versionName)
+        assertEquals(UpdateSearch.Failed, state.search)
+    }
+
+    @Test
+    fun setTestVersions_testVersionTooNewForTheDevice_offersTheFinishedOne() {
+        server.enqueue(MockResponse(body = manifest()))
+        server.enqueue(MockResponse(body = releaseList("v0.0.7-beta.1")))
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7-beta.1", minSdk = "38")))
+
+        setTestVersions(true)
+
+        assertEquals("0.0.6", stateWhen { true }.offer?.versionName)
+    }
+
+    @Test
+    fun setTestVersions_searchRightAfterwards_losesNoChange() {
+        repeat(20) { round ->
+            val wanted = round % 2 == 0
+            server.enqueue(MockResponse(404))
+            if (wanted) server.enqueue(MockResponse(body = releaseList()))
+
+            updates.setEnabled(false)
+            updates.setTestVersions(wanted)
+            updates.setEnabled(true)
+            updates.searchNow()
+            runBlocking { updates.awaitIdle() }
+
+            val state = stateWhen { true }
+            assertEquals(true to wanted, state.enabled to state.testVersions)
+        }
+    }
+
+    @Test
+    fun setTestVersions_whileLoading_stopsWithoutAFile() {
+        offered()
+        server.enqueue(MockResponse.Builder().body(Buffer().write(apkBytes)).throttleBody(100_000, 1, TimeUnit.HOURS).build())
+        updates.update()
+        stateWhen { (it.step as? UpdateStep.Downloading)?.let { step -> step.received > 0 } == true }
+
+        server.enqueue(MockResponse(404))
+        server.enqueue(MockResponse(body = releaseList()))
+        setTestVersions(true)
+
+        assertEquals(UpdateStep.Idle, stateWhen { true }.step)
+        assertEquals(emptyList<String>(), files)
+    }
+
+    @Test
+    fun setTestVersions_searchTurnedOff_contactsNobody() {
+        updates.setEnabled(false)
+        stateWhen { !it.enabled }
+
+        setTestVersions(true)
+
+        assertTrue(stateWhen { true }.testVersions)
+        assertEquals(0, server.requestCount)
     }
 
     @Test

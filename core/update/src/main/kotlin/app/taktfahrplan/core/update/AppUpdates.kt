@@ -29,6 +29,12 @@ public interface AppUpdates {
     /** Turns the search for new versions on or off. Off, the app contacts nobody and offers nothing. */
     public fun setEnabled(enabled: Boolean)
 
+    /**
+     * Whether to offer test versions too. The search starts anew, and an update that is
+     * under way stops, unless Android installs it already.
+     */
+    public fun setTestVersions(wanted: Boolean)
+
     /** Hides the version on offer, see [Offer.isHidden]. */
     public fun hideOffer()
 
@@ -62,6 +68,8 @@ public data class UpdateState(
     val offer: Offer?,
     val step: UpdateStep = UpdateStep.Idle,
     val search: UpdateSearch = UpdateSearch.None,
+    /** Whether the app also offers versions that are not finished. */
+    val testVersions: Boolean = false,
 )
 
 /** What became of [AppUpdates.searchNow]. */
@@ -84,6 +92,8 @@ public data class Offer(
     val notes: LocalizedText,
     /** The visitor does not want to be reminded of this version. */
     val isHidden: Boolean,
+    /** The version is not finished. */
+    val isTest: Boolean = false,
 )
 
 /** How far the installation of an [Offer] is. */

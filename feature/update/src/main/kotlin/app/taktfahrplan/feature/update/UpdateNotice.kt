@@ -66,7 +66,7 @@ internal fun UpdateNotice(
 @Composable
 private fun Texts(offer: Offer, step: UpdateStep, isShort: Boolean) {
     Text(
-        text = stringResource(R.string.update_available, offer.versionName),
+        text = stringResource(if (offer.isTest) R.string.update_test_available else R.string.update_available, offer.versionName),
         modifier = Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleSmall,
     )

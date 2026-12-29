@@ -79,8 +79,13 @@ jobs:
           [[ -n $expected && $actual == "$expected" ]] || { echo "::error::Signed with ${actual:-nothing}, expected $expected"; exit 1; }
 
       - name: Compare with the last release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          last=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[].tagName')
+          # A test version must also be higher than the one before it.
+          leave_out=(--exclude-drafts)
+          if [[ $VERSION != *-beta.* ]]; then leave_out+=(--exclude-pre-releases); fi
+          last=$(gh release list "${leave_out[@]}" --limit 1 --json tagName --jq '.[].tagName')
           compare=(--first)
           if [[ -n $last ]]; then
             gh release download "$last" --pattern taktfahrplan.apk --output "$RUNNER_TEMP/last.apk"
@@ -117,6 +122,7 @@ jobs:
           name: release
           path: release
       # A draft, so that somebody looks at it before the phones find it. GitHub creates the tag when it gets published.
+      # Test versions become a pre-release, which only those get who want them. GitHub never makes that the latest one.
       - run: >-
-          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION"
+          gh release create "v$VERSION" --draft --prerelease=${{ contains(needs.build.outputs.version, '-beta.') }} --target "$GITHUB_SHA" --title "$VERSION"
           --notes-file release/notes.md release/taktfahrplan.apk release/latest.json
