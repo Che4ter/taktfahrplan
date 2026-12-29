@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 (2026-12-29)
+
+- Settings: turn on “Test versions” to get new things early. They are off unless you want them
+- Schedule: the search field is no longer cut off when you open it after scrolling
+
 ## 0.4.0 (2026-12-28)
 
 - Watch later: mark events as watched. They stay in the list, in a part of their own at the end
