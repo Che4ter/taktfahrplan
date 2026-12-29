@@ -38,7 +38,7 @@
     <string name="update_failed_installation">Android konnte das Update nicht installieren. Deine App bleibt, wie sie ist.</string>
 
     <string name="update_search">Nach Updates suchen</string>
-    <string name="update_search_hint">Beim Öffnen fragt die App github.com nach der neusten Version, höchstens alle 15 Minuten. GitHub sieht dabei deine IP-Adresse und die Version dieser App.</string>
+    <string name="update_search_hint">Beim Öffnen fragt die App GitHub nach der neusten Version, höchstens alle 15 Minuten. GitHub sieht dabei deine IP-Adresse und die Version dieser App.</string>
     <string name="update_tests">Testversionen</string>
     <string name="update_tests_hint">Probiere Neues vor allen anderen aus. Testversionen sind weniger geprüft und können Fehler haben. Schaltest du das aus, behältst du deine, bis eine neuere fertige Version da ist.</string>
     <!-- A button that looks for a new version at once, and what it says then. -->
@@ -46,4 +46,5 @@
     <string name="update_searching">Sucht</string>
     <string name="update_up_to_date">Du hast die neuste Version.</string>
     <string name="update_search_failed">GitHub antwortet nicht. Versuch es später nochmals.</string>
+    <string name="update_tests_failed">Zu Testversionen antwortet GitHub gerade nicht. Versuch es später nochmals.</string>
 </resources>

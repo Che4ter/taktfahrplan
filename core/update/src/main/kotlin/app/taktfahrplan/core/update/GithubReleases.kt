@@ -87,7 +87,11 @@ internal class GithubReleases(
     private val client by lazy(client)
 
     /** Asks for the newest release that is no test version. */
-    suspend fun latest(): LatestResult = answer { get(url.child("latest", "download", "latest.json")) { it.toLatestResult() } }
+    suspend fun latest(): LatestResult = answer {
+        val result = get(url.child("latest", "download", "latest.json")) { it.toLatestResult() }
+        // GitHub takes a test version for the newest release if its mark is missing.
+        if (result is LatestResult.Found && result.release.isTest) LatestResult.Nothing else result
+    }
 
     /** Asks for the newest test version. */
     suspend fun latestTest(): LatestResult = answer {

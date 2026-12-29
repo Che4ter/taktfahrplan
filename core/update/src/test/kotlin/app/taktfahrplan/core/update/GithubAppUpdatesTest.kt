@@ -351,7 +351,7 @@ class GithubAppUpdatesTest {
 
         val state = stateWhen { true }
         assertEquals("0.0.6", state.offer?.versionName)
-        assertEquals(UpdateSearch.Failed, state.search)
+        assertEquals(UpdateSearch.TestsFailed, state.search)
     }
 
     @Test
@@ -367,7 +367,39 @@ class GithubAppUpdatesTest {
 
         val state = stateWhen { true }
         assertEquals("0.0.7-beta.1", state.offer?.versionName)
+        assertEquals(UpdateSearch.TestsFailed, state.search)
+    }
+
+    @Test
+    fun searchNow_answerOnlyAboutTestVersions_offersThatAndSaysSo() {
+        server.enqueue(MockResponse(503))
+        enqueueTest("7", "0.0.7-beta.1")
+
+        setTestVersions(true)
+
+        val state = stateWhen { true }
+        assertEquals("0.0.7-beta.1", state.offer?.versionName)
         assertEquals(UpdateSearch.Failed, state.search)
+    }
+
+    @Test
+    fun setTestVersions_onWithNothingNew_saysSo() {
+        server.enqueue(MockResponse(body = manifest("5", "0.0.5")))
+        server.enqueue(MockResponse(body = releaseList()))
+
+        setTestVersions(true)
+
+        assertEquals(UpdateSearch.UpToDate, stateWhen { true }.search)
+    }
+
+    @Test
+    fun check_testVersionWithoutItsMark_keepsTheOffer() {
+        offered()
+        clock.advanceBy(16.minutes)
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7-beta.1")))
+        check()
+
+        assertEquals("0.0.6", stateWhen { true }.offer?.versionName)
     }
 
     @Test

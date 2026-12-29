@@ -38,7 +38,7 @@
     <string name="update_failed_installation">Android kon de update niet installeren. Je app blijft zoals hij is.</string>
 
     <string name="update_search">Naar updates zoeken</string>
-    <string name="update_search_hint">Als je de app opent, vraagt hij github.com naar de nieuwste versie, hooguit elke 15 minuten. GitHub ziet je IP-adres en de versie van deze app.</string>
+    <string name="update_search_hint">Als je de app opent, vraagt hij GitHub naar de nieuwste versie, hooguit elke 15 minuten. GitHub ziet je IP-adres en de versie van deze app.</string>
     <string name="update_tests">Testversies</string>
     <string name="update_tests_hint">Probeer nieuwe dingen eerder dan de rest. Testversies zijn minder gecontroleerd en kunnen fouten bevatten. Zet je dit uit, dan houd je de jouwe tot er een nieuwere definitieve versie is.</string>
     <!-- A button that looks for a new version at once, and what it says then. -->
@@ -46,4 +46,5 @@
     <string name="update_searching">Zoeken</string>
     <string name="update_up_to_date">Je hebt de nieuwste versie.</string>
     <string name="update_search_failed">GitHub antwoordt niet. Probeer het later opnieuw.</string>
+    <string name="update_tests_failed">GitHub antwoordt nu niet over testversies. Probeer het later opnieuw.</string>
 </resources>

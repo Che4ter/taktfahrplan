@@ -81,6 +81,9 @@ public enum class UpdateSearch {
 
     /** GitHub gave no usable answer. */
     Failed,
+
+    /** The same, but only about test versions. A finished version was found if there is one. */
+    TestsFailed,
 }
 
 /** A version that the visitor can install. */

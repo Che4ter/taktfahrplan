@@ -58,6 +58,15 @@ jobs:
             **/build/outputs/roborazzi
           retention-days: 7
 
+  tools:
+    name: Release script
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *java
+      - run: tools/release_test.sh
+
   android:
     name: Android ${{ matrix.android }}
     runs-on: ubuntu-26.04

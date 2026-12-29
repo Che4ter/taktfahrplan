@@ -174,6 +174,7 @@ private fun SearchNow(search: UpdateSearch, onSearch: () -> Unit) {
         val result = when (search) {
             UpdateSearch.UpToDate -> R.string.update_up_to_date
             UpdateSearch.Failed -> R.string.update_search_failed
+            UpdateSearch.TestsFailed -> R.string.update_tests_failed
             UpdateSearch.None, UpdateSearch.Searching -> return@Column
         }
         Text(

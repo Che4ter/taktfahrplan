@@ -88,23 +88,30 @@ internal class GithubAppUpdates(
         ask()
     }
 
-    /** Returns whether there was an answer. Without one about test versions, what else is there still counts. */
-    private suspend fun ask(): Boolean {
+    /** Returns how it went. Without an answer about test versions, what else is there still counts. */
+    private suspend fun ask(): UpdateSearch {
         val stored = store.updates.first()
-        val results = buildList {
-            add(releases.latest())
-            if (stored.testVersions) add(releases.latestTest())
-        }
+        val finished = releases.latest()
+        val test = if (stored.testVersions) releases.latestTest() else LatestResult.Nothing
+        val results = listOf(finished, test)
         val isAnswered = LatestResult.Unreachable !in results
         // A version that this device can install counts before a higher one that it cannot.
         val newest = results.filterIsInstance<LatestResult.Found>()
             .maxWithOrNull(compareBy({ it.release.isUpdateFor(installedVersionCode, sdk) }, { it.release.versionCode }))
             // With an answer missing, the version found earlier can still be the newest.
-            ?.takeIf { isAnswered || it.release.versionCode >= (stored.offered?.versionCode ?: 0) }
+            ?.takeIf { isAnswered || it.release.replaces(stored.offered) }
         if (newest != null || isAnswered) store.setChecked(clock.now(), newest?.manifest)
         if (!isAnswered) store.setFailed(clock.now())
-        return isAnswered
+        return when {
+            finished == LatestResult.Unreachable -> UpdateSearch.Failed
+            test == LatestResult.Unreachable -> UpdateSearch.TestsFailed
+            store.updates.first().offered == null -> UpdateSearch.UpToDate
+            else -> UpdateSearch.None
+        }
     }
+
+    private fun Release.replaces(offered: Release?): Boolean =
+        offered == null || versionCode >= offered.versionCode && isUpdateFor(installedVersionCode, sdk)
 
     /** An age below zero means that the clock was set back, and then [time] says nothing. */
     private fun isRecent(time: Instant?): Boolean = time != null && clock.now() - time in Duration.ZERO..checkEvery
@@ -116,12 +123,7 @@ internal class GithubAppUpdates(
         val change = changing
         checking = scope.launch {
             change?.join()
-            search.value = when {
-                !store.updates.first().enabled -> UpdateSearch.None
-                !ask() -> UpdateSearch.Failed
-                store.updates.first().offered == null -> UpdateSearch.UpToDate
-                else -> UpdateSearch.None
-            }
+            search.value = if (store.updates.first().enabled) ask() else UpdateSearch.None
         }
     }
 
@@ -132,10 +134,11 @@ internal class GithubAppUpdates(
 
     override fun setTestVersions(wanted: Boolean) {
         cancel()
-        change { store.setTestVersions(wanted) }
+        // Whoever turns it on wants to know what there is.
+        change(saysHowItWent = wanted) { store.setTestVersions(wanted) }
     }
 
-    private fun change(write: suspend () -> Unit) {
+    private fun change(saysHowItWent: Boolean = false, write: suspend () -> Unit) {
         // A search that is under way would answer the setting from before.
         checking?.cancel()
         search.value = UpdateSearch.None
@@ -145,6 +148,7 @@ internal class GithubAppUpdates(
             write()
         }
         changing = change
+        if (saysHowItWent) return searchNow()
         checking = scope.launch {
             change.join()
             check()

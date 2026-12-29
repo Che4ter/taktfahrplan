@@ -133,6 +133,13 @@ class GithubReleasesTest {
     }
 
     @Test
+    fun latest_testVersionWithoutItsMark_isNothing() {
+        server.enqueue(MockResponse(body = manifest("7", "0.0.7-beta.1")))
+
+        assertEquals(LatestResult.Nothing, latest())
+    }
+
+    @Test
     fun latest_noRepositoryOrRelease_isNothing() {
         server.enqueue(MockResponse(404))
 
