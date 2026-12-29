@@ -207,6 +207,8 @@ internal fun ScheduleScreen(
                         searchTakesFocus = searchTakesFocus,
                         collapse = scrollBehavior.state,
                         onOpenSearch = {
+                            // The field makes the header higher, and what was scrolled away before would then be cut off.
+                            showBars()
                             searchTakesFocus = true
                             searchOpen = true
                         },

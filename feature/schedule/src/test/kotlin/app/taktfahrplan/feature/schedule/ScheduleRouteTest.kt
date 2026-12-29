@@ -44,6 +44,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -52,6 +53,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -175,6 +177,26 @@ class ScheduleRouteTest {
         assertEquals(position, scrollPosition())
         composeRule.onNodeWithContentDescription("Filter").assertIsNotDisplayed()
     }
+
+    /** The search field makes the part of the header that was scrolled away higher. */
+    private fun openSearchWhileScrolled(view: ScheduleView) {
+        show(FakeScheduleRepository(congressSessions(), congressRooms(), clock), view = view)
+        composeRule.onRoot().performTouchInput { swipe(Offset(600f, 1500f), Offset(600f, 600f)) }
+        composeRule.onNodeWithContentDescription("Filter").assertIsNotDisplayed()
+
+        composeRule.onNodeWithContentDescription("Search").performClick()
+
+        for (node in listOf(composeRule.onNode(hasSetTextAction()), composeRule.onNodeWithContentDescription("Filter"))) {
+            val shown = node.assertIsDisplayed().fetchSemanticsNode()
+            assertEquals(shown.size.height.toFloat(), shown.boundsInRoot.height, 1f)
+        }
+    }
+
+    @Test
+    fun search_openedInTheScrolledList_isNotCutOff() = openSearchWhileScrolled(ScheduleView.List)
+
+    @Test
+    fun search_openedInTheScrolledCalendar_isNotCutOff() = openSearchWhileScrolled(ScheduleView.Calendar)
 
     private fun lastOfDay(sessions: List<Session>) = sessions
         .filter { it.start < at("28T06:00") }
